@@ -44,6 +44,8 @@ Pulsa el número de {{public_forms.submissions}} del formulario. En {{public_for
 
 > [!importante] Al eliminar un formulario, su enlace deja de funcionar al momento. Si solo quieres parar una temporada, edítalo y desmarca {{public_forms.active_form_label}}.
 
+Pulsa un envío para leer todas las respuestas y abrir el ticket o la tarea que se creó.
+
 ## {{ajustes.s_portal_translations}}: revisar lo que lee el cliente
 
 Los avisos y el catálogo se traducen solos a los idiomas del portal. Mientras nadie revisa una versión, el cliente la ve marcada como traducción automática. Conviene revisar las importantes.

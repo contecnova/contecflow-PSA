@@ -19,13 +19,19 @@ import { fmtDate, fmtNumber, extractErr } from '../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
 import FormularioDeLeccion from '../components/lecciones/FormularioDeLeccion'
 import FichaDeLeccion, { ColorDeEstado } from '../components/lecciones/FichaDeLeccion'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
+import type { TipoDeFicha } from '../components/fichas/rutas'
 import { STALE_5_MIN_MS } from '../constants/timings'
 import './LeccionesPage.css'
 
 
+/** Los orígenes que tienen pantalla propia: su código lleva a ella. */
+const FICHA_DEL_ORIGEN: Record<string, TipoDeFicha> = { project: 'proyecto', ticket: 'ticket', pir: 'pir' }
+
 export default function LeccionesPage() {
   const t = useAppT()
   const [tab, setTab] = useState('lecciones')
+  const [estadoInicial, setEstadoInicial] = useState('')
   // `?leccion=<id>` abre esa lección (citas del índice de conocimiento, F4 del gestor documental).
   const [params] = useSearchParams()
   const leccionPedida = params.get('leccion')
@@ -37,17 +43,17 @@ export default function LeccionesPage() {
   return (
     <Page icon={<Lightbulb size={18} />} title={t('nav.lessons')} subtitle={t('lec.modulo_sub')}
       actions={<Button icon={<Plus />} onClick={() => setNueva('manual')}>{t('lec.nueva')}</Button>}>
-      <Tabs active={tab} onChange={setTab} items={[
+      <Tabs active={tab} onChange={id => { setEstadoInicial(''); setTab(id) }} items={[
         { id: 'lecciones', label: t('lec.tab_lecciones'), icon: <BookOpenCheck size={14} /> },
         { id: 'pendientes', label: t('lec.tab_pendientes'), count: ind.data?.pendientes_de_capturar, icon: <Inbox size={14} /> },
         { id: 'acciones', label: t('lec.tab_acciones'), count: ind.data?.acciones_abiertas, icon: <ClipboardList size={14} /> },
         { id: 'indicadores', label: t('lec.tab_indicadores'), icon: <Target size={14} /> },
       ]} />
       <div className="lecc-box">
-        {tab === 'lecciones' && <Lista onAbrir={setAbierta} />}
+        {tab === 'lecciones' && <Lista onAbrir={setAbierta} estadoInicial={estadoInicial} />}
         {tab === 'pendientes' && <Pendientes onCapturar={(tipo, id) => setNueva({ tipo, id })} />}
         {tab === 'acciones' && <Acciones onAbrir={setAbierta} />}
-        {tab === 'indicadores' && <Indicadores onAbrir={setAbierta} />}
+        {tab === 'indicadores' && <Indicadores onAbrir={setAbierta} onIr={(pestana, estado = '') => { setEstadoInicial(estado); setTab(pestana) }} />}
       </div>
       {nueva && <FormularioDeLeccion origen={nueva === 'manual' ? null : nueva} onClose={() => setNueva(null)}
         onGuardada={(l: Leccion) => { setNueva(null); qc.invalidateQueries({ queryKey: ['lecciones'] }); setAbierta(l.id) }} />}
@@ -56,9 +62,9 @@ export default function LeccionesPage() {
   )
 }
 
-function Lista({ onAbrir }: { onAbrir: (id: string) => void }) {
+function Lista({ onAbrir, estadoInicial }: { onAbrir: (id: string) => void; estadoInicial: string }) {
   const t = useAppT()
-  const [f, setF] = useState({ q: '', estado: '', tipo: '', categoria: '' })
+  const [f, setF] = useState({ q: '', estado: estadoInicial, tipo: '', categoria: '' })
   const cfg = useQuery({ queryKey: ['lecciones', 'config'], queryFn: leccionesApi.config, staleTime: STALE_5_MIN_MS })
   const q = useQuery({ queryKey: ['lecciones', 'lista', f], queryFn: () => leccionesApi.listar(Object.fromEntries(Object.entries(f).filter(([, v]) => v))) })
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF(v => ({ ...v, [k]: e.target.value }))
@@ -117,7 +123,7 @@ function Pendientes({ onCapturar }: { onCapturar: (tipo: string, id: string) => 
       {items.map(p => (
         <div key={`${p.origen_tipo}-${p.origen_id}`} className="lecc-row-2">
           <span className="lecc-card-2">{t(`lec.origen_${p.origen_tipo}`)}</span>
-          <span className="lecc-label">{p.ref}</span>
+          <span className="lecc-label">{FICHA_DEL_ORIGEN[p.origen_tipo] ? <EnlaceAFicha tipo={FICHA_DEL_ORIGEN[p.origen_tipo]} id={p.origen_id} codigo={p.ref} /> : p.ref}</span>
           <span className="lecc-label-4">{p.titulo}</span>
           <span className="u-text3-xs">{p.cerrado ? fmtDate(p.cerrado) : '—'}</span>
           <Button size="sm" onClick={() => onCapturar(p.origen_tipo, p.origen_id)}>{t('lec.capturar')}</Button>
@@ -144,6 +150,7 @@ function Acciones({ onAbrir }: { onAbrir: (id: string) => void }) {
               <Pulsable key={a.id} type="button" onClick={() => onAbrir(a.leccion_id)} className="lecc-btn">
                 <span className="lecc-label">{a.leccion_codigo}</span>
                 <span className="u-flex1">{a.descripcion}</span>
+                <span className="u-text2-xs">{a.responsable_nombre ?? t('lec.sin_responsable')}</span>
                 <span className="u-text2-xs">{t(`lec.accion_${a.estado}`)}</span>
                 <span className={`lecc-label-6 ${a.vencida ? 'leccione-sx2' : 'leccione-sx3'}`}>{a.fecha_limite ? fmtDate(a.fecha_limite) : '—'}</span>
               </Pulsable>
@@ -154,7 +161,7 @@ function Acciones({ onAbrir }: { onAbrir: (id: string) => void }) {
   )
 }
 
-function Indicadores({ onAbrir }: { onAbrir: (id: string) => void }) {
+function Indicadores({ onAbrir, onIr }: { onAbrir: (id: string) => void; onIr: (pestana: string, estado?: string) => void }) {
   const t = useAppT()
   const q = useQuery({ queryKey: ['lecciones', 'indicadores'], queryFn: leccionesApi.indicadores })
   if (q.isLoading) return <Spinner />
@@ -163,10 +170,10 @@ function Indicadores({ onAbrir }: { onAbrir: (id: string) => void }) {
   return (
     <div className="u-stack-16">
       <div className="ds-grid-stats">
-        <KpiCard label={t('lec.kpi_validadas')} value={d.por_estado.validada ?? 0} sub={t('lec.kpi_en_revision', { n: d.por_estado.en_revision ?? 0 })} />
+        <KpiCard label={t('lec.kpi_validadas')} value={d.por_estado.validada ?? 0} sub={t('lec.kpi_en_revision', { n: d.por_estado.en_revision ?? 0 })} onClick={() => onIr('lecciones', 'validada')} />
         <KpiCard label={t('lec.kpi_efectividad')} value={d.efectividad_pct == null ? '—' : `${fmtNumber(d.efectividad_pct, 0)} %`} sub={t('lec.kpi_valoraciones', { n: d.valoraciones_total })} />
-        <KpiCard label={t('lec.kpi_pendientes')} value={d.pendientes_de_capturar} warning={d.pendientes_de_capturar > 0} />
-        <KpiCard label={t('lec.kpi_acciones')} value={d.acciones_abiertas} sub={t('lec.kpi_vencidas', { n: d.acciones_vencidas })} danger={d.acciones_vencidas > 0} />
+        <KpiCard label={t('lec.kpi_pendientes')} value={d.pendientes_de_capturar} warning={d.pendientes_de_capturar > 0} onClick={() => onIr('pendientes')} />
+        <KpiCard label={t('lec.kpi_acciones')} value={d.acciones_abiertas} sub={t('lec.kpi_vencidas', { n: d.acciones_vencidas })} danger={d.acciones_vencidas > 0} onClick={() => onIr('acciones')} />
       </div>
       <div className="lecc-grid-2">
         <section className="lecc-card-3">

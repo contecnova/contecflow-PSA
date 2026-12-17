@@ -32,6 +32,7 @@ import DateInput from './ui/DateInput'
 import { POLL_DEFAULT_MS } from '../constants/timings'
 import './ResourceHeatmap.css'
 import { useListaDeProyectos, useListaDeUsuarios } from '../hooks/useListas'
+import { enlaceAPersona } from './fichas/enlaceAPersona'
 
 interface ProjectItem {
   id: string | number
@@ -315,6 +316,7 @@ export default function ResourceHeatmap() {
         <RejillaPersonaDia
           titulo={t('resource_heatmap.person')}
           cabeceraFilas={t('resource_heatmap.person')}
+          enlaceDeFila={enlaceAPersona}
           unidad="semana"
           filas={filteredUsers.map(u => ({
             id: String(u.user_id), nombre: u.user_name, usuario: u,

@@ -14,6 +14,7 @@ import { extractErr, fmtDate } from '../../utils/helpers'
 import { CLAVES_CERT, certApi } from '../../services/api/certificaciones'
 import type { ProveedorCritico } from '../../services/api/certificaciones'
 import { Estado, useTerceros } from './comun'
+import SoloLectura from '../fichas/SoloLectura'
 import type { PropsDePestana } from './comun'
 
 export default function ProveedoresCert({ programaId }: PropsDePestana) {
@@ -28,7 +29,7 @@ export default function ProveedoresCert({ programaId }: PropsDePestana) {
       {gestionar && <div className="cert-acciones"><Button icon={<Plus />} onClick={() => setFicha('nuevo')}>
         {t('cert.proveedor_nuevo')}</Button></div>}
       <Tabla<ProveedorCritico> etiqueta={t('cert.proveedores')} filas={filas} cargando={isLoading} ordenable
-        onFila={gestionar ? setFicha : undefined} vacio={{ icono: <Truck />, titulo: t('cert.sin_proveedores') }}
+        onFila={setFicha} vacio={{ icono: <Truck />, titulo: t('cert.sin_proveedores') }}
         columnas={[
           { key: 'nombre', label: t('cert.nombre'), cabeceraDeFila: true },
           { key: 'criticidad', label: t('cert.criticidad'), render: (_v, p) => t(`cert.criticidad_${p.criticidad}`) },
@@ -44,6 +45,7 @@ export default function ProveedoresCert({ programaId }: PropsDePestana) {
 
 function FichaProveedor({ proveedor: p, programaId, onClose }: { proveedor: ProveedorCritico | null; programaId: string; onClose: () => void }) {
   const t = useAppT()
+  const editable = useAuth().puede('certificaciones.gestionar')
   const toast = useToast()
   const qc = useQueryClient()
   const terceros = useTerceros()
@@ -59,24 +61,27 @@ function FichaProveedor({ proveedor: p, programaId, onClose }: { proveedor: Prov
   return (
     <Modal open title={p ? p.nombre : t('cert.proveedor_nuevo')} subtitle={t('cert.proveedor_ayuda')} onClose={onClose} size="lg">
       <div className="u-stack-12">
-        <div className="cert-rejilla">
-          <Input label={t('cert.nombre')} value={f.nombre} onChange={e => setF({ ...f, nombre: e.target.value })} />
-          <SelectRico label={t('cert.ficha_de_proveedor')} valor={f.subcontractor_id} hint={t('cert.ficha_de_proveedor_ayuda')}
-            placeholder={t('cert.tercero_por_nombre')} onChange={v => setF({ ...f, subcontractor_id: v })}
-            opciones={terceros} />
-          <SelectRico label={t('cert.criticidad')} valor={f.criticidad} onChange={v => setF({ ...f, criticidad: v })}
-            opciones={['alta', 'media', 'baja'].map(x => ({ valor: x, etiqueta: t(`cert.criticidad_${x}`) }))} />
-          <SelectRico label={t('cert.resultado')} valor={f.resultado} onChange={v => setF({ ...f, resultado: v })}
-            opciones={['pendiente', 'aceptable', 'con_condiciones', 'no_aceptable'].map(x => ({ valor: x, etiqueta: t(`cert.estado_${x}`) }))} />
-          <DateInput label={t('cert.proxima_evaluacion')} value={f.proxima_evaluacion}
-            onChange={e => setF({ ...f, proxima_evaluacion: e.target.value })} />
-        </div>
-        <Textarea label={t('cert.servicios')} value={f.servicios} onChange={e => setF({ ...f, servicios: e.target.value })} />
-        <Textarea label={t('cert.riesgo')} value={f.riesgo} onChange={e => setF({ ...f, riesgo: e.target.value })} />
-        <Textarea label={t('cert.notas')} value={f.notas} onChange={e => setF({ ...f, notas: e.target.value })} />
+        <SoloLectura si={!editable} className="u-stack-12">
+          <div className="cert-rejilla">
+            <Input label={t('cert.nombre')} value={f.nombre} onChange={e => setF({ ...f, nombre: e.target.value })} />
+            <SelectRico label={t('cert.ficha_de_proveedor')} valor={f.subcontractor_id} hint={t('cert.ficha_de_proveedor_ayuda')}
+              placeholder={t('cert.tercero_por_nombre')} onChange={v => setF({ ...f, subcontractor_id: v })}
+              opciones={terceros} />
+            <SelectRico label={t('cert.criticidad')} valor={f.criticidad} onChange={v => setF({ ...f, criticidad: v })}
+              opciones={['alta', 'media', 'baja'].map(x => ({ valor: x, etiqueta: t(`cert.criticidad_${x}`) }))} />
+            <SelectRico label={t('cert.resultado')} valor={f.resultado} onChange={v => setF({ ...f, resultado: v })}
+              opciones={['pendiente', 'aceptable', 'con_condiciones', 'no_aceptable'].map(x => ({ valor: x, etiqueta: t(`cert.estado_${x}`) }))} />
+            <DateInput label={t('cert.proxima_evaluacion')} value={f.proxima_evaluacion}
+              onChange={e => setF({ ...f, proxima_evaluacion: e.target.value })} />
+          </div>
+          <Textarea label={t('cert.servicios')} value={f.servicios} onChange={e => setF({ ...f, servicios: e.target.value })} />
+          <Textarea label={t('cert.riesgo')} value={f.riesgo} onChange={e => setF({ ...f, riesgo: e.target.value })} />
+          <Textarea label={t('cert.notas')} value={f.notas} onChange={e => setF({ ...f, notas: e.target.value })} />
+        </SoloLectura>
         <PieDeModal>
-          <Button disabled={!f.nombre.trim() && !f.subcontractor_id} loading={guardar.isPending} onClick={() => guardar.mutate()}>{t('cert.guardar')}</Button>
-          <Button variant="secondary" onClick={onClose}>{t('cert.cancelar')}</Button>
+          {editable && (
+            <Button disabled={!f.nombre.trim() && !f.subcontractor_id} loading={guardar.isPending} onClick={() => guardar.mutate()}>{t('cert.guardar')}</Button>)}
+          <Button variant="secondary" onClick={onClose}>{t(editable ? 'cert.cancelar' : 'cert.cerrar')}</Button>
         </PieDeModal>
       </div>
     </Modal>

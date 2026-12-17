@@ -160,6 +160,27 @@ class AssignmentCreate(BaseModel):
     allocation_pct: Optional[int] = Field(None, ge=1, le=100, description="Dedicación al proyecto (%)")
 
 
+class AssignmentUpdate(BaseModel):
+    """Corregir una asignación viva: todo menos el proyecto y la persona (para eso se termina y se crea otra)."""
+    rate_id: Optional[TextoId] = None
+    po_number: Optional[TextoCodigo] = None
+    po_amount: Optional[Dinero] = Field(None, ge=0)
+    hours_contracted: Optional[float] = Field(None, ge=0)
+    start_date: FechaOpcional = None
+    end_date: FechaOpcional = None
+    notes: Optional[TextoLargo] = None
+    member_role: Optional[Literal["lead", "developer", "designer", "qa", "analyst", "devops", "stakeholder", "other"]] = None
+    allocation_pct: Optional[int] = Field(None, ge=1, le=100)
+
+
+class ParteDeHorasEdicionIn(BaseModel):
+    """Corregir un parte manual; el coste se recalcula con la tarifa vigente en la fecha."""
+    log_date: FechaOpcional = None
+    hours: Optional[float] = Field(None, gt=0, le=24)
+    description: Optional[str] = Field(None, max_length=largo_de_columna("subcontractor_timelogs.description"))
+    task_reference: Optional[str] = Field(None, max_length=largo_de_columna("subcontractor_timelogs.task_reference"))
+
+
 class AssignmentEnd(BaseModel):
     end_date: FechaOpcional = Field(None, description="Último día de la asignación (por defecto hoy)")
 

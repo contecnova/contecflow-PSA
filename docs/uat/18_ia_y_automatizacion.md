@@ -14,6 +14,7 @@ Roles: `ia.ver` (menú del grupo, NexusAgent, NexusOracle, Automatizaciones de l
 | Automatizaciones (`/automations`) | UAT-IA-047 a UAT-IA-061 |
 | BPM — Procesos de negocio (`/bpm`) | UAT-IA-062 a UAT-IA-079 |
 | Contratos IA (`/contracts-ai`) | UAT-IA-080 a UAT-IA-081 |
+| Todo se abre, se edita y se enlaza | UAT-IA-082 a UAT-IA-085 |
 
 ## Proveedores y modelos de IA
 
@@ -216,7 +217,7 @@ Roles: `ia.ver` (menú del grupo, NexusAgent, NexusOracle, Automatizaciones de l
   2. Mirar los KPI «Evaluaciones», «Bloqueadas», «Anonimizadas» y «PII detectado».
   3. Mirar la lista «Políticas configuradas» y el «Registro de auditoría · últimas 50 evaluaciones».
 - **Esperado:**
-  - Sin políticas aparece «Sin políticas activas» con la nota de que las da de alta el administrador del sistema.
+  - Sin políticas aparece «Sin políticas activas» con «Nueva política» para crear la primera (UAT-IA-082).
   - Con políticas, cada una muestra «Ámbito» (Petición, Respuesta, Petición y respuesta), «Acción» (Bloquear, Anonimizar, Avisar, Solo registrar) y «Roles».
 - **Resultado:** ☐ OK ☐ KO — notas:
 
@@ -942,4 +943,63 @@ Roles: `ia.ver` (menú del grupo, NexusAgent, NexusOracle, Automatizaciones de l
   3. Repetir un análisis válido sin proveedor de IA.
 - **Esperado:**
   - El botón está apagado con texto insuficiente; los PDF se rechazan diciendo por qué; sin proveedor se explica que falta configurarlo. No queda ningún análisis a medias.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+## Todo se abre, se edita y se enlaza
+
+### UAT-IA-082 · Políticas de IA: crear, editar y desactivar
+- **Ruta:** `/settings/ai-hub` (pestaña «Gobierno») · **Rol:** admin · **Tipo:** seguridad
+- **Precondición:** Ninguna política propia; un proveedor de IA configurado.
+- **Pasos:**
+  1. Pulsar «Nueva política»; elegir los datos personales que detecta, «Cómo se oculta» y las «Palabras prohibidas»; guardar.
+  2. Preguntar algo al asistente con un correo electrónico dentro.
+  3. Editar la política para que bloquee y repetir.
+  4. Pulsar las cifras de bloqueadas y anonimizadas y abrir una evaluación.
+  5. Desactivar la política.
+- **Esperado:**
+  - El dato no sale hacia el proveedor y la evaluación queda registrada con la persona, la función y la política.
+  - Bloqueada, la respuesta explica el motivo.
+  - Las cifras filtran el registro; la de datos personales detectados es informativa.
+  - No se borra, se desactiva. Alta, cambio y baja quedan en la auditoría.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-IA-083 · Instrucciones del asistente y paquetes de control
+- **Ruta:** `/settings/ai-governance` y `/governance` · **Rol:** admin · **Tipo:** auditoría
+- **Precondición:** Nada personalizado.
+- **Pasos:**
+  1. Abrir «Instrucciones del asistente» y leer las de serie.
+  2. Escribir otras y pulsar «Guardar como versión nueva»; probar con otras llaves que no sean las indicadas.
+  3. Volver a una versión anterior con «Usar esta versión» y borrar una.
+  4. Abrir «Paquetes de control» y marcar uno.
+- **Esperado:**
+  - Cada cambio del texto es una versión nueva. Con llaves de más se rechaza y dice qué corregir.
+  - Al borrar la que está en uso vuelven las de serie.
+  - El paquete deja constancia en la auditoría y la pantalla avisa de que no cambia ningún ajuste.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-IA-084 · Agente, revisión y automatizaciones: leer entero
+- **Ruta:** `/nexus-agent`, `/semantic-engine`, `/oracle`, `/automations` · **Rol:** admin · **Tipo:** funcional
+- **Precondición:** Una ejecución con varios pasos, una asignación por revisar, una predicción de un proyecto y una regla que falló.
+- **Pasos:**
+  1. Abrir un paso de la ejecución.
+  2. En la cola de revisión abrir la tarea o el ticket antes de decidir.
+  3. En el oráculo ir al proyecto de la predicción.
+  4. En la regla leer el error y, al editarla, pulsar «Añadir grupo» dentro de las condiciones.
+- **Esperado:**
+  - La salida del paso y el error se leen enteros, sin cortar.
+  - Los enlaces abren el elemento y se vuelve a la cola.
+  - Los grupos de condiciones se guardan y se vuelven a ver igual.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-IA-085 · Procesos: editar datos, duplicar y abrir lo atascado
+- **Ruta:** `/bpm` · **Rol:** pm (ana.torres) · **Tipo:** funcional
+- **Precondición:** Un proceso personalizado, una instancia atascada y otra con un subproceso.
+- **Pasos:**
+  1. Pulsar «Editar datos», cambiar nombre y responsable y guardar.
+  2. Pulsar «Duplicar» y escribir «Nombre de la copia».
+  3. Abrir la instancia atascada desde las métricas.
+  4. Abrir la del subproceso y pulsar «Volver a la instancia principal».
+- **Esperado:**
+  - Aparecen «Datos del proceso guardados» y «Proceso duplicado»; la copia es independiente.
+  - La instancia enseña sus datos y dónde está parada.
 - **Resultado:** ☐ OK ☐ KO — notas:

@@ -281,6 +281,8 @@ campos internos y `members_count`.
   cuenta ERP.
 - i18n es/en/zh (operador).
 
+Desde el 17-12-2026 (PENDIENTE 88) cada línea de coste abre su proyecto y los comentarios de un cargo se leen todos.
+
 ## 12. Pruebas
 
 `tests/test_clientes_internos.py` (servicio: validación, miembros, coste,

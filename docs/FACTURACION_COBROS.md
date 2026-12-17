@@ -43,7 +43,12 @@ cobro (o pago) por el total de cada factura pagada, con su `paid_date`, para que
 Pantalla: ficha de la factura en **Facturas** → sección **Cobros** (`frontend/src/components/invoices/CobrosDeFactura.tsx`):
 total, cobrado, saldo y estado; formulario «Registrar cobro» (importe propuesto = saldo); tabla de cobros con
 conciliar / deshacer y quitar. La lista de facturas muestra «Cobrado X» en las facturas con cobros parciales. Los pagos
-a proveedores se manejan por API (la pantalla de subcontratas los recibe en una entrega posterior).
+a proveedores usan la misma pieza en la ficha de la factura recibida (**Subcontratistas**, 17-12-2026): parciales o
+enteros, conciliar y quitar.
+
+La ficha de la factura enlaza su proyecto y su cliente y ofrece **Enlace de pago** si hay pasarela; al volver de pagar se
+abre esa factura (`/invoices?id=…&paid=1`). En **Facturación por hito**, el importe de un hito no se cambia desde que se
+pide su aprobación (400 `hito_importe_no_editable`).
 
 ## GRC
 

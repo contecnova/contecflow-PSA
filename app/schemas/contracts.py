@@ -10,6 +10,7 @@ class ContractIn(BaseModel):
     name: str = Field(..., description="Nombre del contrato", max_length=largo_de_columna("contracts.name"))
     project_id: str = Field(..., description="ID del proyecto asociado al contrato", max_length=largo_de_columna("contracts.project_id"))
     client_name: str = Field(..., description="Nombre del cliente", max_length=largo_de_columna("contracts.client_name"))
+    client_id: Optional[str] = Field(default=None, description="Cliente de la ficha de clientes", max_length=36)
     contract_type: TextoCodigo = Field(..., description="Tipo de contrato (fixed, time_material, retainer...)")
     total_amount: Optional[Dinero] = Field(default=None, description="Importe total del contrato en euros")
     hourly_rate: Optional[Tarifa] = Field(default=None, description="Tarifa horaria aplicada en el contrato")
@@ -28,6 +29,11 @@ class ContractIn(BaseModel):
 class ContractUpdate(BaseModel):
     name: Optional[str] = Field(default=None, description="Nombre del contrato", max_length=largo_de_columna("contracts.name"))
     status: Optional[TextoCodigo] = Field(default=None, description="Estado del contrato")
+    client_contact: Optional[str] = Field(default=None, max_length=largo_de_columna("contracts.client_contact"))
+    # Solo en borrador: un contrato vigente no cambia de cliente, de tipo ni de inicio.
+    client_id: Optional[str] = Field(default=None, max_length=36)
+    contract_type: Optional[TextoCodigo] = Field(default=None, pattern="^(fixed_price|time_material|retainer|hourly_bag)$")
+    start_date: FechaOpcional = None
     total_amount: Optional[Dinero] = Field(default=None, description="Importe total del contrato en euros")
     hourly_rate: Optional[Tarifa] = Field(default=None, description="Tarifa horaria aplicada en el contrato")
     hours_bag: Optional[float] = Field(default=None, description="Bolsa de horas contratadas")

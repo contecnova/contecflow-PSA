@@ -47,3 +47,7 @@
   margin: 0;
   min-width: 0;
 }
+
+/* Fichas de hallazgo y de acción (PENDIENTE 88): el texto completo, con sus saltos de línea. */
+.aud-texto { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.aud-lista { margin: 0; padding: 0; list-style: none; }

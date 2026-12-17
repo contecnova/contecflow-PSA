@@ -545,7 +545,7 @@ en el mismo fichero:
 | `collaboration/_scheduler._tick` (lifespan, `declarar_sistema`) | Solo los avisos y el índice iban en `con_empresa`; la conversación, `_serialize_message` (autor, cita, reacciones) y los avisos se leían en `libre`, acotados solo por las claves del mensaje | `_entregar` corre entero en `con_empresa(msg.organization_id)` |
 | `enterprise_service/subcontratas.next_sub_code` (siembra, `sesion_de_siembra`) | Los callbacks `_maximo`/`_existe` leían los códigos `SUB-*` de todas las empresas | Filtro explícito por `org_id` cuando llega |
 
-Anotado sin arreglo (no cruza filas): la unicidad de `users.email`/`username` se mira solo entre miembros de la empresa
+Anotado sin arreglo (no cruza filas; el cambio del correo propio ya da 400 desde el 17-12-2026): la unicidad de `users.email`/`username` se mira solo entre miembros de la empresa
 (`user_service`, `scim_service`, `subcontratas._sincronizar_usuario_enlazado`, `externos/ciclo.py`): un correo de otra
 empresa acaba en `IntegrityError` (500) en vez de 409; `olap/query_engine._pg_*` con `org_id=None` declararía sistema
 (ningún llamador lo pasa); `cost_service.get_active_profile` y `horas_extra/config.fila` dependen del filtro de sesión
@@ -559,6 +559,13 @@ update_absence/get_overlap`, `advanced_config_service.list_rate_tables/create_ra
 que podían recibir un superadmin fuera de HTTP quedan arreglados arriba o ya pasaban por `aplicar_a_la_conexion`. El
 grafo es una ayuda: no ve llamadas dinámicas (`getattr`, tablas de despacho); por eso las raíces son amplias y las
 rutas anónimas se revisan además en [rutas_anonimas.md](rutas_anonimas.md).
+
+**Tercera pasada (PENDIENTE 88, 17-12-2026).** El código escrito desde el 09-12 dejaba 243 hallazgos sin revisar en
+`--strict`. Leídos uno a uno con quien los llama: ninguna fuga. Seis se alcanzan en una sesión sin filtro (supresión
+del art. 17, inicio de sesión SSO, idioma de una persona, si tiene clave de acceso y las dos precargas de modelos al
+arrancar) y los seis van por un id global de la persona o no devuelven datos de empresa. En las subconsultas,
+`union_all` y ventanas se comprobó en el SQL generado que el filtro entra en cada rama. Cada línea lleva su motivo en
+la línea base («leída 17-12-2026»), y `--pendientes` acepta ya cualquier fecha de revisión.
 
 **Mantenerlo.** Una entrada nueva en `--strict`: pasar `python scripts/alcance_sin_filtro.py --pendientes`; si sale,
 leerla y arreglarla o escribir su motivo; si no, anotar su contexto y cómo se acota su modelo.

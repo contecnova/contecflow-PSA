@@ -43,7 +43,9 @@ export type SdTicket = {
   assigned_to_name: string | null
   assigned_group_id: string | null
   assigned_group_name: string | null
+  requester_user_id?: string | null
   project_id: string | null
+  project_code?: string | null
   project_name: string | null
   client_id: string | null
   client_name: string | null
@@ -161,6 +163,15 @@ export type SdTicketSeguidor = { id: string; user_id: string; user_name: string 
 
 /** POST /sd/tickets/{id}/comments. */
 export type SdComentarioCreado = { id: string; body: string; is_public: boolean; author_name: string; created_at: string }
+
+/** ticket_ops_service.list_ticket_time. */
+export type SdApunteDeTiempo = {
+  id: string; user_id: string; user_name: string | null; minutes: number; description: string | null; billable: boolean
+  logged_at: string | null
+  /** Ya pasó a los partes de horas: se corrige allí. */
+  en_partes: boolean
+  puede_corregir: boolean
+}
 
 /** ticket_ops_service.add_ticket_time (+ el resultado de pasarlo a los partes). */
 export type SdTiempoRegistrado = {
@@ -295,6 +306,12 @@ export type SdArticuloKbDetalle = {
   helpful_count: number
 }
 
+/** kb_service.serialize_kb_versions. */
+export type SdVersionDeArticulo = {
+  id: string; version: number; title: string; summary: string | null; body: string | null; status: string
+  change_note: string | null; changed_by_name: string | null; created_at: string | null
+}
+
 /** POST /sd/kb. */
 export type SdArticuloCreado = { id: string; number: string }
 
@@ -308,6 +325,7 @@ export type SdCalidadKb = {
     // 23-11-2026 (migración 207): seguimiento como tarea.
     owner_id?: string | null; owner_name?: string | null; due_date?: string | null
     follow_status?: 'pendiente' | 'en_curso' | 'hecho'; task_id?: string | null
+    task_code?: string | null; task_title?: string | null
     article_id?: string | null; article_number?: string | null
   }[]
   corrections: { id: string; question: string; answer: string; is_public: boolean; usage_count: number; last_used_at: string | null }[]
@@ -402,6 +420,7 @@ export type SdPlantillaDeTicket = {
   custom_fields: string | null
   default_priority: string | null
   description_template: string | null
+  is_active: boolean
 }
 
 /** canned_response_service.serialize_canned_response. */
@@ -433,6 +452,12 @@ export type SdAnuncio = {
 // ── CMDB ───────────────────────────────────────────────────────────────────
 
 /** cmdb_service.serialize_ci. */
+/** Ficha de un CI (`GET /sd/cmdb/{id}/detail`): lo de la lista, su zona y sus tickets visibles. */
+export type SdFichaDeCi = SdCi & {
+  zone: { code: string; name: string } | null
+  tickets: { id: string; number: string; title: string; status: string | null }[]
+}
+
 export type SdCi = {
   id: string
   code: string
@@ -559,6 +584,15 @@ export type SdIncidenteMayor = {
   commander: string | null
   impact_statement: string | null
   notifications_sent: number
+  commander_id: string | null
+  comm_lead_id: string | null
+  resolution_summary: string | null
+}
+
+/** major_incident_service.major_incident_detail_payload. */
+export type SdFichaDeIncidenteMayor = SdIncidenteMayor & {
+  comm_lead: string | null
+  tickets: { id: string; number: string; title: string; status: string }[]
 }
 
 /** escalation_service.serialize_escalation_rule (`applies_to_priority` y `notify_user_ids`: JSON en texto). */
@@ -690,6 +724,20 @@ export type SdComponenteDeEstado = {
   is_public: boolean
   ci_id: string | null
   uptime_30d_pct: number | null
+  open_incidents: number
+}
+
+/** status_page_service.incidencias_del_componente. */
+export type SdIncidenciaDeEstado = {
+  id: string
+  title: string
+  status: string
+  impact: string
+  started_at: string | null
+  resolved_at: string | null
+  updates: { time: string; status: string; message: string }[]
+  ticket_id: string | null
+  ticket_number: string | null
 }
 
 // ── Planificacion de cambios y CAB ─────────────────────────────────────────

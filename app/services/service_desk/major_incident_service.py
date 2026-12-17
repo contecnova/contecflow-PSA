@@ -6,7 +6,9 @@ from sqlalchemy.orm import Session, joinedload
 from app.services.numbering import next_numbered_code
 
 from app.models.service_desk import MajorIncident, Ticket
+from app.models.service_desk._enums import ESTADOS_DE_INCIDENTE_MAYOR_RESUELTOS
 import logging
+from app.core.codigos_de_error import error
 from app.core.errores import ErrorDeDominio
 
 logger = logging.getLogger(__name__)
@@ -37,6 +39,9 @@ def serialize_major_incident(major_incident: MajorIncident) -> dict:
         "declared_at": major_incident.declared_at.isoformat() if major_incident.declared_at else None,
         "resolved_at": major_incident.resolved_at.isoformat() if major_incident.resolved_at else None,
         "commander": major_incident.commander.full_name if major_incident.commander else None,
+        "commander_id": major_incident.incident_commander_id,
+        "comm_lead_id": major_incident.communication_lead_id,
+        "resolution_summary": major_incident.resolution_summary,
         "impact_statement": major_incident.impact_statement,
         "notifications_sent": major_incident.notifications_sent,
     }
@@ -48,7 +53,6 @@ def next_major_incident_number(db: Session) -> str:
 
 def build_major_incident(payload: dict, number: str, fallback_commander_id: str) -> MajorIncident:
     if not payload.get("title"):
-        from app.core.codigos_de_error import error
         raise error(422, "campo_obligatorio", detail="title es obligatorio", campo="title")
 
     return MajorIncident(
@@ -84,26 +88,72 @@ def get_major_incident_or_404(db: Session, mi_id: str) -> MajorIncident:
     return major_incident
 
 
+#: Campo del formulario → columna.
+_CAMPOS_EDITABLES = {
+    "title": "title", "status": "status", "severity": "severity", "impact_statement": "impact_statement",
+    "resolution_summary": "resolution_summary", "timeline": "timeline", "notifications_sent": "notifications_sent",
+    "commander_id": "incident_commander_id", "comm_lead_id": "communication_lead_id",
+}
+
+
 def apply_major_incident_update(major_incident: MajorIncident, payload: dict) -> None:
-    for field in (
-        "title",
-        "status",
-        "impact_statement",
-        "resolution_summary",
-        "timeline",
-        "notifications_sent",
-    ):
+    for field, columna in _CAMPOS_EDITABLES.items():
         if field in payload:
-            setattr(major_incident, field, payload[field])
+            setattr(major_incident, columna, payload[field])
 
-    if payload.get("status") == "resolved":
-        major_incident.resolved_at = datetime.now(tz.utc)
+    if payload.get("status") in ESTADOS_DE_INCIDENTE_MAYOR_RESUELTOS:
+        major_incident.resolved_at = major_incident.resolved_at or datetime.now(tz.utc)
+    elif "status" in payload:
+        major_incident.resolved_at = None
 
 
-def update_major_incident_record(db: Session, mi_id: str, payload: dict) -> MajorIncident:
+def _responsable_de_la_empresa(db: Session, user_id: Optional[str]) -> Optional[str]:
+    """La persona elegida, si es de la empresa de la sesión."""
+    if not user_id:
+        return None
+    from app.models.user import User
+    org = db.info.get("organization_id")
+    q = db.query(User.id).filter(User.id == user_id)
+    if org:
+        q = q.filter(User.organization_id == org)
+    if q.first() is None:
+        raise error(404, "no_encontrado", detail="Usuario no encontrado", que="usuario")
+    return user_id
+
+
+def _foto(major_incident: MajorIncident) -> dict:
+    valores = {c: getattr(major_incident, c) for c in _CAMPOS_EDITABLES.values()}
+    return {c: str(getattr(v, "value", v) or "") for c, v in valores.items()}
+
+
+def update_major_incident_record(db: Session, mi_id: str, payload: dict, usuario=None) -> MajorIncident:
+    from app.services.audit import audit_log
     major_incident = get_major_incident_or_404(db, mi_id)
-    apply_major_incident_update(major_incident, payload)
+    personas = {c: _responsable_de_la_empresa(db, payload[c]) for c in ("commander_id", "comm_lead_id") if c in payload}
+    antes = _foto(major_incident)
+    apply_major_incident_update(major_incident, {**payload, **personas})
+    db.flush()
+    despues = _foto(major_incident)
+    cambiados = [c for c in antes if despues[c] != antes[c]]
+    if cambiados:
+        audit_log(db, usuario, "UPDATE", "sd_major_incidents", major_incident.id, major_incident.number,
+                  old_values={c: antes[c] for c in cambiados}, new_values={c: despues[c] for c in cambiados})
+    db.refresh(major_incident)
     return major_incident
+
+
+def major_incident_detail_payload(db: Session, current_user, mi_id: str) -> dict:
+    """La ficha: lo de la lista, quién comunica y los tickets agrupados que esta persona puede ver."""
+    from app.services.service_desk.scoping import scope_ticket_query
+    mi = get_major_incident_or_404(db, mi_id)
+    tickets = scope_ticket_query(db.query(Ticket), db, current_user).filter(
+        Ticket.major_incident_id == mi.id).order_by(Ticket.created_at.desc()).limit(200).all()
+    return {
+        **serialize_major_incident(mi),
+        "comm_lead": mi.comm_lead.full_name if mi.comm_lead else None,
+        "tickets": [{"id": t.id, "number": t.number, "title": t.title,
+                     "status": getattr(t.status, "value", t.status)} for t in tickets],
+    }
 
 
 def escalate_linked_tickets_to_major_incident(db: Session, ticket_ids: list[str],

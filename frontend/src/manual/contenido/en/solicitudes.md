@@ -42,6 +42,8 @@ The notice {{demanda.enviada}} appears and your request shows up in {{demanda.mi
 
 If you no longer need it, open it, press {{demanda.retirar}} and write the reason. You can only withdraw your own.
 
+The figures at the top filter the list when you press them.
+
 ## Replying when you are asked for information
 
 1. Open the request in {{demanda.estado_pending_info}} status and read what you are asked.
@@ -70,6 +72,8 @@ To reject, return or request information, you have to write a {{demanda.justific
 ## Putting it into action
 
 **Done by management and project managers.** With the request approved, the {{demanda.tab_ejecutar}} tab turns it into work: a new project or whatever its flow allows. If the flow already takes it somewhere when it is approved, such as the portfolio, there is nothing more to do and the tab does not let you repeat it. There is a complete example in [From an idea to a project](manual:flujo-idea-a-proyecto).
+
+Whatever has been created shows as a link in the request: press it to open the project or the task.
 
 ## If something goes wrong
 

@@ -31,6 +31,7 @@ from app.services.performance_service import (
 )
 from app.schemas.performance import (
     ReviewCycleIn as CycleIn,
+    ReviewCycleUpdate,
     PerformanceReviewIn as ReviewIn,
     ReviewQuestionIn,
     ReviewQuestionUpdate,
@@ -116,6 +117,13 @@ def create_cycle(payload: CycleIn, db: Session = Depends(get_db),
     c = performance_service.create_cycle(
         db, created_by=cu.id, organization_id=cu.organization_id,
         **payload.model_dump())
+    return APIResponse.ok(data={"id": c.id, "name": c.name})
+
+
+@router.patch("/cycles/{cycle_id}", summary="Corregir nombre y fechas de un ciclo")
+def update_cycle(cycle_id: str, payload: ReviewCycleUpdate, db: Session = Depends(get_db),
+                 cu: User = Depends(requiere_capacidad("evaluaciones.gestionar"))):
+    c = performance_service.update_cycle(db, cu, cycle_id, payload.model_dump(exclude_unset=True))
     return APIResponse.ok(data={"id": c.id, "name": c.name})
 
 

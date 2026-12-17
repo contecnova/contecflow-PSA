@@ -3,72 +3,41 @@
  *
  * Pestañas: Retención · Bloqueo legal · Integraciones · Webhooks · Auditoría · Exportación legal
  */
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
-  ShieldCheck, Scale, Plug, ScrollText, Webhook, Search, Plus, RefreshCcw, X, Download, ClipboardCopy, MessagesSquare, KeyRound,
+  ShieldCheck, Scale, Plug, ScrollText, Webhook, Search, Plus, Pencil, Trash2, X, Download, ClipboardCopy, MessagesSquare, KeyRound,
   type LucideIcon,
 } from 'lucide-react'
 import { useToast } from '../context/ToastContext'
 import { collabApi } from '../services/collaborationApi'
 import { apiUrl } from '../services/api'
 import { useAppT } from '../i18n/AppLangContext'
-import { Table, Button, Chip, Select, Tabs, Input, Textarea, Spinner, EstadoDeError, Badge, UserSelect } from '../components/ui'
+import { AccionesDeFila, Table, Button, IconButton, Pulsable, Select, Tabs, Input, Textarea, Spinner, EstadoDeError, Badge } from '../components/ui'
 import DateInput from '../components/ui/DateInput'
 import PageShell from '../components/layout/PageShell'
 import PageHeader from '../components/layout/PageHeader'
 import { openConfirmGlobal } from '../context/ConfirmContext'
 import { POLL_FREQUENT_MS } from '../constants/timings'
 import { CHAT_AUDIT_LIMIT } from '../constants/pagination'
-import { downloadBlob, fmtDate, fmtDateTime } from '../utils/helpers'
-import { usePropuestas } from '../hooks/useOrgSettings'
-import { RuntimeGroupEditor, CLAVE_RETENCION_PROPUESTA_CHAT } from './settings-sections/SettingsAdvancedSections'
-import { etiquetaDeAccion, etiquetaDeTipo, humanizar } from '../lib/legible'
+import { downloadBlob, extractErr, fmtDate, fmtDateTime } from '../utils/helpers'
+import { etiquetaDeAccion, etiquetaDeTipo } from '../lib/legible'
+import { Elegidos, VariasPersonas } from '../components/chat-admin/Elegidos'
+import PoliticasDeRetencion from '../components/chat-admin/PoliticasDeRetencion'
+import FichaDeBloqueo from '../components/chat-admin/FichaDeBloqueo'
+import { EditarIntegracion, EditarWebhook } from '../components/chat-admin/EditarConexion'
+import {
+  conUnoMas, etiquetaDeIntegracion, useCanales,
+  type BloqueoLegalDelChat, type Elegido, type IntegracionDelChat, type WebhookDelChat,
+} from '../components/chat-admin/comun'
 import './ChatAdminPage.css'
 
 type TabId = 'retention' | 'legal_hold' | 'integrations' | 'webhooks' | 'audit' | 'ediscovery'
 type ButtonVariant = 'primary' | 'secondary' | 'danger'
 
-type RetentionScope = 'workspace' | 'team' | 'channel'
-type RetentionApplyTo = 'all' | 'messages' | 'attachments' | 'calls'
 type IntegrationKind = 'jira' | 'github' | 'gitlab' | 'google_calendar' | 'microsoft_365' | 'service_desk' | 'nexus_ai' | 'custom_webhook'
-/** Nombre visible de una integración (30-11-2026: nunca el código `google_calendar` a la vista). Marcas tal cual; las genéricas, traducidas. */
-const NOMBRE_DE_MARCA: Record<string, string> = { jira: 'Jira', github: 'GitHub', gitlab: 'GitLab', google_calendar: 'Google Calendar', microsoft_365: 'Microsoft 365', nexus_ai: 'Nexus AI' }
-function etiquetaDeIntegracion(t: (k: string) => string, kind?: string | null): string {
-  if (!kind) return '—'
-  if (kind === 'service_desk') return t('chat_admin.integracion_service_desk')
-  if (kind === 'custom_webhook') return t('chat_admin.custom_webhook')
-  return NOMBRE_DE_MARCA[kind] ?? humanizar(kind)
-}
 type WebhookDirection = 'incoming' | 'outgoing'
-
-type RetentionPolicy = {
-  id: string | number
-  name: string
-  scope: RetentionScope | string
-  apply_to: RetentionApplyTo | string
-  retention_months: number
-  is_active?: boolean
-}
-
-type LegalHoldCase = {
-  id: string | number
-  case_reference: string
-  description?: string
-  is_active?: boolean
-  started_at?: string
-  ended_at?: string
-}
-
-type IntegrationItem = {
-  id: string | number
-  kind?: string
-  name?: string
-  is_enabled?: boolean
-  /** PENDIENTE 24: `requiere_autorizar` lo pone el servidor cuando el proveedor ya no acepta el refresco. */
-  config?: { requiere_autorizar?: boolean }
-}
 
 /** Clases que se conectan por OAuth (`app/services/collaboration/_integrations.py`, `PROVIDERS`). */
 const CON_OAUTH = new Set(['jira', 'github', 'gitlab', 'google_calendar', 'microsoft_365'])
@@ -76,14 +45,6 @@ const CON_OAUTH = new Set(['jira', 'github', 'gitlab', 'google_calendar', 'micro
 /** Abre la autorización del proveedor en otra pestaña (la ruta del servidor redirige al proveedor). */
 function autorizar(id: string | number) {
   window.open(apiUrl(`/collaboration/integrations/${encodeURIComponent(String(id))}/oauth/start`), '_blank', 'noopener')
-}
-
-type WebhookItem = {
-  id: string | number
-  direction?: WebhookDirection | string
-  name?: string
-  url?: string
-  secret_token?: string
 }
 
 type AuditEventItem = {
@@ -107,13 +68,6 @@ type AuditVerifyResult = {
 type EdiscoveryExportResult = {
   total?: number
   [key: string]: unknown
-}
-
-type RetentionFormState = {
-  name: string
-  scope: RetentionScope
-  retention_months: number
-  apply_to: RetentionApplyTo
 }
 
 type LegalHoldFormState = {
@@ -143,39 +97,6 @@ type EdiscoveryFormState = {
   date_to: string
 }
 
-type Elegido = { id: string; nombre: string }
-
-/** Varios elegidos por su nombre: el selector añade y cada uno se quita con su aspa (16-12-2026: antes se pegaban identificadores). */
-function Elegidos({ valor, onChange, children }: { valor: Elegido[]; onChange: (v: Elegido[]) => void; children: ReactNode }) {
-  const t = useAppT() as (key: string, params?: Record<string, unknown>) => string
-  return (
-    <div className="u-stack-6">
-      {children}
-      {valor.length > 0 && (
-        <div className="u-wrap-8">
-          {valor.map(x => <Chip key={x.id} onQuitar={() => onChange(valor.filter(y => y.id !== x.id))} etiquetaQuitar={t('chat_admin.quitar_de_la_lista', { nombre: x.nombre })}>{x.nombre}</Chip>)}
-        </div>
-      )}
-    </div>
-  )
-}
-const conUnoMas = (valor: Elegido[], id: string, nombre: string) => (id && !valor.some(x => x.id === id) ? [...valor, { id, nombre }] : valor)
-
-function VariasPersonas({ label, valor, onChange }: { label: string; valor: Elegido[]; onChange: (v: Elegido[]) => void }) {
-  const t = useAppT() as (key: string, params?: Record<string, unknown>) => string
-  return (
-    <Elegidos valor={valor} onChange={onChange}>
-      <UserSelect label={label} value="" placeholder={t('chat_admin.anadir_persona')} onChange={(id, u) => onChange(conUnoMas(valor, id, u?.full_name ?? ''))} />
-    </Elegidos>
-  )
-}
-
-/** Los canales del chat, con su nombre. */
-function useCanales(): Elegido[] {
-  const { data = [] } = useQuery<{ id: string; name: string }[]>({ queryKey: ['chat-admin', 'canales'], queryFn: () => collabApi.listChannels() as Promise<{ id: string; name: string }[]> })
-  return data.map(c => ({ id: c.id, nombre: c.name }))
-}
-
 export default function ChatAdminPage(): JSX.Element {
   const t = useAppT() as (key: string, params?: Record<string, unknown>) => string
   const [tab, setTab] = useState<TabId>('retention')
@@ -198,7 +119,7 @@ export default function ChatAdminPage(): JSX.Element {
       <Tabs ariaLabel={t('chat_admin.title')} active={tab} onChange={id => setTab(id as TabId)}
         items={TABS.map(x => { const Icon = x.icon; return { id: x.id, label: x.label, icon: <Icon size={13} aria-hidden="true" /> } })} />
 
-      {tab === 'retention' && <RetentionTab />}
+      {tab === 'retention' && <PoliticasDeRetencion />}
       {tab === 'legal_hold' && <LegalHoldTab />}
       {tab === 'integrations' && <IntegrationsTab />}
       {tab === 'webhooks' && <WebhooksTab />}
@@ -233,99 +154,13 @@ function Btn({
   )
 }
 
-const SCOPE_KEYS: Record<string, string> = {
-  workspace: 'chat_admin.scope_workspace', team: 'chat_admin.scope_team', channel: 'chat_admin.scope_channel',
-}
-const APPLY_KEYS: Record<string, string> = {
-  all: 'chat_admin.apply_all', messages: 'chat_admin.apply_messages',
-  attachments: 'chat_admin.apply_attachments', calls: 'chat_admin.apply_calls',
-}
-
-function RetentionTab() {
-  const t = useAppT() as (key: string, params?: Record<string, unknown>) => string
-  const qc = useQueryClient()
-  const toast = useToast()
-  const q = useQuery<RetentionPolicy[]>({ queryKey: ['retention'], queryFn: () => collabApi.listRetention() as Promise<RetentionPolicy[]> })
-  const data = q.data ?? []
-  // 19-11-2026: los meses propuestos son el ajuste de la empresa (CHAT_RETENTION_PROPOSED_MONTHS,
-  // antes 24 fijos), que el servidor ya deja dentro del mínimo de retención y del tope del chat.
-  const propuestos = usePropuestas().chat_retention_proposed_months
-  const vacio = (): RetentionFormState => ({ name: '', scope: 'workspace', retention_months: propuestos, apply_to: 'all' })
-  const [form, setForm] = useState<RetentionFormState>(vacio)
-  const [tocado, setTocado] = useState(false)
-  // El ajuste llega después del primer pintado: se aplica mientras no se haya tocado el campo.
-  useEffect(() => { if (!tocado) setForm(f => ({ ...f, retention_months: propuestos })) }, [propuestos, tocado])
-
-  const create = useMutation({
-    mutationFn: () => collabApi.createRetention(form),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['retention'] })
-      toast.success(t('chat_admin.policy_created'))
-      setForm(vacio())
-      setTocado(false)
-    },
-  })
-  const run = useMutation({
-    mutationFn: () => collabApi.runRetention(),
-    onSuccess: (d: { deleted?: number }) => toast.success(t('chat_admin.executed_purged', { deleted: d.deleted || 0 })),
-  })
-
-  return (
-    <div className="cadm-split">
-      <Card>
-        <div className="cadm-card-head">
-          <h3 className="cadm-h3">{t('chat_admin.retention_policies')}</h3>
-          {/* 23-11-2026: la purga borra mensajes de forma irreversible: pide confirmación. */}
-          <Btn variant="secondary" icon={RefreshCcw} onClick={() => openConfirmGlobal({
-            title: t('chat_admin.confirm_purge_title'), message: t('chat_admin.confirm_purge_msg'),
-            confirmLabel: t('chat_admin.run_sweep'), danger: true, onConfirm: () => run.mutate(),
-          })}>{t('chat_admin.run_sweep')}</Btn>
-        </div>
-        {q.isLoading || q.isError ? <EstadoDeConsulta q={q} /> : data.length === 0 ? <Empty text={t('chat_admin.no_policies_hint')} /> : (
-          <Table
-            data={data}
-            columns={[
-              { key: 'name', label: t('chat_admin.col_name') },
-              { key: 'scope', label: t('chat_admin.col_scope'), render: (_v, r) => SCOPE_KEYS[r.scope] ? t(SCOPE_KEYS[r.scope]) : r.scope },
-              { key: 'apply_to', label: t('chat_admin.col_apply_to'), render: (_v, r) => APPLY_KEYS[r.apply_to] ? t(APPLY_KEYS[r.apply_to]) : r.apply_to },
-              { key: 'retention_months', label: t('chat_admin.col_months') },
-              { key: 'is_active', label: t('chat_admin.col_active'), render: (_v, r) => (r.is_active ? '✓' : '—') },
-            ]}
-          />
-        )}
-      </Card>
-      <Card>
-        <h4 className="cadm-h4">{t('chat_admin.new_policy')}</h4>
-        <div className="u-stack-10">
-          <div className="ui-rejilla-campos">
-            <Input label={t('chat_admin.col_name')} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-            <Select label={t('chat_admin.col_scope')} placeholder={false} value={form.scope} onChange={(e) => setForm({ ...form, scope: e.target.value as RetentionScope })}>
-              <option value="workspace">{t('chat_admin.scope_workspace')}</option>
-              <option value="team">{t('chat_admin.scope_team')}</option>
-              <option value="channel">{t('chat_admin.scope_channel')}</option>
-            </Select>
-            <Select label={t('chat_admin.col_apply_to')} placeholder={false} value={form.apply_to} onChange={(e) => setForm({ ...form, apply_to: e.target.value as RetentionApplyTo })}>
-              <option value="all">{t('chat_admin.apply_all')}</option>
-              <option value="messages">{t('chat_admin.apply_messages')}</option>
-              <option value="attachments">{t('chat_admin.apply_attachments')}</option>
-              <option value="calls">{t('chat_admin.apply_calls')}</option>
-            </Select>
-            <Input label={t('chat_admin.retention_months_label')} type="number" min={1} max={120} value={form.retention_months} onChange={(e) => { setTocado(true); setForm({ ...form, retention_months: parseInt(e.target.value, 10) || propuestos }) }} />
-          </div>
-          <div className="u-actions-8"><Btn icon={Plus} onClick={() => create.mutate()} disabled={!form.name}>{t('chat_admin.create_policy')}</Btn></div>
-        </div>
-        <RuntimeGroupEditor groupId="audit" solo={[CLAVE_RETENCION_PROPUESTA_CHAT]} />
-      </Card>
-    </div>
-  )
-}
-
 function LegalHoldTab() {
   const t = useAppT() as (key: string, params?: Record<string, unknown>) => string
   const qc = useQueryClient()
   const toast = useToast()
-  const q = useQuery<LegalHoldCase[]>({ queryKey: ['legal-holds'], queryFn: () => collabApi.listLegalHolds() as Promise<LegalHoldCase[]> })
+  const q = useQuery<BloqueoLegalDelChat[]>({ queryKey: ['legal-holds'], queryFn: () => collabApi.listLegalHolds() as Promise<BloqueoLegalDelChat[]> })
   const data = q.data ?? []
+  const [abierto, setAbierto] = useState<BloqueoLegalDelChat | null>(null)
   const [form, setForm] = useState<LegalHoldFormState>({ case_reference: '', description: '', custodios: [], canales: [] })
   const canales = useCanales()
   const create = useMutation({
@@ -358,7 +193,7 @@ function LegalHoldTab() {
               <div key={h.id} className="ds-card ds-card--inset cadm-item">
                 <div className="u-row-between">
                   <div>
-                    <div className="cadm-item__name">{h.case_reference}</div>
+                    <Pulsable className="ficha-enlace cadm-item__name" onClick={() => setAbierto(h)}>{h.case_reference}</Pulsable>
                     <div className="u-text3-xs">{h.description}</div>
                   </div>
                   {h.is_active && <Btn variant="danger" icon={X} onClick={() => openConfirmGlobal({
@@ -389,6 +224,7 @@ function LegalHoldTab() {
           <div className="u-actions-8"><Btn icon={Plus} onClick={() => create.mutate()} disabled={!form.case_reference}>{t('chat_admin.create_hold')}</Btn></div>
         </div>
       </Card>
+      {abierto && <FichaDeBloqueo bloqueo={abierto} onClose={() => setAbierto(null)} />}
     </div>
   )
 }
@@ -398,8 +234,9 @@ function IntegrationsTab() {
   const qc = useQueryClient()
   const toast = useToast()
   // 23-11-2026 (04 A8): clave propia; `['integrations']` la compartía con otras pantallas con otra forma de datos.
-  const q = useQuery<IntegrationItem[]>({ queryKey: ['chat-admin', 'integraciones'], queryFn: () => collabApi.listIntegrations() as Promise<IntegrationItem[]> })
+  const q = useQuery<IntegracionDelChat[]>({ queryKey: ['chat-admin', 'integraciones'], queryFn: () => collabApi.listIntegrations() as Promise<IntegracionDelChat[]> })
   const data = q.data ?? []
+  const [abierta, setAbierta] = useState<IntegracionDelChat | null>(null)
   const [form, setForm] = useState<IntegrationFormState>({ kind: 'jira', name: '' })
   const create = useMutation({
     mutationFn: () => collabApi.createIntegration({ kind: form.kind, name: form.name, config: {} }),
@@ -424,13 +261,14 @@ function IntegrationsTab() {
             {data.map((it) => (
               <div key={it.id} className="ds-card ds-card--inset cadm-item cadm-item--row">
                 <div>
-                  <div className="cadm-item__name">{it.name}</div>
+                  <Pulsable className="ficha-enlace cadm-item__name" onClick={() => setAbierta(it)}>{it.name}</Pulsable>
                   <div className="u-text3-xs">{etiquetaDeIntegracion(t, it.kind)}{!it.is_enabled && ` · ${t('chat_admin.disabled')}`}</div>
                   {it.config?.requiere_autorizar && <Badge tono="warning">{t('chat_admin.requiere_autorizar')}</Badge>}
                 </div>
                 {CON_OAUTH.has(String(it.kind)) && (
                   <Btn variant="secondary" icon={KeyRound} onClick={() => autorizar(it.id)}>{t('chat_admin.autorizar')}</Btn>
                 )}
+                <Btn variant="secondary" icon={Pencil} onClick={() => setAbierta(it)}>{t('common.edit')}</Btn>
                 <Btn variant="danger" icon={X} onClick={() => openConfirmGlobal({
                   title: t('chat_admin.confirm_delete_integration_title'), message: t('chat_admin.confirm_delete_integration_msg', { name: it.name ?? '' }),
                   confirmLabel: t('chat_admin.delete'), danger: true, onConfirm: () => remove.mutate(it.id),
@@ -459,6 +297,7 @@ function IntegrationsTab() {
           <div className="u-actions-8"><Btn icon={Plus} onClick={() => create.mutate()} disabled={!form.name}>{t('chat_admin.create')}</Btn></div>
         </div>
       </Card>
+      {abierta && <EditarIntegracion integracion={abierta} onClose={() => setAbierta(null)} />}
     </div>
   )
 }
@@ -468,12 +307,18 @@ function WebhooksTab() {
   const qc = useQueryClient()
   const toast = useToast()
   // 23-11-2026: clave con prefijo de módulo (antes ['webhooks'], genérica; medido: sin colisión real).
-  const q = useQuery<WebhookItem[]>({ queryKey: ['chat-admin', 'webhooks'], queryFn: () => collabApi.listWebhooks() as Promise<WebhookItem[]> })
+  const q = useQuery<WebhookDelChat[]>({ queryKey: ['chat-admin', 'webhooks'], queryFn: () => collabApi.listWebhooks() as Promise<WebhookDelChat[]> })
   const data = q.data ?? []
   // El secreto solo llega entero en la respuesta del alta: se enseña una vez y no se guarda.
-  const [recienCreado, setRecienCreado] = useState<WebhookItem | null>(null)
+  const [recienCreado, setRecienCreado] = useState<WebhookDelChat | null>(null)
   const copiar = (texto: string) => navigator.clipboard.writeText(texto)
     .then(() => toast.success(t('chat_admin.webhook_copiado')), () => toast.error(t('chat_admin.webhook_error_copiar')))
+  const [abierto, setAbierto] = useState<WebhookDelChat | null>(null)
+  const borrar = useMutation({
+    mutationFn: (id: string) => collabApi.deleteWebhook(id),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['chat-admin', 'webhooks'] }); toast.success(t('chat_admin.webhook_eliminado')) },
+    onError: e => toast.error(extractErr(e, t('common.error_delete'))),
+  })
   const [form, setForm] = useState<WebhookFormState>({ direction: 'incoming', name: '', url: '', target_channel_id: '' })
   const canales = useCanales()
   const create = useMutation({
@@ -485,7 +330,7 @@ function WebhooksTab() {
       events: [],
     }),
     onSuccess: (creado) => {
-      setRecienCreado(creado as WebhookItem)
+      setRecienCreado(creado as WebhookDelChat)
       qc.invalidateQueries({ queryKey: ['chat-admin', 'webhooks'] })
       toast.success(t('chat_admin.webhook_created'))
     },
@@ -508,7 +353,22 @@ function WebhooksTab() {
           <div className="u-stack-10">
             {data.map((w) => (
               <div key={w.id} className="ds-card ds-card--inset cadm-item">
-                <div className="cadm-item__name">{w.name} <span className="u-text3-xs">({w.direction === 'incoming' ? t('chat_admin.direction_in_short') : w.direction === 'outgoing' ? t('chat_admin.direction_out_short') : w.direction})</span></div>
+                <div className="u-row-between">
+                  <div>
+                    <Pulsable className="ficha-enlace cadm-item__name" onClick={() => setAbierto(w)}>{w.name}</Pulsable>
+                    <div className="u-text3-xs">
+                      {w.direction === 'incoming' ? t('chat_admin.direction_in_short') : w.direction === 'outgoing' ? t('chat_admin.direction_out_short') : w.direction}
+                      {` · ${canales.find(c => c.id === w.target_channel_id)?.nombre ?? t('chat_admin.sin_destino')}`}{w.is_active === false && ` · ${t('chat_admin.disabled')}`}
+                    </div>
+                  </div>
+                  <AccionesDeFila>
+                    <IconButton variante="caja" ariaLabel={t('settings_sections.editar_x', { nombre: w.name ?? '' })} title={t('common.edit')} onClick={() => setAbierto(w)}><Pencil aria-hidden /></IconButton>
+                    <IconButton variante="caja" tono="peligro" ariaLabel={t('settings_sections.eliminar_x', { nombre: w.name ?? '' })} title={t('common.delete')} onClick={() => openConfirmGlobal({
+                      title: t('settings_sections.eliminar_x', { nombre: w.name ?? '' }), message: t('chat_admin.webhook_eliminar_aviso'),
+                      confirmLabel: t('common.delete'), danger: true, onConfirm: () => borrar.mutate(w.id),
+                    })}><Trash2 aria-hidden /></IconButton>
+                  </AccionesDeFila>
+                </div>
                 <div className="cadm-item__url">
                   {w.direction === 'incoming'
                     ? `POST ${apiUrl('/collaboration/webhooks/incoming/')}${w.secret_token ?? '••••'} · ${t('chat_admin.webhook_secreto_oculto')}`
@@ -535,6 +395,7 @@ function WebhooksTab() {
           <div className="u-actions-8"><Btn icon={Plus} onClick={() => create.mutate()} disabled={!form.name}>{t('chat_admin.create')}</Btn></div>
         </div>
       </Card>
+      {abierto && <EditarWebhook webhook={abierto} onClose={() => setAbierto(null)} />}
     </div>
   )
 }

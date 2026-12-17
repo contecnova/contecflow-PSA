@@ -114,7 +114,7 @@ def compute_scenario(scenario_id: str, db: Session) -> dict:
         "committed_hours": round(sum(comprometido.values()), 1),
         "horizon_weeks": scenario.horizon_weeks,
         "project_breakdown": project_breakdown,
-        "capacity_timeline": capacity_timeline[:24],
+        "capacity_timeline": capacity_timeline,
         "recommendation": (
             texto_para(db, "escenarios.recomendacion_ok", org_id=org) if feasible
             else texto_para(db, "escenarios.recomendacion_sobrecarga", org_id=org, n=len(overloaded_weeks))
@@ -185,6 +185,10 @@ def list_scenarios(db: Session) -> list:
     } for s in scenarios]
 
 
+def _fecha(v):
+    return date.fromisoformat(v) if isinstance(v, str) and v else (v or None)
+
+
 def create_scenario(payload_dict: dict, created_by: str, db: Session) -> dict:
     base_date_val = payload_dict.get("base_date")
     if isinstance(base_date_val, str):
@@ -202,10 +206,10 @@ def create_scenario(payload_dict: dict, created_by: str, db: Session) -> dict:
             scenario_id=s.id,
             name=p.get("name") or texto_para(db, "escenarios.proyecto_hipotetico", user_id=created_by),
             project_id=p.get("project_id"),
-            start_date=date.fromisoformat(p["start_date"]) if p.get("start_date") else None,
-            end_date=date.fromisoformat(p["end_date"]) if p.get("end_date") else None,
-            total_hours=p.get("total_hours", 0),
-            skill_demand=json.dumps(p.get("skill_demand", {})),
+            start_date=_fecha(p.get("start_date")),
+            end_date=_fecha(p.get("end_date")),
+            total_hours=p.get("total_hours") or 0,
+            skill_demand=json.dumps(p.get("skill_demand") or {}),
             is_existing=bool(p.get("project_id")),
         ))
     db.commit()
@@ -229,9 +233,42 @@ def get_scenario(scenario_id: str, db: Session) -> dict:
             "start_date": str(p.start_date) if p.start_date else None,
             "end_date": str(p.end_date) if p.end_date else None,
             "total_hours": p.total_hours,
-            "is_existing": p.is_existing,
+            "is_existing": p.is_existing, "project_id": p.project_id,
         } for p in s.projects],
     }
+
+
+def update_scenario(scenario_id: str, cambios: dict, usuario: User, db: Session) -> dict:
+    """Corrige el escenario. `projects` es la lista entera: los que traen `id` se cambian, los que faltan se quitan.
+
+    Si cambia algo que entra en la cuenta (fechas, horizonte, proyectos) el resultado anterior ya no vale y se borra.
+    """
+    from app.services.audit import audit_log
+    antes = get_scenario(scenario_id, db)
+    s = db.query(ScenarioModel).options(jl(ScenarioModel.projects)).filter(ScenarioModel.id == scenario_id).first()
+    for campo in ("name", "description", "base_date", "horizon_weeks"):
+        if campo in cambios and (campo == "description" or cambios[campo] is not None):
+            setattr(s, campo, _fecha(cambios[campo]) if campo == "base_date" else cambios[campo])
+    if cambios.get("projects") is not None:
+        actuales = {p.id: p for p in s.projects}
+        quedan = []
+        for p in cambios["projects"]:
+            fila = actuales.get(p.get("id")) or ScenarioProject(
+                project_id=p.get("project_id"), is_existing=bool(p.get("project_id")), skill_demand=json.dumps(p.get("skill_demand") or {}))
+            fila.name = p.get("name") or fila.name or texto_para(db, "escenarios.proyecto_hipotetico", user_id=usuario.id)
+            fila.start_date, fila.end_date = _fecha(p.get("start_date")), _fecha(p.get("end_date"))
+            fila.total_hours = p.get("total_hours") or 0
+            quedan.append(fila)
+        s.projects = quedan
+    if {"base_date", "horizon_weeks", "projects"} & set(cambios):
+        s.results, s.status, s.computed_at = None, "draft", None
+    db.flush()
+    despues = get_scenario(scenario_id, db)
+    for d in (antes, despues):
+        d.pop("results", None)
+    audit_log(db, usuario, "UPDATE", "scenario", s.id, s.name, old_values=antes, new_values=despues)
+    db.commit()
+    return {"ok": True, "id": s.id}
 
 
 def delete_scenario(scenario_id: str, db: Session) -> dict:

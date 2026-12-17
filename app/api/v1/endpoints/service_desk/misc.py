@@ -17,10 +17,11 @@ from app.services.service_desk.ticket_ops_service import commit_or_rollback as _
 from app.schemas.service_desk import (
     ProblemUpdateIn, ServiceCategoryIn, ServiceItemIn, ServiceItemUpdate, AgentGroupIn,
     AnnouncementIn, AnnouncementUpdate, StatusComponentIn, StatusIncidentIn,
-    StatusIncidentUpdateIn,
+    StatusIncidentUpdateIn, MajorIncidentUpdateIn,
 )
 from app.services.service_desk.problem_service import (
     get_scoped_problem_or_404, apply_problem_update, link_ticket_to_problem_record,
+    unlink_ticket_from_problem_record,
     cerrar_problema,
 )
 from app.services.service_desk.catalog_service import (
@@ -56,7 +57,7 @@ from app.services.service_desk.change_management_service import (
 )
 from app.services.service_desk.major_incident_service import (
     list_major_incidents_payload, declare_major_incident_record,
-    update_major_incident_record, serialize_major_incident,
+    update_major_incident_record, serialize_major_incident, major_incident_detail_payload,
 )
 from app.services.service_desk.status_page_service import (
     build_public_status_page_payload,
@@ -222,6 +223,14 @@ def link_ticket_to_problem(request: Request, problem_id: str, ticket_id: str, db
     _rol: User = Depends(requiere_capacidad("sd.administrar")),  # auditoria 2026-09: sus hermanas del fichero usan esa guarda
 ):
     link_ticket_to_problem_record(db, current_user, problem_id, ticket_id)
+    _commit_or_rollback(db)
+    return APIResponse.ok(data={"ok": True})
+
+@router.delete("/problems/{problem_id}/link-ticket/{ticket_id}", summary="Desvincular ticket de un problema")
+@limiter.limit("30/minute")
+def unlink_ticket_from_problem(request: Request, problem_id: str, ticket_id: str, db: Session = Depends(get_db),
+                               current_user: User = Depends(requiere_capacidad("sd.administrar"))):
+    unlink_ticket_from_problem_record(db, current_user, problem_id, ticket_id)
     _commit_or_rollback(db)
     return APIResponse.ok(data={"ok": True})
 
@@ -512,6 +521,10 @@ def rollback_script(change_id: str, db: Session = Depends(get_db), current_user:
 def list_major_incidents(status: Optional[str] = Query(None), db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     return APIListResponse.ok(items=list_major_incidents_payload(db, status))
 
+@router.get("/major-incidents/{mi_id}", summary="Ficha de un incidente mayor, con sus tickets")
+def get_major_incident(mi_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    return APIResponse.ok(data=major_incident_detail_payload(db, current_user, mi_id))
+
 @router.post("/major-incidents", summary="Declarar incidente mayor (P1/P2)")
 def declare_major_incident(payload: dict = Body(...), db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("sd.gestionar"))):
     mi = declare_major_incident_record(db, payload, current_user.id)
@@ -519,10 +532,10 @@ def declare_major_incident(payload: dict = Body(...), db: Session = Depends(get_
     return APIResponse.ok(data=serialize_major_incident(mi))
 
 @router.patch("/major-incidents/{mi_id}", summary="Actualizar incidente mayor")
-def update_major_incident(mi_id: str, payload: dict = Body(...), db: Session = Depends(get_db), current_user: User = Depends(get_current_user),
+def update_major_incident(mi_id: str, payload: MajorIncidentUpdateIn, db: Session = Depends(get_db), current_user: User = Depends(get_current_user),
     _rol: User = Depends(requiere_capacidad("sd.administrar")),  # auditoria 2026-09: sus hermanas del fichero usan esa guarda
 ):
-    mi = update_major_incident_record(db, mi_id, payload)
+    mi = update_major_incident_record(db, mi_id, payload.model_dump(exclude_unset=True), current_user)
     _commit_or_rollback(db)
     return APIResponse.ok(data=serialize_major_incident(mi))
 
@@ -567,6 +580,12 @@ def delete_status_component(component_id: str, db: Session = Depends(get_db), cu
     delete_status_component_svc(db, component_id)
     _commit_or_rollback(db)
     return APIResponse.ok(data={"ok": True})
+
+@router.get("/status-page/components/{component_id}/incidents", summary="Incidencias publicadas de un componente, con sus novedades")
+def list_status_incidents(component_id: str, db: Session = Depends(get_db), _: User = Depends(requiere_capacidad("sd.gestionar"))):
+    from app.services.service_desk.status_page_service import incidencias_del_componente
+    return APIListResponse.ok(items=incidencias_del_componente(db, component_id))
+
 
 @router.post("/status-page/components/{component_id}/incidents", summary="Declarar incidente en status page", status_code=201)
 def declare_status_incident(component_id: str, payload: StatusIncidentIn, db: Session = Depends(get_db), _: User = Depends(requiere_capacidad("sd.gestionar"))):

@@ -122,7 +122,7 @@ def _search_projects(db: Session, q_lower: str, limit: int, viewer) -> list:
 def _search_tasks(db: Session, q_lower: str, limit: int, viewer) -> list:
     tasks = consulta_de_tareas(db, viewer, q_lower).limit(limit).all()
     return [{
-        "id": t.id, "type": "task",
+        "id": t.id, "type": "task", "code": t.code,
         "title": t.title,
         "subtitle": f"{t.project.code if t.project else '—'} · {t.status}",
         "status": t.status, "url": "/tasks",
@@ -133,7 +133,7 @@ def _search_tasks(db: Session, q_lower: str, limit: int, viewer) -> list:
 def _search_tickets(db: Session, q_lower: str, limit: int, viewer) -> list:
     tickets = consulta_de_tickets(db, viewer, q_lower).limit(limit).all()
     return [{
-        "id": t.id, "type": "ticket",
+        "id": t.id, "type": "ticket", "code": t.number,
         "title": t.title,
         "subtitle": f"#{t.number} · {t.status} · {t.priority}",
         "status": t.status, "url": "/service-desk",

@@ -187,9 +187,10 @@ export interface UserSelectProps {
   /** Nombre accesible cuando va sin etiqueta visible (p. ej. en una barra de filtros). */
   ariaLabel?: string
   id?: string
+  disabled?: boolean
 }
 
-export function UserSelect({ value = '', onChange, placeholder, filterRole, required = false, className, style, filterFn, label, ariaLabel, id: idProp }: UserSelectProps) {
+export function UserSelect({ value = '', onChange, placeholder, filterRole, required = false, disabled = false, className, style, filterFn, label, ariaLabel, id: idProp }: UserSelectProps) {
   const t = useTextoUi()
   const generado = useId()
   const id = idProp ?? generado
@@ -219,7 +220,7 @@ export function UserSelect({ value = '', onChange, placeholder, filterRole, requ
       value={value}
       onChange={handleChange}
       required={required}
-      disabled={isLoading}
+      disabled={disabled || isLoading}
       className={`ui-entity-select${className ? ` ${className}` : ''}`} style={style}
     >
       <option value="">{isLoading ? t('uikit.cargando') : textoVacio}</option>

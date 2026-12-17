@@ -10,7 +10,8 @@ from app.core.responses import APIResponse, APIListResponse
 from app.models.user import User, UserRole
 from app.models.project import Project, ProjectStatus
 from app.schemas import (
-    ProjectCreate, ProjectUpdate, ProjectOut, ProjectSummary, ProjectPhaseCreate, ProjectPhaseOut
+    ProjectCreate, ProjectUpdate, ProjectOut, ProjectSummary, ProjectPhaseCreate, ProjectPhaseOut,
+    ProjectPhaseUpdate, ProjectMemberUpdate,
 )
 from app.services.project_service import (
     enrich_project,
@@ -28,6 +29,7 @@ from app.services.project_service import (
     update_and_save_project,
     cancel_project_record,
     add_project_phase_record,
+    update_project_phase_record,
     get_project_team_users,
     list_members_payload,
     add_member_record,
@@ -202,6 +204,19 @@ def add_phase(
     return APIResponse.ok(data=phase)
 
 
+@router.patch("/{project_id}/phases/{phase_id}", response_model=APIResponse[ProjectPhaseOut], summary="Corregir una fase del proyecto")
+def update_phase(
+    project_id: str,
+    phase_id: str,
+    payload: ProjectPhaseUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(requiere_capacidad("proyectos.dirigir")),
+):
+    politica_de_visibilidad.exigir_proyecto_visible(db, current_user, project_id)
+    return APIResponse.ok(data=update_project_phase_record(
+        db, current_user, project_id, phase_id, payload.model_dump(exclude_unset=True)))
+
+
 @router.get("/{project_id}/team", summary="Equipo activo del proyecto")
 def get_project_team(
     project_id: str,
@@ -232,11 +247,11 @@ def add_member(project_id: str, data: dict, db: Session = Depends(get_db),
 
 
 @router.patch("/{project_id}/members/{member_id}", summary="Actualizar miembro")
-def update_member(project_id: str, member_id: str, data: dict,
+def update_member(project_id: str, member_id: str, data: ProjectMemberUpdate,
                   db: Session = Depends(get_db),
                   current_user: User = Depends(requiere_capacidad("proyectos.dirigir"))):
     m = get_member_or_404(db, project_id, member_id)
-    m = update_member_record(db, m, data)
+    m = update_member_record(db, m, data.model_dump(exclude_unset=True), current_user)
     return APIResponse.ok(data={"id": m.id, "role": m.role, "allocation_pct": m.allocation_pct})
 
 

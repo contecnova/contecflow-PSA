@@ -38,6 +38,8 @@ resumen: 登记为您从外部工作的人员，并管理其合同、工时和�
 
 没有已启用的合同，就无法计算对方会向您开多少账单。
 
+如果您按小时向某人付费，请在 {{prov88.tarifas_por_hora}} 中用 {{prov88.nueva_tarifa}} 登记其成本和收费标准。已被分派使用的费率不能删除。
+
 ## 让对方开始工作
 
 ### 在您的团队内
@@ -53,6 +55,14 @@ resumen: 登记为您从外部工作的人员，并管理其合同、工时和�
 3. 点击 {{common.save}}，然后点击 {{proveedores.paso_start}}。
 4. 当状态为 {{proveedores.paquete_estado_delivered}} 时，检查并点击 {{proveedores.paso_accept}} 或 {{proveedores.paso_reject}}。已验收的内容会进入下一次发票预测。
 
+### 更正已登记的内容
+
+- **分派的日期或价格：** {{common.edit}}。
+- **填错的工时：** {{prov88.editar_parte}}。已开票的工时不能更改。
+- **用量记录：** {{prov88.editar_consumo}}，前提是其周期尚未关闭。
+
+点击工作包的名称，可以查看其范围、任务和日期。
+
 ## 核对并支付其发票
 
 1. 在 {{proveedores.tab_consumo}} 中，选择合同和当月日期。{{proveedores.prevision}} 会告诉您对方应向您收取多少。
@@ -61,6 +71,14 @@ resumen: 登记为您从外部工作的人员，并管理其合同、工时和�
 4. 在对账单中，点击 {{proveedores.conciliar}} 并选择该发票。
 5. 如果吻合，点击 {{subcontractors.approve}}。如果不吻合，点击 {{proveedores.disputar}} 并填写原因。
 6. 转账后，点击 {{subcontractors.marcar_pagada}}。必须由与审批人不同的人来操作。
+
+### 分次付款或拒收
+
+从列表中打开发票。
+
+- **部分付款：** 点击 {{pagos88.registrar}}，只填写您已支付的金额。其余部分仍为待付。
+- **发票有误：** 点击 {{prov88.rechazar}}，然后登记正确的发票。金额不能编辑，因为它是对方单据上的金额。
+- **误拒：** 点击 {{prov88.reabrir}}。
 
 ## 保持其文件齐全
 
@@ -71,6 +89,8 @@ resumen: 登记为您从外部工作的人员，并管理其合同、工时和�
 ## 让对方自己上传报告
 
 在 {{proveedores.tab_cumplimiento}} 中，向下找到 {{proveedores.portal_del_proveedor}}，为其对接人开通 {{proveedores.acceso_al_portal}}。对方将看到自己的工作包，并无需邮件往来就能提交报告，详见[供应商门户](manual:portal-del-proveedor)。
+
+在您审阅报告之前，供应商可以更正或撤回。您审阅之后，报告即固定不变。
 
 ## 遇到问题时
 

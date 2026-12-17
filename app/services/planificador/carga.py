@@ -9,6 +9,7 @@ capacidad de cada semana es la suma de las horas de su horario efectivo
 """
 from __future__ import annotations
 
+import hashlib
 from collections import defaultdict
 from datetime import date, timedelta
 from typing import Optional
@@ -16,9 +17,18 @@ from typing import Optional
 from sqlalchemy.orm import Session
 
 from app.core import timeutil
+from app.core.invalidacion_por_tablas import vigilar
 from app.models.task import Task, TaskStatus
 from app.services.planificador.calendario import cargar_calendarios
 from app.services.planificador.nivelacion import _horas_por_dia
+
+
+#: Lo que cambia la carga: tareas, personas y todo lo que decide su horario. Al confirmar una escritura en
+#: cualquiera de ellas, la carga guardada de esa empresa se borra.
+_CACHE = "planificador.carga"
+vigilar(_CACHE, {"tasks", "users", "absences", "holidays", "offices", "turnos", "patrones_de_turnos",
+                 "asignaciones_de_turno", "jornadas_laborales", "asignaciones_de_jornada", "subcontractor_workers",
+                 "app_settings"})
 
 
 def _lunes(d: date) -> date:
@@ -35,7 +45,7 @@ def carga_por_semana(db: Session, user, project_id: Optional[str] = None,
     """
     from app.models.user import User
     from app.services.politica_de_visibilidad import ids_de_personas_visibles
-    from app.services.settings_service import get_runtime_float, get_runtime_int
+    from app.services.settings_service import get_runtime_int
 
     org = getattr(user, "organization_id", None)
     semanas = max(1, semanas or get_runtime_int(db, "RESOURCE_AVAILABILITY_WEEKS", org) or 1)
@@ -54,20 +64,35 @@ def carga_por_semana(db: Session, user, project_id: Optional[str] = None,
         personas &= set(visibles)
     if not personas:
         return {"from": inicio.isoformat(), "weeks": semanas, "people": []}
+    from app.services.dashboard_service import con_cache_del_panel
+    # Las personas van en la clave: dos jefes con equipos distintos no comparten respuesta.
+    quienes = hashlib.sha256(",".join(sorted(personas)).encode()).hexdigest()
+    return con_cache_del_panel(_CACHE, db, org, lambda: _calcular(db, org, personas, inicio, fin, semanas, project_id),
+                               proyecto=project_id, inicio=inicio.isoformat(), semanas=semanas, personas=quienes)
 
-    cal_empresa, cals = cargar_calendarios(db, org, personas, inicio)
+
+def _calcular(db: Session, org: Optional[str], personas: set, inicio: date, fin: date, semanas: int,
+              project_id: Optional[str]) -> dict:
+    from app.models.user import User
+    from app.services.settings_service import get_runtime_float
+
     nombres = dict(db.query(User.id, User.full_name).filter(User.id.in_(personas)).all())
     umbral = (get_runtime_float(db, "LEVELING_OVERALLOCATION_PCT", org) or 100.0)
     bajo = (get_runtime_float(db, "RESOURCE_UNDERUSE_PCT", org) or 0.0)
 
     horas: dict = defaultdict(lambda: defaultdict(float))
     del_proyecto: dict = defaultdict(lambda: defaultdict(float))
-    tareas = db.query(Task).filter(
+    # Solo las columnas del reparto: la tarea entera traía además sus relaciones.
+    tareas = db.query(Task.assignee_id, Task.project_id, Task.start_date, Task.due_date, Task.estimated_hours,
+                      Task.progress_pct).filter(
         Task.assignee_id.in_(personas), Task.is_active.is_(True),
         Task.status.notin_((TaskStatus.done, TaskStatus.cancelled)),
         Task.start_date.isnot(None), Task.due_date.isnot(None),
         Task.start_date <= fin, Task.due_date >= inicio,
     ).all()
+    # El horario de cada persona, hasta donde llegan sus tareas: el reparto necesita todos los días de cada una.
+    cal_empresa, cals = cargar_calendarios(db, org, personas, inicio,
+                                           hasta=max([fin, *(t.due_date for t in tareas)]))
     for t in tareas:
         for d, h in _horas_por_dia(t, cals.get(t.assignee_id, cal_empresa), t.start_date, t.due_date).items():
             if inicio <= d <= fin:

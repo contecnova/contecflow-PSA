@@ -9,9 +9,10 @@
  * paginación con el componente común.
  */
 import { useState } from 'react'
-import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query'
+import { useQuery, keepPreviousData } from '@tanstack/react-query'
 import { enterpriseApi } from '../services/api'
 import type { EntregaDeWebhook } from '../services/api/tipos-plataforma'
+import WebhooksDeLaEmpresa from '../components/integraciones/WebhooksDeLaEmpresa'
 import { Button, Card, EmptyState, KpiCard, Modal, Spinner, StatusBadge, Table, Select } from '../components/ui'
 import Pagination from '../components/ui/Pagination'
 import PageHeader from '../components/layout/PageHeader'
@@ -50,14 +51,6 @@ export default function WebhookLogPage() {
     queryFn: () => enterpriseApi.outboundWebhooks().then(r => r.data),
   })
 
-  // Auditoría 22-11-2026 (A44): los suspendidos por el cortacircuitos se ven y se reactivan.
-  const qc = useQueryClient()
-  const suspendidos = webhooks.filter(w => w.suspended)
-  const { mutate: reactivar, isPending: reactivando } = useMutation({
-    mutationFn: (id: string) => enterpriseApi.reactivateWebhook(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['outbound-webhooks'] }),
-  })
-
   const { data: eventos = [] } = useQuery({
     queryKey: ['outbound-webhook-events'],
     queryFn: () => enterpriseApi.outboundWebhookEvents().then(r => r.data),
@@ -88,6 +81,7 @@ export default function WebhookLogPage() {
   const successCount = logs.filter(l => l.success).length
   const failCount = logs.filter(l => !l.success).length
   const cambiarFiltro = (fn: () => void) => { fn(); setPage(1) }
+  const filtrarPor = (v: 'ok' | 'ko') => cambiarFiltro(() => setEstado(x => (x === v ? '' : v)))
 
   return (
     <PageShell>
@@ -105,22 +99,14 @@ export default function WebhookLogPage() {
       <div className="ds-page">
       <div className="ds-grid-stats">
         <KpiCard icon={<Webhook />} label={t('webhook_log_page.kpi_configurados')} value={fmtEntero(webhooks.length)} />
-        <KpiCard icon={<Activity />} label={t('webhook_log_page.kpi_totales')} value={fmtEntero(total)} />
-        <KpiCard icon={<CheckCircle2 />} label={t('webhook_log_page.kpi_exitosas')} value={fmtEntero(successCount)} />
-        <KpiCard icon={<XCircle />} label={t('webhook_log_page.kpi_fallidas')} value={fmtEntero(failCount)} danger={failCount > 0} />
+        <KpiCard icon={<Activity />} label={t('webhook_log_page.kpi_totales')} value={fmtEntero(total)} ariaLabel={t('webhook_log_page.ver_todas')}
+          onClick={() => cambiarFiltro(() => { setEstado(''); setWebhookId(''); setEvent('') })} />
+        <KpiCard icon={<CheckCircle2 />} label={t('webhook_log_page.kpi_exitosas')} value={fmtEntero(successCount)} ariaLabel={t('webhook_log_page.solo_exitosas')} onClick={() => filtrarPor('ok')} />
+        <KpiCard icon={<XCircle />} label={t('webhook_log_page.kpi_fallidas')} value={fmtEntero(failCount)} danger={failCount > 0}
+          ariaLabel={t('webhook_log_page.solo_fallidas')} onClick={() => filtrarPor('ko')} />
       </div>
 
-      {suspendidos.length > 0 && (
-        <Card>
-          <strong>{t('webhook_log_page.suspendidos')}</strong>
-          {suspendidos.map(w => (
-            <div key={w.id} className="ds-toolbar">
-              <span>{w.name || w.url} — {t('webhook_log_page.fallos_seguidos', { n: w.consecutive_failures ?? 0 })}</span>
-              <Button size="sm" disabled={reactivando} onClick={() => reactivar(w.id)}>{t('webhook_log_page.reactivar')}</Button>
-            </div>
-          ))}
-        </Card>
-      )}
+      <WebhooksDeLaEmpresa webhooks={webhooks} eventos={eventos} onVerLlamadas={id => cambiarFiltro(() => setWebhookId(id))} />
 
       <div className="ds-toolbar">
         <Select suelto placeholder={false} aria-label={t('webhook_log_page.col_webhook')} value={webhookId} className="whl-select"
@@ -224,7 +210,7 @@ export default function WebhookLogPage() {
               <div>
                 <div className="whl-detail-label whl-detail-label--block">{t('webhook_log_page.respuesta')}</div>
                 <pre className="ds-codigo whl-pre">
-                  {String(selectedLog.response).slice(0, 500)}
+                  {String(selectedLog.response)}
                 </pre>
               </div>
             )}

@@ -727,6 +727,10 @@ Decisión D4 (consolidar todo el BI duplicado). Tests escritos en `tests/test_mo
 - Las métricas compuestas del cliente (`custom_*`) siguen igual. Alertas sobre métricas declarativas o de
   desglose: no (ver §14.8).
 
+**Edición (17-12-2026, PENDIENTE 88).** De una regla se cambian nombre, umbral, gravedad y espera entre avisos; la métrica
+y la condición no, para que el historial siga cuadrando. Una métrica propia se corrige con
+`PATCH /bi/alerts/custom-metrics/{key}` (`bi.usar`, auditado).
+
 ### 14.3 Exportador único (`salida/exportar.py`)
 
 `exportar(formato, nombre, cabecera, filas)` → `Descarga` CSV (BOM), XLSX (cabecera fija, números como
@@ -842,6 +846,9 @@ Decisión D4 (una sola pieza por función en todo el BI). Cierra la lista de §1
   `/billing-reports/report-catalog/*`; esquemas `ReportSave(Out)`; clientes, tipos e i18n del frontend.
 - **Cambio de función**: el listado de filas de ~20 entidades con columnas sueltas desaparece (no es una
   métrica). Para filas sueltas: Exportación de datos (`/exports`) o SQL libre del motor (`/preguntar`, D3).
+
+**Desde el 17-12-2026 (PENDIENTE 88)**: los filtros de cada bloque se editan con nombres, y un informe programado se edita
+(día, hora, destinatarios) y enseña el error de su último envío.
 
 ### 15.2 Narrativa (`bi_storytelling`)
 

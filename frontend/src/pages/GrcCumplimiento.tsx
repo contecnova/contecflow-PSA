@@ -11,9 +11,10 @@ import type { AxiosResponse } from 'axios'
 import Pagination from '../components/ui/Pagination'
 import { SMALL_PAGE_SIZE } from '../constants/pagination'
 import { RefreshCw } from 'lucide-react'
-import { Button, Buscador, Spinner, KpiCard, Select, TablaSimple, Input, Cargando, EmptyState, ClientSelect, DocumentoSelect, ProjectSelect, TicketSelect, UserSelect } from '../components/ui'
+import { Button, Buscador, Spinner, KpiCard, Pulsable, Select, TablaSimple, Input, Cargando, EmptyState, ClientSelect, DocumentoSelect, ProjectSelect, TicketSelect, UserSelect } from '../components/ui'
 import { extractErr, downloadBlob, fmtDate, fmtDateTime } from '../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
+import EvidenciaDeControl from '../components/auditoria/EvidenciaDeControl'
 import { useAppT } from '../i18n/AppLangContext'
 import { alpha } from '../constants/theme'
 import { medidasLegibles } from '../lib/medidasDelInforme'
@@ -229,6 +230,7 @@ export function EvidenciasTab() {
     },
     onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
+  const [abierta, setAbierta] = useState<EvidenciaDeCumplimiento | null>(null)
   const cambiarMarco = (m: string) => { setElegido(m); setPage(1); setNueva(vacia) }
 
   if (!marcos) return <Spinner />
@@ -295,7 +297,7 @@ export function EvidenciasTab() {
                   <td className="grc-td-5">{fmtDate(ev.created_at)}</td>
                   <td className="grc-td-5">{ev.control_id} · {t(`grc.marco_control_${claveDeControl(ev.control_id)}`)}</td>
                   <td className="grc-td-5">{t(`grc.evidencia_tipo_${ev.evidence_type}`)}</td>
-                  <td className="grc-td-4">{ev.title}</td>
+                  <td className="grc-td-4"><Pulsable className="ficha-enlace" onClick={() => setAbierta(ev)}>{ev.title}</Pulsable></td>
                   <td className="grc-td-8"><code className="ds-codigo">{ev.artifact_uri || '—'}{ev.artifact_hash ? ` · sha256 ${ev.artifact_hash.slice(0, 12)}…` : ''}</code></td>
                 </tr>
               ))}
@@ -303,6 +305,7 @@ export function EvidenciasTab() {
           </TablaSimple>
         )}
         {paginas > 1 && <Pagination page={page} totalPages={paginas} onChange={setPage} />}
+        {abierta && <EvidenciaDeControl evidencia={abierta} control={t(`grc.marco_control_${claveDeControl(abierta.control_id)}`)} onClose={() => setAbierta(null)} />}
       </section>
     </div>
   )

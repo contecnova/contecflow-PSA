@@ -80,7 +80,7 @@ function haceDias(dias: number): string {
 interface PropsDeMiPanel {
   onAbrir: (ticketId: string) => void
   /** Ir a otra pestaña del service desk (incidentes mayores, cambios, cola). */
-  onIrA?: (pestana: string) => void
+  onIrA?: (pestana: string, filtros?: Record<string, string>) => void
 }
 
 /** Cuerpo del widget según su id (cada uno con sus campos reales). */

@@ -41,6 +41,7 @@ from app.services.bi_smart_alerts.custom_metrics import (
     create_custom_metric,
     delete_custom_metric,
     list_custom_metrics,
+    update_custom_metric,
 )
 from app.services.bi_smart_alerts.log import acknowledge_alert, get_alert_log
 from app.services.bi_smart_alerts.metrics import _fetch_metric_series
@@ -88,6 +89,7 @@ __all__ = [
     "delete_alert_rule",
     "list_custom_metrics",
     "create_custom_metric",
+    "update_custom_metric",
     "delete_custom_metric",
     "get_alert_log",
     "acknowledge_alert",

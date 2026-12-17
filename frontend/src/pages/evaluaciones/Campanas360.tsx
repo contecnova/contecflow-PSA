@@ -25,6 +25,8 @@ import {
 } from 'lucide-react'
 import { useToast } from '../../context/ToastContext'
 import { downloadBlob, extractErr } from '../../utils/helpers'
+import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
+import { confirmar } from '../../context/ConfirmContext'
 import { SELECTOR_LIST_SIZE } from '../../constants/pagination'
 import {
   type Campaign,
@@ -565,6 +567,13 @@ export function CampaignsList({ cycle, isManager, onCreate, onOpenDashboard }: {
 }) {
   const { t } = useAppLang()
   const traducir = useAppT()
+  const toast = useToast()
+  const qc = useQueryClient()
+  const { mutate: cerrar, isPending: cerrando } = useMutation({
+    mutationFn: (id: string) => performanceApi.closeCampaign(id),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['perf-campaigns', cycle.id] }); toast.success(t('pagina_perf.campana_cerrada')) },
+    onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
+  })
   const { data: campaigns = [], isLoading } = useQuery<Campaign[]>({
     queryKey: ['perf-campaigns', cycle.id],
     queryFn: () => performanceApi.listCampaigns(cycle.id).then(r => r.data),
@@ -595,7 +604,7 @@ export function CampaignsList({ cycle, isManager, onCreate, onOpenDashboard }: {
                 tabIndex={0}
                 aria-label={t('pagina_perf.abrir_campana_de', { subject_name: camp.subject_name })}
                 onKeyDown={e => {
-                  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpenDashboard(camp.id) }
+                  if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onOpenDashboard(camp.id) }
                 }}
                 onClick={() => onOpenDashboard(camp.id)}>
                 <div className="performance-reviews-page-e8">
@@ -613,6 +622,13 @@ export function CampaignsList({ cycle, isManager, onCreate, onOpenDashboard }: {
                 <div className="perf-row-12">
                   <BarChart3 size={14} />
                   <span className="perf-label-9">{t('pagina_perf.dashboard')}</span>
+                  {isManager && camp.status !== 'closed' && (
+                    <Button size="sm" variant="secondary" loading={cerrando}
+                      onClick={async e => {
+                        e.stopPropagation()
+                        if (await confirmar({ message: t('pagina_perf.cerrar_campana_msg', { nombre: camp.subject_name ?? '' }) })) cerrar(camp.id)
+                      }}>{t('pagina_perf.cerrar_campana')}</Button>
+                  )}
                 </div>
               </div>
             )

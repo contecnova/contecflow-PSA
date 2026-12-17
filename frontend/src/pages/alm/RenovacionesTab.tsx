@@ -10,6 +10,7 @@ import { Button, EmptyState, Modal, PieDeModal, SelectorDePeriodo, Spinner, Stat
 import { usePeriodo } from '../../hooks/usePeriodo'
 import { codigoDeErrorDePeriodo, SIN_HORA } from '../../utils/periodo'
 import { useAppT } from '../../i18n/AppLangContext'
+import EnlaceAlm from '../../components/alm/EnlaceAlm'
 import { useToast } from '../../context/ToastContext'
 import { almApi } from '../../services/api/alm'
 import type { Renovacion, UsoDeLicencia } from '../../services/api/alm'
@@ -125,7 +126,7 @@ export default function RenovacionesTab() {
               <li key={`${r.entity_type}-${r.id}`} className="ds-card ds-card--inset almf-fila">
                 <div className="almf-fila__principal">
                   <span className="almf-fila__nombre">
-                    {r.name}
+                    <EnlaceAlm tipo={r.entity_type === 'contract' ? 'contrato' : 'licencia'} id={r.id} nombre={r.name} />
                     <StatusBadge kind="neutral" caps={false}>{t(`alm.entity_${r.entity_type}`)}</StatusBadge>
                     {r.auto_renew && <StatusBadge kind="info" caps={false}><RefreshCw size={12} aria-hidden="true" /> {t('alm.auto_renew')}</StatusBadge>}
                     {r.decision

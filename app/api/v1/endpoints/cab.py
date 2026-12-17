@@ -119,7 +119,39 @@ def create_maintenance_window(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("cab.administrar")),
 ):
-    return APIResponse.ok(data=_svc.create_maintenance_window(payload, current_user.id, db))
+    return APIResponse.ok(data=_svc.create_maintenance_window(payload, current_user, db))
+
+
+class WindowUpdate(BaseModel):
+    name: Optional[str] = Field(None, min_length=1, max_length=largo_de_columna("maintenance_windows.name"))
+    description: Optional[TextoLargo] = None
+    start_dt: Optional[datetime] = None
+    end_dt: Optional[datetime] = None
+    environment: Optional[str] = Field(None, max_length=largo_de_columna("maintenance_windows.environment"))
+
+
+@router.patch("/cab/windows/{window_id}", summary="Editar ventana de mantenimiento")
+@limiter.limit("20/minute")
+def update_maintenance_window(
+    window_id: str,
+    payload: WindowUpdate,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(requiere_capacidad("cab.administrar")),
+):
+    datos = {k: v for k, v in payload.model_dump(exclude_unset=True).items() if v is not None or k == "description"}
+    return APIResponse.ok(data=_svc.update_maintenance_window(window_id, datos, current_user, db))
+
+
+@router.delete("/cab/windows/{window_id}", summary="Borrar ventana de mantenimiento sin cambios programados")
+@limiter.limit("20/minute")
+def delete_maintenance_window(
+    window_id: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(requiere_capacidad("cab.administrar")),
+):
+    return APIResponse.ok(data=_svc.delete_maintenance_window(window_id, current_user, db))
 
 
 @router.post("/cab/changes/{cr_id}/schedule", summary="Asignar CR a ventana de mantenimiento")
@@ -135,7 +167,7 @@ def schedule_cr_in_window(
     if not window_id:
         raise error_http(422, "campo_obligatorio", detail="window_id es obligatorio", campo="window_id")
     try:
-        return APIResponse.ok(data=_svc.schedule_cr_in_window(cr_id, window_id, payload.get("rollback_plan"), payload.get("test_plan"), db))
+        return APIResponse.ok(data=_svc.schedule_cr_in_window(cr_id, window_id, payload.get("rollback_plan"), payload.get("test_plan"), db, current_user))
     except ValueError as e:
         raise desde_valor(404, e)
 
@@ -302,6 +334,37 @@ def create_email_template(
     current_user: User = Depends(requiere_capacidad("cab.gestionar")),
 ):
     return APIResponse.ok(data=_svc.create_email_template(payload, current_user.id, db))
+
+
+class EmailTemplateUpdate(BaseModel):
+    name: Optional[str] = Field(None, min_length=1, max_length=largo_de_columna("email_templates.name"))
+    subject: Optional[str] = Field(None, min_length=1, max_length=largo_de_columna("email_templates.subject"))
+    body_html: Optional[TextoDocumento] = None
+    body_text: Optional[TextoLargo] = None
+    category: Optional[str] = Field(None, max_length=largo_de_columna("email_templates.category"))
+    variables: Optional[List[TextoNombre]] = None
+
+
+@router.patch("/email/templates/{template_id}", summary="Cambiar una plantilla de email propia")
+def update_email_template(
+    template_id: str,
+    payload: EmailTemplateUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(requiere_capacidad("cab.gestionar")),
+):
+    # Sin nulos: ninguno de estos campos se vacía (el texto plano y las variables sí, con "" y []).
+    cambios = {k: v for k, v in payload.model_dump(exclude_unset=True).items() if v is not None}
+    return APIResponse.ok(data=_svc.update_email_template(db, template_id, cambios, current_user))
+
+
+@router.delete("/email/templates/{template_id}", summary="Eliminar una plantilla de email propia")
+def delete_email_template(
+    template_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(requiere_capacidad("cab.gestionar")),
+):
+    enforce_abac(db, current_user, "email_template", template_id, action="delete")
+    return APIResponse.ok(data=_svc.delete_email_template(db, template_id, current_user))
 
 
 class SendEmailPayload(BaseModel):

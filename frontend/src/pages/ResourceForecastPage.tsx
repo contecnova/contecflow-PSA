@@ -14,13 +14,13 @@
  * por semanas, máximo 52). La API sigue aceptando `weeks`.
  */
 import type { CSSProperties } from 'react'
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { forecastApi } from '../services/api'
 import type { MapaDeCarga, ProyeccionDePersona, ResumenDeCapacidad } from '../services/api/tipos-personas'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
-import { Card, EmptyState, KpiCard, RejillaPersonaDia, SelectorDePeriodo, Tabs, columnasDeSemanas, TablaSimple, Input, Cargando } from '../components/ui'
+import { Card, Chip, Pulsable, EmptyState, KpiCard, RejillaPersonaDia, SelectorDePeriodo, Tabs, columnasDeSemanas, TablaSimple, Input, Cargando } from '../components/ui'
 import type { TonoDeRejilla } from '../components/ui'
 import { fmtNumber } from '../utils/helpers'
 import { usePeriodo } from '../hooks/usePeriodo'
@@ -29,6 +29,8 @@ import { tonoDe, UMBRALES_POR_DEFECTO } from '../utils/umbrales'
 import type { Umbrales } from '../utils/umbrales'
 import type { ParamsPeriodoApi } from '../utils/periodo'
 import { AlertTriangle, BarChart3, Briefcase, CalendarClock, Clock, Gauge, Grid3x3, LineChart, UserX } from 'lucide-react'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
+import { useFichaEnUrl } from '../hooks/useFichaEnUrl'
 import { useAppT } from '../i18n/AppLangContext'
 import { STALE_DEFAULT_MS } from '../constants/timings'
 import './ResourceForecastPage.css'
@@ -110,7 +112,7 @@ function UserDetailPanel({ userId, weeks, periodo }: { userId: string | number; 
     <Card className="rfc-detalle">
       <div className="rfc-text-accent-md-strong">
         <BarChart3 size={16} aria-hidden />
-        {t('prevision_recursos_ui.detalle_titulo', { nombre: data?.user_name ?? '', n: weeks })}
+        <EnlaceAFicha tipo="persona" id={data.user_id}>{t('prevision_recursos_ui.detalle_titulo', { nombre: data.user_name, n: weeks })}</EnlaceAFicha>
       </div>
       <div className="u-scroll-x">
         <TablaSimple claseTabla="rfc-table">
@@ -133,7 +135,9 @@ function UserDetailPanel({ userId, weeks, periodo }: { userId: string | number; 
                   <td className="rfc-td">{w.committed_hours}h</td>
                   <td className="rfc-td-success">{w.available_hours}h</td>
                   <td className="rfc-td-muted-2">
-                    {(w.breakdown ?? []).map(b => `${b.project_name} (${b.hours}h)`).join(', ') || '—'}
+                    {(w.breakdown ?? []).length === 0 ? '—' : w.breakdown.map((b, i) => (
+                      <Fragment key={b.project_id}>{i > 0 && ', '}<EnlaceAFicha tipo="proyecto" id={b.project_id}>{b.project_name} ({b.hours}h)</EnlaceAFicha></Fragment>
+                    ))}
                   </td>
                 </tr>
               )
@@ -153,7 +157,9 @@ export default function ResourceForecastPage() {
   const periodo = usePeriodo({ sentido: 'futuro', defecto: 'prox90d', granularidades: ['week'] })
   const presetsHorizonte = periodo.selector.presets.filter(k => k !== 'prox365d')
   const [department, setDepartment]   = useState('')
-  const [selectedUser, setSelectedUser] = useState<string | number | null>(null)
+  const [selectedUser, elegirPersona, soltarPersona] = useFichaEnUrl('user')
+  const [soloSaturadas, setSoloSaturadas] = useState(false)
+  const [semana, setSemana] = useState<string | null>(null)
   const [view, setView]               = useState('heatmap')   // heatmap | summary
 
   const { data: heatmapData, isLoading: loadingHeatmap } = useQuery<MapaDeCarga>({
@@ -179,12 +185,18 @@ export default function ResourceForecastPage() {
   }
 
   const weekLabels = heatmapData?.week_labels || []
-  const users      = heatmapData?.users || []
+  const todas      = heatmapData?.users || []
   // Semanas que ha calculado la API para el periodo elegido.
   const weeks = heatmapData?.weeks ?? summaryData?.weeks ?? weekLabels.length
 
   // Calcular slice de semanas visibles (máximo ~16 para no sobrecargar)
   const VISIBLE_WEEKS = Math.min(weeks, 16)
+  type Semanas = NonNullable<(typeof todas)[number]['weeks']>
+  const semanasVistas = (ws: Semanas | undefined) => semana ? (ws ?? []).filter(w => w.week === semana) : (ws ?? []).slice(0, VISIBLE_WEEKS)
+  const filtradas = soloSaturadas ? todas.filter(u => (u.overloaded_weeks ?? 0) > 0) : todas
+  const cargaEn = (u: (typeof todas)[number]) => semanasVistas(u.weeks)[0]?.load_pct ?? 0
+  // Con una semana elegida, primero quien más carga tiene en ella.
+  const users = semana ? [...filtradas].sort((a, b) => cargaEn(b) - cargaEn(a)) : filtradas
 
   return (
     <PageShell>
@@ -204,9 +216,10 @@ export default function ResourceForecastPage() {
           <KpiCard icon={<Briefcase />} label={t('prevision_recursos_ui.kpi_horas_comprometidas')}
             value={`${summary.total_committed_hrs}h`} />
           <KpiCard icon={<CalendarClock />} label={t('prevision_recursos_ui.kpi_semanas_riesgo')}
-            value={summary.risk_weeks_count} warning={summary.risk_weeks_count > 0} />
+            value={summary.risk_weeks_count} warning={summary.risk_weeks_count > 0} onClick={() => setView('summary')} />
           <KpiCard icon={<UserX />} label={t('prevision_recursos_ui.kpi_personas_saturadas')}
-            value={summary.overloaded_users_count} danger={summary.overloaded_users_count > 0} />
+            value={summary.overloaded_users_count} danger={summary.overloaded_users_count > 0} accent={soloSaturadas}
+            onClick={() => { setView('heatmap'); setSoloSaturadas(v => !v) }} />
         </div>
       )}
 
@@ -231,6 +244,13 @@ export default function ResourceForecastPage() {
         />
       </div>
 
+      {view === 'heatmap' && (semana || soloSaturadas) && (
+        <div className="u-row-8">
+          {semana && <Chip alternable={false} onClick={() => setSemana(null)}>{t('prevision_recursos_ui.quitar_semana', { semana })}</Chip>}
+          {soloSaturadas && <Chip alternable={false} onClick={() => setSoloSaturadas(false)}>{t('prevision_recursos_ui.quitar_saturadas')}</Chip>}
+        </div>
+      )}
+
       {/* Vista heatmap: rejilla única persona × semana del kit */}
       {view === 'heatmap' && (
         loadingHeatmap ? (
@@ -244,7 +264,7 @@ export default function ResourceForecastPage() {
             cabeceraFilas={t('prevision_recursos_ui.col_persona')}
             unidad="semana"
             filas={users.map(u => ({
-              id: String(u.user_id), nombre: u.user_name ?? '', semanas: (u.weeks ?? []).slice(0, VISIBLE_WEEKS),
+              id: String(u.user_id), nombre: u.user_name ?? '', semanas: semanasVistas(u.weeks),
               sub: (
                 <>
                   {t('prevision_recursos_ui.media_pct', { pct: fmtNumber(u.avg_load_pct, 0) })}
@@ -257,8 +277,8 @@ export default function ResourceForecastPage() {
                 </>
               ),
             }))}
-            columnas={columnasDeSemanas((users[0]?.weeks ?? []).slice(0, VISIBLE_WEEKS).map(w => w.week_start))
-              .map((c, i) => ({ ...c, sub: t('prevision_recursos_ui.semana_corta', { n: (users[0]?.weeks?.[i]?.week ?? '').split('-W')[1] ?? '' }) }))}
+            columnas={columnasDeSemanas(semanasVistas(users[0]?.weeks).map(w => w.week_start))
+              .map((c, i) => ({ ...c, sub: t('prevision_recursos_ui.semana_corta', { n: (semanasVistas(users[0]?.weeks)[i]?.week ?? '').split('-W')[1] ?? '' }) }))}
             celda={(fila, col) => {
               const w = fila.semanas.find(x => x.week_start === col.clave)
               if (!w) return null
@@ -274,8 +294,8 @@ export default function ResourceForecastPage() {
                 ].join(' · '),
               }
             }}
-            onFila={f => setSelectedUser(selectedUser === f.id ? null : f.id)}
-            filaActiva={selectedUser == null ? null : String(selectedUser)}
+            onFila={f => (selectedUser === f.id ? soltarPersona() : elegirPersona(f.id))}
+            filaActiva={selectedUser}
             leyenda={Object.entries(STATUS_TONO).map(([clave, tono]) => ({ clave, etiqueta: t(STATUS_LABEL[clave]), tono }))}
             notaLeyenda={t('resourceforecast.haz_clic_en_un_nombre_para_ver')}
           />
@@ -304,7 +324,8 @@ export default function ResourceForecastPage() {
               const color = STATUS_COLOR[estadoDeCarga(pct, umbrales)]
               const enRiesgo = (summary.risk_weeks || []).includes(w.week)
               return (
-                <div key={w.week} className="u-row-center-10">
+                <Pulsable key={w.week} type="button" className="u-row-center-10 rfc-semana" aria-label={t('prevision_recursos_ui.ver_semana', { semana: w.week })}
+                  onClick={() => { setSemana(w.week); setView('heatmap') }}>
                   <div className="rfc-box-muted-mono-2">
                     {w.week}
                   </div>
@@ -317,7 +338,7 @@ export default function ResourceForecastPage() {
                   <span className="rfc-text-danger-2xs" title={enRiesgo ? t('prevision_recursos_ui.semana_en_riesgo') : undefined}>
                     {enRiesgo && <AlertTriangle size={14} aria-label={t('prevision_recursos_ui.semana_en_riesgo')} />}
                   </span>
-                </div>
+                </Pulsable>
               )
             })}
           </div>

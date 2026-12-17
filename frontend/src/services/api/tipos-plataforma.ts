@@ -355,6 +355,8 @@ export type TrabajoDeImportacion = {
   failed_rows: number
   started_at: string | null
   completed_at: string | null
+  /** Las filas que no entraron (las primeras 50). */
+  errors?: Array<Partial<ErrorDeFilaImportada> & { error: string }>
 }
 
 // ── Webhooks salientes (`/enterprise/webhooks`) ────────────────────────────
@@ -407,6 +409,22 @@ export type ModuloDeIaGobernado = { module: string; is_enabled: boolean }
 
 /** PATCH /governance/config/{module}. */
 export type ModuloDeIaActualizado = { ok: boolean; module: string; is_enabled: boolean }
+
+/** GET /governance/policy-packs. */
+export interface PaqueteDePolitica {
+  pack_key: string
+  description: string
+  baseline_controls: string[]
+  is_enabled: boolean
+  pack_version: string
+  config: Record<string, unknown>
+  updated_at: string | null
+}
+
+/** GET /governance/prompts: una versión de las instrucciones de un módulo. */
+export interface VersionDeInstrucciones { id: string; module: string; name: string; version: number; is_active: boolean; content_preview: string; created_at: string }
+/** GET /governance/prompts/{id}. */
+export type VersionDeInstruccionesCompleta = Omit<VersionDeInstrucciones, 'content_preview'> & { content: string }
 
 /** governance_service.get_ai_usage_stats. */
 export type UsoDeModulosDeIa = {

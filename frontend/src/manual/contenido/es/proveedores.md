@@ -38,6 +38,8 @@ Lo que puedes hacer con un proveedor depende de cómo trabaja contigo:
 
 Sin un contrato activo no se puede calcular lo que te va a facturar.
 
+Si a una persona le pagas por hora, apunta cuánto cuesta y cuánto cobras por ella en {{prov88.tarifas_por_hora}}, con {{prov88.nueva_tarifa}}. Una tarifa que ya usa alguna asignación no se puede borrar.
+
 ## Ponerle a trabajar
 
 ### En tu equipo
@@ -53,6 +55,14 @@ Sin un contrato activo no se puede calcular lo que te va a facturar.
 3. Pulsa {{common.save}} y después {{proveedores.paso_start}}.
 4. Cuando esté {{proveedores.paquete_estado_delivered}}, compruébalo y pulsa {{proveedores.paso_accept}} o {{proveedores.paso_reject}}. Lo aceptado entra en la siguiente previsión de factura.
 
+### Corregir lo apuntado
+
+- **Las fechas o el precio de una asignación:** {{common.edit}}.
+- **Unas horas mal puestas:** {{prov88.editar_parte}}. Las que ya están facturadas no cambian.
+- **Un consumo:** {{prov88.editar_consumo}}, si su periodo no está cerrado.
+
+Pulsa el nombre de un paquete para ver su alcance, sus tareas y sus fechas.
+
 ## Comprobar y pagar su factura
 
 1. En {{proveedores.tab_consumo}}, elige el contrato y las fechas del mes. La {{proveedores.prevision}} dice cuánto debería cobrarte.
@@ -61,6 +71,14 @@ Sin un contrato activo no se puede calcular lo que te va a facturar.
 4. En el estado de cuenta, pulsa {{proveedores.conciliar}} y elige la factura.
 5. Si cuadra, pulsa {{subcontractors.approve}}. Si no, {{proveedores.disputar}} y escribe el motivo.
 6. Al hacer la transferencia, pulsa {{subcontractors.marcar_pagada}}. Lo hace una persona distinta de la que aprobó.
+
+### Pagarla en partes o rechazarla
+
+Abre la factura desde la lista.
+
+- **Pago parcial:** pulsa {{pagos88.registrar}} y pon solo lo que has pagado. Lo que falta sigue pendiente.
+- **Está mal:** pulsa {{prov88.rechazar}} y registra la correcta. El importe no se edita, porque es el de su documento.
+- **La rechazaste por error:** pulsa {{prov88.reabrir}}.
 
 ## Tener sus papeles en regla
 
@@ -71,6 +89,8 @@ En {{proveedores.tab_cumplimiento}} guardas sus seguros y certificados con la fe
 ## Que suba sus informes él mismo
 
 En {{proveedores.tab_cumplimiento}}, baja hasta {{proveedores.portal_del_proveedor}} y da {{proveedores.acceso_al_portal}} a su interlocutor. Verá sus paquetes y enviará sus informes sin correos de por medio, como se cuenta en [Portal del proveedor](manual:portal-del-proveedor).
+
+Mientras no hayas revisado un informe, el proveedor puede corregirlo o retirarlo. Cuando lo revisas, queda fijo.
 
 ## Si algo no sale
 

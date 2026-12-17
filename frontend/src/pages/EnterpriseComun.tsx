@@ -20,13 +20,15 @@ interface IntegrationField { key: string; label: string; type?: string; placehol
 export interface IntegrationCatalogEntry { type: string; label: string; icon: string; desc?: string; fields?: IntegrationField[] }
 
 /** Fila de la lista: las de `integration_configs` y la conexión Jira de la empresa (sin `config`). */
-export type OAuthIntegration = Pick<IntegracionOAuth, 'id' | 'name' | 'integration_type' | 'is_active' | 'last_sync_at'> & { config?: IntegracionOAuth['config'] }
+export type OAuthIntegration = Pick<IntegracionOAuth, 'id' | 'name' | 'integration_type' | 'is_active' | 'last_sync_at'> & { config?: IntegracionOAuth['config']; last_error?: string | null }
 
 export interface IntegrationForm { name: string; access_token?: string; config: Record<string, string>; integration_type?: string }
 
 export const JIRA_ID = 'jira-config'
 
-export interface ApiKeyForm { name: string; rate_limit_per_hour: number }
+export interface ApiKeyForm { name: string; scopes: string[]; rate_limit_per_hour: number; rate_limit_per_day: number; expires_at: string }
+/** Los ámbitos que acepta el servidor (`credenciales_delegadas.ALCANCES_VALIDOS`; los de MCP se dan en su pantalla). */
+export const AMBITOS_DE_CLAVE = ['read', 'write', 'projects', 'tasks', 'timesheets', 'billing', 'expenses', 'admin']
 
 /** El formulario de alta de cada pestaña se abre desde la cabecera de la página. */
 export interface AltaProps { showCreate: boolean; setShowCreate: (v: boolean) => void }

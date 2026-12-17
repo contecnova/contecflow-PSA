@@ -23,7 +23,7 @@ mismo comportamiento.
 
 La cabecera de `index.css` los resume en cinco: **calma visual, densidad de
 información elegante, precisión, velocidad percibida y sin fricción**. En la
-práctica se traducen en siete reglas:
+práctica se traducen en ocho reglas:
 
 1. **Oscuro por defecto y denso.** Es una herramienta de trabajo de jornada
    completa: superficies oscuras de poco contraste entre sí, texto base de
@@ -40,6 +40,10 @@ práctica se traducen en siete reglas:
 6. **Toda acción responde.** Guardar avisa; borrar pide confirmación; un botón
    que espera no se puede volver a pulsar.
 7. **Ningún texto en el código.** Todo pasa por las traducciones (es, en, zh).
+8. **Todo se abre, se edita y se enlaza (17-12-2026, PENDIENTE 88).** Toda fila
+   o tarjeta se abre; lo que el servidor deja editar se edita en su pantalla;
+   nada que parezca pulsable está muerto; lo relacionado son enlaces con código
+   y nombre; los indicadores filtran. Cómo hacerlo, en el apartado 8.6.
 
 ---
 
@@ -761,6 +765,13 @@ con borde del perfil en la barra superior desaparece y «Salir» es
   búsqueda, filtros y alternar entre tabla y tarjetas. `DataTable` existe, pero
   apenas se usa (2 ficheros). Las cabeceras fijas usan `--z-sticky`.
 - `ColVisibility` deja al usuario elegir las columnas.
+- **Fichas y enlaces (17-12-2026, PENDIENTE 88).** La ficha abierta va en la dirección: `useFichaEnUrl()` lee y escribe
+  `?id=`, así se comparte y se cierra con «atrás». Para ir a otra pantalla, `useIr()`: `onClick={ir('/risks')}` devuelve
+  `undefined` si la persona no puede abrirla, y la `KpiCard` deja de parecer pulsable. Una cifra sin destino ni filtro
+  no lleva `onClick`. Lo que ya no se puede cambiar se enseña en solo lectura y con el motivo.
+  Direcciones que abren algo: `/tasks?id=`, `/demand?id=`, `/chat?conv=`, `/projects?create=1`, `/risks?create=1`,
+  `/client-portal?tab=messages&project=&conversation=` y `/fde?pestana=portal&aprobacion=`. Quien enlaza con un parámetro
+  comprueba que la página lo lee: lo vigila `tests/test_todo_lo_editable_tiene_pantalla_2026_12.py` ([README §16.5](../README.md#165-pruebas)).
 
 ### 8.6 bis Páginas largas de texto: `DocumentoMarkdown` (16-12-2026)
 

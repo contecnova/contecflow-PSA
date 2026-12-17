@@ -399,6 +399,11 @@ verificación del historial:
 Quien responde de un paso futuro la ve desde que se envía, para poder prepararse. El portal de clientes tiene su
 propio acceso y no cambia.
 
+### En pantalla (PENDIENTE 88, 17-12-2026)
+
+Los indicadores de `/demand` filtran la lista (`GET /demand/metrics` añade `key`). El proyecto o el cambio que creó una
+solicitud se abre desde ella; la propuesta de cartera se muestra como texto.
+
 ## 5. GRC
 
 - **Auditoría inmutable**: `demand_transitions` (hash encadenado, sin UPDATE ni

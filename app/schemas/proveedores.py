@@ -218,6 +218,15 @@ class InformeIn(BaseModel):
     attachments: Optional[List[AdjuntoEnlace]] = Field(None, max_length=20, description="Evidencias por enlace")
 
 
+class InformeEdicionIn(BaseModel):
+    """Corregir un informe enviado y sin revisar (el tipo y el destino no cambian)."""
+    period_start: FechaOpcional = None
+    period_end: FechaOpcional = None
+    progress_pct: Optional[float] = Field(None, ge=0, le=100)
+    summary: Optional[str] = Field(None, min_length=1, max_length=20000)
+    risks: Optional[str] = Field(None, max_length=10000)
+
+
 class ContactoDelPortalIn(BaseModel):
     supplier_portal: bool = Field(..., description="Contacto del portal del proveedor")
 

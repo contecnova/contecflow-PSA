@@ -57,6 +57,8 @@ La petición aparece debajo, en {{hext.mis_peticiones}}. Mientras esté pendient
 
 ![El formulario de horas extra](captura:ausencias-y-horas-extra-horas)
 
+Pulsa una petición para ver por dónde va y quién la ha decidido.
+
 ## Decidir sobre tu equipo
 
 **Lo hace Ana, como responsable.**

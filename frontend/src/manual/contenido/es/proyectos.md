@@ -41,6 +41,8 @@ El proyecto sale en la lista con su código.
 
 Desde ese momento Luis ve el proyecto y puede registrar horas en él.
 
+Si alguien cambia de papel o de dedicación, edítalo en la lista del equipo: no hay que quitarlo y volver a ponerlo. Ahí mismo apuntas desde cuándo y hasta cuándo está.
+
 ## Seguir cómo va
 
 La ficha reúne todo lo del proyecto en pestañas:
@@ -57,7 +59,9 @@ La ficha reúne todo lo del proyecto en pestañas:
 
 Las tres de dinero solo las ven dirección y jefes de proyecto.
 
-Cambiar los datos del proyecto es cosa de dirección y jefes de proyecto. Para tocar el nombre, el estado, la fecha de fin o el presupuesto, ve a {{project_detail.tab_overview}}, pulsa {{project_detail.edit_button}} y después {{project_detail.save_changes}}.
+Cambiar los datos del proyecto es cosa de dirección y jefes de proyecto. Para tocar el nombre, el cliente, el jefe de proyecto, las fechas o el presupuesto, ve a {{project_detail.tab_overview}}, pulsa {{project_detail.edit_button}} y después {{project_detail.save_changes}}.
+
+Las fases se crean con {{proyectos_ui.anadir_fase}} y los riesgos se abren y se editan en la misma ficha. El cliente, el jefe de proyecto y cada persona del equipo son enlaces: púlsalos para ver sus datos.
 
 ## Contestar a lo que pide el cliente
 
@@ -72,6 +76,8 @@ El cliente lo lee en su portal y decide.
 ## Ver todos a la vez
 
 **Para dirección y jefes de proyecto.** El [Panel de proyectos](app:/projects-dashboard) cuenta cuántos hay en cada estado, cuántos van a tiempo y cuáles son los {{projects_dashboard.section_critical_projects}}: los que se pasan de plazo o de presupuesto. Empieza el día por esos.
+
+Las cifras y los estados se pulsan: cada uno abre la lista de esos proyectos, y cada proyecto, su ficha.
 
 ## Cerrar un proyecto
 

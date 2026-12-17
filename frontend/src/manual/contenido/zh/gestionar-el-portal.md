@@ -27,6 +27,8 @@ resumen: 准备测试，回复客户的请求，向他们发送通知，并为�
 
 结果会显示在同一个会话中。如果客户发现了问题，问题解决后请更改该问题的状态。
 
+如果填写有误，请点击 {{common.edit}}。在客户签署之前都可以修改；签署后它就是约定内容的证明，如需重新测试请另建一个。
+
 ## 回复请求
 
 1. 在 {{client_portal.tab_requests}} 中，找到该请求并点击 {{client_portal.fr_respond}}。
@@ -38,6 +40,8 @@ resumen: 准备测试，回复客户的请求，向他们发送通知，并为�
 ### 共享文档
 
 在 {{client_portal.tab_documents}} 中，点击 {{client_portal.docs_add}}，填写标题和文件链接，然后点击 {{client_portal.docs_share}}。如果需要客户签署，请勾选 {{client_portal.docs_requires_signature}}。
+
+点击某个请求可以阅读全文。在客户作出决定之前，您可以使用 {{portaleq.corregir_respuesta}}。已共享的文档使用 {{common.edit}} 修改，使用 {{portaleq.doc_retirar}} 停止显示；已签署的文档不能改动。
 
 ## 处理请求和预约
 
@@ -68,6 +72,18 @@ resumen: 准备测试，回复客户的请求，向他们发送通知，并为�
 1. 在[{{nav.formacion_portal}}](app:/formacion-portal)中，点击 {{portalServicio.nuevo_contenido}}，填写标题、类型和链接，然后保存。如果是文件，之后打开它并点击 {{portalServicio.subir_fichero}}。
 2. 由另一个人打开该内容并点击 {{portalServicio.aprobar}}；然后点击 {{portalServicio.publicar}}。
 3. 在 {{portalServicio.pestana_asignaciones}} 中，点击 {{portalServicio.nueva_asignacion}}，选择课程和对象。如果是 {{portalServicio.obligatoria}}，请设置期限。
+
+要延长或缩短必修课程的期限，请点击 {{portalServicio.cambiar_plazo}}。对尚未完成的人员也会生效，但不影响已完成的人员。天数从分配给该人员之日起计算。
+
+## 向没有账户的人展示项目
+
+适用于只想了解进展的人，例如客户的管理层。
+
+1. 在[{{nav.client_portal}}](app:/client-portal)中选择项目，打开 {{portaleq.enlaces}}。
+2. 点击 {{portaleq.enlace_crear}}。
+3. 点击 {{portaleq.enlace_copiar}} 并发送。请当场完成：之后不会再次显示。
+
+链接会自动过期。如果被不该拥有的人获得，请点击 {{portaleq.enlace_revocar}}，链接即失效。
 
 ## 遇到问题时
 

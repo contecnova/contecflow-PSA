@@ -444,6 +444,8 @@
   position: relative;
   cursor: default;
 }
+.imputar-dia--pulsable { cursor: pointer; width: 100%; font-family: inherit; }
+.imputar-dia--elegido { box-shadow: 0 0 0 2px var(--accent); }
 .imputar-dia--anomalia {
   background: color-mix(in srgb, var(--warning) 18%, transparent);
   border: 1px solid var(--warning);

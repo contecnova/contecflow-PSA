@@ -72,6 +72,8 @@ Luis 负责 Acme Industries 的账户。
 | {{fde.pestana_carrera}} | 查看您还需要学习什么 |
 | {{fde.pestana_asignaciones}} | 决定每个账户由谁负责。仅限管理层和项目经理 |
 
+在 {{fde.pestana_datos}} 中，每个数据源都可以用 {{common.edit}} 更正。在 {{fde.pestana_campo}} 中，客户的需求也可以同样更正。
+
 ## 遇到问题时
 
 | 您看到的情况 | 处理方法 |

@@ -51,7 +51,7 @@ export function CMDBItemForm({ item, onClose }: { item: CI | null; onClose: () =
         hostname: vacio(form.hostname), version: vacio(form.version), attributes: propios }
       return isEdit ? cmdbApi.sdUpdate(item.id, d) : cmdbApi.sdCreate(d)
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['cmdb-items'] }); onClose() },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['cmdb-items'] }); qc.invalidateQueries({ queryKey: ['cmdb-changelog'] }); onClose() },
     onError: (e: unknown) => { if (!camposForm.recoger(e)) toast.error(extractErr(e, t('cmdb.save_error'))) },
   })
 

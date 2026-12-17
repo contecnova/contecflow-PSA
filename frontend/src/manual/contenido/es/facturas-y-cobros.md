@@ -28,6 +28,8 @@ Ejemplo: las horas de Luis de este mes para Acme Industries.
 
 > [!importante] El botón {{invoices.send}} da la factura por emitida, pero no manda ningún correo.
 
+En una factura ya enviada, {{facturas88.enlace_de_pago}} copia la dirección donde el cliente puede pagarla con tarjeta. Hace falta que tu empresa tenga conectado el servicio de cobro.
+
 ## Apuntar un cobro
 
 1. Abre la factura y baja hasta {{cobros.titulo}}.
@@ -52,6 +54,8 @@ Sirve para los proyectos que se cobran por partes: al firmar, al entregar, al ce
 ![Hitos de facturación pendientes](captura:facturas-y-cobros-hitos)
 
 En {{pagina_mbill.dashboard_pendientes}} tienes los hitos de todos los proyectos que esperan algo de alguien.
+
+Pulsa el nombre de un hito para abrirlo y corregirlo. El importe se queda fijo desde que se pide la aprobación. Cuando ya está facturado, desde ahí mismo abres su factura.
 
 ## Deshacer una factura
 

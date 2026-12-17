@@ -19,6 +19,8 @@ Si lo que buscas es lo que tienes tú asignado, está en [Mis equipos](manual:mi
 
 Los proveedores y los contratos se apuntan igual, en {{alm.tab_vendors}} y {{alm.tab_contracts}}. Pon siempre la fecha de renovación: de ella salen los avisos.
 
+Pulsa cualquiera para abrir su ficha. El contrato enseña sus licencias y su documento; el proveedor, todo lo que le compras, con su teléfono y su correo. Desde ahí se corrige con {{common.edit}}.
+
 ## Entregar un equipo o una licencia
 
 Ejemplo: un portátil para Luis Vega.
@@ -56,6 +58,8 @@ Un kit es la lista de lo que recibe alguien al llegar: por ejemplo, portátil, c
 1. Abre [{{nav.alm_onboarding_offboarding}}](app:/alm/altas-y-bajas), ve a {{almint.tab_kits}} y pulsa {{almint.nuevo_kit}}. Lo crean dirección y RR. HH.
 2. Ponle nombre, añade elementos con {{almint.anadir_licencia}} y {{almint.anadir_equipo}}, y guárdalo.
 3. Cuando entre alguien a quien le corresponda, su kit aparecerá en {{almint.tab_propuestas}}. Quita lo que no necesite y pulsa {{almint.confirmar_kit}}.
+
+El equipo, la persona, el ticket y la compra de cada fila se abren al pulsarlos.
 
 ## Dar de baja a alguien que se va
 

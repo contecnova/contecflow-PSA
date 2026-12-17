@@ -26,6 +26,7 @@ from urllib.parse import unquote, urlparse
 from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
+from app.db.buscar_texto import empieza_por
 from app.models.auditorias import NIVELES_DE_AMBITO, AudAmbito, AudAuditoria
 from app.services.auditorias.comun import auditar, nombre_de, org_de, propio, usuario_de_la_empresa
 from app.services.auditorias.datos import crear_ambito
@@ -35,8 +36,8 @@ from app.services.auditorias.nucleo import ahora, fecha_hora, iso
 RUTA_QR = "/auditorias/qr/"
 #: Bytes aleatorios del código del QR (24 caracteres en base64 url; cabe en `codigo_qr` String(64)).
 BYTES_DEL_QR = 18
-#: Campos que se pueden cambiar de un ámbito (el padre no: movería la ruta materializada de todo el subárbol).
-CAMPOS_EDITABLES = ("nombre", "codigo", "nivel", "responsable_id", "activo")
+#: Campos que se pueden cambiar de un ámbito (el padre mueve la ruta materializada de todo el subárbol: `_mover`).
+CAMPOS_EDITABLES = ("nombre", "codigo", "nivel", "responsable_id", "activo", "padre_id")
 
 
 def _nuevo_codigo(db: Session, org: str) -> str:
@@ -93,6 +94,21 @@ def crear(db: Session, usuario, datos: dict) -> dict:
     return ser(db, a)
 
 
+def _mover(db: Session, usuario, a: AudAmbito, padre_id: Optional[str]) -> None:
+    """Cuelga el ámbito de otro (o de la raíz) y recoloca todo lo que cuelga de él; nunca de sí mismo ni de un descendiente."""
+    if (padre_id or None) == a.padre_id:
+        return
+    padre = propio(db, AudAmbito, padre_id, usuario, "ambito") if padre_id else None
+    if padre is not None and padre.ruta.startswith(a.ruta):
+        raise error(422, "aud_campo_no_valido", campo="padre_id")
+    vieja, nueva = a.ruta, f"{padre.ruta if padre else '/'}{a.id}/"
+    salto = (padre.profundidad + 1 if padre else 0) - a.profundidad
+    for hijo in db.query(AudAmbito).filter(AudAmbito.organization_id == a.organization_id, empieza_por(AudAmbito.ruta, vieja)):
+        hijo.ruta = nueva + hijo.ruta[len(vieja):]
+        hijo.profundidad += salto
+    a.padre_id = padre.id if padre else None
+
+
 def editar(db: Session, usuario, ambito_id: str, datos: dict) -> dict:
     a = propio(db, AudAmbito, ambito_id, usuario, "ambito")
     antes = {k: getattr(a, k) for k in CAMPOS_EDITABLES}
@@ -111,6 +127,8 @@ def editar(db: Session, usuario, ambito_id: str, datos: dict) -> dict:
         a.responsable_id = usuario_de_la_empresa(db, a.organization_id, datos["responsable_id"], "responsable_id")
     if "activo" in datos and datos["activo"] is not None:
         a.activo = bool(datos["activo"])
+    if "padre_id" in datos:
+        _mover(db, usuario, a, datos["padre_id"])
     despues = {k: getattr(a, k) for k in CAMPOS_EDITABLES}
     if despues != antes:
         auditar(db, usuario, "UPDATE", "ambito", a.id, a.nombre, antes=antes, despues=despues)

@@ -18,6 +18,8 @@ import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { extractErr, fmtDate } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
+import EnlaceAFicha from '../fichas/EnlaceAFicha'
+import { ArticuloKb } from './EnlacesDeTicket'
 import { useListaDeProyectos } from '../../hooks/useListas'
 
 type Hueco = SdCalidadKb['gaps'][number]
@@ -49,11 +51,11 @@ export default function SeguimientoDeHueco({ h, onCambio }: { h: Hueco; onCambio
   return (
     <>
       <div className="itk-q-meta">
-        <UserRound size={12} aria-hidden /> {h.owner_name || t('kb_hueco.sin_responsable')}
+        <UserRound size={12} aria-hidden /> <EnlaceAFicha tipo="persona" id={h.owner_id} nombre={h.owner_name || t('kb_hueco.sin_responsable')} />
         {h.due_date && <> · <CalendarClock size={12} aria-hidden /> <span className={vencida ? 'u-danger' : undefined}>{fmtDate(h.due_date)}</span></>}
         {' · '}{t(`kb_hueco.estado_${h.follow_status || 'pendiente'}`)}
-        {h.task_id && <> · <ClipboardList size={12} aria-hidden /> {t('kb_hueco.con_tarea')}</>}
-        {h.article_number && <> · <Link2 size={12} aria-hidden /> {h.article_number}</>}
+        {h.task_id && <> · <ClipboardList size={12} aria-hidden /> <EnlaceAFicha tipo="tarea" id={h.task_id} codigo={h.task_code} nombre={h.task_title || t('kb_hueco.con_tarea')} /></>}
+        {h.article_number && <> · <Link2 size={12} aria-hidden /> <ArticuloKb id={h.article_id} numero={h.article_number} /></>}
       </div>
       <div className="itk-q-actions">
         <Button size="sm" variant="ghost" onClick={() => setAbierto('seguimiento')}>{t('kb_hueco.seguimiento')}</Button>

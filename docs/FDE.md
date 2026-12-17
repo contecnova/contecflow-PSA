@@ -110,6 +110,8 @@ Un FDE crea una petición de campo (`FeatureRequest` con `origen=campo` en un pr
 peticiones equivalentes en una necesidad; su **peso** = nº de clientes × factor de urgencia (baja 1 … crítica 4) ×
 (1 + facturación emitida en 12 meses de esos clientes / la de todos). Aceptar enlaza una épica existente o crea una
 nueva en el proyecto indicado.
+En pantalla (17-12-2026, PENDIENTE 88) la petición se lee entera, las necesidades y las fuentes de datos se editan y el
+runbook se abre desde la ficha.
 Parches: marca «solo para este cliente» en tareas y PR, y la ficha de la cuenta los lista.
 
 ### 2.5 Activos, incorporación y agenda

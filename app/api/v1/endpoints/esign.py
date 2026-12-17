@@ -107,6 +107,7 @@ class SignerOut(BaseModel):
 class EnvelopeOut(BaseModel):
     id:               str
     document_id:      str
+    document_title:   Optional[str] = None
     provider:         str
     subject:          Optional[str]
     message:          Optional[str]
@@ -138,7 +139,7 @@ from app.services.textos_de_salida import texto
 @router.get("", response_model=APIListResponse[EnvelopeOut], summary="Listar solicitudes de firma")
 def list_envelopes(
     document_id: Optional[str] = Query(None),
-    status:      Optional[str] = Query(None),
+    status:      Optional[str] = Query(None, description="Un estado, o `pending` (enviadas y entregadas, como el recuento)"),
     limit:       int           = Query(50, le=MAX_TAMANO_DE_PAGINA),
     page:        int           = Query(1, ge=1),
     page_size:   int           = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),

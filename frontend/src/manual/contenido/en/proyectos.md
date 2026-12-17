@@ -41,6 +41,8 @@ The project appears in the list with its code.
 
 From that moment Luis sees the project and can log hours on it.
 
+If someone's role or dedication changes, edit it in the team list: there is no need to remove them and add them again. That is also where you record from when and until when they are on the project.
+
 ## Following how it is going
 
 The project page gathers everything about it in tabs:
@@ -57,7 +59,9 @@ The project page gathers everything about it in tabs:
 
 Only management and project managers see the three money tabs.
 
-Changing the project's details is for management and project managers. To change the name, the status, the end date or the budget, go to {{project_detail.tab_overview}}, press {{project_detail.edit_button}} and then {{project_detail.save_changes}}.
+Changing the project's details is for management and project managers. To change the name, the client, the project manager, the dates or the budget, go to {{project_detail.tab_overview}}, press {{project_detail.edit_button}} and then {{project_detail.save_changes}}.
+
+Phases are created with {{proyectos_ui.anadir_fase}}, and risks are opened and edited in the same place. The client, the project manager and each team member are links: press them to see their details.
 
 ## Replying to what the client asks for
 
@@ -72,6 +76,8 @@ The client reads it in their portal and decides.
 ## Seeing them all at once
 
 **For management and project managers.** The [Projects dashboard](app:/projects-dashboard) counts how many there are in each status, how many are on time and which are the {{projects_dashboard.section_critical_projects}}: the ones that overrun their deadline or budget. Start the day with those.
+
+The figures and statuses can be pressed: each one opens the list of those projects, and each project opens its details.
 
 ## Closing a project
 

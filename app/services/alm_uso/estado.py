@@ -145,6 +145,7 @@ class Lector:
 
     def __init__(self, db: Session, org: str, license_ids: Optional[list] = None):
         self.db, self.org = db, exigir_org(org)
+        self._license_ids = license_ids
         self.u = umbrales(db, org)
         self.hoy = timeutil.today()
         q = db.query(ALMUsoEvidencia).filter(ALMUsoEvidencia.organization_id == org,
@@ -172,8 +173,16 @@ class Lector:
         if not user_id:
             return []
         if self._ausencias is None:
+            # PENDIENTE 89: también los titulares de las asignaciones vigentes (antes, una consulta por persona sin evidencias).
+            q = self.db.query(Asignacion.holder_user_id).filter(
+                Asignacion.organization_id == self.org, Asignacion.resource_type == "license",
+                Asignacion.status == "active", Asignacion.holder_user_id.isnot(None))
+            if self._license_ids is not None:
+                q = q.filter(Asignacion.license_id.in_(self._license_ids or [""]))
+            self._usuarios.update(uid for (uid,) in q.distinct())
             self._ausencias = ausencias_aprobadas(self.db, self.org, self._usuarios, self._desde)
-        if user_id not in self._ausencias and user_id not in self._usuarios:
+        if user_id not in self._usuarios:
+            self._usuarios.add(user_id)
             self._ausencias.update(ausencias_aprobadas(self.db, self.org, [user_id], self._desde))
         return self._ausencias.get(user_id, [])
 
@@ -255,8 +264,10 @@ def uso_de_licencias(db: Session, organization_id: str, license_ids: Optional[li
                and (e.ultimo_uso_at is not None or e.asignada_en_fuente)}
         r = _resumen(lic, filas, len(sin), evs)
         if con_asignaciones:
-            r["asignaciones"] = con_nombres(db, org, filas)
+            r["asignaciones"] = filas
         salida.append(r)
+    if con_asignaciones:
+        con_nombres(db, org, [f for r in salida for f in r["asignaciones"]])   # los nombres de todas, de una vez
     return salida
 
 

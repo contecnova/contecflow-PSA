@@ -1,4 +1,5 @@
-import { useState, lazy, Suspense, useId } from 'react'
+import { useEffect, useState, lazy, Suspense, useId } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { openConfirmGlobal } from '../context/ConfirmContext'
 import { extractErr } from '../utils/helpers'
 import { useToast } from '../context/ToastContext'
@@ -16,7 +17,10 @@ import type { RawNode, RawEdge } from '../components/cmdb/CMDBTopologyGraph'
 import { FULL_LIST_SIZE } from '../constants/pagination'
 import './CMDBPage.css'
 import { ClasesPropiasTab, DescubrimientoTab, ImpactoTab } from '../components/cmdb/CmdbMercado'
-import { type CI, CI_TYPES, ENV_COLOR, STATUS_COLOR, chip, useCamposDeClase, useEtiqueta, useEtiquetaDeCampo } from './CMDBComun'
+import { type CI, CI_TYPES, ENV_COLOR, STATUS_COLOR, chip, useEtiqueta } from './CMDBComun'
+import FichaDeCi, { AtributosDeCi } from '../components/cmdb/FichaDeCi'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
+import { useFichaEnUrl } from '../hooks/useFichaEnUrl'
 import { CMDBItemForm } from './CMDBFormulario'
 import { CILinkedAssets, ChangelogModal, RelLinea, RelationsModal, useRelaciones } from './CMDBRelaciones'
 import { CMDBAgentsTab, ClasesTab, Red } from './CMDBAgentesYClases'
@@ -59,9 +63,8 @@ export default function CMDBPage(): JSX.Element {
   const idFila = useId()
   const t = useAppT()
   const etiqueta = useEtiqueta()
-  const { data: deClase } = useCamposDeClase()
-  const etiquetaDeCampo = useEtiquetaDeCampo()
   const { puede } = useAuth()
+  const gestiona = puede('cmdb.gestionar')
   const toast = useToast()
   const qc = useQueryClient()
   const [showForm, setShowForm] = useState(false)
@@ -73,10 +76,16 @@ export default function CMDBPage(): JSX.Element {
   const [searchQ, setSearchQ] = useState('')
   const [sortKey, setSortKey] = useState('name')
   const [sortDir, setSortDir] = useState('asc')
-  const [tab, setTab] = useState('list')  // 'list' | 'topology' | '3d' | 'agents'
+  // PENDIENTE 88: la pestaña y la ficha abierta viven en la dirección (`?tab=` y `?id=`).
+  const [params, setParams] = useSearchParams()
+  const tab = params.get('tab') ?? 'list'
+  const irA = (pestana: string, filtros: Record<string, string> = {}) => setParams({ tab: pestana, ...filtros })
+  const [fichaId, abrirFicha, cerrarFicha] = useFichaEnUrl()
   const [topoCI, setTopoCI] = useState<CI | null>(null)
   const [topoRadius, setTopoRadius] = useState(2)
   const [drillCI, setDrillCI] = useState<CI | null>(null)
+  // Al seguir un enlace desde «Relaciones» se abre la otra ficha: el diálogo sobra.
+  useEffect(() => { setRelItem(null) }, [fichaId])
 
   const toggleSort = (key: string) => {
     if (sortKey === key) setSortDir(d => d === 'asc' ? 'desc' : 'asc')
@@ -106,9 +115,11 @@ export default function CMDBPage(): JSX.Element {
 
   const { mutate: deleteItem } = useMutation({
     mutationFn: (id: string) => cmdbApi.sdDelete(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['cmdb-items'] }),
+    onSuccess: () => { cerrarFicha(); qc.invalidateQueries({ queryKey: ['cmdb-items'] }) },
     onError: e => toast.error(extractErr(e, t('cmdb.delete_error'))),
   })
+  const editar = (ci: CI) => { setEditing(ci); setShowForm(true) }
+  const borrar = (ci: CI) => openConfirmGlobal({ message: t('cmdb.delete_ci_q', { name: ci.name ?? '' }), onConfirm: () => deleteItem(ci.id), danger: true })
 
   const typeCounts = CI_TYPES.reduce((acc: Record<string, number>, c) => ({...acc, [c]: todos.filter(i => i.ci_type === c).length}), {})
 
@@ -128,7 +139,7 @@ export default function CMDBPage(): JSX.Element {
   })
 
   const columnas: [string, string][] = [['name','ci_name'],['ci_type','ci_type'],['status','status'],['environment','environment'],['hostname','network'],['version','f_version']]
-  const newCiButton = (
+  const newCiButton = gestiona && (
     <Button icon={<Plus />} onClick={() => { setEditing(null); setShowForm(true) }}>{t('cmdb.new_ci')}</Button>
   )
 
@@ -157,7 +168,7 @@ export default function CMDBPage(): JSX.Element {
             { id: 'ci_classes', label: t('sd_mercado.tab_clases_propias'), icon: <Shapes size={14} /> }, { id: 'discovery', label: t('sd_mercado.tab_descubrimiento'), icon: <Radar size={14} /> }] : []),
         ]}
         active={tab}
-        onChange={setTab}
+        onChange={id => irA(id)}
         ariaLabel="CMDB"
       />
 
@@ -223,20 +234,7 @@ export default function CMDBPage(): JSX.Element {
                 <div className="cmdb-section-title">
                   {t('cmdb.attributes')}
                 </div>
-                <div className="cmdb-attrs">
-                  {([
-                    ['hostname', drillCI.hostname], ['ip_address', drillCI.ip_address], ['version', drillCI.version],
-                    ...Object.entries(drillCI.attributes || {}).filter(([, v]) => typeof v !== 'object'),
-                  ] as [string, unknown][]).filter(([, v]) => v !== null && v !== undefined && v !== '').map(([k, value]) => {
-                    const campo = deClase?.clases[drillCI.ci_type ?? '']?.find(c => c.key === k) ?? { key: k, field_type: 'text' }
-                    return (
-                      <div key={k} className="cmdb-attr">
-                        <span className="cmdb-attr__key">{etiquetaDeCampo(campo)}</span>
-                        <span className="cmdb-attr__val" title={String(value)}>{String(value)}</span>
-                      </div>
-                    )
-                  })}
-                </div>
+                <AtributosDeCi ci={drillCI} />
               </div>
 
               {drillRels.length > 0 && (
@@ -256,7 +254,8 @@ export default function CMDBPage(): JSX.Element {
 
               <div className="cmdb-drill__actions">
                 <Button onClick={() => { setTopoCI(drillCI); setDrillCI(null) }}>{t('cmdb.ver_como_ci_central')}</Button>
-                <Button variant="secondary" onClick={() => { setEditing(drillCI); setShowForm(true) }}>{t('cmdb.edit_ci')}</Button>
+                <Button variant="secondary" onClick={() => abrirFicha(drillCI.id)}>{t('cmdb88.ver_ficha')}</Button>
+                {gestiona && <Button variant="secondary" onClick={() => editar(drillCI)}>{t('cmdb.edit_ci')}</Button>}
               </div>
             </section>
           )}
@@ -266,10 +265,10 @@ export default function CMDBPage(): JSX.Element {
       {/* ─── INVENTARIO ─────────────────────────────────────────────── */}
       {tab === 'list' && <>
       <div className="ds-grid-stats">
-        <KpiCard label={t('cmdb.kpi_total')} value={todos.length} icon={<Database />} />
+        <KpiCard label={t('cmdb.kpi_total')} value={todos.length} icon={<Database />} onClick={() => setFilterStatus('')} />
         {Object.keys(STATUS_COLOR).map(s => {
           const n = todos.filter(i => i.status === s).length
-          return <KpiCard key={s} label={etiqueta('st_', s)} value={n}
+          return <KpiCard key={s} label={etiqueta('st_', s)} value={n} onClick={() => setFilterStatus(x => (x === s ? '' : s))}
             danger={STATUS_COLOR[s] === 'var(--danger)' && n > 0} warning={STATUS_COLOR[s] === 'var(--warning)' && n > 0} />
         })}
       </div>
@@ -298,7 +297,7 @@ export default function CMDBPage(): JSX.Element {
       ) : items.length === 0 ? (
         <EmptyState icon={<Database />} title={todos.length ? t('cmdb.no_match') : t('cmdb.no_cis')}
           description={todos.length ? undefined : t('cmdb.registra_servidores_aplicaciones_bases_de_datos_y')}
-          action={todos.length ? undefined : newCiButton} />
+          action={todos.length ? undefined : newCiButton || undefined} />
       ) : (
         <div className="ds-card cmdb-panel cmdb-panel--scroll">
           <TablaSimple claseTabla="cmdb-table">
@@ -323,7 +322,7 @@ export default function CMDBPage(): JSX.Element {
                       <div className="u-row-center-8">
                         <span className="cmdb-row-icon"><IconoCi tipo={item.ci_type} size={16} /></span>
                         <div className="u-min0">
-                          <div id={`${idFila}-${item.id}-n`} className="u-600">{item.name}</div>
+                          <div id={`${idFila}-${item.id}-n`} className="u-600"><EnlaceAFicha tipo="ci" id={item.id} nombre={item.name} /></div>
                           <div id={`${idFila}-${item.id}-c`} className="u-text2-xs">
                             {item.code}{item.is_discovered ? ` · ${t('cmdb.discovered', { provider: item.discovery_provider ?? '' })}` : ''}
                           </div>
@@ -344,8 +343,10 @@ export default function CMDBPage(): JSX.Element {
                       <div className="u-row-6">
                         <IconButton onClick={() => setHistoryItem(item)} ariaLabel={t('cmdb.ver_historial_de_cambios')}><History size={14} /></IconButton>
                         <IconButton onClick={() => setRelItem(item)} ariaLabel={t('cmdb.relationships')}><Link2 size={14} /></IconButton>
-                        <IconButton variante="caja" onClick={() => { setEditing(item); setShowForm(true) }} ariaLabel={t('cmdb.edit_ci')}><Pencil /></IconButton>
-                        <IconButton variante="caja" tono="peligro" onClick={() => openConfirmGlobal({ message: t('cmdb.delete_ci_q', { name: item.name ?? '' }), onConfirm: () => deleteItem(item.id), danger: true })} ariaLabel={t('cmdb.delete_ci')}><Trash2 /></IconButton>
+                        {gestiona && <>
+                        <IconButton variante="caja" onClick={() => editar(item)} ariaLabel={t('cmdb.edit_ci')}><Pencil /></IconButton>
+                        <IconButton variante="caja" tono="peligro" onClick={() => borrar(item)} ariaLabel={t('cmdb.delete_ci')}><Trash2 /></IconButton>
+                        </>}
                       </div>
                     </td>
                   </tr>
@@ -356,6 +357,13 @@ export default function CMDBPage(): JSX.Element {
       )}
       </>}
 
+      {fichaId && <FichaDeCi id={fichaId} onClose={cerrarFicha} acciones={ci => <>
+        {gestiona && <Button size="sm" icon={<Pencil />} onClick={() => editar(ci)}>{t('cmdb.edit_ci')}</Button>}
+        <Button size="sm" variant="secondary" icon={<Link2 />} onClick={() => setRelItem(ci)}>{t('cmdb.relationships')}</Button>
+        <Button size="sm" variant="secondary" icon={<History />} onClick={() => setHistoryItem(ci)}>{t('cmdb.ver_historial_de_cambios')}</Button>
+        <Button size="sm" variant="secondary" icon={<Network />} onClick={() => { setTopoCI(ci); irA('topology') }}>{t('cmdb.tab_topology')}</Button>
+        {gestiona && <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => borrar(ci)}>{t('cmdb.delete_ci')}</Button>}
+      </>} />}
       {showForm && <CMDBItemForm item={editing} onClose={() => { setShowForm(false); setEditing(null) }} />}
       {relItem && <RelationsModal item={relItem} allItems={todos} onClose={() => setRelItem(null)} />}
       {historyItem && <ChangelogModal item={historyItem} onClose={() => setHistoryItem(null)} />}
@@ -374,7 +382,7 @@ export default function CMDBPage(): JSX.Element {
       {tab === 'impact' && <ImpactoTab />}
       {puede('software.ver') && ['software', 'where', 'machine', 'vulns', 'risk'].includes(tab) && (
         <Suspense fallback={<Spinner />}>
-          {tab === 'software' && <SoftwareTab />}
+          {tab === 'software' && <SoftwareTab onVerVulnerabilidades={filtros => irA('vulns', filtros)} />}
           {tab === 'where' && <DondeSeUsaTab />}
           {tab === 'machine' && <PorMaquinaTab />}
           {tab === 'vulns' && <VulnerabilidadesTab />}

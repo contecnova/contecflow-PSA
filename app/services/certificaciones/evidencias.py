@@ -22,6 +22,7 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
+from app.db.precarga import precargar
 from app.models.certificaciones import CertAplicabilidad, CertControl, CertEvidencia, CertPrograma
 from app.services.certificaciones.comun import (
     auditar, config, fecha, hoy, iso, json_de, org_de, propio,
@@ -58,6 +59,25 @@ def estados_de_lo_enlazado(db: Session, evidencias: list[CertEvidencia]) -> dict
     return cache
 
 
+def _fichas_de(db: Session, evidencias: list[CertEvidencia]) -> dict:
+    """La `cache` de `serializar` para una lista: estados, títulos de documentos, códigos de tareas y controles, en
+    una consulta de cada (PENDIENTE 89: la lista tardaba 34 s con 2.787 consultas)."""
+    from app.models.documents import Document
+    from app.models.task import Task
+    cache = estados_de_lo_enlazado(db, evidencias)
+    documentos = {e.document_id for e in evidencias if e.document_id}
+    tareas = {e.task_id for e in evidencias if e.task_id}
+    cache.update({("titulo", i): None for i in documentos} | {("codigo", i): None for i in tareas})
+    if documentos:
+        cache.update({("titulo", i): v for i, v in db.query(Document.id, Document.title).filter(
+            Document.id.in_(documentos))})
+    if tareas:
+        cache.update({("codigo", i): {"id": i, "code": v} for i, v in db.query(Task.id, Task.code).filter(
+            Task.id.in_(tareas))})
+    cache["controles"] = precargar(db, CertControl, (e.control_id for e in evidencias))
+    return cache
+
+
 def estado(db: Session, ev: CertEvidencia, cfg, cache: Optional[dict] = None) -> str:
     """valida | caducada | pendiente_aprobacion | pendiente."""
     cache = cache if cache is not None else {}
@@ -83,15 +103,43 @@ def estado(db: Session, ev: CertEvidencia, cfg, cache: Optional[dict] = None) ->
     return "valida"
 
 
+def _nombre_de_documento(db: Session, document_id: Optional[str], cache: dict) -> Optional[str]:
+    if not document_id:
+        return None
+    clave = ("titulo", document_id)
+    if clave not in cache:
+        from app.models.documents import Document
+        cache[clave] = getattr(db.get(Document, document_id), "title", None)
+    return cache[clave]
+
+
+def _tarea(db: Session, task_id: Optional[str], cache: dict) -> Optional[dict]:
+    if not task_id:
+        return None
+    clave = ("codigo", task_id)
+    if clave not in cache:
+        from app.models.task import Task
+        t = db.get(Task, task_id)
+        cache[clave] = {"id": t.id, "code": t.code} if t is not None else None
+    return cache[clave]
+
+
 def serializar(db: Session, ev: CertEvidencia, cfg, cache: Optional[dict] = None) -> dict:
+    cache = cache if cache is not None else {}
     control = db.get(CertControl, ev.control_id)
     return {"id": ev.id, "titulo": ev.titulo, "tipo": ev.tipo, "origen": ev.origen, "programa_id": ev.programa_id,
             "aplicabilidad_id": ev.aplicabilidad_id, "control_id": ev.control_id,
             "control": control.clave_comun if control else None, "control_titulo": control.titulo if control else None,
             "document_id": ev.document_id, "task_id": ev.task_id, "compliance_evidence_id": ev.compliance_evidence_id,
             "uri": ev.uri, "sha256": ev.sha256, "contenido": json_de(ev.contenido, None),
+            "documento": _nombre_de_documento(db, ev.document_id, cache), "tarea": _tarea(db, ev.task_id, cache),
             "valida_desde": iso(ev.valida_desde), "caduca_el": iso(caducidad(ev, cfg.caducidad_evidencia_dias)),
             "estado": estado(db, ev, cfg, cache), "creado_por": ev.creado_por, "created_at": iso(ev.created_at)}
+
+
+def serializar_varias(db: Session, evidencias: list[CertEvidencia], cfg) -> list[dict]:
+    cache = _fichas_de(db, evidencias)
+    return [serializar(db, ev, cfg, cache) for ev in evidencias]
 
 
 def de_la_fila(db: Session, fila: CertAplicabilidad) -> list[CertEvidencia]:
@@ -120,8 +168,8 @@ def listar(db: Session, usuario, *, programa_id: Optional[str] = None, control_i
         q = q.filter(or_(CertEvidencia.programa_id == programa_id, CertEvidencia.programa_id.is_(None)))
     if control_id:
         q = q.filter(CertEvidencia.control_id == control_id)
-    cache: dict = {}
-    filas = [serializar(db, ev, cfg, cache) for ev in q.order_by(CertEvidencia.created_at.desc()).limit(2000).all()]
+    evidencias = q.order_by(CertEvidencia.created_at.desc()).limit(2000).all()
+    filas = serializar_varias(db, evidencias, cfg)
     if estado_filtro:
         filas = [f for f in filas if f["estado"] == estado_filtro]
     return filas
@@ -167,6 +215,28 @@ def crear(db: Session, usuario, datos: dict, *, origen: str = "manual", confirma
     if confirmar:
         db.commit()
     return ev
+
+
+def editar(db: Session, usuario, evidencia_id: str, datos: dict) -> dict:
+    """Título, enlace y validez de una evidencia registrada a mano (PENDIENTE 88). Las del sistema, las de tareas y las
+    del GRC son medidas: no se tocan; la huella y el soporte tampoco (otra evidencia es otra alta)."""
+    ev = propio(db, CertEvidencia, evidencia_id, usuario, "evidencia")
+    if ev.origen != "manual":
+        raise error(409, "cert_evidencia_no_editable")
+    antes = {"titulo": ev.titulo, "uri": ev.uri, "valida_desde": iso(ev.valida_desde), "caduca_el": iso(ev.caduca_el)}
+    if datos.get("titulo"):
+        ev.titulo = datos["titulo"].strip()[:300] or ev.titulo
+    if "uri" in datos:
+        ev.uri = datos["uri"] or None
+        if ev.tipo != "documento" and not (ev.uri or ev.contenido or ev.task_id):
+            raise error(422, "cert_evidencia_sin_soporte")
+    for k in ("valida_desde", "caduca_el"):
+        if k in datos:
+            setattr(ev, k, fecha(datos[k], k))
+    auditar(db, usuario, "UPDATE", "evidencia", ev.id, ev.titulo, antes=antes,
+            despues={"titulo": ev.titulo, "uri": ev.uri, "valida_desde": iso(ev.valida_desde), "caduca_el": iso(ev.caduca_el)})
+    db.commit()
+    return serializar(db, ev, config(db, ev.organization_id))
 
 
 def borrar(db: Session, usuario, evidencia_id: str) -> None:

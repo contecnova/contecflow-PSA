@@ -38,6 +38,8 @@ What you can do with a supplier depends on how they work with you:
 
 Without an active contract, what they will invoice you cannot be calculated.
 
+If you pay a person by the hour, record what they cost and what you charge for them in {{prov88.tarifas_por_hora}}, with {{prov88.nueva_tarifa}}. A rate already used by an assignment cannot be deleted.
+
 ## Putting them to work
 
 ### In your team
@@ -53,6 +55,14 @@ Without an active contract, what they will invoice you cannot be calculated.
 3. Press {{common.save}} and then {{proveedores.paso_start}}.
 4. When it is {{proveedores.paquete_estado_delivered}}, check it and press {{proveedores.paso_accept}} or {{proveedores.paso_reject}}. Whatever is accepted goes into the next invoice forecast.
 
+### Correcting what was recorded
+
+- **The dates or price of an assignment:** {{common.edit}}.
+- **Hours entered wrongly:** {{prov88.editar_parte}}. Those already invoiced do not change.
+- **A usage entry:** {{prov88.editar_consumo}}, if its period is not closed.
+
+Press the name of a package to see its scope, tasks and dates.
+
 ## Checking and paying their invoice
 
 1. In {{proveedores.tab_consumo}}, choose the contract and the month's dates. The {{proveedores.prevision}} tells you how much they should charge you.
@@ -61,6 +71,14 @@ Without an active contract, what they will invoice you cannot be calculated.
 4. On the statement, press {{proveedores.conciliar}} and choose the invoice.
 5. If it matches, press {{subcontractors.approve}}. If not, press {{proveedores.disputar}} and enter the reason.
 6. When you make the transfer, press {{subcontractors.marcar_pagada}}. It is done by a different person from the one who approved.
+
+### Paying it in parts or rejecting it
+
+Open the invoice from the list.
+
+- **Partial payment:** press {{pagos88.registrar}} and enter only what you have paid. The rest is still outstanding.
+- **It is wrong:** press {{prov88.rechazar}} and register the correct one. The amount cannot be edited, because it is the one on their document.
+- **You rejected it by mistake:** press {{prov88.reabrir}}.
 
 ## Keeping their paperwork in order
 
@@ -71,6 +89,8 @@ In {{proveedores.tab_cumplimiento}} you keep their insurance and certificates wi
 ## Letting them upload their own reports
 
 In {{proveedores.tab_cumplimiento}}, scroll down to {{proveedores.portal_del_proveedor}} and give their contact {{proveedores.acceso_al_portal}}. They will see their packages and submit their reports with no emails in between, as described in [Supplier portal](manual:portal-del-proveedor).
+
+Until you have reviewed a report, the supplier can correct or withdraw it. Once you review it, it is fixed.
 
 ## If something goes wrong
 

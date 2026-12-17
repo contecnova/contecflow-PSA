@@ -201,8 +201,20 @@ def calendario_de_empresa(db: Session, org_id: Optional[str]) -> Calendario:
     return Calendario(dias_laborables=dias, no_laborables=frozenset(festivos), horas_por_dia=horas)
 
 
+def _horas_del_dia(x, netas: dict) -> float:
+    """Las horas de un `DiaEfectivo`. Un día sin ausencias ni festivo da lo mismo que cualquier otro con sus tramos
+    y su pausa: se calcula una vez por jornada y no una vez por persona y día (PENDIENTE 88)."""
+    if x.ausencias or x.festivo or x.fuera_de_contrato:
+        return round(x.horas, 4)
+    clave = (x.tramos, x.pausa_minutos)
+    if clave not in netas:
+        netas[clave] = round(x.horas, 4)
+    return netas[clave]
+
+
 def cargar_calendarios(
     db: Session, org_id: Optional[str], user_ids: Iterable[str], desde: Optional[date] = None,
+    hasta: Optional[date] = None,
 ) -> tuple[Calendario, dict[str, Calendario]]:
     """El de la empresa y uno por persona.
 
@@ -211,6 +223,10 @@ def cargar_calendarios(
     turnos, jornada, festivos de su sede, ausencias aprobadas (también por
     horas) y ventana de contrato de un externo. Fuera de ese horizonte, el
     patrón de la empresa con su jornada media.
+
+    `hasta` acorta ese horizonte a lo que de verdad se va a mirar: montar el
+    horario de dos años de toda la plantilla para pintar ocho semanas eran 4 s
+    (PENDIENTE 88).
     """
     from app.services.horario import efectivo as hor
     from app.services.settings_service import get_runtime_int
@@ -222,10 +238,13 @@ def cargar_calendarios(
     base = desde or timeutil.today()
     horizonte = max(1, int(get_runtime_int(db, "PLANNING_SCHEDULE_HORIZON_DAYS", org_id) or 730))
     inicio, fin = base - timedelta(days=31), base + timedelta(days=horizonte)
+    if hasta is not None:
+        fin = max(base, min(fin, hasta))
     todos = hor.horarios(db, ids, inicio, fin, org=org_id)
     personas = {}
+    netas: dict = {}
     for uid in ids:
         dias_persona = todos.get(uid) or {}
         media = hor.media_diaria(dias_persona, empresa.horas_por_dia) if dias_persona else empresa.horas_por_dia
-        personas[uid] = empresa.con_horario({d: round(x.horas, 4) for d, x in dias_persona.items()}, media)
+        personas[uid] = empresa.con_horario({d: _horas_del_dia(x, netas) for d, x in dias_persona.items()}, media)
     return empresa, personas

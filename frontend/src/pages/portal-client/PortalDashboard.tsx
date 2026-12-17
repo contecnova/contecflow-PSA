@@ -309,6 +309,7 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
       <div className="ds-grid-stats portal-dashboard-e1" style={{ '--portal-dashboard-margin-bottom': px(SECTION_GAP) } as CSSProperties}>
         <PortalKpi
           icon={Activity} tone="accent"
+          onClick={() => go('roadmap')}
           label={traducir('portaldashboard.avance_temporal')}
           value={`${timePct}%`}
           sub={remainingDays != null ? (remainingDays >= 0 ? tf('pdash_days_to_delivery', { n: remainingDays }) : tf('pdash_days_past', { n: Math.abs(remainingDays) })) : t('pdash_no_dates')}
@@ -318,6 +319,7 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
         {client?.can_view_budget && (
           <PortalKpi
             icon={Wallet}
+            onClick={() => go('proyecto')}
             tone={tonoDe('presupuesto', budgetPct, umbrales)}
             label={traducir('uikit.presupuesto')}
             value={`${budgetPct}%`}
@@ -327,6 +329,7 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
         )}
         <PortalKpi
           icon={Target} tone="accent"
+          onClick={() => go('roadmap')}
           label={traducir('portaldashboard.hitos_completados')}
           value={`${milestonesDone}/${milestonesTotal}`}
           sub={tf('pdash_pct_of_plan', { n: milestonesPct })}
@@ -334,6 +337,7 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
         />
         <PortalKpi
           icon={CheckCircle2}
+          onClick={() => go('roadmap')}
           tone={delAccepted === delTotal && delTotal > 0 ? 'success' : 'default'}
           label={traducir('portaldashboard.entregables_aceptados')}
           value={`${delAccepted}/${delTotal}`}
@@ -341,6 +345,7 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
         />
         <PortalKpi
           icon={FlaskConical}
+          onClick={() => go('uat')}
           tone={uatPassPct >= 80 ? 'success' : uatPassPct >= 50 ? 'warning' : 'danger'}
           label={traducir('portaldashboard.uat_pasados')}
           value={`${uatPassPct}%`}
@@ -348,6 +353,7 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
         />
         <PortalKpi
           icon={Headphones}
+          onClick={() => go('support')}
           tone={ticketsOpen > 5 ? 'warning' : 'default'}
           label={traducir('bi.open_tickets')}
           value={ticketsOpen}
@@ -355,6 +361,7 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
         />
         <PortalKpi
           icon={ShieldCheck}
+          onClick={() => go('support')}
           tone={tonoDe('sla', slaCompliance, umbrales) ?? 'default'}
           label={traducir('reportes_presets.p14')}
           value={slaCompliance != null ? `${slaCompliance}%` : '—'}
@@ -362,6 +369,7 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
         />
         <PortalKpi
           icon={ThumbsUp}
+          onClick={() => go('support')}
           tone={csat == null ? 'default' : csat >= 4 ? 'success' : csat >= 3 ? 'warning' : 'danger'}
           label={traducir('portaldashboard.satisfaccion_csat')}
           value={csat != null ? `${csat}/5` : '—'}

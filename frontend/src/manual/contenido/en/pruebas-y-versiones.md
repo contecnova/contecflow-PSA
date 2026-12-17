@@ -53,6 +53,8 @@ The tasks finished in that time appear, each with its type. They are saved strai
 
 **To add something by hand:** press {{changelog.add_entry}}, choose the type, enter the title and save.
 
+**To read a whole note,** press its title. **To correct it,** press the pencil.
+
 | Type | When it is used |
 |---|---|
 | {{changelog.type_feature}} | Something that did not exist before |
@@ -67,9 +69,11 @@ The tasks finished in that time appear, each with its type. They are saved strai
 - The first tab has the code's change proposals, who made them and whether they have already been merged.
 - The second has the deployments: what has been published, where and whether it went well.
 
-If {{git_integration.kpi_deploys_ko}} is not at zero, ask the team before announcing the release.
+If {{git_integration.kpi_deploys_ko}} is not at zero, press the card to see which ones they are and ask the team before announcing the release.
 
-> [!importante] For a change to come out together with its task, the developer has to put the task code in the branch name or in the title.
+Press any row to see all its details and open the change in the repository.
+
+> [!importante] For a change to come out together with its task, the developer has to put the task code in the branch name or in the title. If they forgot, open the row, enter the code in {{git_integration.codigo_de_la_tarea}} and press {{git_integration.enlazar}}.
 
 ## If something goes wrong
 

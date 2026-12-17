@@ -9,7 +9,7 @@
  */
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Activity, CalendarClock, Copy, Plus, Trash2, X } from 'lucide-react'
+import { Activity, CalendarClock, Copy, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { Link } from 'react-router-dom'
@@ -37,6 +37,7 @@ export function GuardiasConfig() {
   const qc = useQueryClient()
   const toast = useToast()
   const [nuevo, setNuevo] = useState(false)
+  const [editando, setEditando] = useState<Calendario | null>(null)
   const [turnoPara, setTurnoPara] = useState<Calendario | null>(null)
   const { data: calendarios = [], isLoading } = useQuery({
     queryKey: ['sd-oncall'], queryFn: () => sdOnCallApi.schedules().then(r => r.data),
@@ -49,6 +50,7 @@ export function GuardiasConfig() {
   const refrescar = () => { qc.invalidateQueries({ queryKey: ['sd-oncall'] }); qc.invalidateQueries({ queryKey: ['sd-oncall-now'] }) }
   const err = (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK))
   const crear = useMutation({ mutationFn: (d: unknown) => sdOnCallApi.createSchedule(d), onSuccess: () => { refrescar(); setNuevo(false) }, onError: err })
+  const cambiar = useMutation({ mutationFn: ({ id, ...d }: Record<string, unknown>) => sdOnCallApi.updateSchedule(String(id), d), onSuccess: () => { refrescar(); setEditando(null) }, onError: err })
   const borrar = useMutation({ mutationFn: (id: string) => sdOnCallApi.deleteSchedule(id), onSuccess: refrescar, onError: err })
   const añadir = useMutation({ mutationFn: ({ id, ...d }: Record<string, unknown>) => sdOnCallApi.addShift(String(id), d), onSuccess: () => { refrescar(); setTurnoPara(null) }, onError: err })
   const quitar = useMutation({ mutationFn: (id: string) => sdOnCallApi.deleteShift(id), onSuccess: refrescar, onError: err })
@@ -74,10 +76,12 @@ export function GuardiasConfig() {
           <div className="coguym-row-2">
             <strong className="u-flex1-min0">{c.name}</strong>
             <StatusBadge caps={false}>{c.group_name}</StatusBadge>
+            <Button size="sm" variant="ghost" icon={<Pencil />} onClick={() => setEditando(c)}>{t('common.edit')}</Button>
             <Button size="sm" variant="secondary" icon={<Plus />} onClick={() => setTurnoPara(c)}>{t('sd_cfg.oc_add_shift')}</Button>
             <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => openConfirmGlobal({ message: t('sd_cfg.chg_delete_confirm'), onConfirm: () => borrar.mutate(c.id), danger: true })}>
               {t('common.delete')}</Button>
           </div>
+          {c.description && <p className="u-text2-sm">{c.description}</p>}
           {c.entries.length === 0 ? <EmptyState compacto title={t('sd_cfg.oc_no_shifts')} /> : [...c.entries].sort((a, b) => a.start_dt.localeCompare(b.start_dt)).map(e => (
               <div key={e.id} className="coguym-row-3">
                 <span className="coguym-persona">{e.user_name}</span>
@@ -92,6 +96,11 @@ export function GuardiasConfig() {
           <FormCalendario colas={colas} pendiente={crear.isPending} onCancelar={() => setNuevo(false)} onGuardar={d => crear.mutate(d)} />
         </Modal>
       )}
+      {editando && (
+        <Modal open title={`${t('common.edit')} · ${editando.name}`} onClose={() => setEditando(null)}>
+          <FormCalendario inicial={editando} colas={colas} pendiente={cambiar.isPending} onCancelar={() => setEditando(null)} onGuardar={d => cambiar.mutate({ id: editando.id, ...d })} />
+        </Modal>
+      )}
       {turnoPara && (
         <Modal open title={`${t('sd_cfg.oc_add_shift')} · ${turnoPara.name}`} onClose={() => setTurnoPara(null)}>
           <FormTurno personas={personas} pendiente={añadir.isPending} onCancelar={() => setTurnoPara(null)}
@@ -102,19 +111,21 @@ export function GuardiasConfig() {
   )
 }
 
-function FormCalendario({ colas, pendiente, onCancelar, onGuardar }: { colas: Cola[]; pendiente: boolean; onCancelar: () => void; onGuardar: (d: Record<string, unknown>) => void }) {
+function FormCalendario({ inicial, colas, pendiente, onCancelar, onGuardar }: { inicial?: Calendario; colas: Cola[]; pendiente: boolean; onCancelar: () => void; onGuardar: (d: Record<string, unknown>) => void }) {
   const t = useAppT()
-  const [nombre, setNombre] = useState('')
-  const [cola, setCola] = useState(colas[0]?.id ?? '')
+  const [nombre, setNombre] = useState(inicial?.name ?? '')
+  const [descripcion, setDescripcion] = useState(inicial?.description ?? '')
+  const [cola, setCola] = useState(inicial?.group_id ?? colas[0]?.id ?? '')
   return (
     <div className="u-stack-12">
       <Input label={<>{t('sd_cfg.chg_name')}*</>} id="oc-name" aria-label={t('sd_cfg.chg_name')} value={nombre} onChange={e => setNombre(e.target.value)} />
       <Select label={<>{t('sd_cfg.oc_queue')}*</>} placeholder={false} id="oc-queue" aria-label={t('sd_cfg.oc_queue')} value={cola} onChange={e => setCola(e.target.value)}>
           {colas.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
         </Select>
+      <Input label={t('common.description')} value={descripcion} onChange={e => setDescripcion(e.target.value)} />
       <div className="u-actions-10">
         <Button variant="secondary" onClick={onCancelar}>{t('common.cancel')}</Button>
-        <Button disabled={!nombre.trim() || !cola || pendiente} loading={pendiente} onClick={() => onGuardar({ name: nombre.trim(), group_id: cola })}>{t('common.save')}</Button>
+        <Button disabled={!nombre.trim() || !cola || pendiente} loading={pendiente} onClick={() => onGuardar({ name: nombre.trim(), group_id: cola, description: descripcion || null })}>{t('common.save')}</Button>
       </div>
     </div>
   )

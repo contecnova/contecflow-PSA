@@ -43,6 +43,8 @@ Ana 想查看某个项目每个月的工时。
 
 报表会连同下次发送时间出现在列表中。{{reportes_ui.enviar_ahora}} 会立即发送，{{reportes_ui.pausar}} 会暂停发送但不删除。
 
+要更改日期、{{reportes_ui.hora_de_envio}} 或邮箱地址，请在该报告上点击 {{common.edit}}。如果显示 {{reportes_ui.ultimo_envio_fallo}}，下方会说明原因。
+
 ## 搭建包含多个数字的报表
 
 [报表生成器](app:/informes)使用公司的指标，每个区块对应一个指标。
@@ -59,6 +61,8 @@ Ana 想查看某个项目每个月的工时。
 ### 修改内置报表
 
 来源为 {{constructorinformes.origen_sistema}} 的报表不能直接改动。打开它并点击 {{constructorinformes.personalizar}}：贵公司将改用修改后的版本。点击 {{constructorinformes.restaurar}} 即可回到原版。
+
+每个区块都可以设置自己的筛选条件，例如某个客户或某个项目，按名称选择。
 
 ## 把数据下载到 Excel
 

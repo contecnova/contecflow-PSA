@@ -36,6 +36,8 @@ An internal unit is a department, an area or a group company that receives work 
 
 People are picked up automatically from their department, area or cost centre. If someone also has a special role (for example, whoever signs off deliveries), choose them in {{internos.persona}} and the {{internos.designacion}}, and press {{internos.designar}}.
 
+In the details, each project cost links to its project.
+
 ## Issuing the month's charge
 
 1. In {{internos.tab_cargos}}, press {{internos.generar_borrador}}.

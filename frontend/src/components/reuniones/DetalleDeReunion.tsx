@@ -20,6 +20,8 @@ import {
   Button, Card, ClientSelect, FormField, Input, Modal, PieDeModal, ProjectSelect, Section, Select, Spinner,
 } from '../ui'
 import { useAppLang } from '../../i18n/AppLangContext'
+import EnlaceAFicha from '../fichas/EnlaceAFicha'
+import { rutaDeFicha } from '../fichas/rutas'
 import { useToast } from '../../context/ToastContext'
 import { confirmar } from '../../context/ConfirmContext'
 import { downloadBlob, extractErr, fmtDate, fmtDateTime } from '../../utils/helpers'
@@ -175,8 +177,8 @@ export default function DetalleDeReunion({ id, segmentoResaltado, onBorrada }: P
               <OrigenDeReunion origen={r.origin} />
               <span className="reu-meta"><CalendarDays size={14} aria-hidden />{fmtDate(r.meeting_date || r.created_at)}</span>
               {r.duration_min != null && <span className="reu-meta"><Clock size={14} aria-hidden />{t('reuniones.minutos', { n: r.duration_min })}</span>}
-              {r.project_name && <span className="reu-meta"><Briefcase size={14} aria-hidden />{r.project_name}</span>}
-              {r.client_name && <span className="reu-meta"><Building2 size={14} aria-hidden />{r.client_name}</span>}
+              {r.project_name && <span className="reu-meta"><Briefcase size={14} aria-hidden /><EnlaceAFicha tipo="proyecto" id={r.project_id} nombre={r.project_name} /></span>}
+              {r.client_name && <span className="reu-meta"><Building2 size={14} aria-hidden /><EnlaceAFicha tipo="cliente" id={r.client_id} nombre={r.client_name} /></span>}
               {r.bot && <span className="reu-meta"><Bot size={14} aria-hidden />{t('reuniones.detalle.bot_estado', { estado: r.bot.status ?? '—' })}</span>}
             </div>
           </div>
@@ -200,6 +202,9 @@ export default function DetalleDeReunion({ id, segmentoResaltado, onBorrada }: P
               disabled={r.status !== 'lista'}>
               {r.minutes_document_id ? t('reuniones.detalle.regenerar_acta') : t('reuniones.detalle.generar_acta')}
             </Button>
+          )}
+          {r.minutes_document_id && puede('documentos.ver') && (
+            <Button size="sm" variant="secondary" icon={<FileText />} onClick={() => navigate(rutaDeFicha('documento', r.minutes_document_id!))}>{t('reuniones.abrir_acta')}</Button>
           )}
           {gestor && !enCurso(r.status) && (
             <Button size="sm" variant="secondary" icon={<RefreshCw />} loading={reprocesar.isPending} onClick={() => reprocesar.mutate()}>

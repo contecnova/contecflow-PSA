@@ -17,6 +17,7 @@ from collections import defaultdict
 from datetime import date, datetime, timezone
 from typing import Any, Optional
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models.imputation import Imputation
@@ -98,13 +99,14 @@ def _month_series(db: Session, organization_id: Optional[str], months_history: i
     q = (
         db.query(
             Imputation.date,
-            Imputation.hours,
-            Imputation.cost_amount,
+            func.sum(Imputation.hours),
+            func.sum(Imputation.cost_amount),
             Imputation.is_billable,
             Project.billing_rate,
         )
         .join(Project, Project.id == Imputation.project_id)
         .filter(Imputation.date >= start)
+        .group_by(Imputation.date, Imputation.is_billable, Project.billing_rate)     # PENDIENTE 89: suma la base
     )
     if organization_id:
         q = q.filter(Project.organization_id == organization_id)

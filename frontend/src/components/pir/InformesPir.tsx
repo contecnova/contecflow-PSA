@@ -6,6 +6,7 @@
  *   (con la lista de vencidas, también las de antes del periodo que siguen sin hacer).
  */
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, CheckCircle2, Clock, Percent } from 'lucide-react'
 import { CampoRangoDeFechas, KpiCard, Spinner, Tabla } from '../ui'
@@ -18,6 +19,7 @@ import './Pir.css'
 
 export default function InformesPir({ onAbrir }: { onAbrir: (id: string) => void }) {
   const t = useAppT()
+  const navigate = useNavigate()
   const [rango, setRango] = useState<{ desde: string; hasta: string }>({ desde: '', hasta: '' })
   const desde = rango.desde || undefined
   const hasta = rango.hasta || undefined
@@ -36,7 +38,7 @@ export default function InformesPir({ onAbrir }: { onAbrir: (id: string) => void
               sub={t('pir.de_obligatorias', { n: cumple.data.obligatorias })} />
             <KpiCard icon={<CheckCircle2 />} label={t('pir.a_tiempo')} value={cumple.data.a_tiempo} />
             <KpiCard icon={<Clock />} label={t('pir.tarde')} value={cumple.data.tarde} warning={cumple.data.tarde > 0} />
-            <KpiCard icon={<AlertTriangle />} label={t('pir.vencidas')} value={cumple.data.vencidas} danger={cumple.data.vencidas > 0} />
+            <KpiCard icon={<AlertTriangle />} label={t('pir.vencidas')} value={cumple.data.vencidas} danger={cumple.data.vencidas > 0} onClick={() => navigate('/pir?tab=todas&estado=vencido')} />
           </div>
           <Tabla<Pir>
             etiqueta={t('pir.lista_vencidas')}

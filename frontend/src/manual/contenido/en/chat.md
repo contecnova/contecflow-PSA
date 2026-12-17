@@ -38,6 +38,8 @@ Choose according to what it is for:
 
 To leave a group, open {{chat.mas_acciones}} and press {{chat.leave_group}}. With {{chat.mute}} you stay, but with no notices.
 
+The name, topic and description of a channel are changed with {{chat.editar_canal}}.
+
 ## Notifying someone and sending a file
 
 - Type **@** and the name. That person gets a notice even if their chat is closed.
@@ -54,6 +56,8 @@ Move the mouse over a message and open its actions:
 - {{chat.edit}} and {{chat.delete}} correct your own.
 
 To find something old, press {{chat.search_messages}} and type two letters or more.
+
+Press a pinned or saved message to go to it inside the conversation. When it is no longer needed, use {{chat.desfijar}} or {{chat.quitar_guardado}}.
 
 ## Starting a call
 

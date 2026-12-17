@@ -12,6 +12,7 @@ import {
   Mail,
   Paperclip,
   FileText,
+  Pencil,
   Pause,
   PlayCircle,
   Send,
@@ -24,11 +25,17 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { scheduledReportsApi, apiUrl } from '../../services/api'
 import { Button, EmptyState, Select, IconButton, Checkbox, Input, Cargando, Aviso } from '../../components/ui'
 import StatusBadge from '../../components/ui/StatusBadge'
-import { fmtDateTime, extractErr } from '../../utils/helpers'
+import { fmtDateTime, extractErr, formateadorDeFecha } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import { useAppT } from '../../i18n/AppLangContext'
 import { POLL_FREQUENT_MS } from '../../constants/timings'
 import { type ScheduledReportCreate } from './compartido'
+import type { InformeProgramado } from '../../services/api/tipos-bi'
+
+const VACIO = {
+  name: '', metric: 'hours_by_month', recipients: '', frequency: 'weekly', include_pdf: true,
+  include_narrative: false, day_of_week: 0, day_of_month: 1, send_hour: 8,
+}
 
 // ── ScheduledReportsTab ────────────────────────────────────────────────────────
 export function ScheduledReportsTab() {
@@ -37,11 +44,14 @@ export function ScheduledReportsTab() {
   const qc = useQueryClient()
   const toast = useToast()
   const [showCreate, setShowCreate] = useState(false)
-  const [_editing, _setEditing] = useState(null)
-  const [form, setForm] = useState({
-    name: '', metric: 'hours_by_month', recipients: '',
-    frequency: 'weekly', include_pdf: true,
-  })
+  const [editando, setEditando] = useState<InformeProgramado | null>(null)
+  const [form, setForm] = useState(VACIO)
+  const cerrar = () => { setShowCreate(false); setEditando(null); setForm(VACIO) }
+  const editar = (r: InformeProgramado) => {
+    setForm({ name: r.name, metric: r.metric ?? '', recipients: r.recipients.join(', '), frequency: r.frequency, include_pdf: r.include_pdf,
+      include_narrative: r.include_narrative, day_of_week: r.day_of_week ?? 0, day_of_month: r.day_of_month ?? 1, send_hour: r.send_hour ?? 8 })
+    setEditando(r); setShowCreate(true)
+  }
 
   const { data: scheduled = [], isLoading } = useQuery({
     queryKey: ['scheduled-reps'],
@@ -50,12 +60,11 @@ export function ScheduledReportsTab() {
   })
 
   const { mutate: create, isPending: creating } = useMutation({
-    mutationFn: (d: ScheduledReportCreate) => scheduledReportsApi.create(d),
+    mutationFn: async (d: ScheduledReportCreate) => { await (editando ? scheduledReportsApi.toggle(editando.id, d) : scheduledReportsApi.create(d)) },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['scheduled-reps'] })
-      setShowCreate(false)
-      setForm({ name: '', metric: 'hours_by_month', recipients: '', frequency: 'weekly', include_pdf: true })
-      toast.success(traducir('reportes_ui.programado_creado'))
+      cerrar()
+      toast.success(traducir(editando ? 'reportes_ui.programado_guardado' : 'reportes_ui.programado_creado'))
     },
     onError: e => toast.error(extractErr(e, traducir('reportes_ui.error_crear'))),
   })
@@ -98,12 +107,20 @@ export function ScheduledReportsTab() {
   ]
 
 
+  // 5 de enero de 2026 es lunes: de ahí salen los siete nombres en el idioma de la persona.
+  const DIAS = Array.from({ length: 7 }, (_, i) => formateadorDeFecha({ weekday: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, 0, 5 + i))))
+
   const submitForm = () => {
     const data = {
       name:       form.name,
-      metric:     form.metric,
+      // Los informes del catálogo no llevan métrica: no se les inventa una al editar.
+      ...(editando?.informe_clave ? {} : { metric: form.metric }),
       frequency:  form.frequency,
       include_pdf: form.include_pdf,
+      include_narrative: form.include_narrative,
+      day_of_week: form.frequency === 'weekly' ? form.day_of_week : null,
+      day_of_month: form.frequency === 'monthly' ? form.day_of_month : null,
+      send_hour: form.send_hour,
       recipients: form.recipients.split(',').map(r => r.trim()).filter(Boolean),
     }
     create(data)
@@ -118,7 +135,7 @@ export function ScheduledReportsTab() {
             {traducir('reports.envio_automatico_por_email_los_informes_se')}
           </div>
         </div>
-        <Button variant={showCreate ? 'secondary' : 'primary'} icon={showCreate ? <X /> : <Plus />} onClick={() => setShowCreate(s => !s)}>
+        <Button variant={showCreate ? 'secondary' : 'primary'} icon={showCreate ? <X /> : <Plus />} onClick={() => (showCreate ? cerrar() : setShowCreate(true))}>
           {showCreate ? traducir('reportes_ui.cancelar_x') : traducir('reportes_ui.nuevo_informe')}
         </Button>
       </div>
@@ -130,28 +147,35 @@ export function ScheduledReportsTab() {
       {showCreate && (
         <div className="ds-card rep-ps rep-box-7">
           <div className="rep-text-accent-md-strong">
-            {traducir('reports.nuevo_informe_programado')}
+            {editando ? traducir('settings_sections.editar_x', { nombre: editando.name }) : traducir('reports.nuevo_informe_programado')}
           </div>
           <div className="ui-rejilla-campos">
             <Input label={traducir('reportes_ui.nombre_req')} id={`${idCampo}-1`} value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder={traducir('reports.report_name')} />
-            <Select label={traducir('reports.metrica_2')} placeholder={false} id={`${idCampo}-2`} value={form.metric} onChange={e => setForm(f => ({ ...f, metric: e.target.value }))}>
+            {!editando?.informe_clave && <Select label={traducir('reports.metrica_2')} placeholder={false} id={`${idCampo}-2`} value={form.metric} onChange={e => setForm(f => ({ ...f, metric: e.target.value }))}>
                 {METRICS.map(m => <option key={m.id} value={m.id}>{m.label}</option>)}
-              </Select>
+              </Select>}
             <Select label={traducir('reportes_ui.frecuencia')} placeholder={false} id={`${idCampo}-3`} value={form.frequency} onChange={e => setForm(f => ({ ...f, frequency: e.target.value }))}>
                 {Object.entries(FREQ_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </Select>
+            {form.frequency === 'weekly' && <Select label={traducir('reportes_ui.dia_de_la_semana')} placeholder={false} value={String(form.day_of_week)}
+              onChange={e => setForm(f => ({ ...f, day_of_week: Number(e.target.value) }))} options={DIAS.map((d, i) => ({ value: String(i), label: d }))} />}
+            {form.frequency === 'monthly' && <Input label={traducir('reportes_ui.dia_del_mes')} type="number" min={1} max={31} value={form.day_of_month}
+              onChange={e => setForm(f => ({ ...f, day_of_month: Number(e.target.value) }))} />}
+            <Input label={traducir('reportes_ui.hora_de_envio')} type="number" min={0} max={23} value={form.send_hour} onChange={e => setForm(f => ({ ...f, send_hour: Number(e.target.value) }))} />
             <Input label={traducir('reports.destinatarios_emails_separados_por_coma')} id={`${idCampo}-4`} value={form.recipients} onChange={e => setForm(f => ({ ...f, recipients: e.target.value }))} placeholder={traducir('reportes_ui.emails_ejemplo')} />
           </div>
           <Checkbox className="rep-label-sm" checked={!!form.include_pdf}
             onChange={v => setForm(f => ({ ...f, include_pdf: v }))}
             label={traducir('reports.adjuntar_pdf_del_informe_al_email')} />
+          <Checkbox className="rep-label-sm" checked={form.include_narrative}
+            onChange={v => setForm(f => ({ ...f, include_narrative: v }))} label={traducir('reportes_ui.incluir_narrativa')} />
           <div className="u-actions-8">
-            <Button variant="secondary" onClick={() => setShowCreate(false)}>
+            <Button variant="secondary" onClick={cerrar}>
               {traducir('common.cancel')}
             </Button>
             <Button icon={<CalendarClock />} onClick={submitForm} loading={creating}
-              disabled={!form.name || !form.recipients}>
-              {traducir('reportes_ui.programar')}
+              disabled={!form.name || !form.recipients || form.send_hour < 0 || form.send_hour > 23 || form.day_of_month < 1 || form.day_of_month > 31}>
+              {traducir(editando ? 'common.save' : 'reportes_ui.programar')}
             </Button>
           </div>
         </div>
@@ -182,12 +206,18 @@ export function ScheduledReportsTab() {
                   )}
                 </div>
                 <div className="rep-text-muted-sm-2">
-                  {FREQ_LABELS[rep.frequency]} ·{' '}
-                  {METRICS.find(m => m.id === rep.metric)?.label || rep.metric}
+                  {FREQ_LABELS[rep.frequency]}
+                  {rep.frequency === 'weekly' && rep.day_of_week != null && ` · ${DIAS[rep.day_of_week]}`}
+                  {rep.frequency === 'monthly' && rep.day_of_month != null && ` · ${traducir('reportes_ui.dia_n', { n: rep.day_of_month })}`}
+                  {rep.send_hour != null && ` · ${String(rep.send_hour).padStart(2, '0')}:00`}
+                  {rep.metric && ` · ${METRICS.find(m => m.id === rep.metric)?.label || rep.metric}`}
                 </div>
                 <div className="rep-destinatarios">
                   <Mail size={12} aria-hidden /> {(rep.recipients || []).join(', ')}
                 </div>
+                {rep.last_status === 'error' && (
+                  <Aviso tono="peligro" titulo={traducir('reportes_ui.ultimo_envio_fallo')}>{rep.last_error}</Aviso>
+                )}
                 {(rep.last_run_at || rep.next_run_at) && (
                   <div className="rep-text-muted-2xs-2">
                     {rep.last_run_at && traducir('reportes_ui.ultimo_envio', { fecha: fmtDateTime(rep.last_run_at) })}
@@ -208,6 +238,7 @@ export function ScheduledReportsTab() {
                   rel="noopener noreferrer">
                   <FileText size={12} aria-hidden /> PDF
                 </a>
+                <IconButton variante="caja" ariaLabel={traducir('settings_sections.editar_x', { nombre: rep.name })} title={traducir('common.edit')} onClick={() => editar(rep)}><Pencil aria-hidden /></IconButton>
                 <IconButton variante="caja" tono="peligro" ariaLabel={traducir('common.delete')} title={traducir('common.delete')} onClick={() => { openConfirmGlobal({ message: traducir('reportes_ui.eliminar_confirm', { nombre: rep.name }), onConfirm: () => remove(rep.id), danger: true }) }}>
                   <Trash2 aria-hidden />
                 </IconButton>

@@ -28,9 +28,9 @@ La lección recibe un código y queda {{lec.estado_en_revision}}. Cuando un resp
 
 1. Antes de empezar un trabajo, busca en [Lecciones](app:/lessons) por tema.
 2. Ábrela y lee la recomendación.
-3. Cuando te la propongan y te sirva, pulsa {{lec.uso_util}} o {{lec.uso_aplicada}}. Así las buenas salen antes.
+3. Di si te ha servido: {{lec.uso_util}}, {{lec.uso_aplicada}} o {{lec.uso_no_aplica}}. Puedes hacerlo en la propia lección o donde te la recomienden, y cambiar de opinión. Así se sabe cuáles ayudan de verdad.
 
-En {{lec.tab_acciones}} está lo que hay que hacer para mejorar. Marca {{lec.solo_mias}} para ver tus tareas pendientes.
+En {{lec.tab_acciones}} está lo que hay que hacer para mejorar. Marca {{lec.solo_mias}} para ver tus tareas pendientes. Abre la lección y pulsa una acción para cambiar el responsable, la fecha o el resultado.
 
 ## Rellenar una PIR
 
@@ -62,6 +62,8 @@ También puedes apuntar indicadores de antes y después, enlazar los tickets que
 > [!importante] Si hiciste o dirigiste el trabajo, tu empresa puede exigir que lo apruebe otra persona.
 
 Los responsables tienen además la pestaña {{pir.informes}}: enseña cuántas revisiones se hacen a tiempo y cuántos cambios salen bien.
+
+Para ver qué cambios ya cerrados siguen sin revisar, abre {{service_desk.tab_changes}} en [{{nav.service_desk}}](app:/service-desk) y pulsa la cifra {{pir.cab_con_pir_pendiente}}. La lista sale ya filtrada por fecha; desmarca la casilla de la fecha para ver también los anteriores.
 
 ## Si algo no sale
 

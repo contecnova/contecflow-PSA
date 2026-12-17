@@ -26,6 +26,8 @@ Ana 在规划 Acme Industries 的网店。
 
 史诗的进度来自其已完成的任务。{{epics.roadmap}} 按时间显示所有史诗。
 
+点击史诗的名称，可以阅读完整内容、编辑并打开其任务。
+
 ## 准备并启动冲刺
 
 冲刺是一个短周期，通常为两周，有一项明确的工作。
@@ -45,6 +47,8 @@ Ana 在规划 Acme Industries 的网店。
 
 > [!consejo] 在 [AI冲刺计划](app:/sprint-planning)中，AI 会建议能放入哪些任务。在您点击 {{sprint_planning.accept_btn}} 之前，不会改动任何内容。
 
+如果目标或日期有变化，请使用 {{common.edit}}。已结束的冲刺也可以打开，查看其任务和关闭时的回顾内容。
+
 ## 说明先后顺序
 
 没有产品目录，就无法测试支付网关。
@@ -53,6 +57,8 @@ Ana 在规划 Acme Industries 的网店。
 2. 在 {{dependencies.from_task}} 中选择先做的任务：产品目录。
 3. 在 {{dependencies.to_task}} 中选择等待的任务：支付网关。
 4. 类型保持 {{pagina_deps.bloquea_fin_inicio}}，然后点击 {{pagina_deps.crear_dependencia}}。
+
+要更改类型或等待天数，请使用 {{dependencies.editar_dependencia}}。
 
 ## 把任务放到时间线上
 
@@ -64,6 +70,8 @@ Ana 在规划 Acme Industries 的网店。
 ![项目的甘特图](captura:planificar-el-trabajo-gantt)
 
 > [!importante] 移动一项任务不会移动依赖它的任务。请重新规划，以重新调整它们。
+
+点击任务的名称或条形，无需离开计划即可打开。
 
 ## 保存规划以便对比
 

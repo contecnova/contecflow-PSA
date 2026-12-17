@@ -4,7 +4,7 @@ from typing import Optional
 from datetime import date
 
 from app.models.pipeline import Contract, ContractStatus, WorkOrder
-from app.models.clients import ClientContractLink
+from app.models.clients import Client, ClientContractLink
 from app.models.project import Project
 from app.models.user import User
 from app.services.numbering import next_numbered_code
@@ -20,7 +20,7 @@ def query_contracts(
     client_id: Optional[str] = None,
     status: Optional[str] = None,
 ):
-    q = db.query(Contract).options(joinedload(Contract.work_orders)).filter(Contract.is_active == True)
+    q = db.query(Contract).options(joinedload(Contract.work_orders), joinedload(Contract.project)).filter(Contract.is_active == True)
     q = scope_contract_query(q, db, current_user)
     if project_id:
         q = q.filter(Contract.project_id == project_id)
@@ -64,8 +64,38 @@ def check_project_access(db: Session, project_id: str, organization_id: str) -> 
     return project is not None
 
 
+def _exigir_cliente(db: Session, client_id: Optional[str]):
+    """El cliente de la ficha (de la empresa de la sesión) o `None` si no se indica."""
+    from app.core.codigos_de_error import error
+    if not client_id:
+        return None
+    cliente = db.query(Client).filter(Client.id == client_id).first()
+    if cliente is None:
+        raise error(404, "no_encontrado", que="cliente")
+    return cliente
+
+
+#: Lo que solo se cambia mientras el contrato es un borrador.
+SOLO_EN_BORRADOR = ("client_id", "contract_type", "start_date")
+
+
+def _cambiar_lo_del_borrador(db: Session, c: Contract, updates: dict) -> None:
+    from app.core.codigos_de_error import error
+    cambios = {k: updates[k] or None for k in SOLO_EN_BORRADOR if k in updates and (updates[k] or None) != getattr(c, k)}
+    # Enlazar con su ficha un contrato que solo tenía el nombre del cliente vale en cualquier estado.
+    bloqueados = [k for k in cambios if not (k == "client_id" and c.client_id is None)]
+    if bloqueados and getattr(c.status, "value", c.status) != ContractStatus.draft.value:
+        raise error(409, "solo_estado_borrador")
+    if "client_id" in cambios:
+        cliente = _exigir_cliente(db, cambios["client_id"])
+        c.client_name = cliente.name if cliente else c.client_name
+    for k, v in cambios.items():
+        setattr(c, k, v)
+
+
 def create_contract(db: Session, current_user_id: str, **kwargs) -> Contract:
     """Lanza IntegrityError si el código ya existe — el llamador debe manejarlo."""
+    _exigir_cliente(db, kwargs.get("client_id"))
     c = Contract(code=_next_code(db), created_by=current_user_id, **kwargs)
     db.add(c)
     db.commit()
@@ -85,8 +115,9 @@ def update_contract(db: Session, c: Contract, updates: dict) -> Contract:
     # Solo permitir campos válidos
     allowed_fields = {
         "name", "status", "total_amount", "hourly_rate", "hours_bag", "monthly_retainer",
-        "end_date", "signed_date", "payment_terms", "notes", "currency",
+        "end_date", "signed_date", "payment_terms", "notes", "currency", "client_contact",
     }
+    _cambiar_lo_del_borrador(db, c, updates)
     # Controlar transiciones de estado
     allowed_status_transitions = {
         "draft":    ["active", "cancelled"],
@@ -253,6 +284,7 @@ def serialize_contract(c, horas: Optional[float] = None) -> dict:
     return {
         "id": c.id, "code": c.code, "name": c.name,
         "project_id": c.project_id,
+        "project_code": c.project.code if c.project else None, "project_name": c.project.name if c.project else None,
         "client_id": c.client_id, "client_name": c.client_name, "client_contact": c.client_contact,
         "contract_type": c.contract_type,
         "contract_type_label": CONTRACT_TYPE_LABELS.get(c.contract_type, c.contract_type),
@@ -271,7 +303,7 @@ def serialize_contract(c, horas: Optional[float] = None) -> dict:
         "payment_terms": c.payment_terms,
         "notes": c.notes,
         "work_orders": [{
-            "id": wo.id, "code": wo.code, "name": wo.name,
+            "id": wo.id, "code": wo.code, "name": wo.name, "description": wo.description,
             "amount": wo.amount, "hours": wo.hours, "status": wo.status,
             "start_date": str(wo.start_date) if wo.start_date else None,
             "end_date": str(wo.end_date) if wo.end_date else None,

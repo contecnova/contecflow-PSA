@@ -9,7 +9,7 @@ from app.core.timeutil import utcnow
 from typing import List, Optional
 
 from sqlalchemy import func
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.models.documents import Document
 from app.models.esign import ESignEnvelope, ESignProvider, ESignSigner, ESignStatus
@@ -74,8 +74,11 @@ def list_envelopes(
         q = q.filter(ESignEnvelope.created_by_id == created_by_id)
     if document_id:
         q = q.filter(ESignEnvelope.document_id == document_id)
-    if status:
+    if status == "pending":
+        q = q.filter(ESignEnvelope.status.in_([ESignStatus.sent, ESignStatus.delivered]))
+    elif status:
         q = q.filter(ESignEnvelope.status == status)
+    q = q.options(joinedload(ESignEnvelope.document), selectinload(ESignEnvelope.signers))
     return q.order_by(ESignEnvelope.created_at.desc()).limit(limit).all()
 
 

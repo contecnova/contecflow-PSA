@@ -19,6 +19,14 @@ class ReviewCycleIn(BaseModel):
     clone_questions_from_cycle_id: Optional[TextoId] = Field(None, description="ID de ciclo previo desde el que clonar preguntas")
 
 
+class ReviewCycleUpdate(BaseModel):
+    """Nombre, descripción y fechas de un ciclo; el cuestionario y el estado tienen sus rutas."""
+    name: Optional[str] = Field(None, min_length=1, description="Nombre del ciclo de evaluación", max_length=largo_de_columna("review_cycles.name"))
+    description: Optional[TextoLargo] = Field(None, description="Descripción del ciclo")
+    start_date: FechaOpcional = Field(None, description="Fecha de inicio del ciclo")
+    end_date: FechaOpcional = Field(None, description="Fecha de fin del ciclo")
+
+
 class PerformanceReviewIn(BaseModel):
     """Payload de actualización de una evaluación.
 

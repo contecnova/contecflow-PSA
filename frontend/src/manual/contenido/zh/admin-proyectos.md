@@ -17,6 +17,8 @@ Ana 想把能源审计项目单独区分出来。
 
 该类型会出现在创建项目时和筛选条件中。这里还有客户行业和费用类别。标有 {{catalogos_ajustes.del_sistema}} 的值不能更改。
 
+在 {{catalogos_ajustes.project_statuses}} 和 {{catalogos_ajustes.task_statuses}} 中，您可以更改名称、颜色和顺序，但不能添加新状态。{{catalogos_ajustes.volver_al_original}} 可以撤销更改。
+
 ## {{ajustes.s_project_templates}}：不必从零开始
 
 如果您经常做同一类项目，请把它的框架保存下来。
@@ -30,6 +32,8 @@ Ana 想把能源审计项目单独区分出来。
 使用时：点击 {{project_templates.create_from_template}}，填写名称，选择客户和日期，然后点击 {{project_templates.create_project}}。项目创建后，所有内容都已就位。
 
 ![项目模板](captura:admin-proyectos-plantillas)
+
+点击某个模板，可以查看全部内容、更正或删除。已由该模板创建的项目不会改变。
 
 ## {{ajustes.s_issue_types}}
 
@@ -65,6 +69,8 @@ Ana 想把能源审计项目单独区分出来。
 
 保存后，该字段立即出现在详情页中。如果您将其设为必填，缺少它就无法保存任务。删除字段会丢失已填写的内容。
 
+已创建的字段可以修改：名称、{{settings_sections.valor_por_defecto}}，如果是列表，还可以修改其 {{settings_sections.opciones_del_selector}}，每行一个。
+
 ## {{ajustes.s_project_permissions}}：谁能进入每个项目
 
 Luis 不属于该项目，但需要跟踪其进展。
@@ -91,6 +97,8 @@ Luis 不属于该项目，但需要跟踪其进展。
 4. 保存。提案将按新的权重打分。
 
 使用方法见：[项目组合](manual:cartera)。
+
+要更改已有的标准或阶段，请点击该行的铅笔图标。
 
 ## {{ajustes.s_pir}}
 

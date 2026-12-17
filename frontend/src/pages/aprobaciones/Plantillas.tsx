@@ -8,7 +8,7 @@ import { useToast } from '../../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { approvalsApi } from '../../services/api'
 import { settingsApi } from '../../services/api/settings'
-import { Trash2, Sparkles, Plus } from 'lucide-react'
+import { ListOrdered, Trash2, Sparkles, Plus } from 'lucide-react'
 import { Button, Modal, PieDeModal, EmptyState, Select, Checkbox, Input, Cargando } from '../../components/ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useRolesReales } from '../../hooks/useRolesReales'
@@ -37,6 +37,8 @@ export function WorkflowTemplatesTab() {
   })
   const [showCreateScratch, setShowCreateScratch] = useState(false)
   const [scratch, setScratch] = useState(borradorVacio)
+  const [ver, setVer] = useState<WorkflowTemplate | null>(null)
+  const rolDe = (id?: string) => roles.find(r => r.id === id)?.etiqueta
 
   const { data: templates = [], isLoading } = useQuery<WorkflowTemplate[]>({
     queryKey: ['approval-workflow-templates'],
@@ -129,10 +131,36 @@ export function WorkflowTemplatesTab() {
               <div className="apv-tarjeta__titulo">{tpl.name}</div>
               <div className="apv-tarjeta__texto">{tpl.description || t('approvals.plantilla_lista')}</div>
               <div className="apv-tarjeta__nota">{t('approvals.plantilla_resumen', { entidad: entityLabels(t)[tpl.entity_type]?.label ?? tpl.entity_type, n: (tpl.steps || []).length })}</div>
-              <Button size="sm" onClick={() => createFromTemplate({ template_id: tpl.id })} loading={isPending}>{t('approvals.usar_plantilla')}</Button>
+              <div className="u-row-6">
+                <Button size="sm" variant="secondary" icon={<ListOrdered />} onClick={() => setVer(tpl)}>{t('approvals.ver_pasos')}</Button>
+                <Button size="sm" onClick={() => createFromTemplate({ template_id: tpl.id })} loading={isPending}>{t('approvals.usar_plantilla')}</Button>
+              </div>
             </div>
           ))}
         </div>
+      )}
+
+      {ver && (
+        <Modal open title={ver.name} subtitle={ver.description || undefined} onClose={() => setVer(null)}>
+          <ol className="apv-pasos-lista">
+            {[...(ver.steps || [])].sort((a, b) => a.step_order - b.step_order).map(p => (
+              <li key={p.step_order} className="ds-card ds-card--inset">
+                <div className="u-sm-700">{p.step_order}. {p.name}</div>
+                <div className="apv-tarjeta__nota">
+                  {[
+                    p.approver_type === 'manager' ? t('approvals.approver_manager') : `${t('approvals.approver_role')}: ${rolDe(p.approver_role) ?? '—'}`,
+                    `${t('approvals.timeout_hours')}: ${p.timeout_hours}`,
+                    `${t('approvals.on_timeout')}: ${t(`approvals.timeout_${p.on_timeout}`)}`,
+                  ].join(' · ')}
+                </div>
+              </li>
+            ))}
+          </ol>
+          <PieDeModal>
+            <Button variant="secondary" onClick={() => setVer(null)}>{t('common.close')}</Button>
+            <Button loading={isPending} onClick={() => createFromTemplate({ template_id: ver.id }, { onSuccess: () => setVer(null) })}>{t('approvals.usar_plantilla')}</Button>
+          </PieDeModal>
+        </Modal>
       )}
 
       {showCreateScratch && (

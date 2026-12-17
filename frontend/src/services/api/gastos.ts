@@ -68,6 +68,7 @@ const pagina = (r: { data: unknown; meta?: unknown }): PaginaDeGastos => {
 }
 
 export const gastosApi = {
+  ficha: (id: string) => D<GastoConPoliticas>(api.get(`/expenses/${id}`)),
   justificantes: (id: string) => D<{ items: Justificante[] }>(api.get(`/expenses/${id}/attachments`)),
   subir: (id: string, file: File, tipoDeDocumento?: string | null) => {
     const fd = new FormData()

@@ -72,6 +72,8 @@ Así, al abrir la estancia, ves cuánto ha costado el viaje.
 | {{fde.pestana_carrera}} | Ver qué te falta por aprender |
 | {{fde.pestana_asignaciones}} | Decidir quién lleva cada cuenta. Solo dirección y jefes de proyecto |
 
+En {{fde.pestana_datos}}, cada fuente de datos se corrige con {{common.edit}}. En {{fde.pestana_campo}}, lo mismo con lo que necesita el cliente.
+
 ## Si algo no sale
 
 | Qué ves | Qué hacer |

@@ -37,6 +37,8 @@ resumen: 从其他工具导入数据，控制谁能查询，并处理数据保�
 
 系统会告诉您新增了多少行、删除了多少行。
 
+在版本列表中点击某个日期，可以查看当天的数据情况。
+
 ## 查看 Microsoft 365 的使用情况
 
 在 {{bio365.titulo}} 中有 {{bio365.tab_informes}} 和 {{bio365.tab_adopcion}}：多少人在使用各个程序，以及每个产品有多少许可证。点击 {{bio365.sincronizar}} 更新数据。连接在[设置](app:/settings/m365-informes)中配置。
@@ -58,6 +60,8 @@ resumen: 从其他工具导入数据，控制谁能查询，并处理数据保�
 
 它会连同级别一起出现在列表中。在 {{datagovernance.linaje_de_datos}} 中，您可以记录某张表的数据来自哪张表：这有助于了解如果修改前者，哪些内容会受影响。
 
+级别可以在同一列表中更改。已保存的视图可以打开，并用 {{datagovernance.renombrar}} 改名。如果开启 {{datagovernance.compartir_con_todos}}，其他人也能看到书签。
+
 ## 处理数据保护请求
 
 有人来信要求你们提供其数据，或删除其数据。法律规定的期限为 30 天。
@@ -71,6 +75,8 @@ resumen: 从其他工具导入数据，控制谁能查询，并处理数据保�
 > [!ojo] 删除个人数据无法撤销。操作前，请确认提出请求的人确为本人，并确认不存在必须保留这些数据的法律义务。
 
 在 {{bigdpr.tab_consentimiento}} 中记录每个人同意了什么、撤回了什么。{{bigdpr.tab_mascaras}} 会对不应完整查看某字段的人隐藏该字段。{{bigdpr.tab_estadisticas}} 统计待处理的请求和已逾期的请求。
+
+处理完成时，请填写 {{bigdpr.como_se_resolvio}}：这是您已答复的证明。
 
 ## 确认一切正常
 

@@ -49,12 +49,24 @@ export const SIN_REFRESCO: RegExp[] = [
   // cada tarjeta). Refrescar tras ellas volvía a pedirlas: bucle de cientos de
   // peticiones por minuto que agotó el pool de conexiones del backend.
   /\/predictions\//,
+  // PENDIENTE 89: lecturas con POST de las pantallas. Los indicadores del catálogo
+  // (`…/consultar`) están en casi todos los paneles: cada consulta refrescaba la pantalla entera.
+  /\/analitica\/metricas\/[^/]+\/(consultar|explicar)\b/,
+  /\/analitica\/metricas\/consulta-sql\b/,
+  /\/analitica\/recibos\/[^/]+\/verificar\b/,
+  /\/demand\/flows\/diagram\b/,
+  /\/lessons\/recomendaciones\//,
+  /\/sd\/catalog\/smart\/suggest\b/,
+  /\/budgets\/compare\b/,
 ]
 
 /**
- * Freno general contra bucles: una petición hecha DURANTE un refresco (las
+ * Freno general contra bucles: una petición EMPEZADA durante un refresco (las
  * consultas que se vuelven a pedir) no dispara otro. Una lectura con POST que
  * no esté en `SIN_REFRESCO` ya no puede encadenar refrescos sin fin.
+ * PENDIENTE 89: cuenta cuándo empezó y no cuándo acabó. Con el final, un servidor
+ * que tardaba más que la ventana dejaba los paneles refrescándose sin parar, y una
+ * escritura de la persona que terminaba dentro de ella se quedaba sin refresco.
  */
 export const VENTANA_TRAS_REFRESCO_MS = 1500
 let refrescandoHasta = 0
@@ -71,10 +83,10 @@ export function debeRefrescar(metodo: string | undefined, url: string | undefine
   return !SIN_REFRESCO.some(r => r.test(ruta))
 }
 
-/** Llamado por el interceptor tras una respuesta 2xx. */
-export function trasEscritura(metodo: string | undefined, url: string | undefined): void {
+/** Llamado por el interceptor tras una respuesta 2xx. `iniciada`: cuándo salió la petición. */
+export function trasEscritura(metodo: string | undefined, url: string | undefined, iniciada: number = Date.now()): void {
   if (!cliente || !debeRefrescar(metodo, url)) return
-  if (Date.now() < refrescandoHasta) return
+  if (iniciada < refrescandoHasta && iniciada >= refrescandoHasta - VENTANA_TRAS_REFRESCO_MS) return
   if (pendiente) clearTimeout(pendiente)
   pendiente = setTimeout(() => {
     pendiente = null

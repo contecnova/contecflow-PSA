@@ -16,5 +16,5 @@ export function GanttWithDeps({ projectId, tasks }: { projectId: string; tasks: 
     queryFn: () => taskDependenciesApi.getByProject(projectId).then(r => r.data),
     enabled: !!projectId,
   })
-  return <GanttChart mode="project" tasks={tasks} dependencies={deps} />
+  return <GanttChart abre="tarea" mode="project" tasks={tasks} dependencies={deps} />
 }

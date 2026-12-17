@@ -5,7 +5,9 @@ import logging
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app.core.codigos_de_error import error
 from app.models.ai_chat import AIPromptTemplate
+from app.services.audit import audit_log
 
 _logger = logging.getLogger("v16_core")
 
@@ -24,6 +26,20 @@ def get_prompt(db: Session, module: str, default: str) -> str:
     except Exception as exc:
         _logger.warning(f"Could not load prompt template for '{module}': {exc}")
     return default
+
+
+#: Módulos que leen su texto de aquí y lo rellenan con `.format(context=…)`.
+MODULOS_CON_CONTEXTO = frozenset({"contecflowassist"})
+
+
+def _comprobar_marcadores(module: str, content: str) -> None:
+    """422 si el texto lleva llaves que no son `{context}`: al usarlo, el asistente fallaría con cada pregunta."""
+    if module not in MODULOS_CON_CONTEXTO:
+        return
+    try:
+        content.format(context="")
+    except (KeyError, IndexError, ValueError, AttributeError):
+        raise error(422, "prompt_marcadores")
 
 
 def list_prompts(db: Session, module=None) -> list:
@@ -52,8 +68,9 @@ def get_prompt_detail(db: Session, prompt_id: str) -> dict:
     }
 
 
-def create_prompt_template(db: Session, payload, user_id: str) -> dict:
+def create_prompt_template(db: Session, payload, user) -> dict:
     """Create a new prompt template version."""
+    _comprobar_marcadores(payload.module, payload.content)
     max_version = db.query(func.max(AIPromptTemplate.version)).filter(
         AIPromptTemplate.module == payload.module,
     ).scalar() or 0
@@ -70,35 +87,44 @@ def create_prompt_template(db: Session, payload, user_id: str) -> dict:
         content=payload.content,
         version=max_version + 1,
         is_active=payload.is_active,
-        created_by=user_id,
+        created_by=user.id,
     )
-    db.add(tpl); db.commit(); db.refresh(tpl)
+    db.add(tpl); db.flush()
+    audit_log(db, user, "CREATE", "ai_prompt_templates", tpl.id, tpl.name,
+              new_values={"module": tpl.module, "version": tpl.version, "is_active": tpl.is_active})
+    db.commit(); db.refresh(tpl)
     return {"id": tpl.id, "module": tpl.module, "version": tpl.version, "is_active": tpl.is_active}
 
 
-def toggle_prompt_template(db: Session, prompt_id: str, payload: dict) -> dict:
+def toggle_prompt_template(db: Session, prompt_id: str, payload: dict, user) -> dict:
     """Activate/deactivate a prompt template version."""
     tpl = db.query(AIPromptTemplate).filter(AIPromptTemplate.id == prompt_id).first()
     if not tpl:
         raise ValueError("not_found")
-    if "is_active" in payload:
+    antes = {"name": tpl.name, "is_active": tpl.is_active}
+    if payload.get("is_active") is not None:
         if payload["is_active"]:
+            _comprobar_marcadores(tpl.module, tpl.content)
             db.query(AIPromptTemplate).filter(
                 AIPromptTemplate.module == tpl.module,
                 AIPromptTemplate.id != prompt_id,
                 AIPromptTemplate.is_active == True,
             ).update({"is_active": False})
         tpl.is_active = payload["is_active"]
-    if "name" in payload:
+    if payload.get("name"):
         tpl.name = payload["name"]
+    audit_log(db, user, "UPDATE", "ai_prompt_templates", tpl.id, tpl.name,
+              old_values=antes, new_values={"name": tpl.name, "is_active": tpl.is_active})
     db.commit()
     return {"ok": True, "version": tpl.version, "is_active": tpl.is_active}
 
 
-def delete_prompt_template(db: Session, prompt_id: str) -> dict:
+def delete_prompt_template(db: Session, prompt_id: str, user) -> dict:
     """Delete a prompt template."""
     tpl = db.query(AIPromptTemplate).filter(AIPromptTemplate.id == prompt_id).first()
     if not tpl:
         raise ValueError("not_found")
+    audit_log(db, user, "DELETE", "ai_prompt_templates", tpl.id, tpl.name,
+              old_values={"module": tpl.module, "version": tpl.version, "is_active": tpl.is_active})
     db.delete(tpl); db.commit()
     return {"ok": True}

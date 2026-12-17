@@ -6,16 +6,20 @@ import { useState, useId } from 'react'
 import { useToast } from '../../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { usersApi, templatesApi } from '../../services/api'
+import '../../components/fichas/EnlaceAFicha.css'
 import type { PlantillaDeProyecto } from '../../services/api/tipos-proyectos'
-import { Button, Modal, PieDeModal, Spinner, EmptyState, ClientSelect, Select, Input, Textarea } from '../../components/ui'
+import { Button, Modal, PieDeModal, Spinner, EmptyState, ClientSelect, Select, Input, Pulsable } from '../../components/ui'
 import { Plus, ClipboardList, Clock, CalendarDays, Building2, Code2, Wrench, FlaskConical, Home, Layers } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { extractErr } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
+import { useAuth } from '../../context/AuthContext'
 import { useAppT } from '../../i18n/AppLangContext'
 import DateInput from '../../components/ui/DateInput'
 import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
-import type { NewTemplate, InstantiateForm } from './compartido'
+import type { InstantiateForm } from './compartido'
+import FichaDePlantilla from '../../components/plantillas/FichaDePlantilla'
+import FormularioDePlantilla from '../../components/plantillas/FormularioDePlantilla'
 
 // ── Templates Tab ─────────────────────────────────────────────────────────────
 export function TemplatesTab() {
@@ -25,8 +29,16 @@ export function TemplatesTab() {
   const toast = useToast()
   const qc = useQueryClient()
   const [showCreate, setShowCreate] = useState(false)
+  // Crear plantillas y proyectos desde ellas lo reserva la API a los responsables.
+  const crea = useAuth().puede('proyectos.responsables')
   const [instantiating, setInstantiating] = useState<PlantillaDeProyecto | null>(null)
   const [instForm, setInstForm] = useState<InstantiateForm>({ name:'', client_id:'', client_name:'', start_date: new Date().toISOString().slice(0,10), budget_amount:'' })
+
+  const [abierta, setAbierta] = useState<PlantillaDeProyecto | null>(null)
+  const usar = (t: PlantillaDeProyecto) => {
+    setInstantiating(t)
+    setInstForm({ name: `${t.name} — ${new Date().getFullYear()}`, client_id: '', client_name: '', start_date: new Date().toISOString().slice(0, 10), budget_amount: '', pm_id: '' })
+  }
 
   const { data: templates = [], isLoading } = useQuery({
     queryKey: ['project-templates'],
@@ -45,20 +57,12 @@ export function TemplatesTab() {
     onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
 
-  const [newTpl, setNewTpl] = useState<NewTemplate>({ name:'', description:'', project_type:'consulting', estimated_weeks:12, phases:[{name:traducir('proyectos_ui.fase_1'),estimated_weeks:4,tasks:[{title:traducir('proyectos_ui.tarea_inicial'),estimated_hours:8}]}] })
-
-  const { mutate: createTpl, isPending: creatingTpl } = useMutation({
-    mutationFn: (d: NewTemplate) => templatesApi.create(d),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['project-templates'] }); setShowCreate(false) },
-    onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
-  })
-
   const TPL_ICONS: Record<string, LucideIcon> = { consulting: Building2, development: Code2, maintenance: Wrench, rd: FlaskConical, internal: Home }
 
   return (
     <div>
       <div className="prj-row-12">
-        <Button icon={<Plus />} onClick={() => setShowCreate(true)}>{traducir('projects.nueva_plantilla')}</Button>
+        {crea && <Button icon={<Plus />} onClick={() => setShowCreate(true)}>{traducir('projects.nueva_plantilla')}</Button>}
       </div>
 
       {isLoading ? <Spinner /> : templates.length === 0 ? (
@@ -70,7 +74,7 @@ export function TemplatesTab() {
               <div className="prj-row-13">
                 {(() => { const IconoTipo = TPL_ICONS[t.project_type] || ClipboardList; return <IconoTipo size={22} className="prj-icono-plantilla" aria-hidden /> })()}
                 <div className="u-flex1">
-                  <div className="u-md-700">{t.name}</div>
+                  <Pulsable type="button" className="u-md-700 ficha-enlace" onClick={() => setAbierta(t)}>{t.name}</Pulsable>
                   {t.description && <div className="u-text2-sm-mt2">{t.description}</div>}
                 </div>
               </div>
@@ -87,9 +91,9 @@ export function TemplatesTab() {
                   <span className="prj-text-muted">{traducir('proyectos_ui.n_semanas_abrev', { n: ph.estimated_weeks ?? '?' })} · {traducir('proyectos_ui.n_tareas', { n: ph.tasks.length })}</span>
                 </div>
               ))}
-              {(t.phases?.length||0) > 3 && <div className="u-hint">+{t.phases.length-3} {traducir('projects.fases_mas')}</div>}
+              {(t.phases?.length||0) > 3 && <Pulsable type="button" className="u-hint ficha-enlace" onClick={() => setAbierta(t)}>+{t.phases.length-3} {traducir('projects.fases_mas')}</Pulsable>}
 
-              <Button size="sm" className="prj-plantilla-crear" onClick={() => { setInstantiating(t); setInstForm({ name:`${t.name} — ${new Date().getFullYear()}`, client_id:'', client_name:'', start_date:new Date().toISOString().slice(0,10), budget_amount:'', pm_id:'' }) }}>
+              <Button size="sm" className="prj-plantilla-crear" disabled={!crea} title={crea ? undefined : traducir('plantillas_ui.solo_responsables')} onClick={() => usar(t)}>
                 {traducir('projects.crear_proyecto_desde_esta_plantilla')}
               </Button>
             </div>
@@ -123,25 +127,8 @@ export function TemplatesTab() {
         </Modal>
       )}
 
-      {showCreate && (
-        <Modal open title={traducir('projects.nueva_plantilla_2')} onClose={() => setShowCreate(false)}>
-          <div className="u-stack-14">
-            <Input label={traducir('proyectos_ui.nombre_req')} id={`${idCampo}-nombre`} value={newTpl.name} onChange={e => setNewTpl(f=>({...f,name:e.target.value}))} placeholder={traducir('projects.nombre_de_la_plantilla')} aria-label={traducir('projects.nombre_de_la_plantilla')} />
-            <Textarea label={traducir('projects.label_description')} id={`${idCampo}-5`} value={newTpl.description||''} onChange={e => setNewTpl(f=>({...f,description:e.target.value}))} rows={2} />
-            <div className="ui-rejilla-campos">
-              <Select label={traducir('proyectos_ui.col_tipo')} placeholder={false} id={`${idCampo}-6`} value={newTpl.project_type} onChange={e => setNewTpl(f=>({...f,project_type:e.target.value}))}>
-                  {['consulting','development','maintenance','rd','internal'].map(t => <option key={t} value={t}>{t}</option>)}
-                </Select>
-              <Input label={traducir('proyectos_ui.semanas_estimadas')} id={`${idCampo}-7`} type="number" value={newTpl.estimated_weeks} onChange={e => setNewTpl(f=>({...f,estimated_weeks:+e.target.value}))} />
-              <Input label={traducir('proyectos_ui.horas_estimadas')} id={`${idCampo}-8`} type="number" value={newTpl.estimated_hours||''} onChange={e => setNewTpl(f=>({...f,estimated_hours:+e.target.value}))} />
-            </div>
-          </div>
-          <PieDeModal>
-            <Button variant="secondary" onClick={() => setShowCreate(false)}>{traducir('common.cancel')}</Button>
-            <Button onClick={() => createTpl(newTpl)} disabled={creatingTpl || !newTpl.name}>{traducir('proyectos_ui.crear_plantilla')}</Button>
-          </PieDeModal>
-        </Modal>
-      )}
+      {showCreate && <FormularioDePlantilla onClose={() => setShowCreate(false)} />}
+      {abierta && <FichaDePlantilla plantilla={abierta} onClose={() => setAbierta(null)} onUsar={() => usar(abierta)} />}
     </div>
   )
 }

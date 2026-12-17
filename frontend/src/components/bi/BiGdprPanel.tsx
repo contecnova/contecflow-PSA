@@ -60,13 +60,12 @@ interface DsrForm {
 interface PersonaElegida { persona: string; correo: string }
 const sujetoDe = (p: PersonaElegida): string => p.persona || p.correo.trim()
 
-function DsrTab() {
+function DsrTab({ filtro: statusFilter, onFiltro: setFilter }: { filtro: string; onFiltro: (f: string) => void }) {
   const t  = useAppT()
   const isNarrow = useMediaQuery('(max-width: 900px)')
   const qc = useQueryClient()
-  const { confirmar } = useConfirm()
+  const { confirmar, pedirTexto } = useConfirm()
   const [form, setForm]         = useState<Omit<DsrForm, 'user_id'> & PersonaElegida>({ persona: '', correo: '', request_type: 'erasure', notes: '' })
-  const [statusFilter, setFilter] = useState<string>('')
   const [expandedId, setExpanded] = useState<string | null>(null)
   // `erasure-execute` devuelve el informe pero no lo guarda en la solicitud: se conserva aquí.
   const [informes, setInformes] = useState<Record<string, InformeDeBorradoRgpd>>({})
@@ -85,9 +84,13 @@ function DsrTab() {
     },
   })
   const resolveMut = useMutation({
-    mutationFn: (id: string) => biGdprApi.resolveDsr(id, { resolution_notes: t('bigdpr.resuelta_manual') }).then(r => r.data),
+    mutationFn: ({ id, nota }: { id: string; nota: string }) => biGdprApi.resolveDsr(id, { resolution_notes: nota }).then(r => r.data),
     onSuccess:  () => { qc.invalidateQueries({ queryKey: ['bi-gdpr-dsr'] }); qc.invalidateQueries({ queryKey: ['bi-gdpr-stats'] }) },
   })
+  const resolver = async (id: string) => {
+    const nota = await pedirTexto({ title: t('bigdpr.resolver'), message: t('bigdpr.resolver_aviso'), label: t('bigdpr.como_se_resolvio'), required: true })
+    if (nota?.trim()) resolveMut.mutate({ id, nota: nota.trim() })
+  }
   const erasureMut = useMutation({
     mutationFn: (id: string) => biGdprApi.executeDsrErasure(id).then(r => r.data),
     onSuccess:  (data) => { setInformes(x => ({ ...x, [data.dsr_id]: data.erasure_report })); setExpanded(data.dsr_id); qc.invalidateQueries({ queryKey: ['bi-gdpr-dsr'] }); qc.invalidateQueries({ queryKey: ['bi-gdpr-stats'] }) },
@@ -149,6 +152,7 @@ function DsrTab() {
                       {dsr.resolved_at && <span>{t('bigdpr.resuelto')} {fmt(dsr.resolved_at)}</span>}
                     </div>
                     {dsr.notes && <div className="u-text3-xs-mt2">{dsr.notes}</div>}
+                    {dsr.resolution_notes && <div className="u-text2-sm u-prewrap">{t('bigdpr.como_se_resolvio')}: {dsr.resolution_notes}</div>}
                   </div>
                   <div className="bigdpa-row-3">
                     {dsr.status === 'pending' && (
@@ -173,7 +177,7 @@ function DsrTab() {
                             {t('bigdpr.exportar')}
                           </Button>
                         )}
-                        <Button size="sm" variant="secondary" icon={<CheckCircle />} onClick={() => resolveMut.mutate(dsr.id)} disabled={resolveMut.isPending}>
+                        <Button size="sm" variant="secondary" icon={<CheckCircle />} onClick={() => void resolver(dsr.id)} disabled={resolveMut.isPending}>
                           {t('bigdpr.resolver')}
                         </Button>
                       </>
@@ -366,7 +370,7 @@ function MasksTab() {
 }
 
 // ── Tab Stats ─────────────────────────────────────────────────────────────────
-function StatsTab() {
+function StatsTab({ onVer }: { onVer: (pestana: 'dsr' | 'consent', filtro?: string) => void }) {
   const t = useAppT()
   const { data, isLoading } = useQuery({
     queryKey: ['bi-gdpr-stats'],
@@ -384,11 +388,11 @@ function StatsTab() {
   return (
     <div>
       <div className="ds-grid-stats bigdpa-kpis">
-        <KpiCard icon={<Clock />}         label={t('bigdpr.dsrs_pendientes')} value={data?.pending ?? 0} warning={(data?.pending ?? 0) > 0} />
-        <KpiCard icon={<AlertTriangle />} label={t('bigdpr.sla_vencidos')}    value={data?.overdue ?? 0} danger={(data?.overdue ?? 0) > 0} />
-        <KpiCard icon={<CheckCircle />}   label={t('bigdpr.completadas')}     value={data?.completed ?? 0} />
-        <KpiCard icon={<Users />}         label={t('bigdpr.consentidos')}     value={data?.consented ?? 0} />
-        <KpiCard icon={<Shield />}        label={t('bigdpr.revocados')}       value={data?.revoked ?? 0} />
+        <KpiCard icon={<Clock />}         label={t('bigdpr.dsrs_pendientes')} value={data?.pending ?? 0} warning={(data?.pending ?? 0) > 0} ariaLabel={t('bigdpr.dsrs_pendientes')} onClick={() => onVer('dsr', 'pending')} />
+        <KpiCard icon={<AlertTriangle />} label={t('bigdpr.sla_vencidos')}    value={data?.overdue ?? 0} danger={(data?.overdue ?? 0) > 0} ariaLabel={t('bigdpr.sla_vencidos')} onClick={() => onVer('dsr', 'pending')} />
+        <KpiCard icon={<CheckCircle />}   label={t('bigdpr.completadas')}     value={data?.completed ?? 0} ariaLabel={t('bigdpr.completadas')} onClick={() => onVer('dsr', 'completed')} />
+        <KpiCard icon={<Users />}         label={t('bigdpr.consentidos')}     value={data?.consented ?? 0} ariaLabel={t('bigdpr.consentidos')} onClick={() => onVer('consent')} />
+        <KpiCard icon={<Shield />}        label={t('bigdpr.revocados')}       value={data?.revoked ?? 0} ariaLabel={t('bigdpr.revocados')} onClick={() => onVer('consent')} />
       </div>
 
       {byType.length > 0 && (
@@ -427,6 +431,7 @@ function StatsTab() {
 export default function BiGdprPanel() {
   const t   = useAppT()
   const [tab, setTab] = useState<string>('dsr')
+  const [filtro, setFiltro] = useState('')
 
   const TAB_NAV = [
     { id: 'dsr',     label: t('bigdpr.tab_solicitudes'), icon: <FileText size={14} /> },
@@ -448,10 +453,10 @@ export default function BiGdprPanel() {
 
       <Tabs items={TAB_NAV} active={tab} onChange={setTab} ariaLabel={t('bigdpr.titulo')} className="bigdpa-tabs" />
 
-      {tab === 'dsr'     && <DsrTab />}
+      {tab === 'dsr'     && <DsrTab filtro={filtro} onFiltro={setFiltro} />}
       {tab === 'consent' && <ConsentTab />}
       {tab === 'masks'   && <MasksTab />}
-      {tab === 'stats'   && <StatsTab />}
+      {tab === 'stats'   && <StatsTab onVer={(pestana, f = '') => { setFiltro(f); setTab(pestana) }} />}
     </div>
   )
 }

@@ -26,6 +26,8 @@ Each person's capacity comes from their weekly working hours, and approved absen
 
 The {{resources_page.tab_burnout}} tab warns you about anyone who has been overloaded for several weeks in a row. Press {{resources_page.recalcular}} if you have just changed assignments.
 
+Press a person's name, on this or any other screen, to open their details: their job, this week's workload, their projects and their skills. {{fichas.ver_tareas}} takes you to what they are working on.
+
 ## Booking a person
 
 Example: Ana books Luis for 4 hours a day on a project.
@@ -57,6 +59,8 @@ People appear ranked by fit, with their free hours and the skills they lack. Eve
 4. To move it to another week or person, drag it to another cell.
 
 ![Allocations by person and week](captura:equipo-y-capacidad-semanas)
+
+To correct the hours or the project, press the allocation: {{capacity.editar_asignacion}} opens. You can also add another one in a cell that is already taken.
 
 ## Sharing out a project's overload
 

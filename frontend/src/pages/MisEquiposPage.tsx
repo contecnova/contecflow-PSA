@@ -22,7 +22,12 @@ import { sanitizeUrl } from '../utils/security'
 import DateInput from '../components/ui/DateInput'
 import { Estado, etiqueta, mensajeDeError } from '../components/alm/almComun'
 import { textoDeChecklist } from '../components/alm/almFases'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
 import '../components/alm/almIntegracion.css'
+
+const Ticket = ({ de }: { de?: { id: string; number: string; title: string } | null }) => (
+  de ? <EnlaceAFicha tipo="ticket" id={de.id} codigo={de.number} nombre={de.title} /> : <>—</>
+)
 
 type Accion = { tipo: 'pedir'; que: 'licencia' | 'equipo' } | { tipo: 'averia'; equipo: MiEquipo }
   | { tipo: 'devolver'; equipo: MiEquipo } | { tipo: 'dejar'; licencia: MiLicencia } | { tipo: 'acta'; id: string }
@@ -46,10 +51,10 @@ export default function MisEquiposPage() {
       {q.isLoading ? <Spinner /> : q.isError ? <EmptyState icon={<AlertTriangle />} title={mensajeDeError(t, q.error)} /> : d && <>
         <div className="ds-grid-stats">
           <KpiCard icon={<Laptop />} label={t('almint.kpi_equipos')} value={d.equipos.length}
-            sub={d.equipos.some(e => e.overdue) ? t('almint.kpi_prestamo_vencido') : undefined} danger={d.equipos.some(e => e.overdue)} />
-          <KpiCard icon={<KeyRound />} label={t('almint.kpi_licencias')} value={d.licencias.length} />
-          <KpiCard icon={<FileSignature />} label={t('almint.kpi_actas')} value={d.actas_pendientes.length} warning={d.actas_pendientes.length > 0} />
-          <KpiCard icon={<Send />} label={t('almint.kpi_peticiones')} value={abiertas} />
+            sub={d.equipos.some(e => e.overdue) ? t('almint.kpi_prestamo_vencido') : undefined} danger={d.equipos.some(e => e.overdue)} onClick={() => setTab('equipos')} />
+          <KpiCard icon={<KeyRound />} label={t('almint.kpi_licencias')} value={d.licencias.length} onClick={() => setTab('licencias')} />
+          <KpiCard icon={<FileSignature />} label={t('almint.kpi_actas')} value={d.actas_pendientes.length} warning={d.actas_pendientes.length > 0} onClick={() => setTab('actas')} />
+          <KpiCard icon={<Send />} label={t('almint.kpi_peticiones')} value={abiertas} onClick={() => setTab('peticiones')} />
         </div>
         <Tabs active={tab} onChange={setTab} ariaLabel={t('almint.mio_titulo')} items={[
           { id: 'equipos', label: t('almint.tab_equipos'), count: d.equipos.length, icon: <Laptop size={14} /> },
@@ -98,9 +103,10 @@ function Equipos({ filas, onAccion }: { filas: MiEquipo[]; onAccion: (a: Accion)
             <div><dt>{t('almint.desde')}</dt><dd>{fmtDate(e.valid_from)}</dd></div>
             <div><dt>{e.mode === 'loan' ? t('almint.devolver_antes_de') : t('almint.hasta')}</dt><dd>{fmtDate(e.valid_to)}</dd></div>
             {e.devolucion?.fecha_limite && <div><dt>{t('almint.fecha_limite_devolucion')}</dt><dd>{fmtDate(e.devolucion.fecha_limite)}</dd></div>}
-            {e.devolucion?.ticket && <div><dt>{t('almint.ticket')}</dt><dd>{e.devolucion.ticket.number}</dd></div>}
+            {e.devolucion?.ticket && <div><dt>{t('almint.ticket')}</dt><dd><Ticket de={e.devolucion.ticket} /></dd></div>}
           </dl>
-          {e.averias_abiertas.length > 0 && <p className="almint-aviso">{t('almint.averias_abiertas', { n: e.averias_abiertas.length, tickets: e.averias_abiertas.map(a => a.number).join(', ') })}</p>}
+          {e.averias_abiertas.length > 0 && <p className="almint-aviso">{t('almint.averias_abiertas', { n: e.averias_abiertas.length, tickets: '' })}
+            {e.averias_abiertas.map((a, i) => <span key={a.id}>{i > 0 && ', '}<Ticket de={a} /></span>)}</p>}
           <div className="almint-acciones">
             {e.acta_entrega?.status === 'pending_signature' && <Button size="sm" icon={<FileSignature />} onClick={() => onAccion({ tipo: 'acta', id: e.acta_entrega!.id })}>{t('almint.firmar_entrega')}</Button>}
             <Button size="sm" variant="secondary" icon={<Wrench />} onClick={() => onAccion({ tipo: 'averia', equipo: e })}>{t('almint.comunicar_averia')}</Button>
@@ -148,8 +154,8 @@ function Peticiones({ filas, onAccion, licencia, equipo }: { filas: Peticion[]; 
   return <DataTable<Peticion> data={filas} emptyIcon={<Send size={28} />} emptyTitle={t('almint.sin_peticiones')} columns={[
     { key: 'tipo', label: t('almint.col_que'), render: (_v, f) => f.tipo === 'licencia' ? f.license_name : etiqueta(t, 'tipo_equipo', f.asset_type) },
     { key: 'estado', label: t('almint.col_estado'), render: (_v, f) => <span className="almint-pastillas"><Estado t={t} codigo={f.estado} />{f.aprobacion === 'pending' && <Estado t={t} codigo="en_aprobacion" />}</span> },
-    { key: 'ticket', label: t('almint.ticket'), render: (_v, f) => f.ticket ? `${f.ticket.number}` : '—' },
-    { key: 'compra', label: t('almint.col_compra'), render: (_v, f) => f.compra ? f.compra.number : '—' },
+    { key: 'ticket', label: t('almint.ticket'), render: (_v, f) => <Ticket de={f.ticket} /> },
+    { key: 'compra', label: t('almint.col_compra'), render: (_v, f) => <Ticket de={f.compra} /> },
     { key: 'created_at', label: t('almint.col_fecha'), render: (_v, f) => fmtDate(f.created_at) },
   ]} />
 }
@@ -161,7 +167,7 @@ function Historial({ filas, devoluciones }: { filas: HistorialPropio[]; devoluci
     <DataTable<Devolucion> data={devoluciones} emptyIcon={<Undo2 size={28} />} emptyTitle={t('almint.sin_devoluciones')} columns={[
       { key: 'asset_name', label: t('almint.col_equipo') },
       { key: 'estado', label: t('almint.col_estado'), render: (_v, f) => <Estado t={t} codigo={f.estado} /> },
-      { key: 'ticket', label: t('almint.ticket'), render: (_v, f) => f.ticket?.number ?? '—' },
+      { key: 'ticket', label: t('almint.ticket'), render: (_v, f) => <Ticket de={f.ticket} /> },
       { key: 'created_at', label: t('almint.col_fecha'), render: (_v, f) => fmtDate(f.created_at) },
     ]} />
     <h3 className="almint-subtitulo">{t('almint.lo_que_tuve')}</h3>

@@ -171,6 +171,17 @@ Con la cuenta elegida: **informes** (preparar el de un mes, revisar, corregir, v
 **aprobaciones** (pedir y retirar, con la firma y fecha de cada decisión) y **lo que ve el cliente** (mantenimientos,
 riesgos visibles con su texto y demos de entregas).
 
+### Todo se abre (PENDIENTE 88, 17-12-2026)
+
+- **Cliente**: los indicadores llevan a su sección; la solicitud de aprobación se lee entera antes de firmar, con quién la
+  pidió y, después, quién la aprobó; hitos y entregables abren su ficha. Se envía la **descripción del entregable**; la del
+  hito no, porque puede ser texto interno. Las incidencias propias se abren en Soporte; las de otras personas, en texto.
+- **Equipo** (`/client-portal`, `clientes.gestionar`): sesiones UAT y documentos se editan hasta que el cliente los firma
+  (`PATCH /portal/uat/{id}`, `PATCH /portal/documents/{id}`; 409 si ya están firmados); un documento se retira y se vuelve a
+  publicar; la respuesta a una petición se corrige mientras el cliente no decida.
+- **Enlaces de seguimiento**: el estado público de un proyecto (`/portal/view/:token`) se crea, copia y revoca en su
+  pestaña. La dirección solo se enseña al crearla.
+
 ## 11. GRC, RGPD y privilegios
 
 - **Auditoría**: todo cambio (y la descarga del PDF de una factura) a `audit_logs` con su actor (usuario interno o del portal).

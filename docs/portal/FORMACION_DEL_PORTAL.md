@@ -45,3 +45,9 @@ RGPD: avance, notas y certificados en la copia y la supresión (`portal_servicio
 `PORTAL_FORMACION_RETENCION_DIAS` para cuentas archivadas con bloqueo legal (`portal_formacion`,
 `portal_formacion_certificados`). Privilegios: `formacion.gestionar` (admin y RRHH); opciones de destino propias
 (`GET /formacion-portal/opciones`) para no depender del permiso de alertas.
+
+## Cambiar el plazo (17-12-2026, PENDIENTE 88)
+
+`PATCH /formacion-portal/asignaciones/{clave}` con días o con una fecha, no las dos; sin ninguna, sin plazo. Cambia también el de
+quien aún no la ha terminado, reinicia su recordatorio y queda auditado con el plazo anterior. Los días cuentan desde que se
+asignó a cada persona, no desde hoy. Quien ya la terminó no cambia. Guarda: `formacion.gestionar`.

@@ -61,6 +61,7 @@ from app.models.collaboration import (
     CollaborationLegalHold,
     CollaborationMessage,
     CollaborationRetentionPolicy,
+    CollaborationTeam,
 )
 from app.models.settings import AppSetting
 from app.services.collaboration import audit_log
@@ -159,13 +160,34 @@ def list_policies(db: Session, user) -> list[CollaborationRetentionPolicy]:
     )
 
 
+def _exigir_meses(db: Session, org: str, meses: int) -> None:
+    """Entre el mínimo de retención de la empresa (`RETENTION_MIN_DAYS`) y el tope del chat."""
+    from app.services.settings_service import valores_de_negocio as _vn
+    minimo = _vn.meses_minimos_de_retencion(db, org)
+    if meses < minimo:
+        raise error(422, "retencion_minimo_dias", detail=f"Mínimo {minimo * DIAS_POR_MES} días (RETENTION_MIN_DAYS)",
+                    dias=minimo * DIAS_POR_MES)
+    tope = get_retention_settings(db, org)["max_months"]
+    if meses > tope:
+        raise error(422, "retencion_supera_maximo", detail=f"retention_months exceeds tenant max ({tope})", max=tope)
+
+
+def _destino_valido(db: Session, org: str, scope: Optional[str], target_id: Optional[str]) -> Optional[str]:
+    """El equipo o canal de la política, de esta empresa; sin él, una política de equipo o canal no alcanza nada."""
+    modelo, que = {"team": (CollaborationTeam, "equipo"), "channel": (CollaborationChannel, "canal")}.get(scope or "", (None, ""))
+    if modelo is None:
+        return target_id if scope == "type" else None
+    if not target_id or db.query(modelo.id).filter(modelo.id == target_id, modelo.organization_id == org).first() is None:
+        raise error(404, "no_encontrado", que=que)
+    return target_id
+
+
 def create_policy(db: Session, user, datos: dict) -> CollaborationRetentionPolicy:
     """Crea una política, sin dejar pasar del tope del tenant."""
     from app.services.collaboration.workspaces import get_or_create_workspace
 
     org = _org(user)
     ws = get_or_create_workspace(db, user)
-    ajustes = get_retention_settings(db, org)
     meses = datos.get("retention_months")
     # 19-11-2026: sin meses, los propuestos por la empresa (antes 24 fijos en el
     # esquema y en la pantalla). Y ninguna política por debajo del mínimo de
@@ -174,17 +196,12 @@ def create_policy(db: Session, user, datos: dict) -> CollaborationRetentionPolic
     from app.services.settings_service import valores_de_negocio as _vn
     if meses is None:
         meses = _vn.retencion_propuesta_del_chat(db, org)
-    minimo = _vn.meses_minimos_de_retencion(db, org)
-    if meses < minimo:
-        raise error(422, "retencion_minimo_dias", detail=f"Mínimo {minimo * DIAS_POR_MES} días (RETENTION_MIN_DAYS)",
-                    dias=minimo * DIAS_POR_MES)
-    if meses > ajustes["max_months"]:
-        raise error(422, "retencion_supera_maximo", detail=f"retention_months exceeds tenant max ({ajustes['max_months']})", max=ajustes['max_months'])
+    _exigir_meses(db, org, meses)
 
     fila = CollaborationRetentionPolicy(
         organization_id=org, workspace_id=ws.id,
         name=datos.get("name"), scope=datos.get("scope"),
-        target_id=datos.get("target_id"),
+        target_id=_destino_valido(db, org, datos.get("scope"), datos.get("target_id")),
         retention_months=meses, apply_to=datos.get("apply_to"),
     )
     db.add(fila)
@@ -195,6 +212,50 @@ def create_policy(db: Session, user, datos: dict) -> CollaborationRetentionPolic
     )
     db.commit()
     return fila
+
+
+CAMPOS_DE_POLITICA = ("name", "scope", "target_id", "retention_months", "apply_to", "is_active")
+
+
+def _politica_propia(db: Session, user, policy_id: str) -> CollaborationRetentionPolicy:
+    fila = db.query(CollaborationRetentionPolicy).filter(
+        CollaborationRetentionPolicy.id == policy_id,
+        CollaborationRetentionPolicy.organization_id == _org(user)).first()
+    if fila is None:
+        raise error(404, "no_encontrado", que="politica")
+    return fila
+
+
+def update_policy(db: Session, user, policy_id: str, cambios: dict) -> CollaborationRetentionPolicy:
+    """Cambia una política con las mismas reglas que el alta (`cambios`: solo lo enviado)."""
+    fila = _politica_propia(db, user, policy_id)
+    antes = {k: getattr(fila, k) for k in CAMPOS_DE_POLITICA}
+    nuevos = {**antes, **{k: v for k, v in cambios.items() if k == "target_id" or v is not None}}
+    if nuevos["retention_months"] != antes["retention_months"]:
+        _exigir_meses(db, fila.organization_id, nuevos["retention_months"])
+    if (nuevos["scope"], nuevos["target_id"]) != (antes["scope"], antes["target_id"]):
+        nuevos["target_id"] = _destino_valido(db, fila.organization_id, nuevos["scope"], nuevos["target_id"])
+    if nuevos != antes:
+        for k, v in nuevos.items():
+            setattr(fila, k, v)
+        audit_log.write(
+            db, organization_id=fila.organization_id, actor_user_id=user.id, actor_client_id=None,
+            action="retention.updated", entity_type="retention_policy", entity_id=fila.id,
+            payload={"antes": antes, "despues": nuevos},
+        )
+        db.commit()
+    return fila
+
+
+def delete_policy(db: Session, user, policy_id: str) -> None:
+    fila = _politica_propia(db, user, policy_id)
+    audit_log.write(
+        db, organization_id=fila.organization_id, actor_user_id=user.id, actor_client_id=None,
+        action="retention.deleted", entity_type="retention_policy", entity_id=fila.id,
+        payload={"antes": {k: getattr(fila, k) for k in CAMPOS_DE_POLITICA}},
+    )
+    db.delete(fila)
+    db.commit()
 
 
 class _PoliticaPorDefecto:

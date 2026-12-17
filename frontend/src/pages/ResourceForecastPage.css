@@ -162,3 +162,6 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+/* PENDIENTE 88: cada semana de la tendencia lleva a su reparto por persona. */
+.rfc-semana { width: 100%; text-align: left; cursor: pointer; border-radius: var(--radius-sm); }
+.rfc-semana:hover { background: var(--surface-2); }

@@ -922,6 +922,24 @@ def get_tasks_for_sprint(sprint_id: str, db: Session) -> list[Task]:
     )
 
 
+def ubicacion_de_tarea(db: Session, task: Task) -> dict:
+    """Proyecto, fase, épica y sprint de una tarea, con su nombre (PENDIENTE 88)."""
+    from app.models.epics import Epic, EpicTask
+    from app.models.project import ProjectPhase
+    from app.models.sprints import Sprint, SprintTask
+    proyecto = db.query(Project.code, Project.name).filter(Project.id == task.project_id).first()
+    fase = db.query(ProjectPhase.name).filter(ProjectPhase.id == task.phase_id).first() if task.phase_id else None
+    epica = (db.query(Epic.id, Epic.title).join(EpicTask, EpicTask.epic_id == Epic.id)
+             .filter(EpicTask.task_id == task.id, EpicTask.is_active.is_(True), Epic.is_active.is_(True)).first())
+    sprint = (db.query(Sprint.id, Sprint.name).join(SprintTask, SprintTask.sprint_id == Sprint.id)
+              .filter(SprintTask.task_id == task.id, SprintTask.is_active.is_(True))
+              .order_by(SprintTask.added_at.desc()).first())
+    return {"project_code": proyecto and proyecto.code, "project_name": proyecto and proyecto.name,
+            "phase_name": fase and fase.name,
+            "epic_id": epica and epica.id, "epic_title": epica and epica.title,
+            "sprint_id": sprint and sprint.id, "sprint_name": sprint and sprint.name}
+
+
 def get_threaded_comments_for_task(
     task_id: str,
     db: Session,

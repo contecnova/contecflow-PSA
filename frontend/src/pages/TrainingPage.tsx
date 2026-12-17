@@ -13,8 +13,8 @@ import { openConfirmGlobal } from '../context/ConfirmContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { trainingApi, usersApi } from '../services/api'
 import type { PersonaVisible } from '../services/api'
-import type { Certificacion, Curso, EstadoDeInscripcion } from '../services/api/tipos-personas'
-import { Button, Card, IconButton, Modal, PieDeModal, Spinner, EmptyState, StatusBadge, Table, Tabs, Select, useErroresDeCampo, Input } from '../components/ui'
+import type { Certificacion, Curso, EstadoDeInscripcion, Inscripcion } from '../services/api/tipos-personas'
+import { Button, Card, IconButton, Modal, PieDeModal, Spinner, EmptyState, StatusBadge, Table, Tabs, Select, useErroresDeCampo, Input, Pulsable, Textarea } from '../components/ui'
 import { UserSelect } from '../components/ui/EntitySelect'
 import type { StatusBadgeKind } from '../components/ui/StatusBadge'
 import PageHeader from '../components/layout/PageHeader'
@@ -27,6 +27,8 @@ import { useAuth } from '../context/AuthContext'
 import { useAppT } from '../i18n/AppLangContext'
 import { sanitizeUrl } from '../utils/security'
 import DateInput from '../components/ui/DateInput'
+import { DatosDeFicha } from '../components/ui/FichaLateral'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
 
 import { useFormatoMoneda } from '../hooks/useFormatoMoneda'
 type TrainingStatus = EstadoDeInscripcion
@@ -91,37 +93,70 @@ function CourseModal({ course, onClose }: { course?: CourseItem | null; onClose:
   )
 }
 
-function InscripcionModal({ cursos, onClose }: { cursos: CourseItem[]; onClose: () => void }) {
+/** Alta y corrección de una inscripción: estado, fechas, nota y observaciones. */
+function InscripcionModal({ cursos, inscripcion, onClose }: { cursos: CourseItem[]; inscripcion?: Inscripcion | null; onClose: () => void }) {
   const t = useAppT()
   const toast = useToast()
   const qc = useQueryClient()
-  const [form, setForm] = useState({ user_id: '', course_id: '', start_date: '' })
+  const [form, setForm] = useState({
+    user_id: inscripcion?.user_id ?? '', course_id: inscripcion?.course_id ?? '', status: inscripcion?.status ?? 'planned',
+    start_date: inscripcion?.start_date ?? '', end_date: inscripcion?.end_date ?? '', score: String(inscripcion?.score ?? ''), notes: inscripcion?.notes ?? '',
+  })
+  const poner = (k: keyof typeof form) => (e: { target: { value: string } }) => { campos.limpiar(k); setForm(f => ({ ...f, [k]: e.target.value })) }
   const campos = useErroresDeCampo()
   const { mutate, isPending } = useMutation({
     onMutate: () => campos.limpiar(),
-    mutationFn: () => trainingApi.enroll({ ...form, start_date: form.start_date || null }),
+    mutationFn: async () => {
+      const datos = { ...form, start_date: form.start_date || null, end_date: form.end_date || null, score: form.score === '' ? null : Number(form.score), notes: form.notes.trim() || null }
+      await (inscripcion ? trainingApi.updateEnrollment(inscripcion.id, datos) : trainingApi.enroll(datos))
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['training-enrollments'] })
       qc.invalidateQueries({ queryKey: ['training-courses'] })
-      toast.success(t('training.inscripcion_hecha'))
+      toast.success(t(inscripcion ? 'training.inscripcion_guardada' : 'training.inscripcion_hecha'))
       onClose()
     },
     onError: (e: unknown) => { if (!campos.recoger(e)) toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) },
   })
   return (
-    <Modal open onClose={onClose} title={t('training.inscribir_en_un_curso')} size="sm">
+    <Modal open onClose={onClose} title={t(inscripcion ? 'training.editar_inscripcion' : 'training.inscribir_en_un_curso')} size="sm">
       <div className="u-stack-12">
         <UserSelect label={t('training.persona_req')} value={form.user_id} onChange={id => { campos.limpiar('user_id'); setForm(f => ({ ...f, user_id: id })) }} />
         <Select error={campos.de('course_id')} label={t('training.curso_req')} placeholder={false} value={form.course_id} onChange={e => { campos.limpiar('course_id'); setForm(f => ({ ...f, course_id: e.target.value })) }}>
           <option value="">{t('training.seleccionar')}</option>
           {cursos.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
         </Select>
-        <DateInput error={campos.de('start_date')} label={t('training.inicio')} value={form.start_date} onChange={e => { campos.limpiar('start_date'); setForm(f => ({ ...f, start_date: e.target.value })) }} />
+        <div className="ui-rejilla-campos">
+          <Select error={campos.de('status')} label={t('training.estado')} placeholder={false} value={form.status} onChange={poner('status')}>
+            {Object.entries(STATUS_CFG).map(([v, c]) => <option key={v} value={v}>{t(c.label)}</option>)}
+          </Select>
+          <Input error={campos.de('score')} label={t('training.nota_sobre_10')} type="number" min="0" max="10" step="0.1" value={form.score} onChange={poner('score')} />
+          <DateInput error={campos.de('start_date')} label={t('training.inicio')} value={form.start_date} onChange={poner('start_date')} />
+          <DateInput error={campos.de('end_date')} label={t('training.fin')} value={form.end_date} onChange={poner('end_date')} />
+        </div>
+        <Textarea error={campos.de('notes')} label={t('training.notas')} value={form.notes} onChange={poner('notes')} rows={2} />
         <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button onClick={() => mutate()} disabled={isPending || !form.user_id || !form.course_id} loading={isPending}>{t('training.inscribir')}</Button>
+          <Button onClick={() => mutate()} disabled={isPending || !form.user_id || !form.course_id} loading={isPending}>{t(inscripcion ? 'common.save' : 'training.inscribir')}</Button>
         </PieDeModal>
       </div>
+    </Modal>
+  )
+}
+
+/** La inscripción para quien no gestiona la formación: lo mismo, sin tocarlo. */
+function FichaDeInscripcion({ inscripcion: i, onClose }: { inscripcion: Inscripcion; onClose: () => void }) {
+  const t = useAppT()
+  return (
+    <Modal open onClose={onClose} title={i.course_title ?? t('training.curso')} size="sm">
+      <DatosDeFicha datos={[
+        { clave: 'persona', etiqueta: t('training.empleado'), valor: <EnlaceAFicha tipo="persona" id={i.user_id} nombre={i.user_name} /> },
+        { clave: 'estado', etiqueta: t('training.estado'), valor: t((STATUS_CFG[i.status] ?? STATUS_CFG.planned).label) },
+        { clave: 'inicio', etiqueta: t('training.inicio'), valor: i.start_date && fmtDate(i.start_date) },
+        { clave: 'fin', etiqueta: t('training.fin'), valor: i.end_date && fmtDate(i.end_date) },
+        { clave: 'nota', etiqueta: t('training.nota'), valor: i.score != null && `${i.score}/10` },
+        { clave: 'notas', etiqueta: t('training.notas'), valor: i.notes && <p className="ds-ficha__texto">{i.notes}</p> },
+      ].filter(d => d.valor)} />
     </Modal>
   )
 }
@@ -190,7 +225,10 @@ export default function TrainingPage() {
   const isAdmin = puede('formacion.gestionar')
   const inscribe = puede('formacion.responsables')
   const [inscribiendo, setInscribiendo] = useState(false)
+  const [inscripcion, setInscripcion] = useState<Inscripcion | null>(null)
+  const [cursoFiltrado, setCursoFiltrado] = useState('')
   const [tab, setTab] = useState<'courses' | 'enrollments' | 'certs'>('courses')
+  const toast = useToast()
   const [showCourseModal, setShowCourseModal] = useState(false)
   const [editingCourse, setEditingCourse] = useState<CourseItem | null>(null)
   const [showCertModal, setShowCertModal] = useState(false)
@@ -214,11 +252,20 @@ export default function TrainingPage() {
   const { mutate: delCourse } = useMutation({
     mutationFn: (id: string | number) => trainingApi.deleteCourse(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['training-courses'] }),
+    onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
   const { mutate: delCert } = useMutation({
     mutationFn: (id: string | number) => trainingApi.deleteCert(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['training-certs'] }),
+    onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
+  const { mutate: delInscripcion } = useMutation({
+    mutationFn: (id: string) => trainingApi.deleteEnrollment(id),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['training-enrollments'] }); qc.invalidateQueries({ queryKey: ['training-courses'] }) },
+    onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
+  })
+  const editarCert = (c: CertItem) => { setEditingCert(c); setShowCertModal(true) }
+  const visibles = cursoFiltrado ? enrollments.filter(e => e.course_id === cursoFiltrado) : enrollments
 
   const expiringSoon = certs.filter((c) => c.expiring_soon && !c.is_expired)
   const expired = certs.filter((c) => c.is_expired)
@@ -252,14 +299,14 @@ export default function TrainingPage() {
             {expired.map((c) => (
               <div key={c.id} className="trn-alert trn-alert--danger" role="alert">
                 <AlertTriangle size={16} aria-hidden="true" className="trn-alert__icon" />
-                <div className="trn-alert__text"><span className="u-base-700">{c.name}</span><span className="trn-alert__who">{c.user_name}</span></div>
+                <div className="trn-alert__text"><Pulsable className="u-base-700 ficha-enlace" onClick={() => editarCert(c)}>{c.name}</Pulsable><span className="trn-alert__who">{c.user_name}</span></div>
                 <span className="trn-alert__state">{t('training.expired')}</span>
               </div>
             ))}
             {expiringSoon.map((c) => (
               <div key={c.id} className="trn-alert trn-alert--warning" role="status">
                 <Clock size={16} aria-hidden="true" className="trn-alert__icon" />
-                <div className="trn-alert__text"><span className="u-base-700">{c.name}</span><span className="trn-alert__who">{c.user_name}</span></div>
+                <div className="trn-alert__text"><Pulsable className="u-base-700 ficha-enlace" onClick={() => editarCert(c)}>{c.name}</Pulsable><span className="trn-alert__who">{c.user_name}</span></div>
                 <span className="trn-alert__state">{t('training.caduca_en_dias', { n: c.days_until_expiry ?? 0 })}</span>
               </div>
             ))}
@@ -287,13 +334,13 @@ export default function TrainingPage() {
                       </div>
                     )}
                   </div>
-                  {c.description && <div className="trn-course__desc">{c.description.slice(0,100)}{c.description.length>100 ? '…' : ''}</div>}
+                  {c.description && <div className="trn-course__desc">{c.description}</div>}
                   <div className="trn-course__meta">
                     {c.category && <StatusBadge kind="accent" caps={false}>{c.category}</StatusBadge>}
                     {c.duration_h ? <span className="trn-meta"><Clock size={12} aria-hidden="true" /> {c.duration_h} h</span> : null}
                     {c.cost && c.cost > 0 ? <span className="trn-meta">{fmtMoneda(c.cost)}</span> : null}
                     {c.url && <a href={sanitizeUrl(c.url)} target="_blank" rel="noopener noreferrer" className="trn-link"><ExternalLink size={12} aria-hidden="true" /> {t('training.ver')}</a>}
-                    <span className="trn-enrolled">{t('training.n_inscritos', { n: c.enrolled || 0 })}</span>
+                    <Pulsable className="trn-enrolled ficha-enlace" onClick={() => { setCursoFiltrado(c.id); setTab('enrollments') }}>{t('training.n_inscritos', { n: c.enrolled || 0 })}</Pulsable>
                   </div>
                 </Card>
               ))}
@@ -306,11 +353,17 @@ export default function TrainingPage() {
             <EmptyState icon={<Users />} title={t('training.sin_inscripciones')} description={t('training.sin_inscripciones_desc')}
               action={inscribe ? <Button icon={<UserPlus />} onClick={() => setInscribiendo(true)}>{t('training.inscribir')}</Button> : undefined} />
           ) : (
+            <div className="u-stack-10">
+            <Select suelto placeholder={false} aria-label={t('training.curso')} value={cursoFiltrado} onChange={e => setCursoFiltrado(e.target.value)}>
+              <option value="">{t('training.todos_los_cursos')}</option>
+              {courses.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
+            </Select>
             <div className="ds-card ds-card--plano">
               <Table
-                data={enrollments}
+                data={visibles}
+                onRowClick={setInscripcion}
                 columns={[
-                  { key: 'user_name', label: t('training.empleado'), render: (_v, e) => <span className="u-base-600">{e.user_name}</span> },
+                  { key: 'user_name', label: t('training.empleado'), render: (_v, e) => <span className="u-base-600"><EnlaceAFicha tipo="persona" id={e.user_id} nombre={e.user_name} /></span> },
                   { key: 'course_title', label: t('training.curso'), render: (_v, e) => <span className="trn-base">{e.course_title}</span> },
                   { key: 'status', label: t('training.estado'), render: (_v, e) => {
                     const sc = STATUS_CFG[e.status || 'planned'] || STATUS_CFG.planned
@@ -319,8 +372,13 @@ export default function TrainingPage() {
                   { key: 'start_date', label: t('training.inicio'), render: (_v, e) => <span className="u-text2-sm">{fmtDate(e.start_date)}</span> },
                   { key: 'end_date', label: t('training.fin'), render: (_v, e) => <span className="u-text2-sm">{fmtDate(e.end_date)}</span> },
                   { key: 'score', label: t('training.nota'), render: (_v, e) => <span className={`trn-score${e.score && e.score >= 7 ? ' trn-score--good' : e.score ? ' trn-score--low' : ''}`}>{e.score ? `${e.score}/10` : '—'}</span> },
+                  ...(inscribe ? [{ key: 'acciones', label: '', render: (_v: unknown, e: Inscripcion) => (
+                    <IconButton variante="caja" tono="peligro" ariaLabel={t('training.eliminar_inscripcion')}
+                      onClick={ev => { ev.stopPropagation(); openConfirmGlobal({ message: t('training.confirm_eliminar_inscripcion'), onConfirm: () => delInscripcion(e.id), danger: true }) }}><Trash2 /></IconButton>
+                  ) }] : []),
                 ]}
               />
+            </div>
             </div>
           )
         )}
@@ -335,8 +393,9 @@ export default function TrainingPage() {
                 <div key={c.id} className={`ds-card ds-card--compacto trn-cert${c.is_expired ? ' trn-cert--expired' : c.expiring_soon ? ' trn-cert--soon' : ''}`}>
                   <div className="trn-cert__icon" aria-hidden="true"><Award size={18} /></div>
                   <div className="u-flex1-min0">
-                    <div className="u-base-700">{c.name}{c.issuer && <span className="trn-cert__issuer">{c.issuer}</span>}</div>
-                    <div className="u-text2-sm-mt2">{c.user_name}{c.cert_id && <span className="trn-cert__id">#{c.cert_id}</span>}{c.obtained_at && <span className="trn-ml8">· {t('training.obtenida_el', { fecha: fmtDate(c.obtained_at) })}</span>}</div>
+                    <div className="u-base-700"><Pulsable className="ficha-enlace" onClick={() => editarCert(c)}>{c.name}</Pulsable>{c.issuer && <span className="trn-cert__issuer">{c.issuer}</span>}</div>
+                    {c.notes && <div className="u-text2-sm">{c.notes}</div>}
+                    <div className="u-text2-sm-mt2"><EnlaceAFicha tipo="persona" id={c.user_id} nombre={c.user_name} />{c.cert_id && <span className="trn-cert__id">#{c.cert_id}</span>}{c.obtained_at && <span className="trn-ml8">· {t('training.obtenida_el', { fecha: fmtDate(c.obtained_at) })}</span>}</div>
                   </div>
                   <div className="trn-cert__expiry">
                     {c.expires_at ? <div className="trn-cert__state">{c.is_expired ? t('training.expired') : t('training.caduca_el', { fecha: fmtDate(c.expires_at) })}</div> : <div className="trn-meta">{t('training.no_expiry')}</div>}
@@ -353,6 +412,9 @@ export default function TrainingPage() {
 
       {showCourseModal && <CourseModal course={editingCourse} onClose={() => { setShowCourseModal(false); setEditingCourse(null) }} />}
       {inscribiendo && <InscripcionModal cursos={courses} onClose={() => setInscribiendo(false)} />}
+      {inscripcion && (inscribe
+        ? <InscripcionModal cursos={courses} inscripcion={inscripcion} onClose={() => setInscripcion(null)} />
+        : <FichaDeInscripcion inscripcion={inscripcion} onClose={() => setInscripcion(null)} />)}
       {showCertModal && <CertModal cert={editingCert} userId={!isAdmin ? user?.id : null} onClose={() => { setShowCertModal(false); setEditingCert(null) }} />}
     </PageShell>
   )

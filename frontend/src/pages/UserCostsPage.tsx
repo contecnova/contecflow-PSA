@@ -17,12 +17,12 @@ import { useId, useMemo, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { userCostsApi, usersApi } from '../services/api'
 import type { PerfilDeCoste, PresetDePais, ResumenDeCostes } from '../services/api/tipos-finanzas'
-import { Buscador, Button, Card, KpiCard, Modal, PieDeModal, Spinner, EmptyState, Input, Section, Select, TablaSimple } from '../components/ui'
+import { Buscador, Button, Card, Chip, IconButton, KpiCard, Modal, PieDeModal, Spinner, EmptyState, Input, Section, Select, TablaSimple } from '../components/ui'
 import PageShell from '../components/layout/PageShell'
 import PageHeader from '../components/layout/PageHeader'
 import { useToast } from '../context/ToastContext'
 import { confirmar } from '../context/ConfirmContext'
-import { Wallet, Globe, History, Plus, Calculator, BarChart3, AlertTriangle, Download, Users, SearchX } from 'lucide-react'
+import { Wallet, Pencil, Trash2, Globe, History, Plus, Calculator, BarChart3, AlertTriangle, Download, Users, SearchX } from 'lucide-react'
 import { useAppLang } from '../i18n/AppLangContext'
 import StatusBadge from '../components/ui/StatusBadge'
 
@@ -48,6 +48,7 @@ export default function UserCostsPage() {
   const [editCountry, setEditCountry] = useState<CountryRow | null>(null) // preset
   const [historyUser, setHistoryUser] = useState<UserRow | null>(null) // user
   const [search, setSearch] = useState('')
+  const [soloSinDatos, setSoloSinDatos] = useState(false)
 
   const { data: summary, isLoading: loadingSummary } = useQuery<ResumenDeCostes>({
     queryKey: ['user-costs-summary'],
@@ -86,12 +87,13 @@ export default function UserCostsPage() {
   const summaryRows: SummaryRow[] = useMemo(() => summary?.users || [], [summary?.users])
   const filteredUsers = useMemo(() => {
     const q = search.trim().toLowerCase()
-    if (!q) return summaryRows
-    return summaryRows.filter((u) =>
+    const filas = soloSinDatos ? summaryRows.filter(u => !u.cost_per_hour) : summaryRows
+    if (!q) return filas
+    return filas.filter((u) =>
       (u.full_name || '').toLowerCase().includes(q) ||
       (u.department || '').toLowerCase().includes(q),
     )
-  }, [summaryRows, search])
+  }, [summaryRows, search, soloSinDatos])
 
   const totalAnnualCost = useMemo(() => {
     // Approximate: cost/h × productive_hours_year (we don't have ph_year here, use 1700)
@@ -117,6 +119,7 @@ export default function UserCostsPage() {
         <KpiCard icon={<AlertTriangle />} label={t('usercosts.sin_datos_de_coste')}
                 value={summary?.users_missing_cost ?? 0}
                 sub={t('usercosts.completar_para_margen')}
+                ariaLabel={t('usercosts.ver_sin_datos')} onClick={() => setSoloSinDatos(v => !v)}
                 warning={(summary?.users_missing_cost ?? 0) > 0} />
         <KpiCard icon={<Globe />} label={t('usercosts.paises_configurados')}
                 value={countries.length}
@@ -155,13 +158,14 @@ export default function UserCostsPage() {
         title={<span className="uc-section-title"><Users size={16} aria-hidden="true" />{t('usercosts.personas_y_coste_hora')}</span>}
         actions={
           <div className="uc-search">
+            {soloSinDatos && <Chip activo onClick={() => setSoloSinDatos(false)}>{t('usercosts.quitar_sin_datos')}</Chip>}
             <Buscador placeholder={t('usercosts.buscar_placeholder')} aria-label={t('usercosts.buscar_placeholder')} value={search}
                    onChange={setSearch} />
           </div>
         }
       >
         {loadingSummary ? <Spinner /> : filteredUsers.length === 0 ? (
-          search.trim()
+          search.trim() || soloSinDatos
             ? <EmptyState icon={<SearchX />} title={t('usercosts.sin_resultados')} description={t('usercosts.sin_resultados_desc')} />
             : <EmptyState icon={<Users />} title={t('usercosts.sin_personas')} description={t('usercosts.sin_personas_desc')} />
         ) : (
@@ -220,7 +224,7 @@ export default function UserCostsPage() {
           onSaved={() => {
             setEditProfile(null)
             qc.invalidateQueries({ queryKey: ['user-costs-summary'] })
-            if (historyUser) qc.invalidateQueries({ queryKey: ['user-costs-history', historyUser.id] })
+            qc.invalidateQueries({ queryKey: ['user-costs-history'] })
           }}
         />
       )}
@@ -243,6 +247,7 @@ export default function UserCostsPage() {
           user={historyUser}
           onClose={() => setHistoryUser(null)}
           onAddNew={() => { setEditProfile({ user: historyUser }); setHistoryUser(null) }}
+          onEditar={profile => { setEditProfile({ user: historyUser, profile }); setHistoryUser(null) }}
         />
       )}
     </PageShell>
@@ -341,13 +346,14 @@ function ProfileWizard({ user, countries, existing, onClose, onSaved }: { user: 
       toast.error(t('usercosts.error_salario')); return
     }
     try {
-      await userCostsApi.createProfile(user.id, {
+      const datos = {
         ...form,
         gross_annual_salary: Number(form.gross_annual_salary),
         employer_cost_pct: Number(form.employer_cost_pct),
         extra_annual_costs: Number(form.extra_annual_costs),
         productive_hours_year: Number(form.productive_hours_year),
-      })
+      }
+      await (existing ? userCostsApi.updateProfile(existing.id, datos) : userCostsApi.createProfile(user.id, datos))
       toast.success(t('usercosts.perfil_guardado'))
       onSaved()
     } catch (e) {
@@ -356,7 +362,7 @@ function ProfileWizard({ user, countries, existing, onClose, onSaved }: { user: 
   }
 
   return (
-    <Modal open onClose={onClose} title={t('usercosts.modal_coste_hora', { persona: user.full_name ?? '' })}>
+    <Modal open onClose={onClose} title={t(existing ? 'usercosts.corregir_version' : 'usercosts.modal_coste_hora', { persona: user.full_name ?? '' })}>
       <div className="u-stack-14">
         <p className="uc-intro">
           {t('usercosts.selecciona_el_pais_rellena_ss_empresa_y')}
@@ -415,7 +421,7 @@ function ProfileWizard({ user, countries, existing, onClose, onSaved }: { user: 
 
         <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('usercosts.cancelar')}</Button>
-          <Button onClick={save}>{t('usercosts.guardar_version')}</Button>
+          <Button onClick={save}>{t(existing ? 'common.save' : 'usercosts.guardar_version')}</Button>
         </PieDeModal>
       </div>
     </Modal>
@@ -523,9 +529,19 @@ function CountryEditor({ preset, onClose, onSaved }: { preset: CountryRow; onClo
 
 
 // ── History of versions per user ────────────────────────────────────────────
-function HistoryModal({ user, onClose, onAddNew }: { user: UserRow; onClose: () => void; onAddNew: () => void }) {
+function HistoryModal({ user, onClose, onAddNew, onEditar }: { user: UserRow; onClose: () => void; onAddNew: () => void; onEditar: (p: ProfileRow) => void }) {
   const fmtMoneda = useFormatoMoneda()
   const { t } = useAppLang()
+  const toast = useToast()
+  const qc = useQueryClient()
+  const borrar = useMutation({
+    mutationFn: (id: string) => userCostsApi.deleteProfile(id),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['user-costs-history'] }); qc.invalidateQueries({ queryKey: ['user-costs-summary'] }) },
+    onError: e => toast.error(extractErr(e, t('usercosts.error_eliminar'))),
+  })
+  const pedirBorrar = async (p: ProfileRow) => {
+    if (await confirmar({ title: t('usercosts.borrar_version'), message: t('usercosts.confirmar_borrar_version', { fecha: fmtDate(p.valid_from) }), danger: true, confirmLabel: t('common.delete') })) borrar.mutate(p.id)
+  }
   const { data: profiles = [], isLoading } = useQuery<ProfileRow[]>({
     queryKey: ['user-costs-history', user.id],
     queryFn: () => userCostsApi.listProfiles(user.id).then(r => r.data),
@@ -559,6 +575,10 @@ function HistoryModal({ user, onClose, onAddNew }: { user: UserRow; onClose: () 
                 </div>
                 <div className="u-text3-xs">
                   {fmtMoneda(p.total_annual_cost, { moneda: p.currency, decimales: 0 })} {t('usercosts.ano')}
+                </div>
+                <div className="u-row-end">
+                  <IconButton variante="caja" ariaLabel={t('settings_sections.editar_x', { nombre: fmtDate(p.valid_from) })} onClick={() => onEditar(p)}><Pencil /></IconButton>
+                  <IconButton variante="caja" tono="peligro" disabled={borrar.isPending} ariaLabel={t('settings_sections.eliminar_x', { nombre: fmtDate(p.valid_from) })} onClick={() => { void pedirBorrar(p) }}><Trash2 /></IconButton>
                 </div>
               </div>
             </div>

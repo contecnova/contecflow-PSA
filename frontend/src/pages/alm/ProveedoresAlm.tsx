@@ -16,6 +16,7 @@ import { Building2, Plus, Pencil, Trash2, User, Mail, Link as LinkIcon } from 'l
 import { extractErr } from '../../utils/helpers'
 import { sanitizeUrl } from '../../utils/security'
 import { useAppT } from '../../i18n/AppLangContext'
+import EnlaceAlm from '../../components/alm/EnlaceAlm'
 import {
   ALM_PAGE_SIZE,
   aPagina,
@@ -28,7 +29,7 @@ import {
 } from './compartidoAlm'
 
 // ── Vendors ────────────────────────────────────────────────────────────────────
-function VendorModal({ vendor, onClose }: { vendor: Partial<Vendor> | null; onClose: () => void }) {
+export function VendorModal({ vendor, onClose }: { vendor: Partial<Vendor> | null; onClose: () => void }) {
   const t = useAppT()
   const idPrefix = useId()
   const qc = useQueryClient()
@@ -130,7 +131,7 @@ export function VendorsTab() {
                       {cat.icon}
                     </div>
                     <div>
-                      <div className="alm-vendor__name">{v.name}</div>
+                      <div className="alm-vendor__name"><EnlaceAlm tipo="proveedor" id={v.id} nombre={v.name} /></div>
                       <div className="alm-vendor__cat">{t(`alm.vendor_cat_${catKey}`)}</div>
                     </div>
                   </div>
@@ -141,11 +142,11 @@ export function VendorsTab() {
                 </div>
                 <div className="alm-vendor__info">
                   {v.account_manager && <span className="alm-meta-ico"><User size={14} aria-hidden="true" />{v.account_manager}</span>}
-                  {v.support_email   && <span className="alm-meta-ico"><Mail size={14} aria-hidden="true" />{v.support_email}</span>}
+                  {v.support_email   && <span className="alm-meta-ico"><Mail size={14} aria-hidden="true" /><a href={`mailto:${v.support_email}`} className="alm-vendor__link">{v.support_email}</a></span>}
                   {v.website         && <a href={sanitizeUrl(v.website)} target="_blank" rel="noopener noreferrer" className="alm-vendor__link alm-meta-ico"><LinkIcon size={14} aria-hidden="true" />{v.website}</a>}
                 </div>
                 <div className="alm-vendor__foot">
-                  {v.contracts_count} {t('alm.vendors_contracts_count')}
+                  <EnlaceAlm tipo="proveedor" id={v.id}>{v.contracts_count} {t('alm.vendors_contracts_count')}</EnlaceAlm>
                 </div>
               </div>
             )

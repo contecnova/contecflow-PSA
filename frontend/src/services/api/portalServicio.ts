@@ -191,6 +191,8 @@ export const formacionApi = {
   asignaciones: (f: { curso?: string; client_id?: string } = {}) =>
     D<Asignacion[]>(api.get(`${F}/asignaciones`, { params: { curso: f.curso || undefined, client_id: f.client_id || undefined } })),
   asignar: (datos: AsignacionIn) => D<{ clave: string; inscripciones: number }>(api.post(`${F}/asignaciones`, datos)),
+  cambiarPlazo: (clave: string, datos: { plazo_dias: number | null; plazo: string | null }) =>
+    D<{ inscripciones: number }>(api.patch(`${F}/asignaciones/${c(clave)}`, datos)),
   quitar: (clave: string) => D<{ quitada: boolean }>(api.delete(`${F}/asignaciones/${c(clave)}`)),
   reglas: () => D<Regla[]>(api.get(`${F}/reglas`)),
   crearRegla: (datos: ReglaIn) => D<{ clave: string }>(api.post(`${F}/reglas`, datos)),

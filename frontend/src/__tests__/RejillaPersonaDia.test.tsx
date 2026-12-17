@@ -59,3 +59,11 @@ describe('RejillaPersonaDia', () => {
     expect(onCambiar.mock.calls[0][0].getMonth()).toBe(11)
   })
 })
+
+describe('RejillaPersonaDia · enlace de la fila (PENDIENTE 88)', () => {
+  it('el nombre es el enlace que le da la pantalla', () => {
+    render(<RejillaPersonaDia titulo="Carga" cabeceraFilas="Persona" filas={[{ id: 'u1', nombre: 'Ana' }]} columnas={[]}
+      celda={() => null} enlaceDeFila={(f, contenido, clase) => <a href={`/p/${f.id}`} className={clase}>{contenido}</a>} />)
+    expect(screen.getByRole('link', { name: /Ana/ })).toHaveAttribute('href', '/p/u1')
+  })
+})

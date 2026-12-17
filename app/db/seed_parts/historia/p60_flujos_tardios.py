@@ -141,7 +141,7 @@ def _crear_propuestas(db, ctx, r: Recuento, personas) -> None:
                       "description": "Propuesta de inversión evaluada por la PMO", "requested_by": quien.id,
                       "sponsor_id": pmo[0].id, "estimated_budget": float(rng.choice((80000, 150000, 400000))),
                       "estimated_hours": float(rng.choice((800, 1600, 4000))), "status": rng.choice(
-                          ["draft", "submitted", "approved", "rejected"]), "gate_index": rng.randint(0, 3),
+                          ["draft", "in_review", "approved", "rejected"]), "gate_index": rng.randint(0, 3),
                       "score": round(rng.uniform(40, 95), 1), "created_at": utc(cuando)})
     r.insertar(M("portfolio_proposals"), filas)
 

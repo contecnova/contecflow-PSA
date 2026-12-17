@@ -1,341 +1,28 @@
-import { useState, useId, useMemo } from 'react'
-import type { CSSProperties, ChangeEvent } from 'react'
-import { useToast } from '../context/ToastContext'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { z } from 'zod'
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { contractsApi } from '../services/api'
-import { useListaDeProyectos } from '../hooks/useListas'
-import type { ContratoDeServicio } from '../services/api/tipos-finanzas'
-import { Button, Modal, PieDeModal, Spinner, EmptyState, ClientSelect, KpiCard, useSort, SortableTH, CabeceraSinOrden, Pulsable, FormField, Select, useErroresDeCampo, Input, Textarea } from '../components/ui'
+import type { ContratoDeServicio as Contract } from '../services/api/tipos-finanzas'
+import { Button, Spinner, EmptyState, KpiCard, useSort, SortableTH, CabeceraSinOrden, Pulsable, Select } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
-import { Building2, CalendarClock, ClipboardList, Coins, LayoutGrid, List, Pencil, Plus, ScrollText, Wrench } from 'lucide-react'
-import { fmtDate, fmtNumber, extractErr } from '../utils/helpers'
-import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
+import { Building2, CalendarClock, ClipboardList, Coins, LayoutGrid, List, Plus, ScrollText, Wrench } from 'lucide-react'
+import { fmtDate, fmtNumber } from '../utils/helpers'
 import { useAppT } from '../i18n/AppLangContext'
-import { useFormValidation } from '../hooks/useFormValidation'
-import DateInput from '../components/ui/DateInput'
+import { useFichaEnUrl } from '../hooks/useFichaEnUrl'
 import { useFormatoMoneda } from '../hooks/useFormatoMoneda'
 import { useTono, useUmbrales } from '../hooks/useOrgSettings'
+import FichaDeContrato from '../components/contratos/FichaDeContrato'
+import FormularioDeContrato from '../components/contratos/FormularioDeContrato'
+import { STATUS_COLOR, colorVar } from '../components/contratos/comun'
 import './ContractsPage.css'
-
-type Traductor = ReturnType<typeof useAppT>
-
-// ── Contract / WorkOrder shapes (contract_service.serialize_contract) ─────────
-type Contract = ContratoDeServicio
-type ApiErr = { response?: { data?: { detail?: string } } }
-
-// Etiquetas en i18n (`contractspage.tipo_<v>`, `estado_<v>`, `ot_<v>`); colores = tokens del tema.
-const CONTRACT_TYPES = ['fixed_price', 'time_material', 'retainer', 'hourly_bag'] as const
-const STATUS_COLOR: Record<string, string> = {
-  draft: 'var(--text-2)',
-  active: 'var(--accent)',
-  expired: 'var(--danger)',
-  cancelled: 'var(--text-3)',
-}
-const WO_COLOR: Record<string, string> = {
-  open: 'var(--accent)',
-  in_progress: 'var(--warning)',
-  completed: 'var(--success)',
-  invoiced: 'var(--purple)',
-}
-
-/** Color de datos → custom property que consumen las clases `.ctr-*`. */
-const colorVar = (color: string): CSSProperties => ({ '--ctr-color': color } as CSSProperties)
-/** ClientSelect (components/ui) solo acepta `style`: igualamos su relleno al de `.ctr-input`. */
-const numeroOpcional = (msg: string) =>
-  z.preprocess((v) => (v === '' || v === null ? undefined : v), z.coerce.number().min(0, msg).optional())
-
-function crearEsquemaContrato(t: Traductor) {
-  return z.object({
-    name: z.string().trim().min(1, t('contractspage.err_nombre')),
-    project_id: z.string().trim().min(1, t('contractspage.err_proyecto')),
-    client_id: z.union([z.string(), z.number()]).refine((v) => `${v}`.trim().length > 0, t('contractspage.err_cliente')),
-    client_name: z.string().optional(),
-    client_contact: z.string().optional(),
-    contract_type: z.enum(CONTRACT_TYPES),
-    status: z.enum(['draft', 'active', 'expired', 'cancelled']),
-    total_amount: numeroOpcional(t('contractspage.err_importe_negativo')),
-    hourly_rate: numeroOpcional(t('contractspage.err_tarifa_negativa')),
-    hours_bag: numeroOpcional(t('contractspage.err_horas_negativas')),
-    monthly_retainer: numeroOpcional(t('contractspage.err_retainer_negativo')),
-    start_date: z.string().optional(),
-    end_date: z.string().optional(),
-    signed_date: z.string().optional(),
-    payment_terms: z.string().optional(),
-    notes: z.string().optional(),
-  }).superRefine((values, ctx) => {
-    if (values.start_date && values.end_date && values.end_date < values.start_date) {
-      ctx.addIssue({ code: 'custom', path: ['end_date'], message: t('contractspage.err_fin_antes_inicio') })
-    }
-    if (values.contract_type === 'fixed_price' && typeof values.total_amount !== 'number') {
-      ctx.addIssue({ code: 'custom', path: ['total_amount'], message: t('contractspage.err_importe_obligatorio') })
-    }
-    if (values.contract_type === 'time_material' && typeof values.hourly_rate !== 'number') {
-      ctx.addIssue({ code: 'custom', path: ['hourly_rate'], message: t('contractspage.err_tarifa_tm') })
-    }
-    if (values.contract_type === 'hourly_bag') {
-      if (typeof values.hours_bag !== 'number') {
-        ctx.addIssue({ code: 'custom', path: ['hours_bag'], message: t('contractspage.err_bolsa_obligatoria') })
-      }
-      if (typeof values.hourly_rate !== 'number') {
-        ctx.addIssue({ code: 'custom', path: ['hourly_rate'], message: t('contractspage.err_tarifa_bolsa') })
-      }
-    }
-    if (values.contract_type === 'retainer' && typeof values.monthly_retainer !== 'number') {
-      ctx.addIssue({ code: 'custom', path: ['monthly_retainer'], message: t('contractspage.err_retainer_obligatorio') })
-    }
-  })
-}
-
-function crearEsquemaOT(t: Traductor) {
-  return z.object({
-    name: z.string().trim().min(1, t('contractspage.err_nombre_ot')),
-    amount: numeroOpcional(t('contractspage.err_importe_negativo')),
-    hours: numeroOpcional(t('contractspage.err_horas_negativas')),
-    start_date: z.string().optional(),
-    end_date: z.string().optional(),
-  }).superRefine((values, ctx) => {
-    if (values.start_date && values.end_date && values.end_date < values.start_date) {
-      ctx.addIssue({ code: 'custom', path: ['end_date'], message: t('contractspage.err_fin_antes_inicio_ot') })
-    }
-  })
-}
-
-function ContractFormModal({ contract, onClose }: { contract?: Contract | null; onClose: () => void }) {
-  const fmtMoneda = useFormatoMoneda()
-  const idCampo = useId()
-  const t = useAppT()
-  const qc = useQueryClient()
-  const toast = useToast()
-  const isEdit = !!contract?.id
-  const { data: projects = [] } = useListaDeProyectos() // 23-11-2026 (04 A8): lista compartida
-  const [form, setForm] = useState({
-    name: contract?.name || '',
-    project_id: contract?.project_id || '',
-    client_id: contract?.client_id || '',
-    client_name: contract?.client_name || '',
-    client_contact: contract?.client_contact || '',
-    contract_type: contract?.contract_type || 'time_material',
-    status: contract?.status || 'draft',
-    total_amount: contract?.total_amount || '',
-    hourly_rate: contract?.hourly_rate || '',
-    hours_bag: contract?.hours_bag || '',
-    monthly_retainer: contract?.monthly_retainer || '',
-    start_date: contract?.start_date || '',
-    end_date: contract?.end_date || '',
-    signed_date: contract?.signed_date || '',
-    payment_terms: contract?.payment_terms || '',
-    notes: contract?.notes || '',
-  })
-  const contractSchema = useMemo(() => crearEsquemaContrato(t), [t])
-  const validation = useFormValidation(contractSchema)
-  const campos = useErroresDeCampo()
-  const errs = { ...campos.errores, ...(validation.errors as Record<string, string | undefined>) }
-  const set = (k: string) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
-    setForm(f => ({ ...f, [k]: e.target.value }))
-    validation.clearFieldError(k)
-    campos.limpiar(k)
-  }
-
-  const { mutate, isPending } = useMutation({
-    mutationFn: (data: Record<string, unknown>) => isEdit ? contractsApi.update(contract!.id, data) : contractsApi.create(data),
-    onMutate: () => campos.limpiar(),
-    onSuccess: () => { validation.setErrors({}); qc.invalidateQueries({ queryKey: ['contracts'] }); qc.invalidateQueries({ queryKey: ['client-detail'] }); qc.invalidateQueries({ queryKey: ['clients'] }); onClose() },
-    onError: (e: ApiErr) => { if (!campos.recoger(e)) toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) },
-  })
-
-  const submit = () => {
-    const result = validation.validateForm(form)
-    if (!result.success) return
-    mutate(result.data as Record<string, unknown>)
-  }
-
-  const tarifaHora = (
-    <Input label={t('contractspage.tarifa_hora', { simbolo: fmtMoneda.simbolo })} id={`${idCampo}-tarifa`} type="number" value={form.hourly_rate} onChange={set('hourly_rate')} placeholder={t('contracts.tarifa_por_hora')} error={errs.hourly_rate} />
-  )
-
-  return (
-    <Modal open title={isEdit ? t('contractspage.editar_contrato') : t('contractspage.nuevo_contrato')} onClose={onClose}>
-      <div className="ui-rejilla-campos">
-        <Input className="ui-rejilla-campos__ancho" label={t('contractspage.campo_nombre')} id={`${idCampo}-a186`} value={form.name} onChange={set('name')} placeholder={t('contracts.nombre_del_contrato')} error={errs.name} />
-        <Select error={errs.project_id} label={t('contractspage.campo_proyecto')} placeholder={false} id={`${idCampo}-1`} value={form.project_id} onChange={set('project_id')}>
-          <option value="">{t('contractspage.seleccionar')}</option>
-          {projects.map(p => <option key={p.id} value={p.id}>{p.code} — {p.name}</option>)}
-        </Select>
-        <FormField label={t('contractspage.campo_cliente')} error={errs.client_id}>
-          <ClientSelect id={`${idCampo}-a199`}
-            value={String(form.client_id)}
-            onChange={(id, client) => {
-              setForm(f => ({ ...f, client_id: id, client_name: client ? client.name : '' }))
-              validation.clearFieldError('client_id')
-              campos.limpiar('client_id')
-            }}
-            placeholder={t('contractspage.seleccionar_cliente')}
-          />
-        </FormField>
-        <Select error={errs.contract_type} label={t('contracts.tipo_de_contrato')} placeholder={false} id={`${idCampo}-2`} value={form.contract_type} onChange={set('contract_type')}>
-          {CONTRACT_TYPES.map(v => <option key={v} value={v}>{t(`contractspage.tipo_${v}`)}</option>)}
-        </Select>
-        <Select error={errs.status} label={t('contractspage.campo_estado')} placeholder={false} id={`${idCampo}-3`} value={form.status} onChange={set('status')}>
-          {Object.keys(STATUS_COLOR).map(v => <option key={v} value={v}>{t(`contractspage.estado_${v}`)}</option>)}
-        </Select>
-        {form.contract_type === 'fixed_price' && (
-          <Input label={t('contractspage.importe_total', { simbolo: fmtMoneda.simbolo })} id={`${idCampo}-importe`} type="number" value={form.total_amount} onChange={set('total_amount')} placeholder={t('contractspage.ph_importe_total')} error={errs.total_amount} />
-        )}
-        {form.contract_type === 'time_material' && tarifaHora}
-        {form.contract_type === 'hourly_bag' && (
-          <>
-            <Input label={t('contracts.bolsa_de_horas')} id={`${idCampo}-bolsa`} type="number" value={form.hours_bag} onChange={set('hours_bag')} placeholder={t('contractspage.ph_horas_incluidas')} error={errs.hours_bag} />
-            {tarifaHora}
-          </>
-        )}
-        {form.contract_type === 'retainer' && (
-          <Input label={t('contractspage.retainer_mensual', { simbolo: fmtMoneda.simbolo })} id={`${idCampo}-retainer`} type="number" value={form.monthly_retainer} onChange={set('monthly_retainer')} placeholder={t('contractspage.ph_importe_mensual')} error={errs.monthly_retainer} />
-        )}
-        <DateInput error={errs.start_date} label={t('contractspage.fecha_inicio')} id={`${idCampo}-4`} value={form.start_date} onChange={set('start_date')} />
-        <DateInput error={errs.end_date} label={t('contractspage.fecha_fin')} id={`${idCampo}-5`} value={form.end_date} onChange={set('end_date')} />
-        <DateInput error={errs.signed_date} label={t('contractspage.fecha_firma')} id={`${idCampo}-6`} value={form.signed_date} onChange={set('signed_date')} />
-        <Input error={errs.payment_terms} label={t('contracts.condiciones_de_pago')} id={`${idCampo}-pago`} value={form.payment_terms} onChange={set('payment_terms')} aria-label={t('contracts.condiciones_de_pago')} placeholder={t('contractspage.ph_condiciones_pago')} />
-        <Textarea className="ui-rejilla-campos__ancho" error={errs.notes} label={t('contractspage.notas')} id={`${idCampo}-7`} value={form.notes} onChange={set('notes')} rows={2} />
-      </div>
-      <PieDeModal>
-        <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-        <Button onClick={submit} disabled={isPending} loading={isPending}>
-          {isPending ? t('common.saving') : isEdit ? t('common.save') : t('contractspage.crear_contrato')}
-        </Button>
-      </PieDeModal>
-    </Modal>
-  )
-}
-
-function ContractDetail({ contract, onClose, onEdit }: { contract: Contract; onClose: () => void; onEdit: (c: Contract) => void }) {
-  const fmtMoneda = useFormatoMoneda()
-  const t = useAppT()
-  const toast = useToast()
-  const qc = useQueryClient()
-  const [showWO, setShowWO] = useState(false)
-  const [woForm, setWoForm] = useState<Record<string, string>>({ name: '', amount: '', hours: '', start_date: '', end_date: '' })
-  const workOrderSchema = useMemo(() => crearEsquemaOT(t), [t])
-  const woValidation = useFormValidation(workOrderSchema)
-  const errs = woValidation.errors as Record<string, string | undefined>
-  const setWo = (k: string) => (e: ChangeEvent<HTMLInputElement>) => {
-    const value = e.target.value
-    setWoForm(f => ({ ...f, [k]: value }))
-    woValidation.clearFieldError(k)
-  }
-  const dinero = (n: number | null | undefined) => fmtMoneda(n, { decimales: 0 })
-
-  const { mutate: createWO } = useMutation({
-    mutationFn: (data: Record<string, unknown>) => contractsApi.createWorkOrder(contract.id, data),
-    onSuccess: () => { woValidation.setErrors({}); qc.invalidateQueries({ queryKey: ['contracts'] }); setShowWO(false); setWoForm({ name: '', amount: '', hours: '', start_date: '', end_date: '' }) },
-    onError: (e: ApiErr) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
-  })
-  const { mutate: updateWOStatus } = useMutation({
-    mutationFn: ({ woId, status }: { woId: string; status: string }) => contractsApi.updateWorkOrderStatus(contract.id, woId, status),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['contracts'] }),
-    onError: (e: ApiErr) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
-  })
-
-  const estado = STATUS_COLOR[contract.status || ''] ? contract.status! : 'draft'
-
-  const submitWO = () => {
-    const result = woValidation.validateForm(woForm)
-    if (!result.success) return
-    createWO(result.data as Record<string, unknown>)
-  }
-
-  const facts = [
-    { label: t('contractspage.dato_cliente'), value: contract.client_name || '—' },
-    { label: t('contractspage.dato_importe'), value: contract.total_amount ? dinero(contract.total_amount) : contract.monthly_retainer ? t('contractspage.por_mes', { importe: dinero(contract.monthly_retainer) }) : '—' },
-    { label: t('contractspage.dato_tarifa'), value: contract.hourly_rate ? t('contractspage.por_hora', { importe: fmtMoneda(contract.hourly_rate) }) : '—' },
-    { label: t('contractspage.dato_inicio'), value: contract.start_date ? fmtDate(contract.start_date) : '—' },
-    { label: t('contractspage.dato_fin'), value: contract.end_date ? fmtDate(contract.end_date) : '—' },
-    { label: t('contractspage.dato_firma'), value: contract.signed_date ? fmtDate(contract.signed_date) : '—' },
-    ...(contract.hours_bag ? [{ label: t('contractspage.dato_bolsa'), value: t('contractspage.bolsa_uso', { usadas: fmtNumber(contract.hours_used || 0, 0), total: fmtNumber(contract.hours_bag, 0), pct: contract.hours_pct || 0 }) }] : []),
-    ...(contract.payment_terms ? [{ label: t('contractspage.dato_pago'), value: contract.payment_terms }] : []),
-  ]
-
-  return (
-    <Modal open title={`${contract.code} — ${contract.name}`} onClose={onClose} size="lg">
-      <div className="ctr-detail-head">
-        <span className="ctr-status-pill" style={colorVar(STATUS_COLOR[estado])}>{t(`contractspage.estado_${estado}`)}</span>
-        <span className="u-text2-sm">{contract.contract_type_label}</span>
-      </div>
-      <dl className="ctr-facts">
-        {facts.map(({ label, value }) => (
-          <div key={label} className="ctr-fact">
-            <dt className="ctr-fact__label">{label}</dt>
-            <dd className="u-base-600">{value}</dd>
-          </div>
-        ))}
-      </dl>
-
-      {/* Work Orders */}
-      <div className="u-mb-16">
-        <div className="ctr-section-head">
-          <h4 className="ctr-section-title">{t('contractspage.ordenes_n', { count: contract.work_orders?.length || 0 })}</h4>
-          <Button size="sm" onClick={() => setShowWO(true)} icon={<Plus />}>{t('contracts.nueva_ot')}</Button>
-        </div>
-        {contract.work_orders?.length === 0 ? (
-          <EmptyState icon={<Wrench />} title={t('contracts.sin_ordenes_de_trabajo')} />
-        ) : (
-          <div className="u-stack-8">
-            {contract.work_orders!.map(wo => {
-              const woEstado = WO_COLOR[wo.status || ''] ? wo.status! : 'open'
-              return (
-                <div key={wo.id} className="ds-card ds-card--compacto ctr-wo">
-                  <div className="u-flex1">
-                    <div className="u-base-600">{wo.code} — {wo.name}</div>
-                    <div className="u-text2-xs">
-                      {wo.amount ? dinero(wo.amount) : ''} {wo.hours ? `· ${fmtNumber(wo.hours, 0)}h` : ''}
-                      {wo.start_date ? ` · ${fmtDate(wo.start_date)}` : ''}
-                    </div>
-                  </div>
-                  <Select suelto placeholder={false} value={wo.status} onChange={e => updateWOStatus({ woId: wo.id, status: e.target.value })}
-                    aria-label={t('contractspage.estado_de_ot', { code: wo.code })}
-                    className="ctr-wo-status" style={colorVar(WO_COLOR[woEstado])}>
-                    {Object.keys(WO_COLOR).map(v => <option key={v} value={v}>{t(`contractspage.ot_${v}`)}</option>)}
-                  </Select>
-                </div>
-              )
-            })}
-          </div>
-        )}
-
-        {showWO && (
-          <div className="ctr-wo-form">
-            <div className="ui-rejilla-campos">
-              <Input value={woForm.name} onChange={setWo('name')} inputClassName="ctr-input" label={t('contracts.nombre_de_la_orden')} error={errs.name} />
-              <Input type="number" value={woForm.amount} onChange={setWo('amount')} inputClassName="ctr-input" label={t('contractspage.dato_importe')} error={errs.amount} />
-              <Input type="number" value={woForm.hours} onChange={setWo('hours')} inputClassName="ctr-input" label={t('contractspage.horas')} error={errs.hours} />
-              <DateInput label={t('contractspage.fecha_inicio')} value={woForm.start_date} onChange={setWo('start_date')} className="ctr-input" error={errs.start_date} />
-              <DateInput label={t('contractspage.fecha_fin')} value={woForm.end_date} onChange={setWo('end_date')} className="ctr-input" error={errs.end_date} />
-            </div>
-            <div className="u-row-8">
-              <Button size="sm" onClick={submitWO}>{t('contractspage.crear_ot')}</Button>
-              <Button size="sm" variant="secondary" onClick={() => setShowWO(false)}>{t('common.cancel')}</Button>
-            </div>
-          </div>
-        )}
-      </div>
-
-      <PieDeModal>
-        <Button variant="secondary" onClick={onClose}>{t('common.close')}</Button>
-        <Button icon={<Pencil />} onClick={() => { onClose(); onEdit(contract) }}>{t('common.edit')}</Button>
-      </PieDeModal>
-    </Modal>
-  )
-}
 
 export default function ContractsPage(): JSX.Element {
   const t = useAppT()
   const tono = useTono()
   const horizonteDeVencimiento = useUmbrales().sueltos.UMBRAL_VENCIMIENTO_HORIZONTE_DIAS
   const fmtMoneda = useFormatoMoneda()
-  const [showCreate, setShowCreate] = useState(false)
-  const [editing, setEditing] = useState<Contract | null>(null)
-  const [detail, setDetail] = useState<Contract | null>(null)
+  const [alta, abrirAlta, cerrarAlta] = useFichaEnUrl('create')   // `/contracts?create=1` (menú «Crear»)
+  const [abierto, abrir, cerrar] = useFichaEnUrl()
   const [statusFilter, setStatusFilter] = useState('')
   const [view, setView] = useState('list')
 
@@ -372,7 +59,7 @@ export default function ContractsPage(): JSX.Element {
 
   const otsAbiertas = contracts.reduce((s, c) => s + (c.work_orders?.filter(w => w.status === 'open').length || 0), 0)
   const newContractButton = (
-    <Button onClick={() => setShowCreate(true)} icon={<Plus />}>{t('contracts.new_contract')}</Button>
+    <Button onClick={() => abrirAlta('1')} icon={<Plus />}>{t('contracts.new_contract')}</Button>
   )
 
   return (
@@ -412,7 +99,7 @@ export default function ContractsPage(): JSX.Element {
             const nivel = tonoVencimiento === 'success' ? 'accent' : tonoVencimiento
             return (
               <Pulsable key={c.id} type="button" className={`ctr-expiring ctr-expiring--${nivel}`}
-                onClick={() => setDetail(c)}>
+                onClick={() => abrir(c.id)}>
                 <span className="ctr-expiring__icon" aria-hidden="true"><CalendarClock size={16} /></span>
                 <div className="u-flex1-min0">
                   <span className="ctr-expiring__name">
@@ -433,8 +120,8 @@ export default function ContractsPage(): JSX.Element {
 
       {/* Stats */}
       <div className="ds-grid-stats">
-        <KpiCard label={t('contractspage.kpi_total')} value={contracts.length} icon={<ScrollText />} />
-        <KpiCard label={t('contractspage.kpi_activos')} value={active} accent icon={<ClipboardList />} />
+        <KpiCard label={t('contractspage.kpi_total')} value={contracts.length} icon={<ScrollText />} onClick={() => setStatusFilter('')} />
+        <KpiCard label={t('contractspage.kpi_activos')} value={active} accent icon={<ClipboardList />} onClick={() => setStatusFilter('active')} />
         <KpiCard label={t('contractspage.kpi_valor')} value={dinero(totalValue)} icon={<Coins />} />
         <KpiCard label={t('contractspage.kpi_ots_abiertas')} value={otsAbiertas} warning={otsAbiertas > 0} icon={<Wrench />} />
       </div>
@@ -457,7 +144,7 @@ export default function ContractsPage(): JSX.Element {
             const vencido = !!c.end_date && new Date(c.end_date) < new Date()
             return (
               <Pulsable key={c.id} type="button" className="ctr-table__row"
-                onClick={() => setDetail(c)}>
+                onClick={() => abrir(c.id)}>
                 <div className="u-min0">
                   <div className="u-base-600">{c.name}</div>
                   <div className="u-text2-xs">{c.code} · {c.client_name}</div>
@@ -479,7 +166,7 @@ export default function ContractsPage(): JSX.Element {
             const estado = estadoDe(c)
             const nOts = c.work_orders?.length ?? 0
             return (
-              <Pulsable key={c.id} type="button" onClick={() => setDetail(c)}
+              <Pulsable key={c.id} type="button" onClick={() => abrir(c.id)}
                 className="ds-card ctr-card" style={colorVar(STATUS_COLOR[estado])}>
                 <div className="ctr-card__head">
                   <div className="u-min0">
@@ -505,9 +192,8 @@ export default function ContractsPage(): JSX.Element {
         </div>
       )}
 
-      {showCreate && <ContractFormModal onClose={() => setShowCreate(false)} />}
-      {editing && <ContractFormModal contract={editing} onClose={() => setEditing(null)} />}
-      {detail && !editing && <ContractDetail contract={detail} onClose={() => setDetail(null)} onEdit={(c) => { setDetail(null); setEditing(c) }} />}
+      {alta && <FormularioDeContrato onClose={cerrarAlta} />}
+      {abierto && <FichaDeContrato key={abierto} id={abierto} onClose={cerrar} />}
       </div>
     </PageShell>
   )

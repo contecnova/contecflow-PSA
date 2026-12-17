@@ -39,12 +39,30 @@ def list_scenarios(
     return APIListResponse.ok(items=_scenarios.list_scenarios(db))
 
 
+class ProyectoDeEscenario(BaseModel):
+    id: Optional[str] = Field(None, max_length=largo_de_columna("scenario_projects.id"))  # al editar: cuál es
+    name: Optional[str] = Field(None, max_length=largo_de_columna("scenario_projects.name"))
+    project_id: Optional[str] = Field(None, max_length=largo_de_columna("scenario_projects.project_id"))
+    start_date: FechaOpcional = None
+    end_date: FechaOpcional = None
+    total_hours: float = Field(0, ge=0)
+    skill_demand: Optional[dict] = None
+
+
 class ScenarioCreate(BaseModel):
-    name: str = Field(max_length=largo_de_columna("scenario_models.name"))
+    name: str = Field(min_length=1, max_length=largo_de_columna("scenario_models.name"))
     description: Optional[TextoLargo] = None
     base_date: FechaOpcional = None
-    horizon_weeks: int = 12
-    projects: Optional[List[dict]] = None
+    horizon_weeks: int = Field(12, ge=1, le=104)
+    projects: Optional[List[ProyectoDeEscenario]] = Field(None, max_length=200)
+
+
+class ScenarioCambio(BaseModel):
+    name: Optional[str] = Field(None, min_length=1, max_length=largo_de_columna("scenario_models.name"))
+    description: Optional[TextoLargo] = None
+    base_date: FechaOpcional = None
+    horizon_weeks: Optional[int] = Field(None, ge=1, le=104)
+    projects: Optional[List[ProyectoDeEscenario]] = Field(None, max_length=200)
 
 
 @router.post("/scenarios", summary="Crear escenario what-if")
@@ -76,6 +94,19 @@ def get_scenario(
 ):
     try:
         return APIResponse.ok(data=_scenarios.get_scenario(scenario_id, db))
+    except ValueError:
+        raise error_http(404, "no_encontrado", que="escenario")
+
+
+@router.patch("/scenarios/{scenario_id}", summary="Corregir un escenario y sus proyectos (auditado)")
+def update_scenario(
+    scenario_id: str,
+    payload: ScenarioCambio,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(requiere_capacidad("recursos.gestionar")),
+):
+    try:
+        return APIResponse.ok(data=_scenarios.update_scenario(scenario_id, payload.model_dump(exclude_unset=True), current_user, db))
     except ValueError:
         raise error_http(404, "no_encontrado", que="escenario")
 

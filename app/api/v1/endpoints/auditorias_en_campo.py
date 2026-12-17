@@ -43,6 +43,7 @@ class AmbitoCambioIn(BaseModel):
     nombre: Optional[str] = Field(None, max_length=200)
     codigo: Optional[str] = Field(None, max_length=60)
     nivel: Optional[str] = Field(None, max_length=20)
+    padre_id: Optional[str] = Field(None, max_length=36)
     responsable_id: Optional[str] = Field(None, max_length=36)
     activo: Optional[bool] = None
 
@@ -82,7 +83,7 @@ def crear_ambito(payload: AmbitoIn, db: Session = Depends(get_db),
     return _ok(ambitos.crear(db, current_user, payload.model_dump(exclude_unset=True)))
 
 
-@router.patch("/ambitos/{ambito_id}", summary="Cambiar un ámbito (nombre, código, nivel, responsable, activo)")
+@router.patch("/ambitos/{ambito_id}", summary="Cambiar un ámbito (nombre, código, nivel, padre, responsable, activo)")
 def editar_ambito(ambito_id: str, payload: AmbitoCambioIn, db: Session = Depends(get_db),
                   current_user: User = Depends(requiere_capacidad("auditorias.administrar"))):
     return _ok(ambitos.editar(db, current_user, ambito_id, payload.model_dump(exclude_unset=True)))

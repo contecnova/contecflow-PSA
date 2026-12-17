@@ -27,6 +27,8 @@ Example: Acme Industries has to sign off the first delivery.
 
 The results appear in the same session. If the client has found something, change the issue's status once it is resolved.
 
+If you made a mistake, press {{common.edit}}. You can do so until the client signs it; after that it is proof of what was agreed, and to repeat it you create another.
+
 ## Answering a request
 
 1. In {{client_portal.tab_requests}}, find the request and press {{client_portal.fr_respond}}.
@@ -38,6 +40,8 @@ The results appear in the same session. If the client has found something, chang
 ### Sharing a document
 
 In {{client_portal.tab_documents}}, press {{client_portal.docs_add}}, fill in the title and the link to the file, and press {{client_portal.docs_share}}. Tick {{client_portal.docs_requires_signature}} if the client has to sign it.
+
+Press a request to read all of it. Until the client has decided, you can use {{portaleq.corregir_respuesta}}. A shared document is changed with {{common.edit}} and stops being visible with {{portaleq.doc_retirar}}; once signed, it cannot be touched.
 
 ## Handling requests and bookings
 
@@ -68,6 +72,18 @@ In {{portalServicio.seguimiento}} you see who has read it. With {{portalServicio
 1. In [{{nav.formacion_portal}}](app:/formacion-portal), press {{portalServicio.nuevo_contenido}}, fill in the title, type and link, and save it. If it is a file, open it afterwards and press {{portalServicio.subir_fichero}}.
 2. Someone else opens the content and presses {{portalServicio.aprobar}}; then {{portalServicio.publicar}}.
 3. In {{portalServicio.pestana_asignaciones}}, press {{portalServicio.nueva_asignacion}}, choose the course and who it is for. If it is {{portalServicio.obligatoria}}, set a deadline.
+
+To give more or less time on a mandatory one, press {{portalServicio.cambiar_plazo}}. It also changes for those who are halfway through, but not for those who have finished. The days count from when it was assigned to them.
+
+## Showing the project to someone without an account
+
+It is for someone who only wants to see how it is going, such as the client's management.
+
+1. In [{{nav.client_portal}}](app:/client-portal), choose the project and open {{portaleq.enlaces}}.
+2. Press {{portaleq.enlace_crear}}.
+3. Press {{portaleq.enlace_copiar}} and send it. Do it right then: it is not shown again.
+
+It expires on its own. If the wrong person has it, press {{portaleq.enlace_revocar}} and it stops working.
 
 ## If something goes wrong
 

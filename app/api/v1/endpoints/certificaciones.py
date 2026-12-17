@@ -156,6 +156,13 @@ class EvidenciaIn(BaseModel):
     caduca_el: FechaOpcional = None
 
 
+class EvidenciaCambioIn(BaseModel):
+    titulo: Optional[str] = Field(None, min_length=1, max_length=300)
+    uri: Optional[str] = Field(None, max_length=1000)
+    valida_desde: FechaOpcional = None
+    caduca_el: FechaOpcional = None
+
+
 class ControlIn(BaseModel):
     titulo: Optional[str] = Field(None, max_length=300)
     descripcion: Optional[str] = Field(None, max_length=20000)
@@ -609,7 +616,7 @@ def evidencias_de_fila(fila_id: str, db: Session = Depends(get_db), current_user
     from app.models.certificaciones import CertAplicabilidad
     f = comun.propio(db, CertAplicabilidad, fila_id, current_user, "fila_de_aplicabilidad")
     cfg = comun.config(db, f.organization_id)
-    return _ok([evidencias.serializar(db, e, cfg) for e in evidencias.de_la_fila(db, f)])
+    return _ok(evidencias.serializar_varias(db, evidencias.de_la_fila(db, f), cfg))
 
 
 # ── Evidencias ───────────────────────────────────────────────────────────────
@@ -628,6 +635,12 @@ def crear_evidencia(payload: EvidenciaIn, db: Session = Depends(get_db),
                     current_user: User = Depends(requiere_capacidad("certificaciones.gestionar"))):
     ev = evidencias.crear(db, current_user, _d(payload))
     return _ok(evidencias.serializar(db, ev, comun.config(db, ev.organization_id)))
+
+
+@router.patch("/evidencias/{evidencia_id}", summary="Corregir título, enlace y validez de una evidencia manual")
+def editar_evidencia(evidencia_id: str, payload: EvidenciaCambioIn, db: Session = Depends(get_db),
+                     current_user: User = Depends(requiere_capacidad("certificaciones.gestionar"))):
+    return _ok(evidencias.editar(db, current_user, evidencia_id, _d(payload)))
 
 
 @router.delete("/evidencias/{evidencia_id}", summary="Borrar una evidencia (bloqueo legal y auditoría)")

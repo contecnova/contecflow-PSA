@@ -283,7 +283,10 @@ def list_kb_versions(db: Session, article_id: str) -> list[KBArticleVersion]:
     )
 
 
-def serialize_kb_versions(items: list[KBArticleVersion]) -> list[dict]:
+def serialize_kb_versions(items: list[KBArticleVersion], db: Session) -> list[dict]:
+    """Cada versión con su texto (para leerla antes de recuperarla) y quién la guardó."""
+    ids = {v.changed_by_user_id for v in items if v.changed_by_user_id}
+    nombres = dict(db.query(User.id, User.full_name).filter(User.id.in_(ids)).all()) if ids else {}
     return [
         {
             "id": v.id,
@@ -295,10 +298,21 @@ def serialize_kb_versions(items: list[KBArticleVersion]) -> list[dict]:
             "status": v.status,
             "change_note": v.change_note,
             "changed_by_user_id": v.changed_by_user_id,
+            "changed_by_name": nombres.get(v.changed_by_user_id),
+            "body": v.body,
             "created_at": v.created_at,
         }
         for v in items
     ]
+
+
+def exigir_que_pueda_recuperar(db: Session, usuario: User, article_id: str, version: int) -> None:
+    """Recuperar una versión publicada es publicar: pide lo mismo."""
+    publicada = db.query(KBArticleVersion.id).filter(
+        KBArticleVersion.article_id == article_id, KBArticleVersion.version == version,
+        KBArticleVersion.status == KBStatus.published).first()
+    if publicada:
+        exigir_que_pueda_publicar(db, usuario, KBStatus.published.value)
 
 
 def rollback_kb_to_version(

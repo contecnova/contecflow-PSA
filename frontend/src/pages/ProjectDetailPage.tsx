@@ -1,21 +1,21 @@
-import { lazy, Suspense, useState, useId } from 'react'
-import type { CSSProperties } from 'react'
-import { useParams, useNavigate, Link } from 'react-router-dom'
+import { lazy, Suspense, useState } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { projectsApi, risksApi, plantillasApi, type ProjectDetail, type ProjectUpdatePayload, type Risk } from '../services/api'
-import { Spinner, LoadBar as LoadBarRaw, EmptyState as EstadoVacio, MarcaExterno, Select, Input, Textarea, Tabs, Button, EnlaceBoton, Cargando } from '../components/ui'
+import { projectsApi, plantillasApi, type ProjectDetail } from '../services/api'
+import { Spinner, LoadBar as LoadBarRaw, EmptyState as EstadoVacio, Tabs, Button, EnlaceBoton, Cargando } from '../components/ui'
 import PageShell from '../components/layout/PageShell'
 import PageHeader from '../components/layout/PageHeader'
 import SelectorDeClasificacion from '../components/clasificacion/SelectorDeClasificacion'
 import type { MarcaDeClasificacionDatos } from '../components/ui'
 import { PaginaIncrustada, EN_PESTANA } from '../components/layout/incrustacion'
-import { extractErr, fmtDate, fmtCurrency } from '../utils/helpers'
+import { extractErr, fmtDate, fmtCurrency, fmtHours } from '../utils/helpers'
 import { useFormatoMoneda } from '../hooks/useFormatoMoneda'
 import { useToast } from '../context/ToastContext'
 import { useAuth } from '../context/AuthContext'
 // 16-11-2026 (pasada de diseño): vacíos de miembros/riesgos y «proyecto no
 // encontrado» con EmptyState e icono lucide (antes emojis); enlace de IA sin emoji.
-import { FolderOpen, Users, CheckSquare, AlertTriangle, BarChart2, Edit2, X, Check, Sparkles, FileText, Lightbulb, Laptop, RefreshCw, Wallet, Gauge, Flag, Shield, ClipboardCheck, Brain, Copy, ShieldCheck, SearchX } from 'lucide-react'
+import { FolderOpen, Users, CheckSquare, AlertTriangle, BarChart2, Edit2, Sparkles, FileText, Lightbulb, Laptop, RefreshCw, Wallet, Gauge, Flag, Shield, ClipboardCheck, Brain, Copy, ShieldCheck, SearchX } from 'lucide-react'
 
 import { DocumentosDeFicha } from '../components/documentos/ExploradorDeDocumentos'
 import LeccionesDelProyecto from '../components/lecciones/LeccionesDeOrigen'
@@ -26,26 +26,21 @@ import { etiquetaCodigo } from '../i18n/etiquetaCodigo'
 import { alpha } from '../constants/theme'
 import { useTono } from '../hooks/useOrgSettings'
 import { colorDeTono } from '../utils/umbrales'
-import DateInput from '../components/ui/DateInput'
-import { STALE_DEFAULT_MS, STALE_SHORT_MS } from '../constants/timings'
-import { etiquetaDeCodigo } from '../lib/legible'
+import { STALE_SHORT_MS } from '../constants/timings'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
+import RiesgosDeProyecto from '../components/riesgos/RiesgosDeProyecto'
+import FasesDeProyecto from './proyectos/FasesDeProyecto'
+import MiembrosDeProyecto from './proyectos/MiembrosDeProyecto'
+import { ProjectFormModal } from './proyectos/FormularioDeProyecto'
+import { usePuedeEditarProyecto } from './proyectos/permisos'
 import './ProjectDetailPage.css'
 
 // LoadBar's inferred props are all-required; expose a loose signature for callers.
 const LoadBar = LoadBarRaw as (props: { value: number; max?: number; height?: number; label?: string; color?: string }) => JSX.Element
 
 // ── Loose project / task / member / risk shapes (API slices are narrowly typed) ──
-/**
- * `ProjectOut` (app/schemas/projects.py), tal como lo tipa el slice de proyectos.
- * `pm_name` NO viene en `GET /projects/{id}` (ProjectOut trae `project_manager`):
- * la pantalla lo lee igualmente, así que el PM no se muestra nunca. Se declara
- * opcional para no cambiar el comportamiento; ver informe de la auditoría #25.
- */
-type Project = ProjectDetail & { pm_name?: string | null; marca_clasificacion?: MarcaDeClasificacionDatos | null }
-type Member = { id?: string; user_id?: string; full_name?: string; name?: string; role?: string; project_role?: string; allocation_pct?: number | null; external_company?: string | null }
-// D-37 (duplicados, 30-11-2026): `Risk` es el de services/api/tipos (antes uno propio con un `severity`
-// que el servidor no envía nunca).
-
+/** `ProjectOut` (app/schemas/projects.py), tal como lo tipa el slice de proyectos. */
+type Project = ProjectDetail & { marca_clasificacion?: MarcaDeClasificacionDatos | null }
 const STATUS_COLOR_MAP: Record<string, string> = {
   planning:  'var(--text-2)',
   active:    'var(--accent)',
@@ -73,7 +68,7 @@ function cfgDeEstadoDeProyecto(t: (k: string) => string) {
   }
 }
 
-function MetaItem({ label, value }: { label: string; value?: string | number | null }) {
+function MetaItem({ label, value }: { label: string; value?: ReactNode }) {
   if (!value) return null
   return (
     <div>
@@ -106,14 +101,17 @@ function OverviewTab({ project }: { project: Project }) {
       {/* Metadata grid */}
       <div className="ds-card pd-grid">
         <MetaItem label={t('project_detail.meta_type')} value={etiquetaCodigo(t, 'tipo_proyecto', project.project_type)} />
-        <MetaItem label={t('project_detail.meta_pm')} value={project.pm_name} />
-        <MetaItem label={t('project_detail.meta_client')} value={project.client_name} />
+        <MetaItem label={t('project_detail.meta_pm')} value={project.pm_name && <EnlaceAFicha tipo="persona" id={project.pm_id} nombre={project.pm_name} />} />
+        <MetaItem label={t('project_detail.meta_client')} value={project.client_name && <EnlaceAFicha tipo="cliente" id={project.client_id} nombre={project.client_name} />} />
         <MetaItem label={t('project_detail.meta_department')} value={project.department} />
         <MetaItem label={t('project_detail.meta_start')} value={project.start_date ? fmtDate(project.start_date) : null} />
         <MetaItem label={t('project_detail.meta_end_planned')} value={project.end_date_planned ? fmtDate(project.end_date_planned) : null} />
         {project.budget_amount && (
           <MetaItem label={t('project_detail.meta_budget')} value={fmtCurrency(project.budget_amount, monedaEmpresa)} />
         )}
+        <MetaItem label={t('proyectos_ui.fecha_fin_real')} value={project.end_date_real ? fmtDate(project.end_date_real) : null} />
+        <MetaItem label={t('proyectos_ui.horas_presupuestadas')} value={project.budget_hours ? fmtHours(project.budget_hours) : null} />
+        <MetaItem label={t('proyectos_ui.etiquetas')} value={project.tags} />
         <MetaItem label={t('project_detail.meta_team')} value={project.team_size ? `${project.team_size} ${t('project_detail.people')}` : null} />
       </div>
 
@@ -139,6 +137,11 @@ function OverviewTab({ project }: { project: Project }) {
         </div>
       )}
 
+      <section className="ds-card pd-card">
+        <div className="pd-text-muted-xs-strong">{t('proyectos_ui.tab_fases')}</div>
+        <FasesDeProyecto projectId={project.id} fases={project.phases ?? []} />
+      </section>
+
       {/* Quick links */}
       <div className="u-wrap-10">
         {[
@@ -153,152 +156,6 @@ function OverviewTab({ project }: { project: Project }) {
 }
 
 // Rev. 173: la pestaña Tareas son las vistas de trabajo (components/planificador/VistasDeTrabajo).
-
-function TeamTab({ projectId }: { projectId?: string }) {
-  const t = useAppT()
-  const { data: members = [], isLoading } = useQuery<Member[]>({
-    queryKey: ['project-detail-team', projectId],
-    queryFn: () => projectsApi.team(projectId!).then(r => {
-      const d = r.data as Member[] | { members?: Member[]; items?: Member[] }
-      return Array.isArray(d) ? d : (d?.members || d?.items || [])
-    }),
-    staleTime: STALE_DEFAULT_MS,
-  })
-
-  if (isLoading) return <Cargando />
-
-  if (members.length === 0) return (
-    <EstadoVacio icon={<Users size={28} />} title={t('project_detail.no_members')}
-      action={<Link to="/resources" className="pd-enlace-accion">{t('project_detail.manage_resources')}</Link>} />
-  )
-
-  return (
-    <div className="u-stack-8">
-      {members.map((m, i) => (
-        <div className="ds-card ds-card--compacto pd-row-3" key={m.id || m.user_id || i}>
-          <div className="pd-row-accent">
-            {(m.full_name || m.name || '?').charAt(0).toUpperCase()}
-          </div>
-          <div className="u-flex1">
-            <div className="u-text1-base-600">{m.full_name || m.name || '—'} <MarcaExterno persona={m} /></div>
-            {(m.role || m.project_role) && (
-              <div className="pd-text-muted-xs-2">{m.role || m.project_role}</div>
-            )}
-          </div>
-          {m.allocation_pct != null && (
-            <span className="pd-text-accent-sm-strong-mono">
-              {m.allocation_pct}%
-            </span>
-          )}
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function RisksTab({ projectId }: { projectId?: string }) {
-  const t = useAppT()
-  const { data: risks = [], isLoading } = useQuery<Risk[]>({
-    queryKey: ['project-detail-risks', projectId],
-    // Auditoria 2026-11 (#39): el endpoint devuelve `{risks, summary}`; se leia
-    // como lista o `{items}` y la pestana de riesgos salia siempre vacia.
-    queryFn: () => risksApi.list<Risk>(projectId, undefined).then(r => r.data?.risks ?? []),
-    staleTime: STALE_DEFAULT_MS,
-  })
-
-  if (isLoading) return <Cargando />
-
-  if (risks.length === 0) return (
-    <EstadoVacio icon={<ShieldCheck size={28} />} title={t('project_detail.no_risks')}
-      action={<Link to="/risks" className="pd-enlace-accion">{t('project_detail.view_risk_mgmt')}</Link>} />
-  )
-
-  const IMPACT_COLOR: Record<string, string> = { low: 'var(--success)', medium: 'var(--warning)', high: 'var(--danger)', critical: 'var(--danger)' }
-
-  return (
-    <div className="u-stack-8">
-      {risks.map((risk, i) => {
-        const impColor = IMPACT_COLOR[String(risk.impact || '')] || 'var(--text-3)'
-        return (
-          <div className="pd-card-2" key={risk.id || i} style={{ '--pd-card-2-border': `1px solid ${alpha(impColor, '30')}`, '--pd-card-2-border-left': `3px solid ${impColor}` } as CSSProperties}>
-            <div className="pd-row-4">
-              <div>
-                <div className="pd-text-base-3">
-                  {risk.title || risk.description}
-                </div>
-                {risk.description && risk.title && (
-                  <div className="pd-text-muted-sm">{risk.description}</div>
-                )}
-              </div>
-              <div className="pd-row-5">
-                {risk.impact && (
-                  <span className="pd-box-4 pd-box-10" style={{ '--pd-box-10-background': alpha(impColor, '18'), '--pd-box-10-color': impColor } as CSSProperties}>
-                    {risk.impact}
-                  </span>
-                )}
-                {risk.status && (
-                  <span className="pd-card-muted">
-                    {etiquetaDeCodigo(t, 'estado', risk.status)}
-                  </span>
-                )}
-              </div>
-            </div>
-          </div>
-        )
-      })}
-    </div>
-  )
-}
-
-type EditProjectFormState = {
-  name: string
-  description: string
-  status: string
-  end_date_planned: string
-  budget_amount: number | string
-}
-
-function EditProjectForm({ project, onSave, onCancel, isPending }: {
-  project: Project
-  onSave: (form: EditProjectFormState) => void
-  onCancel: () => void
-  isPending: boolean
-}) {
-  const idCampo = useId()
-  const t = useAppT()
-  const STATUS_CFG = cfgDeEstadoDeProyecto(t)
-  // `budget_amount` arranca con el número del proyecto y pasa a texto al editarlo.
-  const [form, setForm] = useState<EditProjectFormState>({
-    name: project.name || '',
-    description: project.description || '',
-    status: project.status || 'active',
-    end_date_planned: project.end_date_planned?.slice(0, 10) || '',
-    budget_amount: project.budget_amount ?? '',
-  })
-  const set = (k: keyof EditProjectFormState, v: string) => setForm(f => ({ ...f, [k]: v }))
-
-  return (
-    <div className="pd-stack">
-      <Input label={t('project_detail.project_name_label')} id={`${idCampo}-1`} value={form.name} onChange={e => set('name', e.target.value)} onFocus={e => e.target.style.borderColor = 'var(--accent)'} onBlur={e => e.target.style.borderColor = 'var(--surface-4)'} />
-      <Select label={t('project_detail.status_label')} placeholder={false} id={`${idCampo}-2`} value={form.status} onChange={e => set('status', e.target.value)}>
-          {Object.entries(STATUS_CFG).map(([v, cfg]) => (
-            <option key={v} value={v}>{cfg.label}</option>
-          ))}
-        </Select>
-      <DateInput label={t('project_detail.end_date_label')} id={`${idCampo}-3`} value={form.end_date_planned} onChange={e => set('end_date_planned', e.target.value)}
-          onFocus={e => e.target.style.borderColor = 'var(--accent)'}
-          onBlur={e => e.target.style.borderColor = 'var(--surface-4)'} />
-      <Input label={t('project_detail.budget_label')} id={`${idCampo}-4`} type="number" value={form.budget_amount} onChange={e => set('budget_amount', e.target.value)} onFocus={e => e.target.style.borderColor = 'var(--accent)'} onBlur={e => e.target.style.borderColor = 'var(--surface-4)'} />
-      <Textarea label={t('project_detail.description_label')} id={`${idCampo}-5`} value={form.description} onChange={e => set('description', e.target.value)} rows={4} onFocus={e => e.target.style.borderColor = 'var(--accent)'} onBlur={e => e.target.style.borderColor = 'var(--surface-4)'} />
-      <div className="u-row-8">
-        <Button variant="secondary" icon={<X />} onClick={onCancel}>{t('project_detail.cancel')}</Button>
-        <Button icon={<Check />} onClick={() => onSave(form)} disabled={!form.name.trim()} loading={isPending}>
-          {isPending ? t('project_detail.saving') : t('project_detail.save_changes')}
-        </Button>
-      </div>
-    </div>
-  )
-}
 
 /** Una pestaña de la ficha. `render` pinta su contenido con el id del proyecto;
  *  sin él, la pestaña la pinta el bloque de contenido de siempre. */
@@ -355,7 +212,12 @@ export default function ProjectDetailPage() {
   const navigate = useNavigate()
   const toast = useToast()
   const qc = useQueryClient()
-  const [tab, setTab] = useState('overview')
+  // La pestaña va en la dirección: se puede enlazar y recargar.
+  const [params, setParams] = useSearchParams()
+  const pedida = params.get('tab')
+  const tab = TABS.some(p => p.id === pedida) ? pedida! : 'overview'
+  const setTab = (p: string) => setParams({ tab: p }, { replace: true })
+  const puedeEditar = usePuedeEditarProyecto()
   const [editing, setEditing] = useState(false)
   const [smartScheduleOpen, setSmartScheduleOpen] = useState(false)
 
@@ -369,18 +231,6 @@ export default function ProjectDetailPage() {
     mutationFn: () => plantillasApi.desdeProyecto(id!, {}),
     onSuccess: r => toast.success(t('planificador.plantilla_creada', { nombre: r.name, n: r.tasks_exported })),
     onError: (e: unknown) => toast.error(extractErr(e, t('project_detail.save_error'))),
-  })
-
-  const { mutate: updateProject, isPending: saving } = useMutation({
-    // El formulario manda `status` y `budget_amount` tal como salen de los inputs (texto).
-    mutationFn: (data: EditProjectFormState) => projectsApi.update(id!, data as ProjectUpdatePayload),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['project', id] })
-      qc.invalidateQueries({ queryKey: ['projects'] })
-      toast.success(t('project_detail.project_updated'))
-      setEditing(false)
-    },
-    onError: () => toast.error(t('project_detail.save_error')),
   })
 
   if (isLoading) return (
@@ -421,11 +271,11 @@ export default function ProjectDetailPage() {
           // PENDIENTE 54: marca de clasificación (y selector para quien asigna niveles).
           { value: <SelectorDeClasificacion tipo="proyecto" codigo={project.code} marca={project.marca_clasificacion}
             onCambio={() => qc.invalidateQueries({ queryKey: ['project', id] })} /> },
-          ...(project.pm_name ? [{ value: `${t('project_detail.pm_label')}: ${project.pm_name}` }] : []),
-          ...(project.client_name ? [{ value: project.client_name }] : []),
+          ...(project.pm_name ? [{ value: <>{t('project_detail.pm_label')}: <EnlaceAFicha tipo="persona" id={project.pm_id} nombre={project.pm_name} /></> }] : []),
+          ...(project.client_name ? [{ value: <EnlaceAFicha tipo="cliente" id={project.client_id} nombre={project.client_name} /> }] : []),
         ]}
         actions={<>
-          {gestiona && tab === 'overview' && !editing && (
+          {puedeEditar(project) && (
             <Button variant="secondary" icon={<Edit2 />} onClick={() => setEditing(true)}>{t('project_detail.edit_button')}</Button>
           )}
           {/* Paso 4 (24-11-2026): botones y enlaces del kit (antes pd-btn-* y pd-enlace-cabecera). */}
@@ -455,12 +305,10 @@ export default function ProjectDetailPage() {
 
       {/* Content */}
       <PaginaIncrustada.Provider value={EN_PESTANA}>
-        {tab === 'overview' && editing
-          ? <EditProjectForm project={project} onSave={updateProject} onCancel={() => setEditing(false)} isPending={saving} />
-          : tab === 'overview'  ? <OverviewTab project={project} />
+        {tab === 'overview'  ? <OverviewTab project={project} />
           : tab === 'tasks' && id ? <Suspense fallback={<Spinner />}><VistasDeTrabajo projectId={id} /></Suspense>
-          : tab === 'team'      ? <TeamTab projectId={id} />
-          : tab === 'risks'     ? <RisksTab projectId={id} />
+          : tab === 'team' && id ? <MiembrosDeProyecto projectId={id} />
+          : tab === 'risks' && id ? <RiesgosDeProyecto projectId={id} />
           : tab === 'documents' && id ? <DocumentosDeFicha entidad="project" id={id} />
           : tab === 'lessons' && id ? <LeccionesDelProyecto id={id} cerrado={['completed', 'closed'].includes(String(project?.status))} />
           : tab === 'tech' && id ? <RecursosTecnicosDelProyecto projectId={id} />
@@ -472,6 +320,7 @@ export default function ProjectDetailPage() {
             })()
         }
       </PaginaIncrustada.Provider>
+      {editing && <ProjectFormModal open project={project} onClose={() => setEditing(false)} />}
       <SmartScheduleModal
         open={smartScheduleOpen}
         onClose={() => setSmartScheduleOpen(false)}

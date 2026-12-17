@@ -35,8 +35,8 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Optional
 
-from sqlalchemy import func
-from sqlalchemy.orm import Session, lazyload
+from sqlalchemy import Float, and_, case, cast, func, literal
+from sqlalchemy.orm import Session
 
 from app.core import timeutil
 from app.models.marketplace import GanttBaseline, GanttBaselineTask
@@ -89,7 +89,6 @@ class _Partida:
     presupuesto: float
     inicio: Optional[date]
     fin: Optional[date]
-    avance: float          # 0-1
 
 
 def coste_real(db: Session, project_id: str, proyecto: Optional[Project] = None) -> float:
@@ -121,14 +120,14 @@ PESO_DE_PROGRESO_POR_ESTADO = {
 }
 
 
-def _avance(t: Task) -> float:
-    """Avance real de 0 a 1: terminada = 1; si no, el % declarado; si no hay,
-    el peso de su estado."""
-    if str(getattr(t.status, "value", t.status)) == TaskStatus.done.value:
-        return 1.0
-    if t.progress_pct is not None:
-        return max(0.0, min(100.0, t.progress_pct)) / 100.0
-    return PESO_DE_PROGRESO_POR_ESTADO.get(t.status, 0.0)
+def _avance_sql():
+    """Avance real de 0 a 1: terminada = 1; si no, el % declarado; si no hay, el peso de su estado."""
+    pct = Task.progress_pct
+    return case(
+        (Task.status == TaskStatus.done, 1.0),
+        (pct.isnot(None), case((pct < 0, 0.0), (pct > 100, 100.0), else_=pct) / 100.0),
+        *((Task.status == estado, peso) for estado, peso in PESO_DE_PROGRESO_POR_ESTADO.items() if peso),
+        else_=0.0)
 
 
 def progresos_por_tareas(db: Session, ids: list[str]) -> dict[str, float]:
@@ -143,39 +142,32 @@ def progresos_por_tareas(db: Session, ids: list[str]) -> dict[str, float]:
     return {pid: hechas / total * 100 for pid, (hechas, total) in tareas.items()}
 
 
-def _partidas(db: Session, proyecto: Project, pre: Optional["PrecargaEVM"] = None
-              ) -> tuple[list[_Partida], float, str, Optional[str]]:
-    """Presupuesto por tarea, BAC, de dónde sale el PV y la línea base usada."""
-    if pre is not None:
-        tareas = {t.id: t for t in pre.tareas.get(proyecto.id, ())}
-        base = pre.bases.get(proyecto.id)
-        filas = pre.filas.get(base.id, []) if base else []
-    else:
-        tareas = {t.id: t for t in db.query(Task).filter(
-            Task.project_id == proyecto.id, Task.is_active.is_(True), Task.status != TaskStatus.cancelled).all()}
-        base = (db.query(GanttBaseline)
-                .filter(GanttBaseline.project_id == proyecto.id, GanttBaseline.is_current.is_(True)).first())
-        filas = (db.query(GanttBaselineTask).filter(GanttBaselineTask.baseline_id == base.id).all()
-                 if base else [])
+def _partidas(db: Session, proyecto: Project) -> list[_Partida]:
+    """Presupuesto por tarea, para la curva S (a una fecha, `evm_de_proyecto` lo suma en la base)."""
+    tareas = {t.id: t for t in db.query(Task).filter(
+        Task.project_id == proyecto.id, Task.is_active.is_(True), Task.status != TaskStatus.cancelled).all()}
+    base = (db.query(GanttBaseline)
+            .filter(GanttBaseline.project_id == proyecto.id, GanttBaseline.is_current.is_(True)).first())
+    filas = (db.query(GanttBaselineTask).filter(GanttBaselineTask.baseline_id == base.id).all()
+             if base else [])
 
     if filas:
         coste_base = sum(f.planned_cost or 0 for f in filas)
         horas_base = sum(f.estimated_hours or 0 for f in filas)
-        bac = coste_base or proyecto.budget_amount or _bac_de_respaldo(db, proyecto, horas_base, pre)
+        bac = coste_base or proyecto.budget_amount or _bac_de_respaldo(db, proyecto, horas_base)
         partidas = []
         for f in filas:
             peso = ((f.planned_cost or 0) / coste_base) if coste_base else (
                 ((f.estimated_hours or 0) / horas_base) if horas_base else 1 / len(filas))
-            t = tareas.get(f.task_id)
-            partidas.append(_Partida(f.task_id, bac * peso, f.start_date, f.end_date, _avance(t) if t else 0.0))
-        return _con_ventana_del_proyecto(partidas, proyecto), bac, "baseline", base.id
+            partidas.append(_Partida(f.task_id, bac * peso, f.start_date, f.end_date))
+        return _con_ventana_del_proyecto(partidas, proyecto)
 
     horas = sum(t.estimated_hours or 0 for t in tareas.values())
-    bac = proyecto.budget_amount or _bac_de_respaldo(db, proyecto, horas, pre)
+    bac = proyecto.budget_amount or _bac_de_respaldo(db, proyecto, horas)
     n = len(tareas) or 1
-    partidas = [_Partida(t.id, bac * (((t.estimated_hours or 0) / horas) if horas else 1 / n),
-                         t.start_date, t.due_date, _avance(t)) for t in tareas.values()]
-    return _con_ventana_del_proyecto(partidas, proyecto), bac, "current_plan", None
+    return _con_ventana_del_proyecto([
+        _Partida(t.id, bac * (((t.estimated_hours or 0) / horas) if horas else 1 / n), t.start_date, t.due_date)
+        for t in tareas.values()], proyecto)
 
 
 def _con_ventana_del_proyecto(partidas: list[_Partida], proyecto: Project) -> list[_Partida]:
@@ -189,15 +181,20 @@ def _con_ventana_del_proyecto(partidas: list[_Partida], proyecto: Project) -> li
     return partidas
 
 
-def _bac_de_respaldo(db: Session, proyecto: Project, horas: float, pre: Optional["PrecargaEVM"] = None) -> float:
+def _bac_de_respaldo(db: Session, proyecto: Project, horas: float) -> float:
     """Sin presupuesto: horas estimadas × tarifa media imputada (lo de siempre)."""
+    return float(horas or 0) * float(_tarifas_medias(db, [proyecto.id]).get(proyecto.id) or 0.0)
+
+
+def _tarifas_medias(db: Session, ids: list[str]) -> dict[str, float]:
+    """``{proyecto: tarifa media imputada}``."""
     from app.models.imputation import Imputation
-    if pre is not None:
-        tarifa = pre.tarifas.get(proyecto.id) or 0.0
-    else:
-        tarifa = db.query(func.avg(Imputation.hourly_rate_snapshot)).filter(
-            Imputation.project_id == proyecto.id, Imputation.hourly_rate_snapshot.isnot(None)).scalar() or 0.0
-    return float(horas or 0) * float(tarifa)
+    tarifas: dict = {}
+    for trozo in _en_trozos(ids):
+        tarifas.update(dict(db.query(Imputation.project_id, func.avg(Imputation.hourly_rate_snapshot)).filter(
+            Imputation.project_id.in_(trozo), Imputation.hourly_rate_snapshot.isnot(None)).group_by(
+            Imputation.project_id).all()))
+    return tarifas
 
 
 def _pv_a(partidas: list[_Partida], dia: date, cal) -> Optional[float]:
@@ -215,16 +212,34 @@ def _pv_a(partidas: list[_Partida], dia: date, cal) -> Optional[float]:
     return pv
 
 
+@dataclass(slots=True)
+class _Tareas:
+    """Las tareas de un proyecto sumadas con tres pesos: su coste planificado, sus horas estimadas y una por tarea.
+
+    `total`, `ganado` (× avance) y `planificado` (× parte de su ventana ya pasada); manda el primer peso que no suma 0."""
+    n: int = 0
+    con_fechas: int = 0
+    total: tuple = (0.0, 0.0, 0)
+    ganado: tuple = (0.0, 0.0, 0.0)
+    planificado: tuple = (0.0, 0.0, 0.0)
+
+    def parte(self, de: tuple, desde: int) -> float:
+        """Qué parte del presupuesto es `de` (0 a 1). `desde`: 0 con línea base (por coste), 1 sin ella (por horas)."""
+        i = next((i for i in range(desde, 3) if self.total[i]), None)
+        return de[i] / self.total[i] if i is not None else 0.0
+
+
 @dataclass
 class PrecargaEVM:
     """Lo que el valor ganado lee de cada proyecto, cargado de una vez para una lista (14-12-2026).
 
     Rentabilidad de la cartera hacía unas 6 consultas por proyecto (tareas, línea base vigente, sus filas, tarifa
-    media y calendario): 1.556 consultas y 60-100 s con la demo. Con la precarga son un número fijo.
+    media y calendario): 1.556 consultas y 60-100 s con la demo. Con la precarga son un número fijo. PENDIENTE 89: y
+    las tareas llegan ya sumadas (con 10 años eran 66.000 filas para quedarse con unas sumas por proyecto).
     """
-    tareas: dict
-    bases: dict
-    filas: dict
+    dia: date
+    bases: dict               # {proyecto: línea base vigente con tareas}
+    tareas: dict              # {proyecto: _Tareas}
     tarifas: dict
     progresos: dict
     calendarios: dict
@@ -241,56 +256,105 @@ def _en_trozos(ids: list, tam: int = 500):
         yield ids[i:i + tam]
 
 
-def precargar(db: Session, proyectos: list) -> PrecargaEVM:
-    """Tareas activas, línea base vigente con sus filas y tarifa media imputada de todos los `proyectos`."""
-    from collections import defaultdict
-    from app.models.imputation import Imputation
-
-    # Solo las columnas que usa el cálculo, como filas (PENDIENTE 86: con la demo de 10 años son 31.000 tareas y otras
-    # tantas de línea base; crear sus objetos era la mitad del tiempo de la pantalla).
-    de_tarea = (Task.id, Task.project_id, Task.status, Task.progress_pct, Task.estimated_hours, Task.start_date,
-                Task.due_date)
-    de_base = (GanttBaselineTask.baseline_id, GanttBaselineTask.task_id, GanttBaselineTask.planned_cost,
-               GanttBaselineTask.estimated_hours, GanttBaselineTask.start_date, GanttBaselineTask.end_date)
+def precargar(db: Session, proyectos: list, dia: Optional[date] = None) -> PrecargaEVM:
+    """Línea base vigente, sumas de las tareas a `dia` (hoy) y tarifa media imputada de todos los `proyectos`."""
+    dia = dia or timeutil.today()
     ids = [p.id for p in proyectos]
-    tareas, bases, filas, tarifas = defaultdict(list), {}, defaultdict(list), {}
+    pre = PrecargaEVM(dia=dia, bases={}, tareas={}, tarifas={}, progresos=progresos_por_tareas(db, ids), calendarios={})
+    org_de = {p.id: p.organization_id for p in proyectos}
+
+    def calendario(pid: str):
+        return pre.calendario(db, org_de[pid])
+
+    vigentes: dict = {}
     for trozo in _en_trozos(ids):
-        for t in db.query(*de_tarea).filter(Task.project_id.in_(trozo), Task.is_active.is_(True),
-                                            Task.status != TaskStatus.cancelled):
-            tareas[t.project_id].append(t)
-        for b in db.query(GanttBaseline).options(lazyload("*")).filter(GanttBaseline.project_id.in_(trozo),
-                                                                       GanttBaseline.is_current.is_(True)):
-            bases.setdefault(b.project_id, b)  # una vigente por proyecto; si hubiera dos, la primera, como antes
-        for pid, media in (db.query(Imputation.project_id, func.avg(Imputation.hourly_rate_snapshot))
-                           .filter(Imputation.project_id.in_(trozo), Imputation.hourly_rate_snapshot.isnot(None))
-                           .group_by(Imputation.project_id)):
-            tarifas[pid] = media
-    ids_base = [b.id for b in bases.values()]
-    for trozo in _en_trozos(ids_base):
-        for f in db.query(*de_base).filter(GanttBaselineTask.baseline_id.in_(trozo)):
-            filas[f.baseline_id].append(f)
-    return PrecargaEVM(tareas=dict(tareas), bases=bases, filas=dict(filas), tarifas=tarifas,
-                       progresos=progresos_por_tareas(db, ids), calendarios={})
+        for pid, base in db.query(GanttBaseline.project_id, GanttBaseline.id).filter(
+                GanttBaseline.project_id.in_(trozo), GanttBaseline.is_current.is_(True)):
+            vigentes.setdefault(pid, base)  # una vigente por proyecto; si hubiera dos, la primera, como antes
+    for trozo in _en_trozos(list(vigentes.values())):
+        pre.tareas.update(_tareas_de_lineas_base(db, trozo, dia, calendario))
+    pre.bases = {pid: base for pid, base in vigentes.items() if pid in pre.tareas}
+    for trozo in _en_trozos([i for i in ids if i not in pre.bases]):
+        pre.tareas.update(_tareas_del_plan(db, trozo, dia, calendario))
+    # La tarifa media solo valora las horas de los proyectos sin coste en la línea base ni presupuesto.
+    pre.tarifas = _tarifas_medias(db, [p.id for p in proyectos if not p.budget_amount and p.id in pre.tareas
+                                       and pre.tareas[p.id].total[1] and not (
+                                           p.id in pre.bases and pre.tareas[p.id].total[0])])
+    return pre
+
+
+def _tareas_de_lineas_base(db: Session, bases: list[str], dia: date, calendario) -> dict[str, _Tareas]:
+    """``{proyecto: _Tareas}`` de las líneas base, con el avance de hoy de cada tarea (0 si ya no está en el plan)."""
+    F = GanttBaselineTask
+    q = (db.query(F).join(GanttBaseline, GanttBaseline.id == F.baseline_id)
+         .join(Project, Project.id == GanttBaseline.project_id)
+         .outerjoin(Task, and_(Task.id == F.task_id, Task.project_id == GanttBaseline.project_id,
+                               Task.is_active.is_(True), Task.status != TaskStatus.cancelled))
+         .filter(F.baseline_id.in_(bases)))
+    avance = case((Task.id.is_(None), 0.0), else_=_avance_sql())
+    return _sumar_tareas(q, GanttBaseline.project_id, cast(F.planned_cost, Float), F.estimated_hours,
+                         F.start_date, F.end_date, avance, dia, calendario)
+
+
+def _tareas_del_plan(db: Session, ids: list[str], dia: date, calendario) -> dict[str, _Tareas]:
+    """``{proyecto: _Tareas}`` de las tareas vivas de los proyectos sin línea base."""
+    q = db.query(Task).join(Project, Project.id == Task.project_id).filter(
+        Task.project_id.in_(ids), Task.is_active.is_(True), Task.status != TaskStatus.cancelled)
+    return _sumar_tareas(q, Task.project_id, literal(0.0), Task.estimated_hours, Task.start_date, Task.due_date,
+                         _avance_sql(), dia, calendario)
+
+
+def _sumar_tareas(q, proyecto, coste, horas, inicio, fin, avance, dia: date, calendario) -> dict[str, _Tareas]:
+    """Suma las tareas de `q` por proyecto. Lo que ya acabó cuenta entero; lo que está a mitad viene por ventana, y
+    qué parte ha pasado lo dice el calendario laboral. Sin fechas, la ventana del proyecto (`_con_ventana_del_proyecto`)."""
+    propias = and_(inicio.isnot(None), fin.isnot(None))
+    del_proyecto = Project.end_date_planned >= Project.start_date
+    ini = case((propias, inicio), (del_proyecto, Project.start_date), else_=None)
+    hasta = case((propias, fin), (del_proyecto, Project.end_date_planned), else_=None)
+    a_medias = and_(ini <= dia, hasta > dia)
+    acabada = case((hasta <= dia, 1.0), else_=0.0)
+    ventana = (case((a_medias, ini), else_=None), case((a_medias, hasta), else_=None))
+    pesos = (func.coalesce(coste, 0.0), func.coalesce(horas, 0.0), literal(1.0))
+    filas = q.with_entities(
+        proyecto, *ventana, func.count(), func.count(hasta), *(func.sum(p) for p in pesos),
+        *(func.sum(p * avance) for p in pesos), *(func.sum(p * acabada) for p in pesos)).group_by(proyecto, *ventana)
+    salida: dict[str, _Tareas] = {}
+    for pid, a, b, n, con_fechas, *sumas in filas:
+        t = salida.setdefault(pid, _Tareas())
+        total, ganado, planificado = (tuple(map(float, sumas[i:i + 3])) for i in (0, 3, 6))
+        if a is not None:
+            cal, a, b = calendario(pid), _dia(a), _dia(b)
+            pasado = cal.laborables_en(a, dia) / (cal.laborables_en(a, b) or 1)
+            planificado = tuple(x * pasado for x in total)
+        t.n += n
+        t.con_fechas += con_fechas
+        t.total, t.ganado, t.planificado = (tuple(x + y for x, y in zip(antes, mas, strict=True)) for antes, mas in (
+            (t.total, total), (t.ganado, ganado), (t.planificado, planificado)))
+    return salida
+
+
+def _dia(valor) -> date:
+    """Una fecha calculada en la base: `date` en PostgreSQL, texto en SQLite."""
+    return date.fromisoformat(valor) if isinstance(valor, str) else valor
 
 
 def evm_de_proyecto(db: Session, proyecto: Project, *, dia: Optional[date] = None,
                     ac: Optional[float] = None, precarga: Optional[PrecargaEVM] = None) -> dict:
     """El valor ganado de un proyecto a una fecha (hoy por defecto).
 
-    `ac` permite a rentabilidad pasar el coste de su rango de fechas; `precarga` (de `precargar`), calcular una
-    lista sin consultas por proyecto.
+    `ac` permite a rentabilidad pasar el coste de su rango de fechas; `precarga` (de `precargar`, que ya lleva su
+    fecha), calcular una lista sin consultas por proyecto. Uno suelto es una lista de uno.
     """
-    from app.services.planificador.calendario import calendario_de_empresa
-
-    dia = dia or timeutil.today()
-    partidas, bac, fuente, base_id = _partidas(db, proyecto, precarga)
-    cal = (precarga.calendario(db, proyecto.organization_id) if precarga is not None
-           else calendario_de_empresa(db, proyecto.organization_id))
-    pv = _pv_a(partidas, dia, cal)
-    ev = sum(p.presupuesto * p.avance for p in partidas)
+    pre = precarga or precargar(db, [proyecto], dia)
+    t = pre.tareas.get(proyecto.id) or _Tareas()
+    base_id = pre.bases.get(proyecto.id)
+    desde = 0 if base_id else 1
+    bac = (t.total[0] if base_id else 0) or proyecto.budget_amount or (
+        t.total[1] * float(pre.tarifas.get(proyecto.id) or 0.0))
+    pv = bac * t.parte(t.planificado, desde) if t.con_fechas else None
+    ev = bac * t.parte(t.ganado, desde)
     ac = coste_real(db, proyecto.id, proyecto) if ac is None else ac
-    pct_complete = (ev / bac * 100) if bac else (
-        sum(p.avance for p in partidas) / len(partidas) * 100 if partidas else 0.0)
+    pct_complete = (ev / bac * 100) if bac else (t.ganado[2] / t.n * 100 if t.n else 0.0)
     pct_planned = (pv / bac * 100) if (bac and pv is not None) else None
     ind = indicadores(bac, pv, ev, ac, pct_complete)
     return {
@@ -299,10 +363,9 @@ def evm_de_proyecto(db: Session, proyecto: Project, *, dia: Optional[date] = Non
         "eac": ind.eac, "etc": ind.etc, "vac": ind.vac, "tcpi": ind.tcpi,
         "pct_complete": round(pct_complete, 1),
         "pct_planned": round(pct_planned, 1) if pct_planned is not None else None,
-        "pv_source": fuente,
+        "pv_source": "baseline" if base_id else "current_plan",
         "baseline_id": base_id,
         "has_schedule": pv is not None,
-        "_partidas": partidas,
     }
 
 
@@ -361,7 +424,7 @@ def curva_s(db: Session, user, project_id: str) -> dict:
     } for f in reversed(filas)]
 
     hoy_d = evm_de_proyecto(db, proyecto)
-    partidas = hoy_d.pop("_partidas")
+    partidas = _partidas(db, proyecto)
     cal = calendario_de_empresa(db, proyecto.organization_id)
     fechas = [p.inicio for p in partidas if p.inicio] + [p.fin for p in partidas if p.fin]
     plan = []
@@ -370,7 +433,7 @@ def curva_s(db: Session, user, project_id: str) -> dict:
         while d <= fin + timedelta(days=6):
             plan.append({"date": d.isoformat(), "pv": round(_pv_a(partidas, d, cal) or 0, 2)})
             d += timedelta(days=7)
-    return {"project_id": project_id, "today": {k: v for k, v in hoy_d.items()},
+    return {"project_id": project_id, "today": hoy_d,
             "history": historico, "planned": plan}
 
 

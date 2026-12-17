@@ -105,12 +105,12 @@ export interface AprobacionHe {
 }
 
 export interface DetalleHe {
-  peticion: PeticionHe
+  peticion: PeticionHe & { ticket?: string | null }
   linea_de_tiempo: EventoHe[]
   evaluaciones: EvaluacionHe[]
   aprobacion: AprobacionHe | null
   dia: { horario_horas: number; tramos: Tramo[]; festivo: string | null; imputado: number; exceso_real: number; autorizadas_del_dia: number }
-  imputaciones: Array<{ id: string; proyecto: string | null; horas: number; descripcion: string | null; aprobada: boolean }>
+  imputaciones: Array<{ id: string; project_id?: string | null; proyecto: string | null; horas: number; descripcion: string | null; aprobada: boolean }>
   compensacion: {
     tipo: CompensacionHe; horas_ponderadas: number
     movimiento_bolsa: { cantidad: number; fecha: string } | null

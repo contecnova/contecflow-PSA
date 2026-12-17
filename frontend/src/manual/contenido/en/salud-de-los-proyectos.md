@@ -34,6 +34,8 @@ Example: a €10,000 project with a CPI of 0.80 will end up costing about €12,
 
 > [!consejo] Look at the trend, not a single day. A newly started project can give odd values for weeks.
 
+The figures at the top keep only the projects that are going badly in the list. From the detail you open the project itself.
+
 ## Finding the projects with the most risk
 
 1. Open [Project risk](app:/risk-scores), {{risk_scores_page.tab_senales}} tab.
@@ -68,6 +70,8 @@ If you see {{cumulative_flow.no_history}}, press {{cumulative_flow.snapshot_toda
 3. Press {{smartalerts.crear}}. {{smartalerts.evaluar_ahora}} checks it right away.
 
 If you have none, {{smartalerts.cargar_por_defecto}} sets up the usual ones. The limits of the operational alerts, such as extra hours or budget, are changed in [Settings](manual:admin-sistema).
+
+To see what has already been fixed, choose {{alerts.resueltas}}. If an alert of yours goes off too often, press {{common.edit}} and change the limit. The metric and the condition cannot be changed: for that, create another one.
 
 ## Looking ahead
 

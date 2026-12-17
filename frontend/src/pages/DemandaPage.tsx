@@ -4,12 +4,13 @@
  * El expediente abierto va en `?id=` para poder enlazarlo. La configuración
  * (tipos y flujos) vive en Configuración → Aprobaciones y políticas → Flujos de demanda.
  */
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ClipboardList, Plus } from 'lucide-react'
 import Page from '../components/ui/Page'
-import { AvisoDeConfiguracion, Buscador, Button, Checkbox, Chip, EmptyState, Tabs, Input, Modal, PieDeModal, ProjectSelect, Select, Spinner, TablaSimple } from '../components/ui'
+import { AvisoDeConfiguracion, Buscador, Button, Checkbox, Chip, EmptyState, Tabs, Input, Modal, PieDeModal, ProjectSelect, Pulsable, Select, Spinner, TablaSimple } from '../components/ui'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
 import DetalleDemanda from '../components/demanda/DetalleDemanda'
 import { EstadoDeDemandaBadge, SlaBadge, etiquetaDe, opcionesDe, useCatalogoDemanda } from '../components/demanda/comunes'
 import { EntradaDeCampo } from '../components/demanda/PestanasDemanda'
@@ -27,24 +28,37 @@ const METRICAS_CONOCIDAS = ['total', 'open', 'pending_info', 'stalled', 'at_risk
 
 function legible(k: string) { return k.replace(/_/g, ' ') }
 
-/** Normaliza un valor de métrica a pares «etiqueta, valor»; null si es un escalar. */
-function paresDe(v: unknown): Array<[string, string]> | null {
+/** Normaliza un valor de métrica a «clave, etiqueta, valor»; null si es un escalar. */
+function paresDe(v: unknown): Array<{ clave: string; nombre: string; valor: string }> | null {
   if (Array.isArray(v)) {
-    return v.map((x, i): [string, string] => {
-      if (x && typeof x === 'object') {
-        const o = x as Record<string, unknown>
-        const nombre = o.name ?? o.phase_name ?? o.phase ?? o.key ?? o.status ?? String(i + 1)
-        const n = o.count ?? o.total ?? o.value ?? ''
-        return [String(nombre), String(n)]
-      }
-      return [String(i + 1), String(x)]
+    return v.map((x, i) => {
+      if (!x || typeof x !== 'object') return { clave: String(i), nombre: String(i + 1), valor: String(x) }
+      const o = x as Record<string, unknown>
+      const nombre = String(o.name ?? o.phase_name ?? o.phase ?? o.key ?? o.status ?? i + 1)
+      return { clave: String(o.key ?? nombre), nombre, valor: String(o.count ?? o.total ?? o.value ?? '') }
     })
   }
-  if (v && typeof v === 'object') return Object.entries(v as Record<string, unknown>).map(([k, x]) => [k, typeof x === 'object' ? JSON.stringify(x) : String(x)])
+  if (v && typeof v === 'object') return Object.entries(v as Record<string, unknown>).map(([k, x]) => ({ clave: k, nombre: k, valor: typeof x === 'object' ? JSON.stringify(x) : String(x) }))
   return null
 }
 
-function Metricas() {
+/** El filtro de la lista que enseña lo contado en una métrica; null si la lista no sabe filtrar por eso. */
+function filtroDe(metrica: string, clave?: string): FiltrosDeDemanda | null {
+  if (metrica === 'total') return {}
+  if (metrica === 'pending_info') return { status: 'pending_info' }
+  if (metrica === 'pending_for_me') return { pending_for_me: true }
+  if (metrica === 'by_status' && clave) return { status: clave }
+  if (metrica === 'by_phase' && clave) return { phase: clave }
+  return null
+}
+
+/** Cifra que filtra la lista; si no hay filtro para ella, solo el texto. */
+function Cifra({ filtro, onFiltrar, className, children }: { filtro: FiltrosDeDemanda | null; onFiltrar: (f: FiltrosDeDemanda) => void; className: string; children: ReactNode }) {
+  if (!filtro) return <span className={className}>{children}</span>
+  return <Pulsable type="button" className={`${className} dem-metrica__filtro`} onClick={() => onFiltrar(filtro)}>{children}</Pulsable>
+}
+
+function Metricas({ onFiltrar }: { onFiltrar: (f: FiltrosDeDemanda) => void }) {
   const t = useAppT()
   const { data, isLoading } = useQuery<MetricasDeDemanda>({ queryKey: ['demand-metrics'], queryFn: demandaApi.metricas, refetchInterval: 60_000 })
   if (isLoading || !data) return null
@@ -63,9 +77,9 @@ function Metricas() {
             <span className="ds-eyebrow dem-metrica__etiqueta">{etiqueta}</span>
             {pares ? (
               pares.length === 0 ? <span className="dem-metrica__valor">0</span>
-                : pares.map(([n, c]) => <span key={n} className="dem-metrica__sub">{etiquetaDe(t, 'estado', n)}: {c}</span>)
+                : pares.map(p => <Cifra key={p.clave} className="dem-metrica__sub" filtro={filtroDe(k, p.clave)} onFiltrar={onFiltrar}>{etiquetaDe(t, 'estado', p.nombre)}: {p.valor}</Cifra>)
             ) : (
-              <span className="dem-metrica__valor">{typeof v === 'number' ? (Number.isInteger(v) ? v : v.toFixed(1)) : String(v ?? '—')}</span>
+              <Cifra className="dem-metrica__valor" filtro={filtroDe(k)} onFiltrar={onFiltrar}>{typeof v === 'number' ? (Number.isInteger(v) ? v : v.toFixed(1)) : String(v ?? '—')}</Cifra>
             )}
           </div>
         )
@@ -154,16 +168,24 @@ export function NuevaSolicitud({ onClose, onCreada, mia }: { onClose: () => void
 }
 
 /** También la usa el portal del proveedor (`pages/proveedores/PestanaSolicitudes.tsx`). */
-export function ListaDeDemandas({ onAbrir, mias }: { onAbrir: (id: string) => void; mias?: boolean }) {
+export function ListaDeDemandas({ onAbrir, mias, filtros: f = {}, onFiltros }: {
+  onAbrir: (id: string) => void; mias?: boolean; filtros?: FiltrosDeDemanda; onFiltros?: (f: FiltrosDeDemanda) => void
+}) {
   const t = useAppT()
-  const [f, setF] = useState<FiltrosDeDemanda>({})
   const [busqueda, setBusqueda] = useState('')
   const { data: tipos = [] } = useQuery({ queryKey: ['demand-types'], queryFn: demandaApi.tipos })
-  const { data: filas = [], isLoading } = useQuery({ queryKey: mias ? ['demand-mine'] : ['demand-requests', f], queryFn: () => mias ? demandaApi.mias() : demandaApi.solicitudes(f) })
+  const { data: todas = [], isLoading } = useQuery({ queryKey: mias ? ['demand-mine'] : ['demand-requests', f], queryFn: () => mias ? demandaApi.mias() : demandaApi.solicitudes(f) })
+  const [estadoMio, setEstadoMio] = useState('')
+  const filas = mias && estadoMio ? todas.filter(x => x.status === estadoMio) : todas
   const fases = [...new Map(filas.filter(x => x.current_phase_key).map(x => [x.current_phase_key as string, x.current_phase_name || (x.current_phase_key as string)])).entries()]
-  const poner = (parche: FiltrosDeDemanda) => setF(x => ({ ...x, ...parche }))
+  const poner = (parche: FiltrosDeDemanda) => onFiltros?.({ ...f, ...parche })
+  const conFiltro = mias ? !!estadoMio : Object.values(f).some(Boolean)
   return (
     <div className="u-stack-16">
+      {mias && todas.length > 0 && <div className="dem-filtros">
+        <Select suelto placeholder={t('demanda.todos_los_estados')} aria-label={t('demanda.filtro_estado')} value={estadoMio} onChange={e => setEstadoMio(e.target.value)}
+          options={opcionesDe(t, 'estado', ESTADOS_DE_DEMANDA)} />
+      </div>}
       {!mias && <div className="dem-filtros">
         <Select suelto placeholder={false} className="ds-input dem-filtro" aria-label={t('demanda.filtro_estado')} value={f.status ?? ''} onChange={e => poner({ status: e.target.value })}>
           <option value="">{t('demanda.todos_los_estados')}</option>
@@ -182,9 +204,10 @@ export function ListaDeDemandas({ onAbrir, mias }: { onAbrir: (id: string) => vo
           <Buscador className="dem-buscar" aria-label={t('demanda.buscar')} placeholder={t('demanda.buscar')} value={busqueda} onChange={setBusqueda} />
           <Button type="submit" size="sm" variant="secondary">{t('demanda.buscar')}</Button>
         </form>
+        {conFiltro && <Button size="sm" variant="link" onClick={() => { setBusqueda(''); onFiltros?.({}) }}>{t('demanda.quitar_filtros')}</Button>}
       </div>}
       {isLoading ? <Spinner /> : filas.length === 0 ? (
-        <EmptyState icon={<ClipboardList />} title={t('demanda.sin_solicitudes')} description={t('demanda.sin_solicitudes_desc')} />
+        <EmptyState icon={<ClipboardList />} title={t(conFiltro ? 'demanda.nada_con_filtro' : 'demanda.sin_solicitudes')} description={conFiltro ? undefined : t('demanda.sin_solicitudes_desc')} />
       ) : (
         <div className="ds-card plan-tabla-scroll">
           <TablaSimple claseTabla="plan-tabla">
@@ -197,12 +220,12 @@ export function ListaDeDemandas({ onAbrir, mias }: { onAbrir: (id: string) => vo
             <tbody>
               {filas.map(x => (
                 <tr key={x.id}>
-                  <td className="dem-mono">{x.code}</td>
+                  <td className="dem-mono"><Pulsable type="button" className="ficha-enlace" onClick={() => onAbrir(x.id)}>{x.code}</Pulsable></td>
                   <td><Chip alternable={false} onClick={() => onAbrir(x.id)}>{x.title}</Chip></td>
                   <td>{x.type_name}</td>
                   <td><EstadoDeDemandaBadge estado={x.status} /></td>
                   <td>{x.current_phase_name ?? '—'}</td>
-                  <td>{x.project_name ?? (x.standalone ? t('demanda.iniciativa_independiente') : '—')}</td>
+                  <td>{x.project_name ? <EnlaceAFicha tipo="proyecto" id={x.project_id} nombre={x.project_name} /> : (x.standalone ? t('demanda.iniciativa_independiente') : '—')}</td>
                   <td>{x.requester_name ?? '—'}</td>
                   <td><span className="dem-fila">{x.sla_due_at ? fmtDate(x.sla_due_at) : '—'}<SlaBadge estado={x.sla_state} /></span></td>
                 </tr>
@@ -225,6 +248,7 @@ export default function DemandaPage() {
   const sinTipos = tiposCargados && (tiposDeDemanda ?? []).length === 0
   const [nueva, setNueva] = useState(false)
   const [vista, setVista] = useState<'todas' | 'mias'>('mias')
+  const [filtros, setFiltros] = useState<FiltrosDeDemanda>({})
   const abierta = params.get('id') || ''
   const abrir = (id: string) => setParams(id ? { id } : {})
   const gestiona = auth.puede('demanda.gestionar')
@@ -244,8 +268,8 @@ export default function DemandaPage() {
         <div className="u-stack-16">
           {verTodas && <Tabs ariaLabel={t('demanda.vistas')} active={vistaActual} onChange={v => setVista(v as 'todas' | 'mias')}
             items={[{ id: 'mias', label: t('demanda.mis_solicitudes') }, { id: 'todas', label: t(gestiona ? 'demanda.todas_las_solicitudes' : 'demanda.en_las_que_intervengo') }]} />}
-          {vistaActual === 'todas' && <Metricas />}
-          <ListaDeDemandas key={vistaActual} onAbrir={abrir} mias={vistaActual === 'mias'} />
+          {vistaActual === 'todas' && <Metricas onFiltrar={setFiltros} />}
+          <ListaDeDemandas key={vistaActual} onAbrir={abrir} mias={vistaActual === 'mias'} filtros={filtros} onFiltros={setFiltros} />
         </div>
       )}
       {nueva && <NuevaSolicitud mia={!gestiona} onClose={() => setNueva(false)} onCreada={id => { setNueva(false); abrir(id) }} />}

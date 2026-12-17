@@ -294,8 +294,11 @@ def create_integration(payload, current_user_id: str, db: Session, organization_
 def _guardar_secretos(db: Session, fila, payload, actor_id: Optional[str]) -> None:
     """Tokens y configuración de la conexión: secretos al almacén común (D-16), el resto en la fila."""
     for clave in ("access_token", "refresh_token"):
+        valor = getattr(payload, clave, None)
+        if not valor:
+            continue   # sin escribirlo de nuevo, se conserva el guardado (quitarlo es desactivar la integración)
         _cred.guardar_secreto_de_conexion(db, proveedor=_cred.CONEXION_INTEGRACION, conexion_id=fila.id, clave=clave,
-                                          valor=getattr(payload, clave, None) or None,
+                                          valor=valor,
                                           organization_id=fila.organization_id, actor_id=actor_id)
     _cred.guardar_config_de_conexion(db, fila, payload.config or None, actor_id=actor_id)
 

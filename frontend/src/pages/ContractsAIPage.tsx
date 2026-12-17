@@ -24,6 +24,8 @@ import { Coins, DoorOpen, FileText, Flag, Lock, Package, Paperclip, Ruler, Shiel
 import { extractErr, fmtDate, fmtDateTime, fmtNumber } from '../utils/helpers'
 import { useAppLang } from '../i18n/AppLangContext'
 import { useFormatoMoneda } from '../hooks/useFormatoMoneda'
+import { useFichaEnUrl } from '../hooks/useFichaEnUrl'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
 import './ContractsAIPage.css'
 
 type ContractItem = ContratoIa
@@ -97,7 +99,8 @@ function ContractDetailPanel({ contractId, onClose }: { contractId: string | num
                   {data.filename === NOMBRE_TEXTO_PEGADO ? t('contractsaipage.texto_pegado') : (data.filename || t('contractsaipage.analisis_de_contrato'))}
                 </h2>
                 <div className="cai-panel__meta">
-                  {data.client_name || '—'} · {fmtDateTime(data.created_at)}
+                  <EnlaceAFicha tipo="cliente" id={data.client_id} nombre={data.client_name} /> · {fmtDateTime(data.created_at)}
+                  {data.project_id && <> · <EnlaceAFicha tipo="proyecto" id={data.project_id} codigo={data.project_code} nombre={data.project_name} /></>}
                   {data.risk_level && (
                     <span className="cai-risk cai-risk--head" style={riskVar(data.risk_level)}>
                       {t('contractsaipage.riesgo_nivel', { nivel: nivel(data.risk_level) })}
@@ -201,7 +204,7 @@ export default function ContractsAIPage(): JSX.Element {
   const [pdfFile, setPdfFile] = useState<File | null>(null)
   const [projectId, setProjectId] = useState(initialProjectId)
   const [clientName, setClientName] = useState('')
-  const [openContractId, setOpenContractId] = useState<string | number | null>(null)
+  const [openContractId, abrirAnalisis, cerrarAnalisis] = useFichaEnUrl()
   const selectorPdf = useRef<HTMLInputElement>(null)
 
   // 23-11-2026 (04 A8): lista compartida de proyectos.
@@ -354,7 +357,7 @@ export default function ContractsAIPage(): JSX.Element {
         <div className="u-stack-8">
           {contracts.map((c) => (
             <Card key={c.id}
-              onClick={() => setOpenContractId(c.id)}
+              onClick={() => abrirAnalisis(c.id)}
               className="cai-item"
             >
               <div className="cai-item__icon" aria-hidden="true"><FileText size={18} /></div>
@@ -389,7 +392,7 @@ export default function ContractsAIPage(): JSX.Element {
 
       <ContractDetailPanel
         contractId={openContractId}
-        onClose={() => setOpenContractId(null)}
+        onClose={cerrarAnalisis}
       />
       </div>
     </PageShell>

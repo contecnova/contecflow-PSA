@@ -46,6 +46,8 @@ The bell's number goes down as soon as you read an alert. New alerts arrive by t
 
 ![The inbox, with its tabs](captura:mi-dia-y-avisos-bandeja)
 
+Every notification opens what caused it: press it. You can also press the figures at the top to keep only those notifications in the list.
+
 ## Replying when you are mentioned
 
 1. In the inbox, open {{inbox.tab_mentions}}.
@@ -53,6 +55,8 @@ The bell's number goes down as soon as you read an alert. New alerts arrive by t
 3. To reply, open the task or ticket it talks about and write in its comments.
 
 To mention someone yourself, type @ and their email in any comment: for example, `@ana.torres@example.com`. They will get an alert.
+
+If you are mentioned in a task or a ticket, {{mentions.ver_hilo}} opens the comments right there. The name of the task or ticket takes you to its details.
 
 ## Searching for anything
 

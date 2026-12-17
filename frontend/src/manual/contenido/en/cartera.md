@@ -50,6 +50,8 @@ Sara has an idea: an internal training portal.
 
 The proposal moves to {{cartera.estado_in_review}} and reaches whoever decides. The score is worked out automatically, according to the weight the company gives each criterion.
 
+Press the title to read all of it. You can edit it while it is a draft or after it has been rejected.
+
 ## Deciding on a proposal
 
 **Ana or management does this**, never the person who proposed it.
@@ -62,6 +64,8 @@ The proposal moves to {{cartera.estado_in_review}} and reaches whoever decides. 
 {{cartera.ver_proyecto}} appears in the row: the project now exists, with the proposal's name and budget. Continue in [Projects](manual:proyectos).
 
 The criteria, their weights and the gates are changed in [Settings](manual:admin-proyectos).
+
+When converting it you can change the {{cartera.nombre_del_proyecto}} and choose the {{cartera.jefe_de_proyecto}}.
 
 ## If something doesn't work
 

@@ -12,7 +12,7 @@ import { Link } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { CheckCheck, ClipboardList, Plus, Route, ShieldCheck, Wrench } from 'lucide-react'
 import {
-  Button, Card, DateInput, EmptyState, Input, Modal, PieDeModal, Segmentado, Select, SelectRico, Textarea,
+  Button, Card, EmptyState, Modal, PieDeModal, Pulsable, Segmentado, Select, SelectRico, Textarea,
 } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useAuth } from '../../context/AuthContext'
@@ -22,7 +22,11 @@ import { extractErr, fmtDate } from '../../utils/helpers'
 import { useListaDeProyectos } from '../../hooks/useListas'
 import { CLAVES_AUD, audApi } from '../../services/api/auditorias'
 import type { AccionAud, HallazgoAud } from '../../services/api/auditorias'
-import { ClasificacionAud, EstadoAud, OrigenAud, useCatalogoAud, useOpcionesDePersonas } from './comun'
+import EnlaceAFicha from '../fichas/EnlaceAFicha'
+import FichaDeAccion, { FormularioDeAccion } from './FichaDeAccion'
+import type { AccionDeFicha } from './FichaDeAccion'
+import FichaDeHallazgo from './FichaDeHallazgo'
+import { ClasificacionAud, EstadoAud, OrigenAud, rutaDeAuditoria, useCatalogoAud } from './comun'
 
 interface Props {
   hallazgos: HallazgoAud[]
@@ -40,6 +44,9 @@ export default function HallazgosYAcciones({ hallazgos, conAuditoria }: Props) {
   const ejecuta = puede('auditorias.ejecutar')
   const [accionDe, setAccionDe] = useState<HallazgoAud | null>(null)
   const [destinoDe, setDestinoDe] = useState<HallazgoAud | null>(null)
+  const [abierto, setAbierto] = useState<HallazgoAud | null>(null)
+  const [accionAbierta, setAccionAbierta] = useState<{ hallazgo: HallazgoAud; accion: AccionDeFicha } | null>(null)
+  const { data: catalogo } = useCatalogoAud()
   const hecho = () => { qc.invalidateQueries({ queryKey: CLAVES_AUD.todo }); toast.success(t('aud.guardado')) }
   const paso = useMutation({ mutationFn: (f: () => Promise<unknown>) => f(), onSuccess: hecho, onError: e => toast.error(extractErr(e)) })
   const verificar = async (a: AccionAud, eficaz: boolean) => {
@@ -59,11 +66,11 @@ export default function HallazgosYAcciones({ hallazgos, conAuditoria }: Props) {
         <Card key={h.id}>
           <div className="u-stack-8">
             <div className="frm-fila">
-              <strong>{h.codigo}</strong>
+              <Pulsable className="ficha-enlace" onClick={() => setAbierto(h)}><strong>{h.codigo}</strong></Pulsable>
               <ClasificacionAud valor={h.tipo} />
               <EstadoAud valor={h.estado} />
               {h.origen !== 'auditorias' && <OrigenAud valor={h.origen} />}
-              {conAuditoria && h.auditoria && <Link to={h.url}>{h.auditoria}</Link>}
+              {conAuditoria && h.auditoria && <Link to={rutaDeAuditoria({ id: h.auditoria_id, origen: h.origen })}>{h.auditoria}</Link>}
               <span>{h.titulo}</span>
               {h.vencido && <EstadoAud valor="vencida" />}
             </div>
@@ -90,13 +97,13 @@ export default function HallazgosYAcciones({ hallazgos, conAuditoria }: Props) {
                 <div className="frm-fila">
                   <EstadoAud valor={a.estado} />
                   <span>{t(`aud.clase_${a.clase}`)} · {t(`aud.metodo_${a.metodo}`)}</span>
-                  <strong>{a.plan}</strong>
+                  <Pulsable className="ficha-enlace" onClick={() => setAccionAbierta({ hallazgo: h, accion: a })}><strong>{a.plan}</strong></Pulsable>
                 </div>
                 <div className="frm-fila">
                   {a.responsable && <span className="frm-apagado">{t('aud.responsable_de', { quien: a.responsable })}</span>}
                   {a.fecha_limite && <span className="frm-apagado">{t('aud.plazo', { fecha: fmtDate(a.fecha_limite) })}</span>}
                   {a.vencida && <EstadoAud valor="vencida" />}
-                  {a.tarea && <Link to={`/tasks?id=${a.tarea.id}`}>{a.tarea.code}</Link>}
+                  {a.tarea && <EnlaceAFicha tipo="tarea" id={a.tarea.id} nombre={a.tarea.code} />}
                   {a.verificar_el && a.estado === 'hecha' && (
                     <span className="frm-apagado">{t('aud.verificar_el', { fecha: fmtDate(a.verificar_el) })}</span>)}
                   {a.verificacion && <span className="frm-apagado">{a.verificacion}</span>}
@@ -116,95 +123,22 @@ export default function HallazgosYAcciones({ hallazgos, conAuditoria }: Props) {
           </div>
         </Card>
       ))}
-      {accionDe && <NuevaAccion hallazgo={accionDe} onClose={() => setAccionDe(null)} />}
+      {accionDe && (
+        <Modal open title={t('aud.accion_nueva')} subtitle={`${accionDe.codigo} · ${accionDe.titulo}`} onClose={() => setAccionDe(null)} size="lg">
+          <FormularioDeAccion hallazgo={accionDe} certificacion={accionDe.origen !== 'auditorias'} onHecho={() => setAccionDe(null)}
+            onCancelar={() => setAccionDe(null)} />
+        </Modal>)}
+      {abierto && (
+        <FichaDeHallazgo hallazgo={abierto} tipos={catalogo?.clasificaciones ?? []} conCritica={abierto.origen === 'auditorias'}
+          editable={gestiona && (abierto.origen === 'auditorias' || puede('certificaciones.auditar'))} onClose={() => setAbierto(null)}
+          onAbrirAccion={accion => { setAccionAbierta({ hallazgo: abierto, accion }); setAbierto(null) }} />)}
+      {accionAbierta && (
+        <FichaDeAccion {...accionAbierta} certificacion={accionAbierta.hallazgo.origen !== 'auditorias'} onClose={() => setAccionAbierta(null)}
+          editable={accionAbierta.hallazgo.origen === 'auditorias'
+            ? ejecuta && (gestiona || accionAbierta.accion.responsable_id === user?.id)
+            : ejecuta && puede('certificaciones.auditar')} />)}
       {destinoDe && <Destino hallazgo={destinoDe} onClose={() => setDestinoDe(null)} />}
     </div>
-  )
-}
-
-// ── Acción con su método de causa (D10) ──────────────────────────────────────
-
-const RAMAS = ['metodo', 'maquina', 'material', 'mano_de_obra', 'medicion', 'medio_ambiente']
-const DISCIPLINAS = ['d1_equipo', 'd2_problema', 'd3_contencion', 'd4_causa_raiz', 'd5_acciones', 'd6_implantacion',
-  'd7_prevencion', 'd8_reconocimiento']
-
-function analisisDe(metodo: string, a: Record<string, string>): Record<string, unknown> | null {
-  if (metodo === 'simple') return a.causa?.trim() ? { causa: a.causa } : null
-  if (metodo === 'cinco_porques') {
-    return { porques: [1, 2, 3, 4, 5].map(i => a[`porque_${i}`] ?? '').filter(x => x.trim()), causa_raiz: a.causa_raiz ?? '' }
-  }
-  if (metodo === 'ishikawa') {
-    const ramas: Record<string, string[]> = {}
-    for (const r of RAMAS) {
-      const lineas = (a[r] ?? '').split('\n').map(x => x.trim()).filter(Boolean)
-      if (lineas.length) ramas[r] = lineas
-    }
-    return { ramas, causa_raiz: a.causa_raiz ?? '' }
-  }
-  return Object.fromEntries(DISCIPLINAS.filter(d => (a[d] ?? '').trim()).map(d => [d, a[d]]))
-}
-
-function NuevaAccion({ hallazgo, onClose }: { hallazgo: HallazgoAud; onClose: () => void }) {
-  const t = useAppT()
-  const toast = useToast()
-  const qc = useQueryClient()
-  const { data: catalogo } = useCatalogoAud()
-  const personas = useOpcionesDePersonas(t('aud.sin_asignar'))
-  const [clase, setClase] = useState(hallazgo.tipo === 'nc_mayor' ? 'contencion' : 'correctiva')
-  const [metodo, setMetodo] = useState('simple')
-  const [analisis, setAnalisis] = useState<Record<string, string>>({})
-  const [plan, setPlan] = useState('')
-  const [responsable, setResponsable] = useState('')
-  const [fecha, setFecha] = useState(hallazgo.fecha_limite ?? '')
-  const set = (k: string, v: string) => setAnalisis(x => ({ ...x, [k]: v }))
-  const crear = useMutation({
-    mutationFn: () => audApi.crearAccion(hallazgo.id, { clase, metodo, analisis: analisisDe(metodo, analisis), analisis_causa: analisis.causa || null, plan,
-      responsable_id: responsable || null, fecha_limite: fecha || null }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: CLAVES_AUD.todo }); toast.success(t('aud.accion_creada')); onClose() },
-    onError: e => toast.error(extractErr(e)),
-  })
-  const certificacion = hallazgo.origen !== 'auditorias'
-  return (
-    <Modal open title={t('aud.accion_nueva')} subtitle={`${hallazgo.codigo} · ${hallazgo.titulo}`} onClose={onClose} size="lg"
-      cambiosSinGuardar={!!plan}>
-      <div className="u-stack-12">
-        {!certificacion && (
-          <div className="ui-rejilla-campos">
-            <Select label={t('aud.clase')} value={clase} placeholder={false} onChange={e => setClase(e.target.value)}
-              options={(catalogo?.clases_accion ?? ['correctiva']).map(c => ({ value: c, label: t(`aud.clase_${c}`) }))} />
-            <Select label={t('aud.metodo')} value={metodo} placeholder={false} onChange={e => setMetodo(e.target.value)}
-              options={(catalogo?.metodos ?? ['simple']).map(m => ({ value: m, label: t(`aud.metodo_${m}`) }))} />
-          </div>)}
-        {(certificacion || metodo === 'simple') && (
-          <Textarea label={t('aud.analisis_causa')} rows={3} value={analisis.causa ?? ''} onChange={e => set('causa', e.target.value)} />)}
-        {!certificacion && metodo === 'cinco_porques' && (<>
-          {[1, 2, 3, 4, 5].map(i => (
-            <Input key={i} label={t('aud.porque_n', { n: i })} value={analisis[`porque_${i}`] ?? ''}
-              onChange={e => set(`porque_${i}`, e.target.value)} />))}
-          <Textarea label={t('aud.causa_raiz')} rows={2} required value={analisis.causa_raiz ?? ''} onChange={e => set('causa_raiz', e.target.value)} />
-        </>)}
-        {!certificacion && metodo === 'ishikawa' && (<>
-          <div className="ui-rejilla-campos">
-            {RAMAS.map(r => (
-              <Textarea key={r} label={t(`aud.rama_${r}`)} rows={2} hint={t('aud.una_por_linea')} value={analisis[r] ?? ''}
-                onChange={e => set(r, e.target.value)} />))}
-          </div>
-          <Textarea label={t('aud.causa_raiz')} rows={2} required value={analisis.causa_raiz ?? ''} onChange={e => set('causa_raiz', e.target.value)} />
-        </>)}
-        {!certificacion && metodo === 'ocho_d' && DISCIPLINAS.map(d => (
-          <Textarea key={d} label={t(`aud.${d}`)} rows={2} required={d === 'd2_problema' || d === 'd4_causa_raiz'}
-            value={analisis[d] ?? ''} onChange={e => set(d, e.target.value)} />))}
-        <Textarea label={t('aud.plan')} rows={3} required value={plan} onChange={e => setPlan(e.target.value)} />
-        <div className="ui-rejilla-campos">
-          <SelectRico label={t('aud.responsable')} valor={responsable} onChange={setResponsable} opciones={personas} />
-          <DateInput label={t('aud.fecha_limite')} value={fecha} onChange={e => setFecha(e.target.value)} />
-        </div>
-        <PieDeModal>
-          <Button disabled={!plan.trim()} loading={crear.isPending} onClick={() => crear.mutate()}>{t('aud.crear')}</Button>
-          <Button variant="secondary" onClick={onClose}>{t('aud.cancelar')}</Button>
-        </PieDeModal>
-      </div>
-    </Modal>
   )
 }
 

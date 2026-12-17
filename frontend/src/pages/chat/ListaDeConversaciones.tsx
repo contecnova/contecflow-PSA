@@ -8,7 +8,7 @@ import { useAppLang } from '../../i18n/AppLangContext'
 import { Contador, Pulsable } from '../../components/ui'
 import { FilaDeConversacion, GrupoDeChats, ListaDeChats } from '../../components/chat'
 import { type Channel, type Conv, type Presence, type Team, tituloConv } from './compartido'
-import { ActivityList, Loader } from './PanelDeContexto'
+import { ActivityList, Loader, type AbrirMensaje } from './PanelDeContexto'
 
 // ── Left rail ────────────────────────────────────────────────────────────────
 export function NavRail({ activeTab, onTab, unreadNotifs }: { activeTab: string; onTab: (id: string) => void; unreadNotifs: number }) {
@@ -38,9 +38,10 @@ export function NavRail({ activeTab, onTab, unreadNotifs }: { activeTab: string;
 }
 
 // ── Conversations sidebar (middle column) ────────────────────────────────────
-export function ConversationsList({ narrow = false, activeTab, conversations, teams, channels, presence, loading, activeConv, onSelect, newConvAction }: {
+export function ConversationsList({ narrow = false, activeTab, conversations, teams, channels, presence, loading, activeConv, onSelect, onAbrirMensaje, newConvAction }: {
   narrow?: boolean; activeTab: string; conversations: Conv[]; teams: Team[]; channels: Channel[];
   presence: Presence[]; loading: boolean; activeConv: Conv | null; onSelect: (c: Conv) => void
+  onAbrirMensaje: AbrirMensaje
   newConvAction?: ReactNode
 }) {
   const { t: traducir } = useAppLang()
@@ -62,7 +63,7 @@ export function ConversationsList({ narrow = false, activeTab, conversations, te
     return map
   })()
 
-  if (activeTab === 'activity') return <ActivityList narrow={narrow} />
+  if (activeTab === 'activity') return <ActivityList narrow={narrow} conversations={conversations} onAbrirMensaje={onAbrirMensaje} />
 
   const directs = conversations.filter(c => c.kind === 'direct')
   const groups = conversations.filter(c => c.kind === 'group')

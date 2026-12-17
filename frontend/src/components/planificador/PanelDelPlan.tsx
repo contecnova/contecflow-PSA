@@ -12,6 +12,7 @@ import { CalendarClock, GitBranch, RefreshCw } from 'lucide-react'
 import { planificacionApi, tasksApi, type NodoDelPlan } from '../../services/api'
 import { Button, EmptyState, KpiCard, Spinner, Select, TablaSimple, StatusBadge, Aviso } from '../ui'
 import DateInput from '../ui/DateInput'
+import EnlaceAFicha from '../fichas/EnlaceAFicha'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { useAuth } from '../../context/AuthContext'
@@ -91,7 +92,10 @@ export default function PanelDelPlan({ projectId }: { projectId: string }) {
       {plan.critical_path.length > 0 && (
         <div className="ds-card plan-card">
           <h3 className="plan-card__titulo">{t('planificador.camino_critico')}</h3>
-          <div className="plan-row">{plan.critical_path.map(c => <StatusBadge key={c} kind="accent" caps={false}>{c}</StatusBadge>)}</div>
+          <div className="plan-row">{plan.critical_path.map(c => {
+            const nodo = plan.nodes.find(n => n.code === c)
+            return <StatusBadge key={c} kind="accent" caps={false}><EnlaceAFicha tipo="tarea" id={nodo?.id} ariaLabel={nodo && `${c} ${nodo.title}`}>{c}</EnlaceAFicha></StatusBadge>
+          })}</div>
         </div>
       )}
 
@@ -129,7 +133,7 @@ function FilaDelPlan({ n, editable, onRestriccion }: {
   return (
     <tr>
       <td>
-        <span className={clase}>{n.code}</span> {n.title}
+        <EnlaceAFicha tipo="tarea" id={n.id}><span className={clase}>{n.code}</span> {n.title}</EnlaceAFicha>
         {n.in_cycle && <StatusBadge caps={false}>{t('planificador.en_ciclo')}</StatusBadge>}
       </td>
       <td className="plan-num">{n.duration_days}</td>

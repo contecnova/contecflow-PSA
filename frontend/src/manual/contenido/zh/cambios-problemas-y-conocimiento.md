@@ -35,6 +35,8 @@ resumen: 在获得批准后规划变更，查找反复出现问题的原因，�
 4. 变更当天，点击 {{changemanagement.act_iniciar}}，完成后点击 {{changemanagement.act_implementado}}。
 5. 确认一切正常后，点击 {{changemanagement.act_cerrar_exito}} 或 {{changemanagement.act_cerrar_fallo}}。
 
+如果最终不实施，由管理层打开该变更并点击 {{soporte88.cancelar_cambio}}。变更不会被删除：会保留已取消的记录。
+
 ## 宣告重大事件
 
 适用于重要系统宕机、需要立即调动人员的情况。
@@ -42,6 +44,10 @@ resumen: 在获得批准后规划变更，查找反复出现问题的原因，�
 1. 在 {{service_desk.tab_mi}} 中，点击 {{service_desk.mi_declare_btn}}。
 2. 填写 {{service_desk.mi_title_lbl}}、{{service_desk.mi_severity_lbl}} 和 {{service_desk.mi_impact_lbl}}：影响到谁，以及他们无法做什么。
 3. 保存。系统会通知值班人员，事件随即启动，并指定负责人。
+
+### 跟进直至修复
+
+点击该事件，可以查看其影响、负责人和相关工单。由管理层进行更正，结束时点击 {{soporte88.mi_resolver}} 并说明发生了什么。如果故障再次出现，请点击 {{soporte88.mi_reabrir}}。
 
 ## 调查问题
 
@@ -52,7 +58,11 @@ resumen: 在获得批准后规划变更，查找反复出现问题的原因，�
 3. 点击 {{itsmknowledge.rca}}，并按照向导操作，它会一步步提问，直到找到根源。
 4. 如果您知道原因但还没有修复方案，请写下临时解决办法，然后点击 {{itsmknowledge.promover_ke}}。
 
-该问题会进入 {{service_desk.tab_kedb}}：处理同类工单的人就知道如何应急。
+该问题会进入 {{service_desk.tab_kedb}}：处理同类工单的人就知道如何应急。没有临时解决办法就无法转入。如果您之后更正该问题，那里的内容也会一并更正。
+
+无论是否有负责人，全公司都能看到问题。请勿填写密码或私人数据。
+
+如果关联了无关的工单，请点击 {{soporte88.desvincular}}。该工单仍会保留在原处。
 
 ## 撰写文章
 
@@ -68,6 +78,10 @@ resumen: 在获得批准后规划变更，查找反复出现问题的原因，�
 ### 了解还缺哪些文章
 
 在 {{itsmknowledge.vista_calidad}} 中有 {{itsmknowledge.sin_respuesta}}：有人搜索过但没找到的内容。如果您知道答案，点击 {{itsmknowledge.responder}}，或点击 {{itsmknowledge.descartar}}。
+
+### 恢复到以前的版本
+
+打开文章并点击 {{soporte88.versiones}}。阅读您要找的版本，然后点击 {{soporte88.recuperar}}。当前版本不会丢失：会保留在列表中。
 
 ## 遇到问题时
 

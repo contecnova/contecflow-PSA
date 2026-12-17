@@ -152,10 +152,10 @@ export function MyPendingTab() {
       {ficha}
       <FueraDeLaOficina />
       <div className="ds-grid-stats">
-        <KpiCard icon={<ClockIcon />} label={t('approvals.total_pending')} value={pending.length} warning={pending.length > 0} />
-        {Object.entries(statsByEntity).slice(0, 3).map(([k, count]) => {
+        <KpiCard icon={<ClockIcon />} label={t('approvals.total_pending')} value={pending.length} warning={pending.length > 0} onClick={() => setEntityFilter('all')} ariaLabel={t('approvals.all_entities')} />
+        {Object.entries(statsByEntity).map(([k, count]) => {
           const entity = entityLabels(t)[k] || { label: k, icon: ICONO_ENTIDAD_DESCONOCIDA, color: 'var(--text-2)' }
-          return <KpiCard key={k} icon={entity.icon} label={entity.label} value={count} />
+          return <KpiCard key={k} icon={entity.icon} label={entity.label} value={count} onClick={() => setEntityFilter(k)} ariaLabel={t('approvals.filtrar_por', { que: entity.label })} />
         })}
       </div>
 

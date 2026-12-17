@@ -19,11 +19,11 @@ import { useInvalidate } from '../hooks/useInvalidate'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { projectSprintsApi, tasksApi } from '../services/api'
 import type { SprintDelProyecto, TareaDeSprint } from '../services/api/tipos-proyectos'
-import { Button, Card, EmptyState, KpiCard, Modal, PieDeModal, Section, Spinner, Tabs, IconButton, Select, Checkbox, Textarea, Input, SelectorDeContexto } from '../components/ui'
+import { Button, Card, EmptyState, KpiCard, Modal, PieDeModal, Section, Spinner, Tabs, IconButton, Select, Checkbox, Textarea, Input, SelectorDeContexto, Pulsable } from '../components/ui'
 import StatusBadge from '../components/ui/StatusBadge'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
-import { AlertTriangle, ArrowRight, BarChart2, CheckCircle2, ClipboardList, Columns3, FolderKanban, Gauge, Inbox, ListTodo, MessageSquareText, MoreHorizontal, Play, Plus, RefreshCw, Target, User } from 'lucide-react'
+import { AlertTriangle, ArrowRight, BarChart2, CheckCircle2, ClipboardList, Columns3, FolderKanban, Gauge, Inbox, ListTodo, MessageSquareText, MoreHorizontal, Pencil, Play, Plus, RefreshCw, Target, User } from 'lucide-react'
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer, ReferenceLine } from 'recharts'
 import { useAuth } from '../context/AuthContext'
 import { useAppT } from '../i18n/AppLangContext'
@@ -33,10 +33,15 @@ import { COLUMNAS_DE_TABLERO } from '../constants/catalogos'
 import { useCatalogo } from '../hooks/useCatalogo'
 import { TOOLTIP_SUPERFICIE_3_REDONDO_SM, TOOLTIP_SUPERFICIE_3_REDONDO_XS } from '../constants/estilosGrafico'
 import { useListaDeProyectos } from '../hooks/useListas'
+import { useFichaEnUrl } from '../hooks/useFichaEnUrl'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
+import FichaDeSprint from '../components/sprints/FichaDeSprint'
 
 // sprint_service.serialize_task / serialize_sprint y raci_service.get_sprint_retrospective.
 type Task = TareaDeSprint
 type Sprint = SprintDelProyecto
+
+const FORMULARIO_VACIO = { name: '', goal: '', start_date: '', end_date: '' }
 
 const colorVar = (name: '--spr-c' | '--spr-p', color: string) => ({ [name]: color } as CSSProperties)
 
@@ -158,7 +163,7 @@ function TaskCard({ task, onStatusChange, onMoveToBacklog, compact = false }: { 
       <div className="spr-task__head">
         <div className="u-flex1-min0">
           <div className="spr-task__code">{task.code}</div>
-          <div className="spr-task__title">{task.title}</div>
+          <div className="spr-task__title"><EnlaceAFicha tipo="tarea" id={task.id} nombre={task.title} /></div>
         </div>
         <IconButton variante="caja" type="button" onClick={e => { e.stopPropagation(); setShowMenu(m => !m) }}
           aria-haspopup="menu" aria-expanded={showMenu} ariaLabel={t('sprints.acciones_tarea', { code: task.code || task.title || '' })}><MoreHorizontal aria-hidden /></IconButton>
@@ -283,7 +288,10 @@ export default function SprintsPage({ projectId }: { projectId?: string } = {}) 
   }, [])
   const [showAddTasks, setShowAddTasks] = useState<string | false>(false)
   const [showRetro, setShowRetro] = useState<Sprint | null>(null)
-  const [sprintForm, setSprintForm] = useState({ name: '', goal: '', start_date: '', end_date: '' })
+  const [sprintForm, setSprintForm] = useState(FORMULARIO_VACIO)
+  /** El sprint que se edita con el formulario del alta; sin él, el alta. */
+  const [editando, setEditando] = useState<Sprint | null>(null)
+  const [idDeFicha, abrirFicha, cerrarFicha] = useFichaEnUrl('sprint')
 
   const { data: projRaw = [] } = useListaDeProyectos()
   const projects = Array.isArray(projRaw) ? projRaw : []
@@ -295,6 +303,7 @@ export default function SprintsPage({ projectId }: { projectId?: string } = {}) 
   })
   const activeSprint = sprints.find((s: Sprint) => s.status === 'active')
   const planningSprints = sprints.filter((s: Sprint) => s.status === 'planning')
+  const fichaAbierta = sprints.find((s: Sprint) => s.id === idDeFicha)
   const completedSprints = sprints.filter((s: Sprint) => s.status === 'completed')
 
   const { data: backlog = [] } = useQuery({
@@ -317,9 +326,18 @@ export default function SprintsPage({ projectId }: { projectId?: string } = {}) 
     }
   }
 
-  const { mutate: createSprint, isPending: creatingS } = useMutation({
-    mutationFn: (d: typeof sprintForm) => projectSprintsApi.create(selectedProject, d),
-    onSuccess: () => { inv(['sprints']); setShowCreateSprint(false); setSprintForm({ name: '', goal: '', start_date: '', end_date: '' }) },
+  const cerrarFormulario = () => { setShowCreateSprint(false); setEditando(null); setSprintForm(FORMULARIO_VACIO) }
+  const editarSprint = (s: Sprint) => {
+    setSprintForm({ name: s.name, goal: s.goal ?? '', start_date: s.start_date ?? '', end_date: s.end_date ?? '' })
+    setEditando(s)
+    setShowCreateSprint(true)
+  }
+  const { mutate: guardarSprint, isPending: creatingS } = useMutation({
+    mutationFn: (d: typeof sprintForm) => {
+      const cuerpo = { ...d, start_date: d.start_date || null, end_date: d.end_date || null }
+      return editando ? projectSprintsApi.update(selectedProject, editando.id, cuerpo) : projectSprintsApi.create(selectedProject, cuerpo)
+    },
+    onSuccess: () => { inv(['sprints', 'velocity']); qc.invalidateQueries({ queryKey: ['burndown'] }); cerrarFormulario() },
     onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
   const { mutate: startSprint } = useMutation({
@@ -396,7 +414,7 @@ export default function SprintsPage({ projectId }: { projectId?: string } = {}) 
               <div className="spr-active__head">
                 <div className="u-min0">
                   <div className="spr-active__title-row">
-                    <span className="spr-active__title">{t('sprints.sprint_n_nombre', { n: activeSprint.number ?? '', name: activeSprint.name })}</span>
+                    <Pulsable className="spr-active__title" onClick={() => abrirFicha(activeSprint.id)}>{t('sprints.sprint_n_nombre', { n: activeSprint.number ?? '', name: activeSprint.name })}</Pulsable>
                     <StatusBadge kind="accent">{t('sprints.status_active')}</StatusBadge>
                     {activeSprint.days_remaining !== null && (
                       <span className={`spr-days${activeSprint.days_remaining <= 2 ? ' spr-days--late' : ''}`}>
@@ -415,6 +433,7 @@ export default function SprintsPage({ projectId }: { projectId?: string } = {}) 
                   </div>
                   <div className="u-stack-6">
                     {gestiona && <Button icon={<Plus />} onClick={() => setShowAddTasks(activeSprint.id)}>{t('sprints.anadir_tareas')}</Button>}
+                    {gestiona && <Button variant="secondary" icon={<Pencil />} onClick={() => editarSprint(activeSprint)}>{t('common.edit')}</Button>}
                     <Button variant="secondary" icon={<MessageSquareText />} onClick={() => setShowRetro(activeSprint)}>
                       {t('sprints.retro')}
                     </Button>
@@ -447,13 +466,14 @@ export default function SprintsPage({ projectId }: { projectId?: string } = {}) 
                 <Card key={sprint.id} className="spr-planning">
                   <div className="spr-planning__row">
                     <div className="u-min0">
-                      <span className="spr-planning__name">{t('sprints.sprint_n_nombre', { n: sprint.number ?? '', name: sprint.name })}</span>
+                      <Pulsable className="spr-planning__name" onClick={() => abrirFicha(sprint.id)}>{t('sprints.sprint_n_nombre', { n: sprint.number ?? '', name: sprint.name })}</Pulsable>
                       {sprint.goal && <div className="spr-goal spr-goal--sm"><Target size={14} aria-hidden />{sprint.goal}</div>}
                       <div className="u-text2-sm-mt2">
                         {sprint.start_date ? fmtDate(sprint.start_date) : sinFecha} → {sprint.end_date ? fmtDate(sprint.end_date) : sinFecha} · {t('sprints.n_tareas_pts', { n: sprint.task_count ?? 0, p: sprint.planned_points || 0 })}
                       </div>
                     </div>
                     {gestiona && <div className="u-row-8">
+                      <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => editarSprint(sprint)}>{t('common.edit')}</Button>
                       <Button size="sm" variant="secondary" icon={<Plus />} onClick={() => setShowAddTasks(sprint.id)}>
                         {t('sprints.mas_tareas')}
                       </Button>
@@ -476,7 +496,7 @@ export default function SprintsPage({ projectId }: { projectId?: string } = {}) 
               <div className="spr-done-grid">
                 {completedSprints.map(s => (
                   <Card tamano="compacto" key={s.id} className="spr-done">
-                    <div className="spr-done__name">{t('sprints.sprint_n_nombre', { n: s.number ?? '', name: s.name })}</div>
+                    <Pulsable className="spr-done__name" onClick={() => abrirFicha(s.id)}>{t('sprints.sprint_n_nombre', { n: s.number ?? '', name: s.name })}</Pulsable>
                     <div className="u-text2-sm">{fmtDate(s.start_date)} → {fmtDate(s.end_date)}</div>
                     <div className="spr-done__stats">
                       <span className="spr-done__pts"><CheckCircle2 size={14} aria-hidden />{t('sprints.n_pts', { n: s.completed_points || 0 })}</span>
@@ -510,7 +530,7 @@ export default function SprintsPage({ projectId }: { projectId?: string } = {}) 
                     className={`spr-row${selected ? ' spr-row--selected' : ''}`}
                     label={<>
                       <span className="u-text3-mono-xs">{task.code}</span>
-                      <span className="spr-row__title">{task.title}</span>
+                      <span className="spr-row__title"><EnlaceAFicha tipo="tarea" id={task.id} nombre={task.title} /></span>
                       <span className="spr-row__prio" style={colorVar('--spr-p', pColor)}>{task.priority ? t('sprints.prioridad_' + task.priority, task.priority) : ''}</span>
                       <span className="spr-row__pts">{t('sprints.n_pts', { n: task.story_points || '—' })}</span>
                       <span className="u-text2-xs">{task.assignee_name || t('sprints.sin_asignar')}</span>
@@ -569,10 +589,10 @@ export default function SprintsPage({ projectId }: { projectId?: string } = {}) 
                 <div className="u-stack-10">
                 {velocity.sprints?.map(s => {
                   const sprint = completedSprints.find(x => x.name === s.name)
-                  if (!sprint?.went_well && !sprint?.to_improve) return null
+                  if (!sprint || (!sprint.went_well && !sprint.to_improve)) return null
                   return (
                     <Card tamano="compacto" key={s.sprint} className="spr-retro">
-                      <div className="spr-retro__name">{s.sprint} — {s.name}</div>
+                      <Pulsable className="spr-retro__name" onClick={() => abrirFicha(sprint.id)}>{s.sprint} — {s.name}</Pulsable>
                       <div className="spr-retro__grid">
                         {sprint?.went_well && <div><div className="spr-retro__h spr-retro__h--success">{t('sprints.que_fue_bien')}</div><div className="u-text2">{sprint.went_well}</div></div>}
                         {sprint?.to_improve && <div><div className="spr-retro__h spr-retro__h--warning">{t('sprints.a_mejorar')}</div><div className="u-text2">{sprint.to_improve}</div></div>}
@@ -591,7 +611,7 @@ export default function SprintsPage({ projectId }: { projectId?: string } = {}) 
 
       {/* Modal: Create Sprint */}
       {showCreateSprint && (
-        <Modal open title={t('sprints.nuevo_sprint_2')} onClose={() => setShowCreateSprint(false)} size="sm">
+        <Modal open title={t(editando ? 'sprints.editar_sprint' : 'sprints.nuevo_sprint_2')} onClose={cerrarFormulario} size="sm">
           <div className="u-stack-14">
             <Input label={t('sprints.nombre_del_sprint')} id={`${idCampo}-1`} value={sprintForm.name} onChange={e => setSprintForm(f => ({ ...f, name: e.target.value }))} placeholder={t('sprints.nombre_del_sprint_2')} />
             <Textarea label={t('sprints.objetivo_del_sprint')} id={`${idCampo}-2`} value={sprintForm.goal} onChange={e => setSprintForm(f => ({ ...f, goal: e.target.value }))} rows={2} placeholder={t('sprints.objetivo_del_sprint_2')} />
@@ -601,8 +621,8 @@ export default function SprintsPage({ projectId }: { projectId?: string } = {}) 
             </div>
           </div>
           <PieDeModal>
-            <Button variant="secondary" onClick={() => setShowCreateSprint(false)}>{t('common.cancel')}</Button>
-            <Button onClick={() => createSprint(sprintForm)} disabled={creatingS || !sprintForm.name}>{creatingS ? t('sprints.creando') : t('sprints.crear_sprint')}</Button>
+            <Button variant="secondary" onClick={cerrarFormulario}>{t('common.cancel')}</Button>
+            <Button onClick={() => guardarSprint(sprintForm)} loading={creatingS} disabled={!sprintForm.name.trim()}>{t(editando ? 'common.save' : 'sprints.crear_sprint')}</Button>
           </PieDeModal>
         </Modal>
       )}
@@ -644,6 +664,11 @@ export default function SprintsPage({ projectId }: { projectId?: string } = {}) 
             )}
           </div>
         </Modal>
+      )}
+
+      {fichaAbierta && (
+        <FichaDeSprint sprint={fichaAbierta} onClose={cerrarFicha} onRetro={() => { cerrarFicha(); setShowRetro(fichaAbierta) }}
+          onEditar={gestiona ? () => { cerrarFicha(); editarSprint(fichaAbierta) } : undefined} />
       )}
 
       {/* Modal: Retrospective */}

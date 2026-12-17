@@ -43,6 +43,8 @@ If your company has several projects, change it at the top, in {{portal:portalda
 
 > [!consejo] Press {{portal:ps.srv.push_activar}} and important alerts will reach this computer or phone even when you do not have the portal open.
 
+The figures on the first screen can be pressed: each one takes you to its section.
+
 ## Seeing what you have achieved together
 
 1. Open [{{portal:pv.nav_valor}}](portal:valor). You will see the agreed outcomes: where you started, what the target is and how you are doing.

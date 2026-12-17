@@ -5,7 +5,9 @@ import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { aiProvidersApi, aiGovernanceApi } from '../services/api'
 import type { ProveedorIa as AiProvider } from '../services/api/tipos-grc'
-import { Button, KpiCard, EmptyState, EstadoDeError, StatusBadge, SelectorDePeriodo, Select, Input, Cargando } from '../components/ui'
+import { Button, Chip, KpiCard, EmptyState, EstadoDeError, Pulsable, SelectorDePeriodo, Select, Input, Cargando } from '../components/ui'
+import PoliticasDeIa from '../components/ia/PoliticasDeIa'
+import FichaDeEvaluacion from '../components/ia/FichaDeEvaluacion'
 import { usePeriodo } from '../hooks/usePeriodo'
 import { CON_HORA, codigoDeErrorDePeriodo } from '../utils/periodo'
 import { useAppT } from '../i18n/AppLangContext'
@@ -17,8 +19,9 @@ import { type AiAuditEntry, type AiPolicy } from './AIHubComun'
 // ── Governance Tab ───────────────────────────────────────────────────────────
 export function GovernanceTab() {
   const traducir = useAppT()
-  // Read-only viewer del audit log + stats. El CRUD de policies se gestiona
-  // vía API directa hasta que se complete la UI dedicada (decisión ARCH).
+  const [accion, setAccion] = useState('')
+  const [evaluacion, setEvaluacion] = useState<AiAuditEntry | null>(null)
+  const filtrar = (a: string) => setAccion(x => (x === a ? '' : a))
   // Por el cliente API (refresco de sesión y desenvoltorio {data,meta}/{items,meta}).
   // 23-11-2026 (04 M6): si falla ya no se pinta vacío como si no hubiera datos: se muestra el error con reintento.
   const { data: policiesRaw = [], isLoading: loadingPolicies, error: errorPolicies } = useQuery<AiPolicy[] | { items?: AiPolicy[] }>({
@@ -31,8 +34,8 @@ export function GovernanceTab() {
   // son instantes: admite hora. Los errores de periodo se muestran traducidos.
   const periodo = usePeriodo({ defecto: '30d', granularidades: CON_HORA, prefijo: 'gov' })
   const { data: auditLogRaw = [], isLoading: loadingAudit, error: errorAudit } = useQuery<AiAuditEntry[] | { items?: AiAuditEntry[] }>({
-    queryKey: ['ai-governance', 'audit-log', { page_size: AUDIT_LOG_PAGE_SIZE }, periodo.params],
-    queryFn: () => aiGovernanceApi.auditLog({ page_size: AUDIT_LOG_PAGE_SIZE, ...periodo.params }).then(r => r.data),
+    queryKey: ['ai-governance', 'audit-log', { page_size: AUDIT_LOG_PAGE_SIZE, accion }, periodo.params],
+    queryFn: () => aiGovernanceApi.auditLog({ page_size: AUDIT_LOG_PAGE_SIZE, ...(accion ? { action_taken: accion } : {}), ...periodo.params }).then(r => r.data),
     staleTime: STALE_SHORT_MS,
   })
   const { data: stats = null, isLoading: loadingStats, error: errorStats } = useQuery({
@@ -47,7 +50,7 @@ export function GovernanceTab() {
 
   const policies = Array.isArray(policiesRaw) ? policiesRaw : (policiesRaw.items || [])
   const auditLog = Array.isArray(auditLogRaw) ? auditLogRaw : (auditLogRaw.items || [])
-  const loading = loadingPolicies || loadingAudit || loadingStats
+  const loading = loadingPolicies || loadingStats
 
   const selector = (
     <div className="aih-obs-head">
@@ -71,75 +74,42 @@ export function GovernanceTab() {
         <div className="ds-grid-stats">
           {/* Auditoría 2026-11: leía blocked/redacted/pii_total, que la API no
               devuelve; las tarjetas salían siempre a 0. */}
-          <KpiCard icon={<ScanSearch />} label={traducir('aihub.kpi_evaluations')} value={fmtNumber(stats.total_evaluations || 0, 0)} />
-          <KpiCard icon={<Ban />} label={traducir('aihub.kpi_blocked')} value={fmtNumber(stats.total_blocked || 0, 0)} danger={(stats.total_blocked || 0) > 0} />
-          <KpiCard icon={<EyeOff />} label={traducir('aihub.kpi_redacted')} value={fmtNumber(stats.total_redacted || 0, 0)} warning={(stats.total_redacted || 0) > 0} />
+          <KpiCard icon={<ScanSearch />} label={traducir('aihub.kpi_evaluations')} value={fmtNumber(stats.total_evaluations || 0, 0)} ariaLabel={traducir('aihub.ver_todas_las_evaluaciones')} onClick={() => setAccion('')} />
+          <KpiCard icon={<Ban />} label={traducir('aihub.kpi_blocked')} value={fmtNumber(stats.total_blocked || 0, 0)} danger={(stats.total_blocked || 0) > 0} ariaLabel={traducir('aihub.ver_bloqueadas')} onClick={() => filtrar('blocked')} />
+          <KpiCard icon={<EyeOff />} label={traducir('aihub.kpi_redacted')} value={fmtNumber(stats.total_redacted || 0, 0)} warning={(stats.total_redacted || 0) > 0} ariaLabel={traducir('aihub.ver_anonimizadas')} onClick={() => filtrar('redacted')} />
           <KpiCard icon={<Shield />} label={traducir('aihub.kpi_pii')} value={fmtNumber((stats.top_pii_types || []).reduce((n: number, x: { count?: number }) => n + (x.count || 0), 0), 0)} />
         </div>
       )}
 
-      {/* Policies list */}
-      <div className="ds-card ds-card--plano">
-        <div className="aih-panel-head">
-          <div className="aih-panel-title"><Shield size={14} aria-hidden="true" /> {traducir('aihub.politicas_configuradas')} ({policies.length})</div>
-          <div className="u-text3-xs aih-panel-head-note">
-            {traducir('aihub.policies_admin_note')}
-          </div>
-        </div>
-        {policies.length === 0 ? (
-          <EmptyState
-            icon={<Shield />}
-            title={traducir('aihub.policies_empty_title')}
-            description={traducir('aihub.sin_policies_activas_los_guardrails_deteccion_pii')}
-          />
-        ) : (
-          <div className="aih-scroll aih-scroll--240">
-            {policies.map(p => (
-              <div key={p.id} className="aih-policy">
-                <div className="aih-policy-head">
-                  <span className="u-600">{p.name}</span>
-                  <StatusBadge kind={p.is_active ? 'success' : 'neutral'} caps={false}>
-                    {p.is_active ? traducir('aihub.policy_active') : traducir('aihub.policy_inactive')}
-                  </StatusBadge>
-                </div>
-                <div className="aih-policy-meta">
-                  {traducir('aihub.policy_scope')}: {traducir(`aihub.scope_${p.scope}`, p.scope || '—')}
-                  {' · '}{traducir('aihub.policy_action')}: {traducir(`aihub.act_${p.action}`, p.action || '—')}
-                  {' · '}{traducir('aihub.policy_roles')}: {(p.applies_to_roles || []).length === 0 || (p.applies_to_roles || []).includes('*')
-                    ? traducir('aihub.roles_all')
-                    : (p.applies_to_roles || []).join(', ')}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
+      <PoliticasDeIa politicas={policies} />
 
       {/* Audit log */}
       <div className="ds-card ds-card--plano">
         <div className="aih-panel-head">
           <div className="aih-panel-title"><ClipboardList size={14} aria-hidden="true" /> {traducir('aihub.audit_log_ultimas_50_evaluaciones')}</div>
+          {accion && <Chip activo onClick={() => setAccion('')}>{traducir(`aihub.taken_${accion}`)} · {traducir('aihub.quitar_filtro')}</Chip>}
         </div>
-        {auditLog.length === 0 ? (
+        {loadingAudit ? <Cargando compacto /> : auditLog.length === 0 ? (
           <EmptyState icon={<ClipboardList />} title={traducir('aihub.sin_actividad_reciente')} description={traducir('aihub.audit_empty_desc')} />
         ) : (
           <div className="aih-scroll aih-scroll--360">
             {auditLog.map(l => (
-              <div key={l.id} className="aih-audit">
+              <Pulsable key={l.id} className="aih-audit aih-fila" onClick={() => setEvaluacion(l)}>
                 <span className="aih-audit-date">{l.evaluated_at ? fmtDateTime(l.evaluated_at) : ''}</span>
-                <span className="aih-audit-module">{l.module || '—'}</span>
+                <span className="aih-audit-module">{l.module ? traducir(`aihub.modulo.${l.module}`, l.module) : '—'}</span>
                 <span className="aih-audit-scope">{l.scope ? traducir(`aihub.scope_${l.scope}`, l.scope) : ''}</span>
                 <span className={`aih-audit-action${l.was_blocked ? ' aih-audit-action--blocked' : l.action_taken === 'redacted' ? ' aih-audit-action--redacted' : ''}`}>
                   {l.action_taken ? traducir(`aihub.taken_${l.action_taken}`, l.action_taken) : traducir('aihub.action_none')}
                 </span>
                 {(l.pii_types_found || []).length > 0 && (
-                  <span className="u-warning">{traducir('aihub.pii_found')}: {l.pii_types_found.join(', ')}</span>
+                  <span className="u-warning">{traducir('aihub.pii_found')}: {l.pii_types_found.map(x => traducir(`aihub.dato_${x}`, x)).join(', ')}</span>
                 )}
-              </div>
+              </Pulsable>
             ))}
           </div>
         )}
       </div>
+      {evaluacion && <FichaDeEvaluacion evaluacion={evaluacion} politicas={policies} onClose={() => setEvaluacion(null)} />}
     </div>
   )
 }

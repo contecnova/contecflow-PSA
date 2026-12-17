@@ -174,6 +174,13 @@ def serialize_known_error(known_error: KnownError) -> dict:
     }
 
 
+def copiar_del_problema(db: Session, problem: Problem) -> None:
+    """Lo que se corrige en el problema se lee igual en su error conocido activo."""
+    for ke in db.query(KnownError).filter(KnownError.problem_id == problem.id, KnownError.is_active.is_(True)):
+        for campo in ("title", "description", "workaround", "root_cause", "rca_type"):
+            setattr(ke, campo, getattr(problem, campo))
+
+
 # ── Promote to KEDB ───────────────────────────────────────────────────────────
 
 

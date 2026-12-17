@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 
 from sqlalchemy.orm import Session, joinedload
 
-from app.models.service_desk._enums import ESTADOS_DE_PROBLEMA_RESUELTOS
+from app.models.service_desk._enums import ESTADOS_DE_PROBLEMA_RESUELTOS, ProblemStatus
 from app.models.project import Project
 from app.models.service_desk import Problem, Ticket
 from app.models.user import User
@@ -14,7 +14,7 @@ from app.services.service_desk.scoping import (
 )
 from app.services.sla_service import next_problem_number as _next_problem_number
 from app.core.errores import ErrorDeDominio
-from app.core.codigos_de_error import error
+from app.core.codigos_de_error import ErrorConCodigo, desde_valor, error
 from app.core.config import settings  # topes de tokens de IA (19-11-2026)
 
 logger = logging.getLogger(__name__)
@@ -118,9 +118,31 @@ def create_problem_record(db: Session, current_user: User, payload: ProblemIn) -
         owner_user_id=payload.owner_user_id,
         update=False,
     )
-    problem = Problem(number=_next_problem_number(db), **payload.model_dump())
+    datos = payload.model_dump(exclude={"status"})
+    publicar = payload.status == ProblemStatus.known_error.value
+    problem = Problem(number=_next_problem_number(db), **datos)
+    if payload.status and not publicar:
+        problem.status = ProblemStatus(payload.status)
+        if problem.status in ESTADOS_DE_PROBLEMA_RESUELTOS:
+            problem.resolved_at = datetime.now(timezone.utc)
     db.add(problem)
+    if publicar:
+        _publicar_error_conocido(db, current_user, problem)
     return problem
+
+
+def _publicar_error_conocido(db: Session, current_user: User, problem: Problem) -> None:
+    """Un problema en «error conocido» tiene que estar en la base de errores conocidos: las dos cosas a la vez."""
+    from app.services.audit import audit_log
+    from app.services.service_desk.known_error_service import promote_to_known_error
+    db.flush()
+    db.refresh(problem)   # los enumerados del alta llegan como texto
+    try:
+        promote_to_known_error(db, problem)
+    except ErrorConCodigo as exc:
+        raise desde_valor(400, exc)
+    audit_log(db, current_user, "CREATE", "sd_known_errors", problem.id, problem.number,
+              new_values={"title": problem.title, "workaround": problem.workaround})
 
 
 def get_scoped_problem_or_404(db: Session, current_user: User, problem_id: str) -> Problem:
@@ -134,12 +156,25 @@ def apply_problem_update(db: Session, current_user: User, problem: Problem, payl
     _validate_problem_org_constraints(
         db,
         current_user,
-        project_id=payload.project_id,
+        project_id=None,   # la edición no mueve de proyecto (leerlo del cuerpo daba un 500 en todas las ediciones)
         owner_user_id=payload.owner_user_id,
         update=True,
     )
-    for k, v in payload.model_dump(exclude_unset=True).items():
+    datos = payload.model_dump(exclude_unset=True)
+    publicar = datos.get("status") == ProblemStatus.known_error.value and problem.status != ProblemStatus.known_error
+    if publicar:
+        datos.pop("status")
+    for k, v in datos.items():
         setattr(problem, k, v)
+    if problem.status == ProblemStatus.known_error and not (problem.workaround or "").strip():
+        # La regla vale también después de publicarlo: no se puede vaciar.
+        raise desde_valor(400, ErrorConCodigo("error_conocido_sin_solucion_temporal",
+                                              detail="A known error must keep its workaround"))
+    if publicar:
+        _publicar_error_conocido(db, current_user, problem)
+    else:
+        from app.services.service_desk.known_error_service import copiar_del_problema
+        copiar_del_problema(db, problem)
     if payload.status in ESTADOS_DE_PROBLEMA_RESUELTOS:
         problem.resolved_at = datetime.now(timezone.utc)
 
@@ -150,6 +185,25 @@ def link_ticket_to_problem_record(db: Session, current_user: User, problem_id: s
     if not ticket:
         raise ErrorDeDominio(404)
     ticket.problem_id = problem.id
+
+
+def unlink_ticket_from_problem_record(db: Session, current_user: User, problem_id: str, ticket_id: str) -> None:
+    """Quita el ticket del problema: la FK del ticket y la fila de `sd_incident_to_problem`."""
+    from app.models.service_desk import IncidentToProblem
+    from app.services.audit import audit_log
+    problem = get_scoped_problem_or_404(db, current_user, problem_id)
+    ticket = _scope_ticket_query(db.query(Ticket), db, current_user).filter(Ticket.id == ticket_id).first()
+    if not ticket:
+        raise ErrorDeDominio(404)
+    quitadas = db.query(IncidentToProblem).filter(
+        IncidentToProblem.problem_id == problem.id, IncidentToProblem.ticket_id == ticket.id,
+    ).delete(synchronize_session=False)
+    if not quitadas and ticket.problem_id != problem.id:
+        raise ErrorDeDominio(404)
+    if ticket.problem_id == problem.id:
+        ticket.problem_id = None
+    audit_log(db, current_user, "UPDATE", "sd_problems", problem.id, problem.number,
+              old_values={"ticket": ticket.number}, new_values={"ticket": None})
 
 
 # ── RCA with AI ───────────────────────────────────────────────────────────────

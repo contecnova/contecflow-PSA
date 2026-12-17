@@ -52,6 +52,8 @@ La solicitud sale la primera de la lista, con cuántas personas han firmado y cu
 
 ![Las solicitudes de firma](captura:firma-electronica-lista)
 
+Pulsa una de las cifras de arriba para quedarte solo con las solicitudes en ese estado, y {{esign.ver_todas}} para volver. Desde la solicitud abres también el documento que se firma.
+
 ## Apuntar una firma hecha en papel
 
 **Solo en la firma manual.**

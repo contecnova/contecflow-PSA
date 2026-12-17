@@ -46,7 +46,7 @@ const leerHoras = (s: string): number | null => {
   return Number.isFinite(n) ? n : null
 }
 
-export default function MisHorasExtra() {
+export default function MisHorasExtra({ onAbrir }: { onAbrir: (id: string) => void }) {
   const { th } = useTh()
   const config = useConfigHe()
   const [editando, setEditando] = useState<PeticionHe | null>(null)
@@ -60,7 +60,7 @@ export default function MisHorasExtra() {
       <Section title={editando ? th('editar_peticion') : th('nueva_peticion')} subtitle={th('nueva_peticion_ayuda')}>
         <Formulario key={editando?.id ?? 'nueva'} editar={editando} onHecho={() => setEditando(null)} />
       </Section>
-      <MisPeticiones onEditar={setEditando} />
+      <MisPeticiones onEditar={setEditando} onAbrir={onAbrir} />
     </div>
   )
 }
@@ -217,7 +217,7 @@ function VistaPrevia({ v, th }: { v: VistaPreviaHe; th: Th }) {
   )
 }
 
-function MisPeticiones({ onEditar }: { onEditar: (p: PeticionHe) => void }) {
+function MisPeticiones({ onEditar, onAbrir }: { onEditar: (p: PeticionHe) => void; onAbrir: (id: string) => void }) {
   const { th } = useTh()
   const qc = useQueryClient()
   const toast = useToast()
@@ -262,7 +262,7 @@ function MisPeticiones({ onEditar }: { onEditar: (p: PeticionHe) => void }) {
           options={ESTADOS_HE.map(x => ({ value: x, label: th(`estado_${x}`) }))} />
       </BarraDeFiltros>
       {q.isError && <AvisoDeError error={q.error} />}
-      <Tabla etiqueta={th('mis_peticiones')} filas={q.data ?? []} columnas={columnas} claveDeFila={p => p.id}
+      <Tabla etiqueta={th('mis_peticiones')} filas={q.data ?? []} columnas={columnas} claveDeFila={p => p.id} onFila={p => onAbrir(p.id)}
         ordenable ordenInicial={{ col: 'fecha', dir: 'desc' }} cargando={q.isLoading}
         vacio={{ icono: <AlarmClockPlus />, titulo: th('sin_peticiones'), descripcion: th('sin_peticiones_texto') }} />
     </Section>

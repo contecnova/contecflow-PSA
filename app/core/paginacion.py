@@ -94,6 +94,10 @@ class Pagina(Generic[T]):
     def mapear(self, fn: Callable[[T], U]) -> "Pagina[U]":
         return Pagina(items=[fn(x) for x in self.items], total=self.total, pagina=self.pagina)
 
+    def mapear_todos(self, fn: Callable[[list[T]], list[U]]) -> "Pagina[U]":
+        """Como `mapear`, con todas las filas a la vez: para leer en bloque lo que necesitan."""
+        return Pagina(items=fn(list(self.items)), total=self.total, pagina=self.pagina)
+
 
 def _avisar_si_truncada(pagina: Pagina, origen: str) -> None:
     if pagina.truncada:

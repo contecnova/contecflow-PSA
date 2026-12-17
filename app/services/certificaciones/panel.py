@@ -51,7 +51,7 @@ def panel(db: Session, usuario, programa_id: Optional[str] = None) -> dict:
                 d = por_norma.setdefault(m, {e: 0 for e in programas.ESTADOS_MATRIZ})
                 d[f["estado_matriz"]] += 1
             if f["estado_matriz"] in ("no_cumple", "caducado") and len(carencias) < 50:
-                carencias.append({"programa": p.codigo, "fila_id": f["id"], "control": f["control"],
+                carencias.append({"programa": p.codigo, "programa_id": p.id, "fila_id": f["id"], "control": f["control"],
                                   "titulo": f["titulo"], "estado": f["estado_matriz"]})
     for d in por_norma.values():
         aplicables = sum(v for k, v in d.items() if k != "no_aplica")
@@ -61,7 +61,7 @@ def panel(db: Session, usuario, programa_id: Optional[str] = None) -> dict:
         CertCertificado.organization_id == org, CertCertificado.estado == "vigente",
         CertCertificado.valido_hasta.isnot(None), CertCertificado.valido_hasta <= limite).all()]
     abiertos = aud.abiertos_por_tipo(db, org, programa_id)
-    vencidas = aud.acciones(db, usuario, programa_id=programa_id, solo_vencidas=True)
+    vencidas = aud.acciones(db, usuario, programa_id=programa_id, solo_vencidas=True, con_hallazgo=True)
     from app.services.certificaciones import nis2
     incidentes = [i for i in nis2.listar(db, usuario, solo_abiertos=True)
                   if not programa_id or i["programa_id"] in (None, programa_id)]

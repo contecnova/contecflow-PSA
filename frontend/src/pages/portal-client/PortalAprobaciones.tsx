@@ -5,9 +5,10 @@
  * paso. Decidir exige el permiso de aprobar entregables; ver el importe, el de presupuesto (el servidor lo quita).
  */
 import { useState } from 'react'
+import type { ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, FileSignature, PenLine, X } from 'lucide-react'
-import { AccionesDeFila, Button, Checkbox, Input, StatusBadge, Tabla, Textarea } from '../../components/ui'
+import { AccionesDeFila, Button, Checkbox, Input, Pulsable, StatusBadge, Tabla, Textarea } from '../../components/ui'
 import type { StatusBadgeKind } from '../../components/ui'
 import { useToast } from '../../context/ToastContext'
 import { fmtDate, fmtDateTime } from '../../utils/helpers'
@@ -44,7 +45,7 @@ function ModalDeFirma({ a, decision, onClose }: { a: Aprobacion; decision: 'apro
         </Button>
       </>}>
       <div className="u-stack-12">
-        {a.descripcion && <p className="u-text2-sm">{a.descripcion}</p>}
+        {a.descripcion && <p className="u-text2-sm u-prewrap">{a.descripcion}</p>}
         {a.importe != null && <p><strong>{t('pv.importe')}:</strong> {formatMoney(a.importe, a.moneda)}</p>}
         <div className="ui-rejilla-campos">
           <Input label={t('pv.firma_nombre')} required minLength={2} maxLength={200} value={f.nombre} onChange={e => setF(x => ({ ...x, nombre: e.target.value }))} />
@@ -60,11 +61,36 @@ function ModalDeFirma({ a, decision, onClose }: { a: Aprobacion; decision: 'apro
   )
 }
 
+/** Todo lo que se pide aprobar, antes de firmar; ya decidida, también quién firmó y su comentario. */
+function DetalleDeAprobacion({ a, acciones, onClose }: { a: Aprobacion; acciones?: ReactNode; onClose: () => void }) {
+  const t = useLang()
+  const dato = (clave: string, valor: ReactNode) => <div className="u-stack-6"><span className="u-text3-xs">{t(clave)}</span><span>{valor}</span></div>
+  return (
+    <PortalModal open onClose={onClose} size="lg" avisarSinGuardar={false} title={`${a.codigo} · ${a.titulo}`}
+      subtitle={a.proyecto ? `${a.proyecto.codigo} · ${a.proyecto.nombre}` : undefined}
+      footer={<><Button variant="secondary" onClick={onClose}>{t('common.close')}</Button>{acciones}</>}>
+      <div className="u-stack-16">
+        <div className="ui-rejilla-campos">
+          {dato('pv.estado', <StatusBadge kind={TONO[a.estado] ?? 'neutral'} caps={false}>{t(`pv.aprobacion_${a.estado}`)}</StatusBadge>)}
+          {dato('pv.tipo', t(`pv.tipo_${a.tipo}`))}
+          {a.importe != null && dato('pv.importe', formatMoney(a.importe, a.moneda))}
+          {dato('pv.creada', fmtDate(a.creada))}
+          {a.fecha_limite && dato('pv.fecha_limite', fmtDate(a.fecha_limite))}
+          {a.decidida && dato('pv.decidida', <>{fmtDateTime(a.decidida)}{a.firma?.nombre ? ` · ${t('pv.firmada_por', { nombre: a.firma.nombre })}` : ''}</>)}
+        </div>
+        <p className="u-prewrap">{a.descripcion || t('pv.sin_descripcion')}</p>
+        {a.nota && dato('ps.srv.nota', <span className="u-prewrap">{a.nota}</span>)}
+      </div>
+    </PortalModal>
+  )
+}
+
 export function PortalAprobaciones() {
   const t = useLang()
   const puede = !!usePermisosDelCliente().can_approve_deliverables
   const [pestana, setPestana] = useState('pendiente')
   const [firma, setFirma] = useState<{ a: Aprobacion; decision: 'aprobar' | 'rechazar' } | null>(null)
+  const [abierta, setAbierta] = useState<Aprobacion | null>(null)
   const { data = [], isLoading } = useQuery({ queryKey: CLAVES_PV.aprobaciones, queryFn: () => portalValorApi.aprobaciones() })
   const pendientes = data.filter(a => a.estado === 'pendiente')
   const filas = pestana === 'pendiente' ? pendientes : data.filter(a => a.estado !== 'pendiente')
@@ -76,7 +102,7 @@ export function PortalAprobaciones() {
       <Tabla<Aprobacion> etiqueta={t('pv.aprobaciones_titulo')} filas={filas} cargando={isLoading} claveDeFila={a => a.codigo}
         vacio={{ icono: <PenLine />, titulo: t(pestana === 'pendiente' ? 'pv.sin_pendientes' : 'pv.sin_historial') }}
         columnas={[
-          { key: 'titulo', label: t('pv.solicitud'), cabeceraDeFila: true, render: (_v, a) => `${a.codigo} · ${a.titulo}` },
+          { key: 'titulo', label: t('pv.solicitud'), cabeceraDeFila: true, render: (_v, a) => <Pulsable className="ficha-enlace" onClick={() => setAbierta(a)}>{a.codigo} · {a.titulo}</Pulsable> },
           { key: 'tipo', label: t('pv.tipo'), render: (_v, a) => t(`pv.tipo_${a.tipo}`) },
           { key: 'proyecto', label: t('pv.proyecto'), render: (_v, a) => (a.proyecto ? `${a.proyecto.codigo} · ${a.proyecto.nombre}` : '—') },
           { key: 'importe', label: t('pv.importe'), alinear: 'derecha', render: (_v, a) => (a.importe == null ? '—' : formatMoney(a.importe, a.moneda)) },
@@ -92,6 +118,12 @@ export function PortalAprobaciones() {
             </AccionesDeFila>
           ) }] : []),
         ]} />
+      {abierta && (
+        <DetalleDeAprobacion a={abierta} onClose={() => setAbierta(null)} acciones={puede && abierta.estado === 'pendiente' && <>
+          <Button variant="secondary" icon={<X />} onClick={() => { setFirma({ a: abierta, decision: 'rechazar' }); setAbierta(null) }}>{t('pv.rechazar')}</Button>
+          <Button icon={<Check />} onClick={() => { setFirma({ a: abierta, decision: 'aprobar' }); setAbierta(null) }}>{t('pv.aprobar')}</Button>
+        </>} />
+      )}
       {firma && <ModalDeFirma key={`${firma.a.codigo}-${firma.decision}`} a={firma.a} decision={firma.decision} onClose={() => setFirma(null)} />}
     </div>
   )

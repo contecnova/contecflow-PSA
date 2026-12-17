@@ -60,6 +60,7 @@ export const webhooksApi = {
   list:   (): Promise<AxiosResponse<WebhookEntrante[]>> => api.get('/webhooks'),
   create: (data: unknown): Promise<AxiosResponse<WebhookEntranteCreado>> => api.post('/webhooks', data),
   delete: (id: PathId): Promise<AxiosResponse<{ ok: boolean }>> => api.delete(`/webhooks/${id}`),
+  rotate: (id: PathId): Promise<AxiosResponse<{ ok: boolean; endpoint: string }>> => api.post(`/webhooks/${id}/rotate`),
   logs:   (id: PathId): Promise<AxiosResponse<LlamadaDeWebhook[]>> => api.get(`/webhooks/${id}/logs`),
 }
 export const gdprApi = {
@@ -76,9 +77,11 @@ export const gdprApi = {
 }
 export const emailApi = {
   catalog:        (): Promise<AxiosResponse<CatalogoDeCorreo>> => api.get('/email/templates'),
-  logs:           (): Promise<AxiosResponse<EnvioDeCorreo[]>> => api.get('/email/logs'),
+  logs:           (params?: { limit?: number; status?: string }): Promise<AxiosResponse<EnvioDeCorreo[]>> => api.get('/email/logs', { params }),
   send:           (data: unknown): Promise<AxiosResponse<CorreoEnviado>> => api.post('/email/send', data),
   createTemplate: (data: unknown): Promise<AxiosResponse<{ ok: boolean; id: string }>> => api.post('/email/templates', data),
+  updateTemplate: (id: PathId, data: unknown): Promise<AxiosResponse<{ ok: boolean; id: string }>> => api.patch(`/email/templates/${id}`, data),
+  deleteTemplate: (id: PathId): Promise<AxiosResponse<{ ok: boolean }>> => api.delete(`/email/templates/${id}`),
 }
 export const oauthIntegrationsApi = {
   list:   (): Promise<AxiosResponse<IntegracionOAuth[]>> => api.get('/oauth-integrations'),
@@ -100,6 +103,11 @@ export const enterpriseApi = {
   outboundWebhooks:        (): Promise<AxiosResponse<WebhookSaliente[]>> => api.get('/enterprise/webhooks'),
   // Auditoría 22-11-2026 (A44): reactivar un webhook suspendido por el cortacircuitos.
   reactivateWebhook:       (id: PathId): Promise<AxiosResponse<WebhookSaliente>> => api.post(`/enterprise/webhooks/${id}/reactivate`),
+  // 17-12-2026 (PENDIENTE 88): alta, edición, prueba y borrado; el servidor ya los tenía.
+  createWebhook:           (d: unknown): Promise<AxiosResponse<WebhookSaliente>> => api.post('/enterprise/webhooks', d),
+  updateWebhook:           (id: PathId, d: unknown): Promise<AxiosResponse<WebhookSaliente>> => api.patch(`/enterprise/webhooks/${id}`, d),
+  deleteWebhook:           (id: PathId): Promise<AxiosResponse<unknown>> => api.delete(`/enterprise/webhooks/${id}`),
+  testWebhook:             (id: PathId): Promise<AxiosResponse<{ ok: boolean; status_code?: number | null; duration_ms?: number | null; error?: string | null }>> => api.post(`/enterprise/webhooks/${id}/test`),
   outboundWebhookEvents:   (): Promise<AxiosResponse<EventoDeWebhook[]>> => api.get('/enterprise/webhooks/events'),
   webhookDeliveries:       (params?: { webhook_id?: string; event?: string; success?: boolean; page?: number; page_size?: number }): Promise<AxiosResponse<EntregaDeWebhook[]> & { meta?: MetaDeLista }> => api.get('/enterprise/webhooks/deliveries', { params }),
 }

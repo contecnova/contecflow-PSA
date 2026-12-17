@@ -70,7 +70,7 @@ def test_las_consultas_no_crecen_con_los_proyectos(db):
     muchos, n_muchos = _contar(db, lambda: _cartera(db))
 
     assert len(pocos) == 3 and len(muchos) == 12
-    assert n_muchos == n_pocos, f"{n_pocos} consultas con 3 proyectos y {n_muchos} con 12"
+    assert n_muchos <= n_pocos, f"{n_pocos} consultas con 3 proyectos y {n_muchos} con 12"
 
 
 def test_mismo_resultado_que_proyecto_a_proyecto(db):

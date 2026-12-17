@@ -13,6 +13,7 @@ import { CalendarRange, ExternalLink, FileText, Inbox, MessageSquare } from 'luc
 import {
   Aviso, BarraDeFiltros, Button, Cargando, Modal, PieDeModal, Section, Segmentado, Select, StatusBadge, Tabla, Textarea,
 } from '../ui'
+import { DatosDeFicha } from '../ui/FichaLateral'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { extractErr, fmtDateTime } from '../../utils/helpers'
@@ -128,9 +129,29 @@ function DecidirReserva({ reserva, confirmar, onClose }: { reserva: Reserva; con
   )
 }
 
+/** Todo lo de una reserva (PENDIENTE 88). */
+function DetalleDeReserva({ reserva: r, onClose }: { reserva: Reserva; onClose: () => void }) {
+  const t = useAppT()
+  return (
+    <Modal open onClose={onClose} title={r.motivo}>
+      <DatosDeFicha datos={[
+        { clave: 'inicio', etiqueta: t('alm88.empieza'), valor: fmtDateTime(r.inicio) },
+        { clave: 'fin', etiqueta: t('alm88.termina'), valor: r.fin ? fmtDateTime(r.fin) : '—' },
+        { clave: 'estado', etiqueta: t('portalServicio.estado'), valor: <EstadoPS catalogo="est_res" valor={r.estado} /> },
+        { clave: 'cliente', etiqueta: t('portalServicio.cliente'), valor: textoCliente(r.cliente) },
+        { clave: 'solicitante', etiqueta: t('portalServicio.solicitante'), valor: textoPersona(r.solicitante) },
+        { clave: 'con', etiqueta: t('portalServicio.con_quien'), valor: r.con ?? '—' },
+        { clave: 'nota', etiqueta: t('portalServicio.nota'), valor: r.nota || '—' },
+        ...(r.con_reunion ? [{ clave: 'reunion', etiqueta: t('portalServicio.con_reunion'), valor: t('alm.contracts_yes') }] : []),
+      ]} />
+    </Modal>
+  )
+}
+
 export function ReservasPortal() {
   const t = useAppT()
   const [todas, setTodas] = useState(false)
+  const [detalle, setDetalle] = useState<Reserva | null>(null)
   const [decision, setDecision] = useState<{ reserva: Reserva; confirmar: boolean } | null>(null)
   const { data = [], isLoading } = useQuery({ queryKey: [...CLAVES_PS.autoservicio, 'reservas', todas], queryFn: () => autoservicioApi.reservas(todas) })
   return (
@@ -139,7 +160,7 @@ export function ReservasPortal() {
         <Segmentado aria-label={t('portalServicio.pestana_agenda')} valor={todas ? 'todas' : 'mias'} onChange={v => setTodas(v === 'todas')}
           opciones={[{ valor: 'mias', etiqueta: t('portalServicio.mis_reservas') }, { valor: 'todas', etiqueta: t('portalServicio.todas_las_reservas') }]} />
       </BarraDeFiltros>
-      <Tabla<Reserva> etiqueta={t('portalServicio.pestana_agenda')} filas={data} cargando={isLoading} claveDeFila={r => r.clave} ordenable
+      <Tabla<Reserva> etiqueta={t('portalServicio.pestana_agenda')} filas={data} cargando={isLoading} claveDeFila={r => r.clave} ordenable onFila={setDetalle}
         vacio={{ icono: <CalendarRange size={28} />, titulo: t('portalServicio.sin_reservas') }}
         columnas={[
           { key: 'inicio', label: t('portalServicio.cuando'), cabeceraDeFila: true, render: (_, r) => fmtDateTime(r.inicio) },
@@ -155,6 +176,7 @@ export function ReservasPortal() {
               </div>
             : r.con_reunion ? <StatusBadge kind="success" caps={false}>{t('portalServicio.con_reunion')}</StatusBadge> : null) },
         ]} />
+      {detalle && <DetalleDeReserva reserva={detalle} onClose={() => setDetalle(null)} />}
       {decision && <DecidirReserva reserva={decision.reserva} confirmar={decision.confirmar} onClose={() => setDecision(null)} />}
     </div>
   )

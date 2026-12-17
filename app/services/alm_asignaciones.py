@@ -44,8 +44,8 @@ import logging
 from datetime import date, datetime
 from typing import Iterable, Optional
 
-from sqlalchemy import or_
-from sqlalchemy.orm import Session
+from sqlalchemy import func, or_
+from sqlalchemy.orm import Session, lazyload, load_only, selectinload
 
 from app.core import timeutil
 from app.core.errores import ErrorDeDominio
@@ -97,39 +97,25 @@ def _modelo_de_titular(tipo: str):
 
 def nombre_de_titular(db: Session, tipo: Optional[str], titular_id: Optional[str]) -> Optional[str]:
     """Nombre legible de un titular (persona, proyecto, departamento, cliente o activo)."""
-    if not tipo or not titular_id or tipo not in COLUMNA_DE_TITULAR:
-        return None
-    obj = db.get(_modelo_de_titular(tipo), titular_id)
-    if obj is None:
-        return None
-    if tipo == "user":
-        return obj.full_name
-    if tipo == "project":
-        return f"{obj.code} · {obj.name}" if getattr(obj, "code", None) else obj.name
-    if tipo == "asset":
-        return f"{obj.name} ({obj.asset_tag})" if obj.asset_tag else obj.name
-    return obj.name
+    return nombres_de_titulares(db, [(tipo, titular_id)]).get((tipo, titular_id))
 
 
 def nombres_de_titulares(db: Session, pares) -> dict:
-    """{(tipo, id): nombre} de muchos titulares con una consulta por tipo (listados sin N+1)."""
+    """{(tipo, id): nombre} de muchos titulares con una consulta por tipo, solo con sus columnas (listados sin N+1)."""
     por_tipo: dict = {}
     for tipo, ident in pares:
         if tipo in COLUMNA_DE_TITULAR and ident:
             por_tipo.setdefault(tipo, set()).add(ident)
     salida: dict = {}
     for tipo, ids in por_tipo.items():
-        modelo = _modelo_de_titular(tipo)
-        for obj in db.query(modelo).filter(modelo.id.in_(list(ids))).all():
-            if tipo == "user":
-                nombre = obj.full_name
-            elif tipo == "project":
-                nombre = f"{obj.code} · {obj.name}" if getattr(obj, "code", None) else obj.name
-            elif tipo == "asset":
-                nombre = f"{obj.name} ({obj.asset_tag})" if obj.asset_tag else obj.name
-            else:
-                nombre = obj.name
-            salida[(tipo, obj.id)] = nombre
+        m = _modelo_de_titular(tipo)
+        nombre = m.full_name if tipo == "user" else m.name
+        codigo = {"project": getattr(m, "code", None), "asset": getattr(m, "asset_tag", None)}.get(tipo)
+        columnas = [m.id, nombre] + ([codigo] if codigo is not None else [])
+        for ident, texto_, *cod in db.query(*columnas).filter(m.id.in_(ids)).all():
+            if cod and cod[0]:
+                texto_ = f"{cod[0]} · {texto_}" if tipo == "project" else f"{texto_} ({cod[0]})"
+            salida[(tipo, ident)] = texto_
     return salida
 
 
@@ -216,16 +202,32 @@ def _valor(v):
 def asientos_usados(db: Session, lic: ALMLicense) -> int:
     """Asientos ocupados: las asignaciones de primer nivel activas o pendientes (las hijas
     de una bolsa consumen de su bolsa, no de la licencia)."""
-    filas = db.query(ALMAsignacion.quantity).filter(
-        ALMAsignacion.license_id == lic.id, ALMAsignacion.parent_id.is_(None),
-        ALMAsignacion.status.in_(("active", "pending"))).all()
-    return int(sum(q or 0 for (q,) in filas))
+    return asientos_usados_de(db, [lic.id]).get(lic.id, 0)
+
+
+def asientos_usados_de(db: Session, license_ids: Iterable[str]) -> dict:
+    """{licencia: asientos ocupados} de muchas licencias, en una consulta."""
+    ids = set(license_ids)
+    if not ids:
+        return {}
+    filas = db.query(ALMAsignacion.license_id, func.sum(ALMAsignacion.quantity)).filter(
+        ALMAsignacion.license_id.in_(ids), ALMAsignacion.parent_id.is_(None),
+        ALMAsignacion.status.in_(("active", "pending"))).group_by(ALMAsignacion.license_id)
+    return {i: int(n or 0) for i, n in filas}
 
 
 def usados_en_bolsa(db: Session, bolsa: ALMAsignacion) -> int:
-    filas = db.query(ALMAsignacion.quantity).filter(
-        ALMAsignacion.parent_id == bolsa.id, ALMAsignacion.status.in_(("active", "pending"))).all()
-    return int(sum(q or 0 for (q,) in filas))
+    return usados_en_bolsas(db, [bolsa.id]).get(bolsa.id, 0)
+
+
+def usados_en_bolsas(db: Session, ids: Iterable[str]) -> dict:
+    """{bolsa: asientos ocupados por sus asignaciones activas o pendientes}."""
+    ids = set(ids)
+    if not ids:
+        return {}
+    filas = db.query(ALMAsignacion.parent_id, func.sum(ALMAsignacion.quantity)).filter(
+        ALMAsignacion.parent_id.in_(ids), ALMAsignacion.status.in_(("active", "pending"))).group_by(ALMAsignacion.parent_id)
+    return {i: int(n or 0) for i, n in filas}
 
 
 def _limite_de_asientos(lic: ALMLicense) -> Optional[int]:
@@ -738,12 +740,23 @@ def registrar_pico(db: Session, license_id: str, pico: int, medido_en: Optional[
 # ── Lectura para la interfaz ──────────────────────────────────────────────────
 
 def serializar(db: Session, a: ALMAsignacion) -> dict:
+    return serializar_varias(db, [a])[0]
+
+
+def serializar_varias(db: Session, asignaciones: list[ALMAsignacion]) -> list[dict]:
+    """PENDIENTE 89: titulares y ocupación de las bolsas en bloque (antes, varias consultas por fila)."""
+    titulares = nombres_de_titulares(db, {(a.holder_type, a.holder_id) for a in asignaciones})
+    usados = usados_en_bolsas(db, (a.id for a in asignaciones if a.mode == "pool"))
+    return [_dict_de_asignacion(a, titulares, usados) for a in asignaciones]
+
+
+def _dict_de_asignacion(a: ALMAsignacion, titulares: dict, usados: dict) -> dict:
     hoy = timeutil.today()
     return {
         "id": a.id, "resource_type": a.resource_type, "license_id": a.license_id, "asset_id": a.asset_id,
         "resource_name": (a.license.name if a.license is not None else a.asset.name if a.asset is not None else None),
         "holder_type": a.holder_type, "holder_id": a.holder_id,
-        "holder_name": nombre_de_titular(db, a.holder_type, a.holder_id),
+        "holder_name": titulares.get((a.holder_type, a.holder_id)),
         "mode": a.mode, "parent_id": a.parent_id, "quantity": a.quantity, "status": a.status,
         "valid_from": a.valid_from.isoformat() if a.valid_from else None,
         "valid_to": a.valid_to.isoformat() if a.valid_to else None,
@@ -754,7 +767,7 @@ def serializar(db: Session, a: ALMAsignacion) -> dict:
         "approved_at": a.approved_at.isoformat() if a.approved_at else None,
         "charge_project_id": a.charge_project_id, "charge_cost_center_id": a.charge_cost_center_id,
         "charge_client_id": a.charge_client_id, "rebillable": a.rebillable, "notes": a.notes,
-        "used_in_pool": usados_en_bolsa(db, a) if a.mode == "pool" else None,
+        "used_in_pool": usados.get(a.id, 0) if a.mode == "pool" else None,
         "overdue": bool(a.mode == "loan" and a.status == "active" and a.valid_to and a.valid_to < hoy),
         "days_to_due": (a.valid_to - hoy).days if a.valid_to and a.status == "active" else None,
     }
@@ -764,7 +777,11 @@ def listar(db: Session, *, license_id=None, asset_id=None, holder_type=None, hol
            status: Optional[Iterable[str]] = None, mode: Optional[str] = None, vencidos: bool = False,
            resource_type: Optional[str] = None, pagina=None):
     from app.core.paginacion import paginar
-    q = db.query(ALMAsignacion)
+    from app.models.user import User
+    q = db.query(ALMAsignacion).options(
+        selectinload(ALMAsignacion.license).options(load_only(ALMLicense.name), lazyload("*")),
+        selectinload(ALMAsignacion.asset).options(load_only(ALMAsset.name), lazyload("*")),
+        selectinload(ALMAsignacion.assignor).options(load_only(User.full_name), lazyload("*")))
     if resource_type:
         q = q.filter(ALMAsignacion.resource_type == resource_type)
     if license_id:
@@ -785,7 +802,7 @@ def listar(db: Session, *, license_id=None, asset_id=None, holder_type=None, hol
         q = q.filter(ALMAsignacion.status == "active", ALMAsignacion.valid_to.isnot(None),
                      ALMAsignacion.valid_to < timeutil.today())
     q = q.order_by(ALMAsignacion.status, ALMAsignacion.valid_from.desc())
-    return paginar(q, pagina, "alm.assignments").mapear(lambda a: serializar(db, a))
+    return paginar(q, pagina, "alm.assignments").mapear_todos(lambda filas: serializar_varias(db, filas))
 
 
 def historial(db: Session, *, license_id=None, asset_id=None, contract_id=None, holder_type=None,

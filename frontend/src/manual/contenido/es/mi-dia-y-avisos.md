@@ -46,6 +46,8 @@ La campana baja su número en cuanto lees un aviso. Los avisos nuevos llegan sol
 
 ![La bandeja de entrada, con sus pestañas](captura:mi-dia-y-avisos-bandeja)
 
+Cada aviso abre lo que lo ha causado: púlsalo. Las cifras de arriba también se pulsan y dejan en la lista solo esos avisos.
+
 ## Responder cuando te mencionan
 
 1. En la bandeja, abre {{inbox.tab_mentions}}.
@@ -53,6 +55,8 @@ La campana baja su número en cuanto lees un aviso. Los avisos nuevos llegan sol
 3. Para contestar, abre la tarea o el ticket del que habla y escribe en sus comentarios.
 
 Para mencionar tú a alguien, escribe @ y su correo en cualquier comentario: por ejemplo, `@ana.torres@example.com`. Le llegará un aviso.
+
+Si te nombran en una tarea o en un ticket, {{mentions.ver_hilo}} abre los comentarios ahí mismo. El nombre de la tarea o del ticket lleva a su ficha.
 
 ## Buscar cualquier cosa
 

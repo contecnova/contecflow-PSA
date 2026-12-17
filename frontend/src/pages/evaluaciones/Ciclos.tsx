@@ -6,8 +6,10 @@ import { useAppLang, useAppT } from '../../i18n/AppLangContext'
 import { type CSSProperties, useState, useMemo, useId } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { performanceApi } from '../../services/api'
-import { Button, KpiCard, Modal, Pulsable, Select, Spinner, useErroresDeCampo, Input } from '../../components/ui'
-import { Plus, ChevronRight, ChevronDown, Clock, CheckCircle2, UserPlus, Lock, History, Activity, Bell, AlertTriangle } from 'lucide-react'
+import { Button, IconButton, KpiCard, Modal, Pulsable, Select, Spinner, useErroresDeCampo, Input } from '../../components/ui'
+import { Pencil, Plus, ChevronRight, ChevronDown, Clock, CheckCircle2, UserPlus, Lock, History, Activity, Bell, AlertTriangle } from 'lucide-react'
+import EnlaceAFicha from '../../components/fichas/EnlaceAFicha'
+import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
 import { extractErr, fmtDate } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
@@ -17,14 +19,19 @@ import { QuestionsEditor } from './EditorDePreguntas'
 import { CampaignsList } from './Campanas360'
 
 // ── CycleCard: tarjeta de un ciclo con sus evaluaciones ────────────────────
-export function CycleCard({ cycle, isManager, onActivate, onCloseCycle, onAssign, onCreateCampaign, onOpenDashboard }: {
+export function CycleCard({ cycle, isManager, abierto = false, onEditar, onVerEvaluacion, onActivate, onCloseCycle, onAssign, onCreateCampaign, onOpenDashboard }: {
   cycle: Cycle; isManager: boolean
+  /** Llega desplegado (desde el panel de RR. HH.). */
+  abierto?: boolean
+  onEditar: (cycle: Cycle) => void
+  onVerEvaluacion: (review: Review, soloLectura: boolean) => void
   onActivate: (id: string) => void; onCloseCycle: (id: string) => void
   onAssign: (cycle: Cycle) => void; onCreateCampaign: (cycle: Cycle) => void; onOpenDashboard: (id: string) => void
 }) {
   const { t } = useAppLang()
   const traducir = useAppT()
-  const [expanded, setExpanded] = useState(false)
+  const { user } = useAuth()
+  const [expanded, setExpanded] = useState(abierto)
   const { data: reviews = [], isLoading } = useQuery<Review[]>({
     queryKey: ['perf-cycle-reviews', cycle.id],
     queryFn: () => performanceApi.cycleReviews(cycle.id).then(r => r.data),
@@ -69,6 +76,9 @@ export function CycleCard({ cycle, isManager, onActivate, onCloseCycle, onAssign
           </div>
         </div>
         <div className="perf-row-6">
+          {cycle.status !== 'closed' && isManager && (
+            <IconButton variante="caja" ariaLabel={t('pagina_perf.editar_ciclo')} title={t('pagina_perf.editar_ciclo')} onClick={() => onEditar(cycle)}><Pencil /></IconButton>
+          )}
           {cycle.status === 'draft' && isManager && (
             <Button size="sm" onClick={() => onActivate(cycle.id)}>
               {t('pagina_perf.activar')}
@@ -114,8 +124,9 @@ export function CycleCard({ cycle, isManager, onActivate, onCloseCycle, onAssign
                   const tipo = TYPE_BY_ID[r.review_type] || TYPE_BY_ID.peer
                   const TypeIcon = tipo.Icon
                   const submitted = r.status === 'submitted'
+                  const rellenable = !submitted && cycle.status === 'active' && r.reviewer_id === user?.id
                   return (
-                    <div key={r.id} className="ds-card--inset perf-box-14">
+                    <Pulsable key={r.id} type="button" className="ds-card--inset perf-box-14 perf-evaluacion" onClick={() => onVerEvaluacion(r, !rellenable)}>
                       <div className="ds-row-between perf-box-26">
                         <div className="performance-reviews-page-e8">
                           <div className="performance-reviews-page-e16">
@@ -135,7 +146,7 @@ export function CycleCard({ cycle, isManager, onActivate, onCloseCycle, onAssign
                       <div className="ds-muted perf-box-27">
                         {r.reviewer_name ? `${traducir('performancereviews.por')} ${r.reviewer_name}` : t('pagina_perf.evaluacion_anonima')}
                       </div>
-                    </div>
+                    </Pulsable>
                   )
                 })}
               </div>
@@ -148,14 +159,15 @@ export function CycleCard({ cycle, isManager, onActivate, onCloseCycle, onAssign
 }
 
 // ── NewCycleModal ──────────────────────────────────────────────────────────
-export function NewCycleModal({ existingCycles, onClose }: { existingCycles: Cycle[]; onClose: () => void }) {
+/** Alta de un ciclo y, con `cycle`, corrección de su nombre y fechas. */
+export function NewCycleModal({ existingCycles, cycle, onClose }: { existingCycles: Cycle[]; cycle?: Cycle; onClose: () => void }) {
   const { t } = useAppLang()
   const idCampo = useId()
   const traducir = useAppT()
   const toast = useToast()
   const qc = useQueryClient()
   const [form, setForm] = useState({
-    name: '', start_date: '', end_date: '',
+    name: cycle?.name ?? '', start_date: cycle?.start_date ?? '', end_date: cycle?.end_date ?? '',
     template_mode: 'default',  // 'default' | 'clone' | 'empty'
     clone_from: '',
   })
@@ -170,6 +182,7 @@ export function NewCycleModal({ existingCycles, onClose }: { existingCycles: Cyc
   const { mutate, isPending } = useMutation({
     onMutate: () => camposB.limpiar(),
     mutationFn: () => {
+      if (cycle) return performanceApi.updateCycle(cycle.id, { name: form.name.trim(), start_date: form.start_date || null, end_date: form.end_date || null })
       const payload = {
         name: form.name,
         start_date: form.start_date || null,
@@ -181,7 +194,7 @@ export function NewCycleModal({ existingCycles, onClose }: { existingCycles: Cyc
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['perf-cycles'] })
-      toast.success(t('pagina_perf.ciclo_creado'))
+      toast.success(t(cycle ? 'pagina_perf.ciclo_guardado' : 'pagina_perf.ciclo_creado'))
       onClose()
     },
     onError: (e: unknown) => { if (!camposB.recoger(e)) toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) },
@@ -191,7 +204,7 @@ export function NewCycleModal({ existingCycles, onClose }: { existingCycles: Cyc
     (form.template_mode !== 'clone' || !!form.clone_from)
 
   return (
-    <Modal open onClose={onClose} title={traducir('performancereviews.nuevo_ciclo_de_evaluacion')}>
+    <Modal open onClose={onClose} title={cycle ? t('pagina_perf.editar_ciclo') : traducir('performancereviews.nuevo_ciclo_de_evaluacion')}>
       <div className="ds-stack">
         <div className="ds-field">
           <Input label={t('pagina_perf.nombre')} id={`${idCampo}-1`} value={form.name} onChange={e => { camposB.limpiar('name'); setForm(f => ({ ...f, name: e.target.value })) }} placeholder={traducir('performancereviews.ej_evaluacion_q1_2026')} autoFocus />{msgB('name')}
@@ -202,7 +215,7 @@ export function NewCycleModal({ existingCycles, onClose }: { existingCycles: Cyc
           <DateInput error={camposB.de('end_date')} label={t('pagina_perf.fin')} id={`${idCampo}-3`} value={form.end_date}
               onChange={e => { camposB.limpiar('end_date'); setForm(f => ({ ...f, end_date: e.target.value })) }} />
         </div>
-        <div className="ds-field">
+        {!cycle && <div className="ds-field">
           <label className="ds-field__label">{traducir('performancereviews.plantilla_de_preguntas_2')}</label>
           <div className="ds-row-wrap">
             {[
@@ -230,11 +243,11 @@ export function NewCycleModal({ existingCycles, onClose }: { existingCycles: Cyc
               </Select>{msgB('clone_from')}
             </div>
           )}
-        </div>
+        </div>}
         <div className="performance-reviews-page-e12">
           <Button variant="secondary" onClick={onClose}>{t('pagina_perf.cancelar')}</Button>
           <Button onClick={() => mutate()} disabled={isPending || !canCreate} loading={isPending}>
-            <Plus />{' '}{t('pagina_perf.crear_ciclo')}
+            {cycle ? t('common.save') : <><Plus />{' '}{t('pagina_perf.crear_ciclo')}</>}
           </Button>
         </div>
       </div>
@@ -243,7 +256,7 @@ export function NewCycleModal({ existingCycles, onClose }: { existingCycles: Cyc
 }
 
 // ── KPIDashboardTab: panel operativo de HR ─────────────────────────────────
-export function KPIDashboardTab({ cycles }: { cycles: Cycle[] }) {
+export function KPIDashboardTab({ cycles, onVerCiclos, onVerCiclo }: { cycles: Cycle[]; onVerCiclos: (estado: string) => void; onVerCiclo: (id: string) => void }) {
   const { t } = useAppLang()
   const toast = useToast()
   const qc = useQueryClient()
@@ -280,8 +293,8 @@ export function KPIDashboardTab({ cycles }: { cycles: Cycle[] }) {
 
       {/* 16-11-2026: KpiCard del kit (antes una tarjeta propia con la etiqueta encima). */}
       <div className="ds-grid-stats">
-        <KpiCard icon={<Activity />} label={t('pagina_perf.ciclos_activos')} value={kpis.active_cycles} />
-        <KpiCard icon={<Lock />} label={t('pagina_perf.ciclos_cerrados')} value={kpis.closed_cycles} />
+        <KpiCard icon={<Activity />} label={t('pagina_perf.ciclos_activos')} value={kpis.active_cycles} onClick={() => onVerCiclos('active')} />
+        <KpiCard icon={<Lock />} label={t('pagina_perf.ciclos_cerrados')} value={kpis.closed_cycles} onClick={() => onVerCiclos('closed')} />
         <KpiCard icon={<Clock />} label={t('pagina_perf.reviews_pendientes')} value={kpis.pending_reviews_active}
           sub={t('pagina_perf.de_en_ciclos_activos', { total_reviews_active: kpis.total_reviews_active })}
           warning={kpis.pending_reviews_active > 0} />
@@ -302,7 +315,7 @@ export function KPIDashboardTab({ cycles }: { cycles: Cycle[] }) {
           </div>
           <div className="ds-stack-sm">
             {kpis.stalled_cycles.map(s => (
-              <div key={s.cycle_id} className="ds-row-between ds-card ds-card--inset">
+              <Pulsable key={s.cycle_id} type="button" onClick={() => onVerCiclo(s.cycle_id)} className="ds-row-between ds-card ds-card--inset perf-evaluacion">
                 <div className="performance-reviews-page-e8">
                   <div className="performance-reviews-page-e16">
                     {s.cycle_name}
@@ -313,7 +326,7 @@ export function KPIDashboardTab({ cycles }: { cycles: Cycle[] }) {
                     {s.end_date && t('pagina_perf.cerraba', { end_date: fmtDate(s.end_date) })}
                   </div>
                 </div>
-              </div>
+              </Pulsable>
             ))}
           </div>
         </div>
@@ -325,7 +338,7 @@ export function KPIDashboardTab({ cycles }: { cycles: Cycle[] }) {
           <div className="ds-eyebrow perf-box-26">{t('pagina_perf.ciclos_activos_en_detalle')}</div>
           <div className="ds-stack-sm">
             {cycles.filter(c => c.status === 'active').map(c => (
-              <CycleKpiRow key={c.id} cycle={c} />
+              <CycleKpiRow key={c.id} cycle={c} onVer={() => onVerCiclo(c.id)} />
             ))}
           </div>
         </div>
@@ -334,7 +347,7 @@ export function KPIDashboardTab({ cycles }: { cycles: Cycle[] }) {
   )
 }
 
-function CycleKpiRow({ cycle }: { cycle: Cycle }) {
+function CycleKpiRow({ cycle, onVer }: { cycle: Cycle; onVer: () => void }) {
   const { t } = useAppLang()
   const { data: k, isLoading } = useQuery<CycleKpis>({
     queryKey: ['perf-cycle-kpi', cycle.id],
@@ -349,7 +362,7 @@ function CycleKpiRow({ cycle }: { cycle: Cycle }) {
     <div className="ds-row-between ds-card ds-card--inset">
       <div className="performance-reviews-page-e8">
         <div className="performance-reviews-page-e16">
-          {k.cycle_name}
+          <Pulsable type="button" className="ficha-enlace" onClick={onVer}>{k.cycle_name}</Pulsable>
         </div>
         <div className="ds-muted u-xs">
           {t('pagina_perf.enviadas_de', { enviadas: k.submitted, total: k.total_reviews })}
@@ -358,9 +371,9 @@ function CycleKpiRow({ cycle }: { cycle: Cycle }) {
         </div>
         {k.top_stalled_reviewers?.length > 0 && (
           <div className="ds-row-wrap perf-box-16">
-            {k.top_stalled_reviewers.slice(0, 5).map(s => (
+            {k.top_stalled_reviewers.map(s => (
               <span key={s.user_id} className="perf-card-2">
-                {s.user_name} · {s.pending}
+                <EnlaceAFicha tipo="persona" id={s.user_id} nombre={s.user_name} /> · {s.pending}
               </span>
             ))}
           </div>

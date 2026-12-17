@@ -25,6 +25,8 @@ resumen: 规划您要花多少钱，与实际对比，并弄清哪些项目在�
 
 要找出利润最低的客户，请在 {{rentabilidad_ui.evo_desglose}} 中选择 {{rentabilidad_ui.evo_por_cliente}}。
 
+每个项目的名称都是指向其详情的链接。在[{{nav.finance_dashboard}}](app:/finance-dashboard)中，条形图会带您前往客户或商机。
+
 ## 编制预算
 
 示例：Acme Industries 一个项目的预算。
@@ -51,6 +53,10 @@ resumen: 规划您要花多少钱，与实际对比，并弄清哪些项目在�
 
 {{pres.tab_cuadro}} 汇总了所有预算：红色表示已经超支或即将超支。
 
+### 更正预算
+
+在草稿或被驳回状态下，{{presup88.editar_cabecera}} 可以修改名称、日期和备注。预算模板和预算编制活动也可以打开和编辑，不会影响已创建的预算。
+
 ## 试算再接一个项目会怎样
 
 1. 打开[{{nav.scenarios}}](app:/scenarios)，点击 {{scenarios.nuevo_escenario}}。
@@ -59,6 +65,8 @@ resumen: 规划您要花多少钱，与实际对比，并弄清哪些项目在�
 4. 点击 {{scenarios.crear_escenario}}，打开它，再点击 {{scenarios.calcular}}。
 
 系统会告诉您是否 {{scenarios.viable}}，以及哪几周会过载。不会改变任何真实项目。
+
+要更改模拟，请点击 {{common.edit}}：可以添加或移除项目。保存后结果会被清除，需要重新计算。
 
 ## 按月分配收入
 
@@ -70,6 +78,8 @@ resumen: 规划您要花多少钱，与实际对比，并弄清哪些项目在�
 4. 当该月无误后，点击 {{revenue.cerrar_periodo}}。
 
 > [!ojo] 已关账的月份不能改动。如需更正，必须申请重新开启，并由另一个人批准。
+
+收入合同可以打开和更正。当您交付了合同中承诺的内容时，请勾选 {{ingresos88.obligacion_cumplida}}；如果不填写日期，则使用当天日期。
 
 ## 遇到问题时
 

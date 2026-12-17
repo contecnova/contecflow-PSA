@@ -163,6 +163,7 @@ export type CambioEnCab = {
   impact: string | null
   cost_impact: number | null
   schedule_impact_days: number | null
+  project_id: string
   project_name: string | null
   project_code: string | null
   requester: string | null

@@ -314,6 +314,10 @@ def _cargar_procesadores() -> dict:
     return _PROCESADORES
 
 
+#: Cuánto de cada cuerpo recibido se enseña en el historial.
+TOPE_DE_CUERPO_A_LA_VISTA = 20_000
+
+
 def historial(db: Session, webhook_id: str, limite: int = 50) -> list[dict]:
     """Las últimas llamadas de un webhook del registro (la forma que ya enseñaba CAB)."""
     filas = (db.query(WebhookEntranteRecepcion)
@@ -323,4 +327,5 @@ def historial(db: Session, webhook_id: str, limite: int = 50) -> list[dict]:
         "id": f.id, "status": f.status, "error": f.error, "intentos": f.intentos,
         "received_at": str(f.received_at)[:16],
         "payload_preview": (f.payload or "")[:200],
+        "payload": (f.payload or "")[:TOPE_DE_CUERPO_A_LA_VISTA],
     } for f in filas]

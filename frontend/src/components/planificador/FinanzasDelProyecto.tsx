@@ -60,7 +60,7 @@ export default function FinanzasDelProyecto({ projectId }: { projectId: string }
                 <span className="plan-row">
                   <StatusBadge kind={ESTADO_KIND[p.estado] ?? 'neutral'}>{t(`planificador.presupuesto_${p.estado}`)}</StatusBadge>
                   <span className="plan-num">{dinero(p.total_plan)}</span>
-                  <Link to={`/budgets?budget=${p.id}`} aria-label={t('planificador.abrir_presupuesto')}><ExternalLink size={12} /></Link>
+                  <Link to={`/budgets?id=${p.id}`} aria-label={t('planificador.abrir_presupuesto')}><ExternalLink size={12} /></Link>
                 </span>
               </li>
             ))}

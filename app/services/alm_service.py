@@ -446,7 +446,11 @@ def create_vendor_record(data: dict, db: Session, actor=None) -> dict:
 
 
 def get_vendor_record(vid: str, db: Session) -> dict:
-    return serialize_vendor(_fabricante(db, vid), _contratos_por_fabricante(db, [vid]))
+    contratos = db.query(ALMContract.id, ALMContract.title, ALMContract.status).filter(
+        ALMContract.vendor_id == vid, ALMContract.is_active.is_(True)).order_by(ALMContract.title).limit(500).all()
+    return {**serialize_vendor(_fabricante(db, vid), {vid: len(contratos)}),
+            "contracts": [{"id": i, "title": titulo, "status": estado} for i, titulo, estado in contratos],
+            "licenses": _licencias_breves(db, ALMLicense.vendor_id, vid)}
 
 
 def update_vendor_record(vid: str, data: dict, db: Session, actor=None) -> dict:
@@ -566,12 +570,20 @@ def create_contract_record(data: dict, created_by_id: str, db: Session) -> dict:
     return serialize_contract(c, db)
 
 
+def _licencias_breves(db: Session, columna, valor: str) -> list[dict]:
+    """Las licencias activas de un contrato o de un proveedor, para su ficha (PENDIENTE 88)."""
+    # TenantSession: la sesión acota por empresa.
+    filas = db.query(ALMLicense).filter(columna == valor, ALMLicense.is_active.is_(True)).order_by(
+        ALMLicense.name).limit(500).all()
+    return [{"id": x.id, "name": x.name, "status": x.status} for x in filas]
+
+
 def get_contract_record(cid: str, db: Session) -> dict:
 
     c = db.query(ALMContract).filter(ALMContract.id == cid, ALMContract.is_active == True).first()
     if not c:
         raise ErrorDeDominio(404)
-    return serialize_contract(c, db)
+    return {**serialize_contract(c, db), "licenses": _licencias_breves(db, ALMLicense.contract_id, cid)}
 
 
 def update_contract_record(cid: str, data: dict, db: Session) -> dict:

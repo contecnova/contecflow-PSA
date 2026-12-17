@@ -63,7 +63,7 @@ def test_cmdb_reconciliation_merge_endpoint(client, admin_token, monkeypatch):
 
     captured = {}
 
-    def _fake_merge(db, provider_type=None, min_confidence=0.9, limit=100, org_id=None):
+    def _fake_merge(db, provider_type=None, min_confidence=0.9, limit=100, org_id=None, usuario=None):
         captured["provider_type"] = provider_type
         captured["min_confidence"] = min_confidence
         captured["limit"] = limit

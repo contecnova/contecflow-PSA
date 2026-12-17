@@ -72,6 +72,8 @@ That way, when you open the visit, you see how much the trip has cost.
 | {{fde.pestana_carrera}} | Seeing what you still have to learn |
 | {{fde.pestana_asignaciones}} | Deciding who looks after each account. Management and project managers only |
 
+In {{fde.pestana_datos}}, each data source is corrected with {{common.edit}}. In {{fde.pestana_campo}}, the same goes for what the client needs.
+
 ## If something goes wrong
 
 | What you see | What to do |

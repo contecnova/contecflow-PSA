@@ -29,6 +29,19 @@ resumen: 记录每天的时间，并提交整周工时以供审批。
 
 ![已提交的一周](captura:horas-semana)
 
+点击一周中的某一天，可以查看您当天登记的内容。尚未批准的内容可以编辑或删除。如果显示 {{imputa_page.aprobada}} 或 {{imputa_page.facturada}}，则不能再修改。
+
+## 审核团队的每周工时
+
+**由负责审批工时的人员操作。** Ana 审核 Luis 的一周工时。
+
+1. 在 {{time_page.tab_week}} 选项卡中，打开待审核的内容，并在 Luis 所在行点击 {{timesheets.revisar}}。
+2. 逐条查看工时：日期、项目以及他填写的说明。
+3. 如果没有问题，点击 {{timesheets.approve}}。
+4. 如果有遗漏，请说明需要修改的内容，然后点击 {{timesheets.devolver}}。Luis 更正后会重新提交。
+
+已经处理过的周也可以打开，查看由谁在何时审核。
+
 ## 遇到问题时
 
 | 您看到的情况 | 处理方法 |

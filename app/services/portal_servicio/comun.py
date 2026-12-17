@@ -20,7 +20,7 @@ from app.core.codigos_de_error import error
 from app.models.portal_autoservicio import SuscripcionPushDelPortal
 from app.models.training import Course
 from app.services.portal_valor.comun import (ahora, auditar_cliente, cliente_de, hoy, iso, num,  # noqa: F401
-                                             usuarios_del_cliente)
+                                             ultima_entrada_por_cliente, usuarios_del_cliente)
 
 logger = logging.getLogger(__name__)
 

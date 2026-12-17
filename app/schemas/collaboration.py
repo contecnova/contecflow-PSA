@@ -361,6 +361,17 @@ class WebhookCreate(BaseModel):
     events: List[TextoCodigo] = Field([], description="Eventos a los que se suscribe el webhook")
 
 
+class IntegrationUpdate(BaseModel):
+    name: Optional[str] = Field(None, min_length=1, description="Nombre descriptivo", max_length=largo_de_columna("collaboration_integrations.name"))
+    is_enabled: Optional[bool] = Field(None, description="Activa o apaga la integración sin borrarla")
+
+
+class WebhookUpdate(BaseModel):
+    name: Optional[str] = Field(None, min_length=1, description="Nombre descriptivo", max_length=largo_de_columna("webhooks.name"))
+    target_channel_id: Optional[str] = Field(None, description="Canal donde publica", max_length=largo_de_columna("webhooks_entrantes.target_channel_id"))
+    is_active: Optional[bool] = Field(None, description="Activa o apaga el webhook sin borrarlo")
+
+
 class WebhookOut(BaseModel):
     id: str
     direction: str = Field(..., description="Dirección del webhook")
@@ -382,6 +393,15 @@ class RetentionPolicyIn(BaseModel):
     # 19-11-2026: sin valor, el de la empresa (`CHAT_RETENTION_PROPOSED_MONTHS`, 24 por defecto).
     retention_months: Optional[int] = Field(None, description="Meses de retención antes de purgar (sin valor: el propuesto por la empresa)")
     apply_to: str = Field("all", description="Tipo de contenido afectado (all, messages, files)", max_length=largo_de_columna("collaboration_retention_policies.apply_to"))
+
+
+class RetentionPolicyUpdate(BaseModel):
+    name: Optional[str] = Field(None, min_length=1, description="Nombre de la política", max_length=largo_de_columna("collaboration_retention_policies.name"))
+    scope: Optional[str] = Field(None, pattern="^(workspace|team|channel)$", description="Ámbito (workspace, team, channel)", max_length=largo_de_columna("collaboration_retention_policies.scope"))
+    target_id: Optional[str] = Field(None, description="Equipo o canal al que se aplica", max_length=largo_de_columna("collaboration_retention_policies.target_id"))
+    retention_months: Optional[int] = Field(None, description="Meses de retención antes de purgar")
+    apply_to: Optional[str] = Field(None, pattern="^(all|messages|attachments|calls)$", description="Contenido afectado", max_length=largo_de_columna("collaboration_retention_policies.apply_to"))
+    is_active: Optional[bool] = Field(None, description="Activa o apaga la política")
 
 
 class RetentionPolicyOut(RetentionPolicyIn):

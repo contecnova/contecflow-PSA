@@ -22,6 +22,7 @@ from app.services.performance_service.ciclos_y_preguntas import (  # noqa: F401
     DEFAULT_QUESTIONS,
     list_cycles,
     create_cycle,
+    update_cycle,
     list_questions,
     seed_default_questions_for_cycle,
     clone_questions,

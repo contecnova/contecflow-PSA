@@ -107,9 +107,24 @@ You have 30 days to respond.
 | {{pagina_ent.auditoria}} | Checking that nobody has tampered with the record: {{enterprise.cadena_verificar}} |
 | {{pagina_ent.api_keys}} | Giving a key to another program: {{enterprise.nueva_api_key}}. Copy it, it is only seen once. {{pagina_ent.revocar}} cancels it |
 
+### Correcting what is already set up
+
+- **An email template of yours** can be edited and deleted; the built-in ones cannot.
+- **A webhook's address** is changed with {{pagina_ent.rotar_direccion}} if you think the wrong person has it. The old one stops working immediately.
+- **A key for another program** can have a {{pagina_ent.limite_por_dia}} and a date in {{pagina_ent.caduca_el}}.
+- **An integration** can be edited without typing its key again: if you leave the field empty, it is kept.
+
 ## {{ajustes.s_webhook_log}}: seeing whether notices arrive
 
 Open [{{ajustes.s_webhook_log}}](app:/settings/webhook-log) and choose {{webhook_log_page.solo_fallidas}}. Open a line to see what was sent and what the other system replied. If one stopped after failing many times, fix it and press {{webhook_log_page.reactivar}}.
+
+### Creating an alert to another system
+
+1. Press {{webhook_log_page.nuevo_webhook}}, give it a name and paste the address the other system gave you.
+2. Choose the {{webhook_log_page.eventos}} it needs and save.
+3. Press {{webhook_log_page.probar}}. If it arrives, it is working.
+
+You can edit it, pause it or delete it whenever you want.
 
 ## {{ajustes.s_developer}}: registering your application
 
@@ -141,6 +156,8 @@ An agent reads the client's code, proposes a plan and, if someone approves it, p
 
 What each project spends is under {{ticket_pr.costes_titulo}}.
 
+A repository already added can be edited in the list; there is no need to remove it to change a detail.
+
 ## {{ajustes.s_import}}: bringing in your data
 
 1. Open [{{ajustes.s_import}}](app:/settings/import) and choose the {{import_data.type_label}}: projects, tasks, users, hours or expenses.
@@ -151,6 +168,8 @@ What each project spends is under {{ticket_pr.costes_titulo}}.
 You see {{import_data.import_completed}} with how many rows came in. Start with users and projects: tasks and hours need them.
 
 ![Importing data from a file](captura:admin-integraciones-importar)
+
+In the history, open an import to see how many rows went in and why the others failed.
 
 ## If something doesn't work
 

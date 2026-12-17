@@ -12,7 +12,7 @@ import { extractErr, fmtDateTime } from '../utils/helpers'
 import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { sprintsApi, tasksApi, semanticApi, sprintPlansApi } from '../services/api'
-import type { EstadoDePlanDeSprint, PlanDeSprintGenerado } from '../services/api/tipos-proyectos'
+import type { EstadoDePlanDeSprint, PlanDeSprintGenerado, TareaDelPlanDeSprint } from '../services/api/tipos-proyectos'
 import type { EstimacionDelBacklog } from '../services/api/tipos-analitica'
 import { Button, Card, EmptyState, IconButton, Modal, PieDeModal, Spinner, Select, Input, SelectorDeContexto, Aviso } from '../components/ui'
 import StatusBadge from '../components/ui/StatusBadge'
@@ -20,6 +20,7 @@ import type { StatusBadgeKind } from '../components/ui/StatusBadge'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { AlertTriangle, Brain, Check, CheckCircle2, ChevronDown, ChevronUp, Clock, FolderKanban, Package, Sparkles, Trash2, X } from 'lucide-react'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
 import { useAppT } from '../i18n/AppLangContext'
 import type { CSSProperties } from 'react'
 import './SprintPlanningPage.css'
@@ -28,6 +29,7 @@ import { useListaDeProyectos } from '../hooks/useListas'
 
 interface ProjectItem {
   id: string | number
+  code?: string
   name?: string
 }
 
@@ -43,6 +45,23 @@ const STATUS_KIND: Record<string, StatusBadgeKind> = {
   rejected: 'danger',
 }
 const PRIORITY_COLORS: Record<string, string> = {critical:'var(--danger)',high:'var(--warning)',medium:'var(--warning)',low:'var(--text-2)'}
+
+/** Las tareas de un plan, al generarlo y al volver a abrirlo. */
+function TareasDelPlan({ tareas }: { tareas: TareaDelPlanDeSprint[] }) {
+  const t = useAppT()
+  return (
+    <div className="spl-tasks" tabIndex={0}>
+      {tareas.map((tk, i) => (
+        <div key={tk.task_id} className="spl-task">
+          <span className="spl-task__n">{i + 1}</span>
+          <span className="spl-task__title" title={tk.title}><EnlaceAFicha tipo="tarea" id={tk.task_id} codigo={tk.code} nombre={tk.title} /></span>
+          <span className="spl-task__prio" style={{ '--spl-c': (tk.priority && PRIORITY_COLORS[tk.priority]) || 'var(--text-2)' } as CSSProperties}>{tk.priority ? t('sprint_planning.prioridad_' + tk.priority, tk.priority) : ''}</span>
+          <span className={`spl-task__sp${tk.unestimated ? ' spl-task__sp--est' : ''}`}>{tk.story_points ?? '—'}p{tk.unestimated ? ' ~' : ''}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
 
 function GenerateModal({ projectId, onClose }: { projectId: string; onClose: () => void }) {
   const idCampo = useId()
@@ -168,18 +187,7 @@ function GenerateModal({ projectId, onClose }: { projectId: string; onClose: () 
               <Aviso tono="aviso">{result.unestimated_count} {t('sprint_planning.unestimated_warning_suffix')}</Aviso>
             )}
             {/* Lista de tareas */}
-            <div className="spl-tasks" tabIndex={0}>
-              {result.tasks.map((tk,i) => (
-                <div key={tk.task_id} className="spl-task">
-                  <span className="spl-task__n">{i+1}</span>
-                  <span className="spl-task__title" title={tk.title}>{tk.title}</span>
-                  <span className="spl-task__prio" style={{ '--spl-c': (tk.priority && PRIORITY_COLORS[tk.priority]) || 'var(--text-2)' } as CSSProperties}>{tk.priority ? t('sprint_planning.prioridad_' + tk.priority, tk.priority) : ''}</span>
-                  <span className={`spl-task__sp${tk.unestimated ? ' spl-task__sp--est' : ''}`}>
-                    {tk.story_points}p{tk.unestimated ? ' ~' : ''}
-                  </span>
-                </div>
-              ))}
-            </div>
+            <TareasDelPlan tareas={result.tasks} />
             <PieDeModal>
               <Button onClick={onClose}>{t('sprint_planning.close')}</Button>
             </PieDeModal>
@@ -228,7 +236,7 @@ export default function SprintPlanningPage() {
       <SelectorDeContexto>
         <Select label={t('sprint_planning.project_label')} placeholder={false} id={`${idCampo}-1`} value={project} onChange={e => setProject(e.target.value)}>
           <option value="">{t('sprint_planning.select_project_opt')}</option>
-          {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+          {projects.map(p => <option key={p.id} value={p.id}>{p.code} — {p.name}</option>)}
         </Select>
       </SelectorDeContexto>
 
@@ -292,6 +300,11 @@ export default function SprintPlanningPage() {
                     <div className="spl-bar spl-bar--sm" role="progressbar" aria-valuenow={Math.min(100, pct)} aria-valuemin={0} aria-valuemax={100} aria-label={t('sprint_planning.sprint_utilization')}>
                       <div className="spl-bar__fill" />
                     </div>
+                    {plan.ai_reasoning && <>
+                      <div className="spl-eyebrow">{t('sprint_planning.ai_reasoning')}</div>
+                      <pre className="ds-card ds-card--compacto spl-reasoning" tabIndex={0}>{plan.ai_reasoning}</pre>
+                    </>}
+                    <TareasDelPlan tareas={plan.tasks} />
                   </div>
                 )}
               </Card>

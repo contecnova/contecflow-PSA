@@ -27,6 +27,7 @@ import {
 import { fmtCurrency, fmtDate } from '../../utils/helpers'
 import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
 import { useAppT } from '../../i18n/AppLangContext'
+import EnlaceAlm from '../../components/alm/EnlaceAlm'
 import { useUmbrales } from '../../hooks/useOrgSettings'
 import { POLL_DEFAULT_MS } from '../../constants/timings'
 import { KPI, SectionTitle, tonoPorDias } from './compartidoAlm'
@@ -53,15 +54,15 @@ export function ALMDashboard({ onNavigate }: { onNavigate: (tab: string) => void
       <div className="ds-grid-stats alm-kpis">
         <KPI icon={<FileText size={16} />} label={t('alm.dashboard_contracts_active')} value={kpis.total_contracts ?? 0}
           sub={kpis.expiring_soon ? `${kpis.expiring_soon} ${t('alm.dashboard_expire_60')}` : undefined}
-          alert={kpis.expiring_soon > 0} />
+          alert={kpis.expiring_soon > 0} onClick={() => onNavigate('contracts')} />
         <KPI icon={<Key size={16} />} label={t('alm.dashboard_licenses_managed')} value={kpis.total_licenses ?? 0}
           sub={kpis.expired_licenses ? `${kpis.expired_licenses} ${t('alm.dashboard_expired')}` : undefined}
-          alert={kpis.expired_licenses > 0} danger />
+          alert={kpis.expired_licenses > 0} danger onClick={() => onNavigate('licenses')} />
         <KPI icon={<Monitor size={16} />} label={t('alm.dashboard_assets_inventory')} value={kpis.total_assets ?? 0}
-          sub={`${kpis.assets_in_use ?? 0} ${t('alm.dashboard_in_use')}`} />
-        <KPI icon={<Building2 size={16} />} label={t('alm.dashboard_vendors_active')} value={kpis.total_vendors ?? 0} />
-        <KPI icon={<Coins size={16} />} label={t('alm.dashboard_license_annual_cost')} value={fmtCurrency(kpis.annual_license_cost ?? 0, monedaEmpresa)} sub={t('alm.dashboard_license_cost_scope')} />
-        <KPI icon={<BarChart3 size={16} />} label={t('alm.dashboard_total_annual_cost')} value={fmtCurrency(kpis.total_annual_cost ?? 0, monedaEmpresa)} sub={t('alm.dashboard_total_cost_scope')} />
+          sub={`${kpis.assets_in_use ?? 0} ${t('alm.dashboard_in_use')}`} onClick={() => onNavigate('assets')} />
+        <KPI icon={<Building2 size={16} />} label={t('alm.dashboard_vendors_active')} value={kpis.total_vendors ?? 0} onClick={() => onNavigate('vendors')} />
+        <KPI icon={<Coins size={16} />} label={t('alm.dashboard_license_annual_cost')} value={fmtCurrency(kpis.annual_license_cost ?? 0, monedaEmpresa)} sub={t('alm.dashboard_license_cost_scope')} onClick={() => onNavigate('costs')} />
+        <KPI icon={<BarChart3 size={16} />} label={t('alm.dashboard_total_annual_cost')} value={fmtCurrency(kpis.total_annual_cost ?? 0, monedaEmpresa)} sub={t('alm.dashboard_total_cost_scope')} onClick={() => onNavigate('costs')} />
         <KPI icon={<UserPlus size={16} />} label={t('alm.dashboard_pending_approvals')} value={kpis.pending_approvals ?? 0}
           alert={(kpis.pending_approvals ?? 0) > 0} onClick={() => onNavigate('assignments')} />
         <KPI icon={<HandCoins size={16} />} label={t('alm.dashboard_loans_overdue')} value={kpis.loans_overdue ?? 0}
@@ -83,7 +84,7 @@ export function ALMDashboard({ onNavigate }: { onNavigate: (tab: string) => void
               renewals.map(c => (
                 <div key={c.id} className="alm-renewal">
                   <div>
-                    <div className="u-base-600">{c.title}</div>
+                    <div className="u-base-600"><EnlaceAlm tipo="contrato" id={c.id} nombre={c.title} /></div>
                     <div className="u-text2-xs">{c.vendor_name}</div>
                   </div>
                   <div className="alm-renewal__when">

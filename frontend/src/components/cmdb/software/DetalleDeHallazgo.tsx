@@ -6,7 +6,7 @@
  * (motivo, controles compensatorios y caducidad; la decide quien tiene
  * `software.aprobar` o la bandeja de aprobaciones).
  */
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ExternalLink, ShieldAlert } from 'lucide-react'
 import { useAppT } from '../../../i18n/AppLangContext'
@@ -17,11 +17,22 @@ import { fmtDate, fmtDateTime } from '../../../utils/helpers'
 import { projectsApi } from '../../../services/api'
 import { cmdbSoftwareApi } from '../../../services/api/cmdbSoftware'
 import type { EstadoHallazgo } from '../../../services/api/cmdbSoftware'
+import EnlaceAFicha from '../../fichas/EnlaceAFicha'
+import EnlaceARuta from '../../fichas/EnlaceARuta'
+import { rutaDeFicha } from '../../fichas/rutas'
 import { Button, DateInput, EmptyState, Modal, PieDeModal, Section, Select, Spinner, StatusBadge, Tabs, Textarea } from '../../ui'
 import { ESTADO_KIND, EXCEPCION_KIND, ListaKv, PosibleBadge, Semaforo, SeveridadBadge, TRANSICIONES, VersionTexto, useErr, useEtiquetaSw } from './comun'
 
 type Remedio = 'ticket' | 'problem' | 'change' | 'task'
 const REMEDIOS: Remedio[] = ['ticket', 'problem', 'change', 'task']
+
+/** Dónde se abre cada remedio ya creado. */
+const RUTA_DE_REMEDIO: Record<Remedio, (id: string) => string> = {
+  ticket: id => rutaDeFicha('ticket', id),
+  problem: id => `/service-desk?tab=problems&problema=${encodeURIComponent(id)}`,
+  change: id => `/service-desk?tab=changes&cambio=${encodeURIComponent(id)}`,
+  task: id => rutaDeFicha('tarea', id),
+}
 
 const enDias = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10) }
 
@@ -75,10 +86,11 @@ export default function DetalleDeHallazgo({ id, onClose }: { id: string; onClose
 
   return (
     <Modal open size="xl" onClose={onClose} title={h ? <span className="u-mono">{h.vuln_id}</span> : t('sw.hallazgo')}
-      subtitle={h ? `${h.product_name ?? ''} ${h.affected_version ?? t('sw.version_desconocida')}${h.ci_name ? ` · ${h.ci_name}` : ''}` : undefined}>
+      subtitle={h ? `${h.product_name ?? ''} ${h.affected_version ?? t('sw.version_desconocida')}` : undefined}>
       {isLoading || !h ? <Spinner /> : (
         <div className="u-stack-14">
           <div className="u-wrap-8">
+            {h.ci_name && <EnlaceAFicha tipo="ci" id={h.ci_id} nombre={h.ci_name} />}
             <SeveridadBadge s={h.severity} />
             <PosibleBadge posible={h.possible} />
             <StatusBadge kind={ESTADO_KIND[h.status] ?? 'neutral'} caps={false}>{e('estado', h.status)}</StatusBadge>
@@ -141,10 +153,10 @@ export default function DetalleDeHallazgo({ id, onClose }: { id: string; onClose
               </div>
               <div className="sdm-grid">
                 <BloqueLista titulo={t('sw.imp_software')} filas={imp.software.map(s => `${s.product_name} ${s.version}`)} />
-                <BloqueLista titulo={t('sw.imp_machines')} filas={imp.machines.map(m => `${m.name}${m.ip_address ? ` (${m.ip_address})` : ''}${m.environment ? ` · ${e('entorno', m.environment)}` : ''}`)} />
-                <BloqueLista titulo={t('sw.imp_services')} filas={imp.services.map(s => s.name)} />
-                <BloqueLista titulo={t('sw.imp_clients')} filas={imp.clients.map(c => c.name)} />
-                <BloqueLista titulo={t('sw.imp_owners')} filas={imp.owners.map(o => o.name)} />
+                <BloqueLista titulo={t('sw.imp_machines')} filas={imp.machines.map(m => <><EnlaceAFicha tipo="ci" id={m.id} codigo={m.code} nombre={m.name} />{m.ip_address ? ` (${m.ip_address})` : ''}{m.environment ? ` · ${e('entorno', m.environment)}` : ''}</>)} />
+                <BloqueLista titulo={t('sw.imp_services')} filas={imp.services.map(s => <EnlaceAFicha key={s.id} tipo="ci" id={s.id} codigo={s.code} nombre={s.name} />)} />
+                <BloqueLista titulo={t('sw.imp_clients')} filas={imp.clients.map(c => <EnlaceAFicha key={c.id} tipo="cliente" id={c.id} nombre={c.name} />)} />
+                <BloqueLista titulo={t('sw.imp_owners')} filas={imp.owners.map(o => <EnlaceAFicha key={o.id} tipo="persona" id={o.id} nombre={o.name} />)} />
               </div>
             </div>
           )}
@@ -174,7 +186,7 @@ export default function DetalleDeHallazgo({ id, onClose }: { id: string; onClose
           {pestana === 'remediar' && (
             <div className="u-stack-12">
               <div className="u-wrap-8">
-                {vinculos.filter(([, v]) => v).map(([k]) => <StatusBadge key={k} kind="success" caps={false}>{t('sw.ya_tiene', { tipo: e('remedio', k) })}</StatusBadge>)}
+                {vinculos.filter(([, v]) => v).map(([k, v]) => <StatusBadge key={k} kind="success" caps={false}><EnlaceARuta a={RUTA_DE_REMEDIO[k](v ?? '')}>{t('sw.ya_tiene', { tipo: e('remedio', k) })}</EnlaceARuta></StatusBadge>)}
               </div>
               {cerrado ? <div className="u-text3-xs">{t('sw.hallazgo_cerrado')}</div> : <>
                 <div className="ui-rejilla-campos">
@@ -221,13 +233,15 @@ export default function DetalleDeHallazgo({ id, onClose }: { id: string; onClose
   )
 }
 
-function BloqueLista({ titulo, filas }: { titulo: string; filas: string[] }) {
+function BloqueLista({ titulo, filas }: { titulo: string; filas: ReactNode[] }) {
+  const [todas, setTodas] = useState(false)
   const t = useAppT()
   return (
     <Section title={titulo} eyebrow>
       {filas.length === 0 ? <EmptyState title={t('sw.nada')} /> : (
-        <ul className="sw-lista-simple">{filas.slice(0, 50).map((f, i) => <li key={i}>{f}</li>)}</ul>
+        <ul className="sw-lista-simple">{filas.slice(0, todas ? filas.length : 50).map((f, i) => <li key={i}>{f}</li>)}</ul>
       )}
+      {filas.length > 50 && !todas && <Button size="sm" variant="ghost" onClick={() => setTodas(true)}>{t('cmdb88.ver_todos', { n: filas.length })}</Button>}
     </Section>
   )
 }

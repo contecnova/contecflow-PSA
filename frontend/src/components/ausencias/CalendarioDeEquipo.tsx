@@ -22,6 +22,7 @@ import { COLOR_DATO_POR_DEFECTO } from '../../constants/theme'
 import { AvisoDeError } from './admin/comun'
 import { PanelDeCobertura } from './admin/MapaDeCobertura'
 import { num, useTa } from './comun'
+import { enlaceAPersona } from '../fichas/enlaceAPersona'
 
 /** Tonos del tema para los tipos que no traen color propio (o traen el gris por defecto). */
 const TONOS_DE_TIPO: TonoDeRejilla[] = ['accent', 'purple', 'success', 'warning', 'info', 'orange', 'danger']
@@ -77,6 +78,7 @@ export default function CalendarioDeEquipo({ onAbrir }: { onAbrir: (id: string) 
         <RejillaPersonaDia
           titulo={ta('calendario_de_equipo')}
           cabeceraFilas={ta('persona')}
+          enlaceDeFila={enlaceAPersona}
           filas={personas}
           columnas={columnas}
           celda={(p, col) => {

@@ -94,11 +94,12 @@ def estado_de_usuarios(db: Session, org: str) -> dict:
         sesiones = dict(db.query(UserSession.user_id, func.count(UserSession.id)).filter(
             UserSession.user_id.in_([u.id for u in usuarios] or [""]), UserSession.revoked_at.is_(None),
             UserSession.expires_at > ahora).group_by(UserSession.user_id).all())
+        con_llave = mfa.con_passkey(db, [u.id for u in usuarios])
     items = []
     for u in usuarios:
         e = contrasenas.estado(u, p) if u.hashed_password else {}
-        m = mfa.estado(db, u, org, p)
-        f = mfa.factores(db, u, p)
+        m = mfa.estado(db, u, org, p, con_llave=con_llave)
+        f = mfa.factores(db, u, p, con_llave)
         items.append({
             "id": u.id, "full_name": u.full_name, "email": u.email, "role": getattr(u.role, "value", u.role),
             "is_active": bool(u.is_active), "sso": bool(u.sso_provider), "last_login": u.last_login,

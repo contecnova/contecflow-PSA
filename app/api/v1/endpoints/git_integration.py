@@ -21,7 +21,7 @@ from datetime import datetime
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Header, Query, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from app.core.network import ip_del_cliente  # 01-12-2026: la IP real tras el proxy (01 B9)
 from app.db.session import sesion_de_sistema
@@ -32,6 +32,7 @@ from app.core.responses import APIListResponse, APIResponse
 from app.models.user import User
 from app.services.git_service import (
     con_codigo_de_tarea,
+    get_deployment,
     get_pull_request,
     get_task,
     get_task_pr_status,
@@ -39,9 +40,11 @@ from app.services.git_service import (
     list_pull_requests,
     process_github_webhook,
     process_gitlab_webhook,
+    resumen_por_estado,
     suggest_branch_name,
     verify_github_signature as _verify_github_signature,
     verify_gitlab_token as _verify_gitlab_token,
+    vincular_a_tarea,
 )
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import error_http
@@ -177,8 +180,12 @@ class PROut(BaseModel):
     task_id: Optional[str]
     # Sin ids a la vista (30-11-2026): el código de la tarea vinculada (TSK-00042).
     task_code: Optional[str] = None
+    task_title: Optional[str] = None
     project_id: Optional[str]
+    project_code: Optional[str] = None
+    project_name: Optional[str] = None
     merged_at: MomentoOpcional
+    closed_at: MomentoOpcional = None
     created_at: datetime
 
     class Config:
@@ -195,11 +202,28 @@ class DeployOut(BaseModel):
     sha: Optional[str]
     task_id: Optional[str]
     task_code: Optional[str] = None
+    task_title: Optional[str] = None
+    project_id: Optional[str] = None
+    project_code: Optional[str] = None
+    project_name: Optional[str] = None
+    pr_number: Optional[int] = None
+    pr_title: Optional[str] = None
+    pr_url: Optional[str] = None
     deployed_at: MomentoOpcional
     created_at: datetime
 
     class Config:
         from_attributes = True
+
+
+class VinculoConTarea(BaseModel):
+    """El código de la tarea (TSK-00042); vacío o null la desenlaza."""
+    task_code: Optional[str] = Field(None, max_length=50)
+
+
+@router.get("/summary", summary="PR y despliegues por estado (todos los visibles)")
+def resumen(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    return APIResponse.ok(data=resumen_por_estado(db, current_user))
 
 
 @router.get("/pull-requests", response_model=APIListResponse[PROut], summary="Listar Pull Requests")
@@ -214,7 +238,9 @@ def list_prs(
     db:         Session       = Depends(get_db),
     current_user: User        = Depends(get_current_user),
 ):
-    items = list_pull_requests(db, current_user, task_id=task_id, project_id=project_id, status=status, provider=provider, limit=limit)
+    # PENDIENTE 88: `page` se aceptaba y se ignoraba (siempre los 50 primeros).
+    items = list_pull_requests(db, current_user, task_id=task_id, project_id=project_id, status=status, provider=provider,
+                               limit=min(limit, page_size), desde=(page - 1) * min(limit, page_size))
     return APIListResponse.ok(items=con_codigo_de_tarea(db, current_user, list(items)), page=page, page_size=page_size)
 
 
@@ -227,7 +253,27 @@ def get_pr(
     pr = get_pull_request(db, pr_id, current_user)
     if not pr:
         raise error_http(404, "no_encontrado", detail="Pull request not found", que="pull_request")
-    return APIResponse.ok(data=pr)
+    return APIResponse.ok(data=con_codigo_de_tarea(db, current_user, [pr])[0])
+
+
+@router.patch("/pull-requests/{pr_id}", response_model=APIResponse[PROut], summary="Enlazar un PR con una tarea")
+def vincular_pr(pr_id: str, payload: VinculoConTarea, db: Session = Depends(get_db),
+                current_user: User = Depends(requiere_capacidad("tareas.gestionar"))):
+    pr = get_pull_request(db, pr_id, current_user)
+    if not pr:
+        raise error_http(404, "no_encontrado", detail="Pull request not found", que="pull_request")
+    pr = vincular_a_tarea(db, current_user, pr, payload.task_code)
+    return APIResponse.ok(data=con_codigo_de_tarea(db, current_user, [pr])[0])
+
+
+@router.patch("/deployments/{despliegue_id}", response_model=APIResponse[DeployOut], summary="Enlazar un despliegue con una tarea")
+def vincular_despliegue(despliegue_id: str, payload: VinculoConTarea, db: Session = Depends(get_db),
+                        current_user: User = Depends(requiere_capacidad("tareas.gestionar"))):
+    d = get_deployment(db, despliegue_id, current_user)
+    if not d:
+        raise error_http(404, "no_encontrado", detail="Despliegue no encontrado", que="despliegue")
+    d = vincular_a_tarea(db, current_user, d, payload.task_code)
+    return APIResponse.ok(data=con_codigo_de_tarea(db, current_user, [d])[0])
 
 
 @router.get("/deployments", response_model=APIListResponse[DeployOut], summary="Listar deployments")
@@ -241,7 +287,8 @@ def list_deployments(
     db:         Session       = Depends(get_db),
     current_user: User        = Depends(get_current_user),
 ):
-    items = svc_list_deployments(db, current_user, task_id=task_id, project_id=project_id, status=status, limit=limit)
+    items = svc_list_deployments(db, current_user, task_id=task_id, project_id=project_id, status=status,
+                                 limit=min(limit, page_size), desde=(page - 1) * min(limit, page_size))
     return APIListResponse.ok(items=con_codigo_de_tarea(db, current_user, list(items)), page=page, page_size=page_size)
 
 

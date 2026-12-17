@@ -15,8 +15,9 @@ Casos de aceptación del grupo «Equipo y personas» del menú lateral: panel de
 | OKRs | `/okrs` | UAT-EQU-032 a 035, 112 a 119 (12) |
 | Evaluaciones de desempeño | `/performance-reviews` | UAT-EQU-036 a 040, 120 a 140, 151 (27) |
 | Formación y certificaciones | `/training` | UAT-EQU-041 a 045, 141 a 150, 152 (16) |
+| Todo se abre, se edita y se enlaza | varias | UAT-EQU-153 a 157 (5) |
 
-Total: 150 casos.
+Total: 157 casos.
 
 ## Panel de equipo (`/team-dashboard`)
 
@@ -449,12 +450,15 @@ Total: 150 casos.
   3. Leer la leyenda («Carga correcta», «Por debajo de su jornada», «Sobrecarga») y la nota explicativa.
   4. Cambiar «Ver la carga por» de «Semanas» a «Horario» y volver.
   5. Comparar la carga de una persona con sus tareas en `/tasks`.
+  6. Pulsar el nombre de una persona; cerrar su ficha y pulsar una de sus semanas.
 - **Esperado:**
   - Cada celda muestra el porcentaje de carga y su detalle («{h} h de {c} h ({p} h de este proyecto)»).
   - Los festivos y las ausencias aprobadas quedan fuera de la capacidad de esa semana.
   - «Horario» muestra el turno o la jornada de cada persona por día.
+  - El nombre abre la ficha de la persona encima de la pantalla; la semana lleva a su previsión en `/resource-forecast` (solo si el rol puede abrirla).
   - Aparece el botón «Exportar Excel» en la cabecera.
   - Sin carga que mostrar se lee «No hay carga que mostrar».
+  - Con la empresa de la demo se abre en unos 3 segundos la primera vez y al momento las siguientes (antes bajaba todas las tareas de la empresa).
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-EQU-013 · Habilidades: equipo de un proyecto y quién está libre
@@ -1922,3 +1926,75 @@ Quién ve qué: cualquier persona interna (admin, pm, team_lead, hr, employee) a
   - Dirección, jefes de proyecto, jefes de equipo y RR. HH. ven el botón; un empleado, no.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
+## Todo se abre, se edita y se enlaza
+
+### UAT-EQU-153 · Ficha de la persona
+- **Ruta:** `/resources`, `/team-dashboard`, `/org-chart` · **Rol:** pm (ana.torres) y employee (luis.vega) · **Tipo:** funcional
+- **Precondición:** Personas con proyectos, carga y habilidades.
+- **Pasos:**
+  1. En «Recursos» abrir una persona.
+  2. Pulsar un proyecto y «Ver sus tareas».
+  3. Pulsar la tarjeta «Sobrecargados».
+  4. En el panel de equipo pulsar un departamento.
+  5. Con Luis, abrir una persona desde el organigrama.
+- **Esperado:**
+  - La ficha enseña puesto, departamento, contacto, responsable, proyectos, habilidades y «Carga».
+  - Los enlaces abren su pantalla; las tarjetas filtran y el departamento llega ya filtrado.
+  - Luis no ve la carga de otra persona ni enlaces a pantallas que no puede abrir. La ficha no enseña tarifas ni costes.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-EQU-154 · Capacidad, previsión y alertas: editar y filtrar
+- **Ruta:** `/capacity`, `/resource-forecast`, `/resources/planning` · **Rol:** pm (ana.torres) · **Tipo:** funcional
+- **Precondición:** Asignaciones en varias semanas y una persona saturada.
+- **Pasos:**
+  1. En «Capacidad» abrir una asignación, cambiar las horas y guardar.
+  2. En una celda ocupada añadir otra asignación.
+  3. En «Previsión» pulsar una semana y después las personas saturadas; quitar los filtros.
+  4. En las alertas de planificación pulsar la persona y «Ver carga por persona».
+- **Esperado:**
+  - Aparece «Asignación guardada» y la carga se recalcula.
+  - Las dos asignaciones se suman en la celda.
+  - La lista se queda con esa semana o esas personas, y vuelve entera al quitarlos.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-EQU-155 · Habilidades: catálogo, quién la tiene y nivel
+- **Ruta:** `/skills` · **Rol:** hr (rrhh) · **Tipo:** funcional
+- **Precondición:** Catálogo con una habilidad que tienen dos personas y otra que no tiene nadie.
+- **Pasos:**
+  1. Editar el nombre y la «Descripción» de una habilidad; probar con un nombre que ya existe.
+  2. Abrir quién la tiene.
+  3. Cambiar el nivel de una habilidad de una persona.
+- **Esperado:**
+  - El nombre repetido se rechaza con su motivo.
+  - Sale la lista de personas; si no hay nadie: «Nadie la tiene todavía».
+  - El nivel nuevo se ve sin recargar.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-EQU-156 · Evaluaciones y OKR: editar sin perder el anonimato
+- **Ruta:** `/performance-reviews` y `/okrs` · **Rol:** hr (rrhh) y employee (luis.vega) · **Tipo:** seguridad
+- **Precondición:** Un ciclo abierto y otro cerrado, una evaluación 360 con respuestas, un plan de desarrollo y un objetivo con un resultado clave.
+- **Pasos:**
+  1. Con RR. HH. pulsar «Editar ciclo» en el abierto y buscarlo en el cerrado.
+  2. Pulsar «Editar plan de desarrollo» y cambiar el texto de un objetivo.
+  3. Pulsar «Cerrar evaluación 360» y confirmar.
+  4. Con Luis abrir una evaluación de un compañero sobre él.
+  5. Con RR. HH., en OKR leer la descripción de un objetivo y pulsar «Editar resultado clave».
+- **Esperado:**
+  - El ciclo cerrado no se edita.
+  - Tras cerrar la 360 no se admiten más respuestas.
+  - Luis no ve quién escribió la evaluación, tampoco en la respuesta del servidor.
+  - El resultado clave guarda los cambios y el avance se recalcula.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-EQU-157 · Formación: curso entero e inscripciones
+- **Ruta:** `/training` · **Rol:** hr (rrhh) · **Tipo:** funcional
+- **Precondición:** Un curso con inscritos y un certificado que caduca pronto.
+- **Pasos:**
+  1. Abrir el curso y leer su descripción y sus inscritos.
+  2. En una inscripción pulsar «Editar inscripción», cambiar estado, «Nota (sobre 10)» y fechas, y guardar.
+  3. Pulsar «Quitar inscripción» y confirmar.
+  4. Abrir el certificado que caduca.
+- **Esperado:**
+  - Aparece «Inscripción guardada» y la inscripción quitada desaparece.
+  - El aviso de caducidad abre el certificado de la persona.
+- **Resultado:** ☐ OK ☐ KO — notas:

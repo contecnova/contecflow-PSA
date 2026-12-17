@@ -49,6 +49,8 @@ You see {{nexusagent.aprobacion_aprobada}} and the task is now in the project. I
 
 Under {{nexusagent.historial_de_ejecuciones}} are your requests with their result. Press one to open it.
 
+When the answer falls short, open a step: it shows everything it found.
+
 ## Seeing what could go wrong
 
 1. Open [NexusOracle](app:/oracle) and press {{pagina_orcl.ejecutar_analisis}}.
@@ -66,6 +68,8 @@ Under {{nexusagent.historial_de_ejecuciones}} are your requests with their resul
 | {{pagina_orcl.falta_de_recursos}} | There aren't enough people for what is planned |
 
 Acknowledging a warning doesn't fix the cause: if it is still there, it will come up again in the next analysis.
+
+The name of the project, person or ticket in each warning is a link. The figures at the top filter the list.
 
 ## If something doesn't work
 

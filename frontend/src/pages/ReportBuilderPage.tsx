@@ -29,16 +29,19 @@ import {
   SelectorDeContexto, StatusBadge, Switch, Tabla, Textarea,
 } from '../components/ui'
 import type { StatusBadgeKind } from '../components/ui'
+import FiltrosDeMetrica from '../components/analitica/FiltrosDeMetrica'
 import RespuestaAnalitica from '../components/analitica/RespuestaAnalitica'
+import { filasDeFiltros, filtrosDeFilas } from '../components/analitica/filtros'
+import type { FilaDeFiltro } from '../components/analitica/filtros'
 import { openConfirmGlobal } from '../context/ConfirmContext'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { useAppT } from '../i18n/AppLangContext'
 import { downloadBlob, extractErr } from '../utils/helpers'
-import { nombreDeFichero } from '../lib/legible'
+import { etiquetaDeCodigo, nombreDeFichero } from '../lib/legible'
 import {
   CATEGORIAS_DE_INFORME, CLAVES_ANALITICA, FORMATOS_DE_INFORME, GRAFICOS, GRANOS, MAX_BLOQUES_DE_INFORME,
-  PERIODOS_DE_INFORME, analiticaApi, informesApi, respuestaDeBloque,
+  PERIODOS_DE_INFORME, analiticaApi, etiquetaDeDimension, informesApi, respuestaDeBloque,
 } from '../services/api/analitica'
 import type {
   BloqueDeInforme, BloqueEjecutado, CuerpoDeInforme, ErrorDeBloque, FormatoDeInforme, Informe, InformeEjecutado,
@@ -192,6 +195,8 @@ function VistaDeInforme({ clave, gestiona, onVolver, onEditar }: {
   const { puede } = useAuth()
   const exporta = puede('exportar.usar')
   const { data: inf, isLoading, error } = useQuery({ queryKey: CLAVES_ANALITICA.informe(clave), queryFn: () => informesApi.ver(clave) })
+  const { data: metricas = [] } = useQuery({ queryKey: CLAVES_ANALITICA.metricas(), queryFn: () => analiticaApi.metricas() })
+  const nombreDeMetrica = (c: string) => metricas.find(m => m.clave === c)?.etiqueta || etiquetaDeCodigo(t, 'analitica.metrica', c)
   const ejecutar = useMutation({ mutationFn: () => informesApi.ejecutar(clave), onError: e => toast.error(extractErr(e)) })
   const exportar = useMutation({
     mutationFn: (formato: FormatoDeInforme) => informesApi.exportar(clave, formato).then(blob => downloadBlob(blob, `${nombreDeFichero(inf?.nombre || clave)}.${formato}`)),
@@ -255,7 +260,7 @@ function VistaDeInforme({ clave, gestiona, onVolver, onEditar }: {
           <div className="u-wrap-6">
             <StatusBadge kind={TONO_ORIGEN[inf.origen] ?? 'neutral'} caps={false}>{t(`constructorinformes.origen_${inf.origen}`)}</StatusBadge>
             <StatusBadge kind="neutral" caps={false}>{etiquetaCategoria(t, inf.categoria)}</StatusBadge>
-            {inf.bloques.map((b, i) => <Chip key={`${b.metrica}-${i}`}>{b.metrica}</Chip>)}
+            {inf.bloques.map((b, i) => <Chip key={`${b.metrica}-${i}`}>{nombreDeMetrica(b.metrica)}</Chip>)}
           </div>
         </div>
       </Card>
@@ -297,7 +302,9 @@ function BloqueDelResultado({ bloque: b, grafico }: { bloque: BloqueEjecutado; g
 
 // ── Editor ─────────────────────────────────────────────────────────────────
 
-const BLOQUE_VACIO: BloqueDeInforme = { metrica: '', dimensiones: [], periodo: 'sin_periodo', grano: null, limite: 0 }
+/** El bloque mientras se edita: sus filtros, tal como se escriben. */
+type BloqueEnEdicion = BloqueDeInforme & { filas: FilaDeFiltro[] }
+const BLOQUE_VACIO: BloqueEnEdicion = { metrica: '', dimensiones: [], periodo: 'sin_periodo', grano: null, limite: 0, filas: [] }
 
 /** Lo que se manda al guardar (pura: la prueban los tests). Con `personalizar`, la clave del de serie. */
 export function cuerpoDeInforme(modo: ModoDelEditor, base: Informe | null, campos: Omit<CuerpoDeInforme, 'clave'>): CuerpoDeInforme {
@@ -321,7 +328,7 @@ function EditorDeInforme({ modo, base, onClose, onGuardado }: {
   const [categoria, setCategoria] = useState<string>(base?.categoria ?? 'otros')
   const [grafico, setGrafico] = useState(base?.grafico ?? 'table')
   const [publico, setPublico] = useState(base?.is_public ?? false)
-  const [bloques, setBloques] = useState<BloqueDeInforme[]>(base?.bloques.length ? base.bloques.map(b => ({ ...BLOQUE_VACIO, ...b })) : [{ ...BLOQUE_VACIO }])
+  const [bloques, setBloques] = useState<BloqueEnEdicion[]>(base?.bloques.length ? base.bloques.map(b => ({ ...BLOQUE_VACIO, ...b, filas: filasDeFiltros(b.filtros) })) : [{ ...BLOQUE_VACIO }])
   const [intentado, setIntentado] = useState(false)
   const { data: metricas = [], isLoading: cargandoMetricas } = useQuery({ queryKey: CLAVES_ANALITICA.metricas(), queryFn: () => analiticaApi.metricas() })
   const disponibles = useMemo(() => metricas.filter(m => m.estado !== 'retirada'), [metricas])
@@ -331,13 +338,14 @@ function EditorDeInforme({ modo, base, onClose, onGuardado }: {
 
   const guardar = useMutation({
     mutationFn: () => {
-      const cuerpo = cuerpoDeInforme(modo, base, { nombre, descripcion, categoria, grafico, is_public: publico, bloques })
+      const cuerpo = cuerpoDeInforme(modo, base, { nombre, descripcion, categoria, grafico, is_public: publico,
+        bloques: bloques.map(({ filas, ...b }) => ({ ...b, filtros: filtrosDeFilas(filas) })) })
       return modo === 'editar' && base?.origen === 'propio' && base.id ? informesApi.cambiar(base.id, cuerpo) : informesApi.crear(cuerpo)
     },
     onSuccess: inf => { toast.success(t('constructorinformes.guardado')); onGuardado(inf) },
     onError: e => toast.error(extractErr(e)),
   })
-  const cambiar = (i: number, cambio: Partial<BloqueDeInforme>) => setBloques(bs => bs.map((b, j) => (j === i ? { ...b, ...cambio } : b)))
+  const cambiar = (i: number, cambio: Partial<BloqueEnEdicion>) => setBloques(bs => bs.map((b, j) => (j === i ? { ...b, ...cambio } : b)))
   const mover = (i: number, d: -1 | 1) => setBloques(bs => {
     const sig = [...bs]
     ;[sig[i], sig[i + d]] = [sig[i + d], sig[i]]
@@ -386,8 +394,8 @@ function EditorDeInforme({ modo, base, onClose, onGuardado }: {
 }
 
 function EditorDeBloque({ indice, total, bloque: b, metricas, error, onCambiar, onMover, onQuitar }: {
-  indice: number; total: number; bloque: BloqueDeInforme; metricas: Metrica[]; error?: string
-  onCambiar: (c: Partial<BloqueDeInforme>) => void; onMover: (d: -1 | 1) => void; onQuitar: () => void
+  indice: number; total: number; bloque: BloqueEnEdicion; metricas: Metrica[]; error?: string
+  onCambiar: (c: Partial<BloqueEnEdicion>) => void; onMover: (d: -1 | 1) => void; onQuitar: () => void
 }) {
   const t = useAppT()
   const m = metricas.find(x => x.clave === b.metrica)
@@ -405,7 +413,7 @@ function EditorDeBloque({ indice, total, bloque: b, metricas, error, onCambiar, 
         </div>
         <div className="ui-rejilla-campos">
           <Select label={t('constructorinformes.metrica')} value={b.metrica} error={error}
-            onChange={e => onCambiar({ metrica: e.target.value, dimensiones: [] })}
+            onChange={e => onCambiar({ metrica: e.target.value, dimensiones: [], filas: [] })}
             options={[{ value: '', label: t('constructorinformes.elige_metrica') },
               ...(fuera ? [{ value: b.metrica, label: t('constructorinformes.metrica_no_disponible', { clave: b.metrica }) }] : []),
               ...metricas.map(x => ({ value: x.clave, label: x.etiqueta || x.clave }))]} />
@@ -422,13 +430,14 @@ function EditorDeBloque({ indice, total, bloque: b, metricas, error, onCambiar, 
             <legend>{t('constructorinformes.dimensiones')}</legend>
             <div className="u-wrap-10">
               {m.dimensiones.map(d => (
-                <Checkbox key={d} label={d} checked={b.dimensiones.includes(d)}
+                <Checkbox key={d} label={etiquetaDeDimension(m, d)} checked={b.dimensiones.includes(d)}
                   onChange={v => onCambiar({ dimensiones: v ? [...b.dimensiones, d] : b.dimensiones.filter(x => x !== d) })} />
               ))}
             </div>
           </fieldset>
         ) : <span className="u-text3-xs">{t('constructorinformes.sin_dimensiones')}</span>)}
-        {!!b.filtros?.length && <span className="u-text3-xs">{t('constructorinformes.filtros_conservados', { n: b.filtros.length })}</span>}
+        {m && <FiltrosDeMetrica metrica={m} filas={b.filas} onCambiar={filas => onCambiar({ filas })} />}
+        {!m && b.filas.length > 0 && <span className="u-text3-xs">{t('constructorinformes.filtros_conservados', { n: b.filas.length })}</span>}
       </div>
     </Card>
   )

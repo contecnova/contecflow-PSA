@@ -331,7 +331,7 @@ def _detalle_de_imputaciones(db: Session, desde: date, hasta: date, proyecto: Op
         coste = (float(i.cost_amount) if i.cost_amount is not None
                  else float(i.hours or 0) * float(i.hourly_rate_snapshot or tarifas.get(i.user_id) or 0))
         salida.append({"origen": "imputacion", "id": i.id, "fecha": i.date.isoformat(), "tipo": "personal",
-                       "quien": nombres.get(i.user_id), "concepto": i.description or "", "horas": i.hours,
+                       "quien": nombres.get(i.user_id), "quien_id": i.user_id, "concepto": i.description or "", "horas": i.hours,
                        "importe": round(coste, 2), "project_id": i.project_id})
     return salida
 
@@ -343,7 +343,8 @@ def _detalle_de_gastos(db: Session, b: Budget, gastos: list, tipo: Optional[str]
         t = tipo_de_gasto(db, b.organization_id, str(getattr(g.category, "value", g.category)))
         if tipo in (None, t):
             salida.append({"origen": "gasto", "id": g.id, "fecha": g.expense_date.isoformat(), "tipo": t,
-                           "quien": nombres.get(g.user_id), "concepto": g.description or "", "importe": round(importe, 2)})
+                           "quien": nombres.get(g.user_id), "quien_id": g.user_id,
+                           "concepto": g.description or "", "importe": round(importe, 2)})
     return salida
 
 
@@ -355,7 +356,7 @@ def _detalle_de_subcontrata(db: Session, b: Budget, proyecto: str, desde: date, 
     if tipo not in (None, tipo_sub):
         return []
     return [{"origen": "subcontrata", "id": log.id, "fecha": log.log_date.isoformat(), "tipo": tipo_sub,
-             "quien": nombre, "concepto": log.description or "", "horas": log.hours,
+             "quien": nombre, "quien_id": log.subcontractor_id, "concepto": log.description or "", "horas": log.hours,
              "importe": round(float(log.cost_amount), 2)}
             for log, nombre in db.query(SubcontractorTimeLog, Subcontractor.name).join(
                 Subcontractor, Subcontractor.id == SubcontractorTimeLog.subcontractor_id).filter(

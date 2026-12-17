@@ -1,8 +1,9 @@
 import type React from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { usersApi, analyticsApi, okrsApi, performanceApi, trainingApi, absencesApi } from '../services/api'
+import { totalDeLista } from '../services/api/totalDeLista'
 import type { Objetivo } from '../services/api/tipos-proyectos'
-import { KpiCard, EmptyState, Card, Section, StatusBadge, Cargando } from '../components/ui'
+import { KpiCard, EmptyState, Card, Section, StatusBadge, Cargando, isoLocal } from '../components/ui'
 import PageShell from '../components/layout/PageShell'
 import PageHeader from '../components/layout/PageHeader'
 import {
@@ -11,9 +12,11 @@ import {
 import { COLOR, GaugeCard, BarRow, typePalette, KpiDelCatalogo } from '../components/dashboard/DashKit'
 import { useAppT } from '../i18n/AppLangContext'
 import { STALE_DEFAULT_MS } from '../constants/timings'
-import { DASHBOARD_LIST_SIZE, SELECTOR_LIST_SIZE } from '../constants/pagination'
+import { COUNT_ONLY_PAGE_SIZE, DASHBOARD_LIST_SIZE, SELECTOR_LIST_SIZE } from '../constants/pagination'
 // 19-11-2026: etiqueta del rol con `rol_usuario` (la lista local tenía roles inexistentes: finance, client_user).
 import { etiquetaCodigo } from '../i18n/etiquetaCodigo'
+import EnlaceARuta from '../components/fichas/EnlaceARuta'
+import { useIr } from '../hooks/useIr'
 import './TeamDashboardPage.css'
 
 /*
@@ -31,6 +34,8 @@ interface TeamUser {
 
 interface ChartRow {
   label: string
+  /** Departamento por el que se filtra; vacío, los que no tienen. */
+  dept?: string
   count: number
 }
 
@@ -44,6 +49,7 @@ const okrCategory = (o: Objetivo) => {
 
 export default function TeamDashboardPage() {
   const t = useAppT()
+  const ir = useIr()
 
   const { data: resourcesRaw = [], isLoading: lr } = useQuery({
     queryKey: ['team-dash-resources'],
@@ -80,10 +86,18 @@ export default function TeamDashboardPage() {
     staleTime: STALE_DEFAULT_MS,
   })
 
-  const { data: absences = [] } = useQuery({
+  // PENDIENTE 89: solo los dos totales que se pintan. Sin `page` se recorrían todas las ausencias de la empresa
+  // (más de 20 peticiones de 200 con 10 años de datos).
+  const { data: ausencias = { hoy: 0, pendientes: 0 } } = useQuery({
     queryKey: ['team-dash-absences'],
-    // `todasLasPaginas` siempre devuelve el array ya desenvuelto.
-    queryFn: () => absencesApi.list({ page_size: DASHBOARD_LIST_SIZE }).then(r => r.data),
+    queryFn: async () => {
+      const hoy = isoLocal(new Date())
+      const [deHoy, pendientes] = await Promise.all([
+        absencesApi.list({ status: 'approved', date_from: hoy, date_to: hoy, page: 1, page_size: COUNT_ONLY_PAGE_SIZE }),
+        absencesApi.list({ status: 'pending', page: 1, page_size: COUNT_ONLY_PAGE_SIZE }),
+      ])
+      return { hoy: totalDeLista(deHoy), pendientes: totalDeLista(pendientes) }
+    },
     staleTime: STALE_DEFAULT_MS,
   })
 
@@ -124,11 +138,6 @@ export default function TeamDashboardPage() {
   const trainingInProgress = trainings.filter(t => t.status === 'in_progress').length
   const trainingTotal      = trainings.length
 
-  const todayAbsences = absences.filter(a => {
-    const today = new Date().toISOString().slice(0, 10)
-    return Boolean(a.start_date && a.end_date) && a.start_date! <= today && a.end_date! >= today && a.status === 'approved'
-  }).length
-
   const deptCounts = resources.reduce<Record<string, number>>((acc, r) => {
     const dept = r.department || t('team_dashboard.no_department')
     acc[dept] = (acc[dept] || 0) + 1; return acc
@@ -136,7 +145,7 @@ export default function TeamDashboardPage() {
   const deptRows: ChartRow[] = Object.entries(deptCounts)
     .sort((a, b) => b[1] - a[1])
     .slice(0, 6)
-    .map(([dept, count]) => ({ label: dept, count }))
+    .map(([dept, count]) => ({ label: dept, count, dept: dept === t('team_dashboard.no_department') ? '' : dept }))
 
   const roleCounts = resources.reduce<Record<string, number>>((acc, r) => {
     const role = r.role || r.job_title || t('team_dashboard.no_role')
@@ -146,8 +155,6 @@ export default function TeamDashboardPage() {
     .sort((a, b) => b[1] - a[1])
     .slice(0, 6)
     .map(([role, count]) => ({ label: etiquetaCodigo(t as never, 'rol_usuario', role), count }))
-
-  const pendingAbsences = absences.filter(a => a.status === 'pending').length
 
   const seccion = (titulo: string, n: number | null, cuerpo: React.ReactNode) => (
     <Card>
@@ -164,18 +171,18 @@ export default function TeamDashboardPage() {
         <div className="ds-grid-stats">
           {/* F5b (30-11-2026, D4): tamaño del equipo, OKR y ausencias del catálogo (docs/MOTOR_ANALITICO.md §17.2).
               Evaluaciones (las mías) y formación siguen con el dato del panel. */}
-          <KpiDelCatalogo icon={<Users />} label={t('team_dashboard.kpi_team_size')} respaldo={teamSize}
+          <KpiDelCatalogo icon={<Users />} label={t('team_dashboard.kpi_team_size')} respaldo={teamSize} onClick={ir('/resources')}
             metrica={{ clave: 'personas_activas', origen: 'equipo/personas' }} />
-          <KpiDelCatalogo icon={<Target />} label={t('team_dashboard.kpi_active_okrs')} respaldo={totalOkrs}
+          <KpiDelCatalogo icon={<Target />} label={t('team_dashboard.kpi_active_okrs')} respaldo={totalOkrs} onClick={ir('/okrs')}
             metrica={{ clave: 'objetivos_okr', origen: 'equipo/okr' }}
             sub={completedOkrs > 0 ? `${completedOkrs} ${t('team_dashboard.completed_lower')}` : undefined} />
           <KpiCard icon={<Star />} label={t('team_dashboard.kpi_pending_reviews')}
-            value={pendingReviews} warning={pendingReviews > 0} />
-          <KpiCard icon={<GraduationCap />} label={t('team_dashboard.kpi_trainings')} value={trainingTotal}
+            value={pendingReviews} warning={pendingReviews > 0} onClick={ir('/performance-reviews')} />
+          <KpiCard icon={<GraduationCap />} label={t('team_dashboard.kpi_trainings')} value={trainingTotal} onClick={ir('/training')}
             sub={t('team_dashboard.trainings_sub', { completadas: trainingCompleted, en_curso: trainingInProgress })} />
-          <KpiDelCatalogo icon={<Plane />} label={t('team_dashboard.kpi_absences_today')} respaldo={todayAbsences}
+          <KpiDelCatalogo icon={<Plane />} label={t('team_dashboard.kpi_absences_today')} respaldo={ausencias.hoy} onClick={ir('/absences')}
             metrica={{ clave: 'ausencias_hoy', origen: 'equipo/ausencias_hoy' }} tono={v => ({ warning: v != null && v > 0 })} />
-          <KpiDelCatalogo icon={<CalendarClock />} label={t('team_dashboard.kpi_pending_absences')} respaldo={pendingAbsences}
+          <KpiDelCatalogo icon={<CalendarClock />} label={t('team_dashboard.kpi_pending_absences')} respaldo={ausencias.pendientes} onClick={ir('/absences')}
             metrica={{ clave: 'ausencias_pendientes', origen: 'equipo/ausencias_pendientes' }} tono={v => ({ warning: v != null && v > 0 })} />
         </div>
 
@@ -206,7 +213,8 @@ export default function TeamDashboardPage() {
               ? <EmptyState icon={<Building2 />} title={t('team_dashboard.no_departments')} description={t('team_dashboard.no_departments_desc')} />
               : deptRows.map((row, i) => (
                   <BarRow key={row.label}
-                    label={row.label} count={row.count}
+                    label={row.dept ? <EnlaceARuta a={`/resources?dept=${encodeURIComponent(row.dept)}`}>{row.label}</EnlaceARuta> : row.label}
+                    count={row.count}
                     total={Math.max(teamSize, 1)}
                     color={typePalette[i % typePalette.length]} />
                 )))}
@@ -229,7 +237,7 @@ export default function TeamDashboardPage() {
             { label: t('team_dashboard.okr_not_started'), count: okrBuckets.pending     || 0, color: 'var(--text-3)' },
             { label: t('team_dashboard.okr_cancelled'),  count: okrBuckets.cancelled   || 0, color: COLOR.danger },
           ].filter(g => g.count > 0).map(g => (
-            <BarRow key={g.label} label={g.label}
+            <BarRow key={g.label} label={<EnlaceARuta a="/okrs">{g.label}</EnlaceARuta>}
               count={g.count} total={Math.max(totalOkrs, 1)} color={g.color} />
           )))}
       </div>

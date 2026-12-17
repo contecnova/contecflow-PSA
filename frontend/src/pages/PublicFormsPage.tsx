@@ -15,7 +15,7 @@ import { useState, useId } from 'react'
 import type { ChangeEvent } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { formsApi, projectsApi } from '../services/api'
-import type { FormularioPublico } from '../services/api/tipos-documentos'
+import type { EnvioDeFormulario, FormularioPublico } from '../services/api/tipos-documentos'
 import { Button, Card, Input, Modal, EmptyState, Spinner, Table, Checkbox, Select, useErroresDeCampo, Textarea } from '../components/ui'
 import StatusBadge from '../components/ui/StatusBadge'
 import Pagination from '../components/ui/Pagination'
@@ -28,6 +28,8 @@ import { extractErr, fmtDate } from '../utils/helpers'
 import { openConfirmGlobal } from '../context/ConfirmContext'
 import { useAppT } from '../i18n/AppLangContext'
 import './PublicFormsPage.css'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
+import FichaDeEnvio from '../components/formularios/FichaDeEnvio'
 import EditorDeLista from '../components/formularios/EditorDeLista'
 import TraducirModulo from '../components/formularios/TraducirModulo'
 import type { Definicion, PreguntaDef } from '../lib/formularios/evaluar'
@@ -173,6 +175,7 @@ function SubmissionsModal({ form, onClose }: { form: PublicForm; onClose: () => 
   const t = useAppT()
   // Paginado en el servidor (page/page_size; total en meta.total o X-Total-Count).
   const [page, setPage] = useState(1)
+  const [abierto, setAbierto] = useState<EnvioDeFormulario | null>(null)
   const { data, isLoading } = useQuery({
     queryKey: ['form-submissions', form.id, page],
     queryFn: () => formsApi.submissions(form.id, { page, page_size: SMALL_PAGE_SIZE }).then(r => ({
@@ -193,6 +196,7 @@ function SubmissionsModal({ form, onClose }: { form: PublicForm; onClose: () => 
         <div className="pubf-box">
           <Table
             data={subs}
+            onRowClick={setAbierto}
             columns={[
               { key: 'submitted_at', label: t('public_forms.col_date'), render: (_v, s) => (
                 <span className="u-text2-sm">
@@ -202,12 +206,14 @@ function SubmissionsModal({ form, onClose }: { form: PublicForm; onClose: () => 
               { key: 'submitter_name', label: t('public_forms.col_sender'), render: (_v, s) => s.submitter_name || s.submitter_email || '—' },
               { key: 'subject', label: t('public_forms.col_subject'), render: (_v, s) => <span className="pubf-box-2">{s.subject}</span> },
               { key: 'priority', label: t('public_forms.col_priority'), render: (_v, s) => <span className="u-text2">{s.priority ? (['low', 'medium', 'high', 'critical'].includes(s.priority) ? t(`public_forms.priority_${s.priority}`) : s.priority) : '—'}</span> },
-              { key: 'created_entity_label', label: t('public_forms.col_ticket'), render: (_v, s) => <span className="pubf-text-accent-sm">{s.created_entity_label || (s.created_entity_id ? t('legible.elemento_no_disponible') : '—')}</span> },
+              { key: 'created_entity_label', label: t('public_forms.col_ticket'), render: (_v, s) => (s.created_entity_id
+                ? <EnlaceAFicha tipo={(s.created_entity_type ?? form.form_type) === 'task' ? 'tarea' : 'ticket'} id={s.created_entity_id} nombre={s.created_entity_label || t('legible.elemento_no_disponible')} /> : '—') },
             ]}
           />
           <Pagination page={page} totalPages={totalPages} onChange={setPage} total={total} pageSize={SMALL_PAGE_SIZE} />
         </div>
       )}
+      {abierto && <FichaDeEnvio form={form} envio={abierto} onClose={() => setAbierto(null)} />}
     </Modal>
   )
 }

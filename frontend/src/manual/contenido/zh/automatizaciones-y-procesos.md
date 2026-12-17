@@ -38,6 +38,10 @@ Ana 希望在发票发送时让 Carlos 得到通知。
 
 通过 {{automations.pause_btn}} 可以暂停规则而不删除。
 
+### 组合条件
+
+使用 {{automations.anadir_grupo}} 可以将多个条件组合在一起：例如金额超过 5,000 欧元，**并且**客户是 Acme **或** Globex。编辑规则时可以更改每个组。
+
 ## 在流程中完成您的步骤
 
 Luis 需要审查一个供应商的登记。
@@ -76,6 +80,10 @@ Luis 需要审查一个供应商的登记。
 ### 找出卡在哪里
 
 在 {{bpm.metricas}} 中查看 {{bpm.cuellos_de_botella}} 和 {{bpm.instancias_atascadas}}。如果某个步骤总是在等待，请为它安排更多人，或将其取消。
+
+### 更改信息或从副本开始
+
+{{bpm.editar_datos}} 可以更改名称、负责人或期限，而不改动流程图。{{bpm.duplicar}} 会创建另一个相同的流程，供您调整。
 
 ## 遇到问题时
 

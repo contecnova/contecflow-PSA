@@ -44,6 +44,8 @@ To change the company's details, press {{clientspage.editar}}, make the changes 
 
 Only projects with no client appear: a project belongs to one client only.
 
+Almost everything in the details can be pressed: a project, a contract, a licence, an invoice or a ticket opens its own. The client's phone, email and website let you call, write or visit.
+
 ## Giving a person portal access
 
 Example: at Acme Industries they want to follow their project and open tickets on their own.
@@ -82,6 +84,8 @@ The rest of the portal (tests, requests, notices and training) is covered in [Ma
 ![Client health](captura:clientes-salud)
 
 If the client gives you its score by phone or in a meeting, record it in {{nps.register_nps}}: choose the score, enter who gave it and press {{nps.submit_nps}}. From 0 to 6 counts as unhappy; 9 and 10 count as recommending you.
+
+In {{nps88.respuestas}} you read each opinion in full. You can keep only those from unhappy clients: start with them.
 
 ## If something goes wrong
 

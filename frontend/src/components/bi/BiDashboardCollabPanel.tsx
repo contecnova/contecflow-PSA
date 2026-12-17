@@ -21,12 +21,15 @@
  * reacciones viven aquí (cada comentario del listado trae `reactions`).
  */
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { biCollaborationApi } from '../../services/api'
 import type { ComentarioBi } from '../../services/api/tipos-grc'
+import type { VersionDePanelBi } from '../../services/api/tipos-bi'
+import { BLOQUES_DEL_PANEL, bloqueDe, rutaDelPanel } from './gobierno/bloques'
 import { useAppT } from '../../i18n/AppLangContext'
-import { MessageCircle, Eye, Share2, Plus, Trash2, Lock, CheckCircle, Clock, Bell, History, ThumbsUp } from 'lucide-react'
-import { Card, Button, Tabs, EmptyState, IconButton, Select, Cargando } from '../ui'
+import { MessageCircle, Eye, Share2, Plus, Trash2, Lock, CheckCircle, Clock, Bell, History, Pencil, ThumbsUp } from 'lucide-react'
+import { Card, Button, Tabs, EmptyState, IconButton, Modal, Select, Cargando } from '../ui'
 import { UserSelect } from '../ui/EntitySelect'
 import { useToast } from '../../context/ToastContext'
 import { useConfirm } from '../../context/ConfirmContext'
@@ -57,7 +60,9 @@ export default function BiDashboardCollabPanel({ dashboardKey = 'main' }: BiDash
   const t = useAppT()
   const toast = useToast()
   const qc = useQueryClient()
-  const { confirmar } = useConfirm()
+  const { confirmar, pedirTexto } = useConfirm()
+  const navigate = useNavigate()
+  const [versionAbierta, setVersionAbierta] = useState<VersionDePanelBi | null>(null)
   const [tab, setTab] = useState<string>('comments')
   const [newComment, setNewComment] = useState<string>('')
   const [viewName, setViewName] = useState<string>('')
@@ -132,9 +137,12 @@ export default function BiDashboardCollabPanel({ dashboardKey = 'main' }: BiDash
     onError: (e) => toast.error(extractErr(e, t('bidashboardcollab.error_guardar_vista'))),
   })
 
-  const toggleViewMutation = useMutation<unknown, ApiError, { id: string; active: boolean }>({
-    mutationFn: ({ id, active }) => biCollaborationApi.patchSharedView(id, { active }).then(r => r.data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['bi-collab-views', dashboardKey] }),
+  const toggleViewMutation = useMutation<unknown, ApiError, { id: string; active?: boolean; name?: string }>({
+    mutationFn: ({ id, ...cambio }) => biCollaborationApi.patchSharedView(id, cambio).then(r => r.data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['bi-collab-views', dashboardKey] })
+      qc.invalidateQueries({ queryKey: ['data-gov-shared-views'] })
+    },
     onError: (e) => toast.error(extractErr(e, t('bidashboardcollab.error_actualizar_vista'))),
   })
 
@@ -184,6 +192,18 @@ export default function BiDashboardCollabPanel({ dashboardKey = 'main' }: BiDash
   const shares = sharesData ?? []
   const versions = versionsData ?? []
   const notifications = notificationsData ?? []
+
+  /** Un aviso lleva a lo que cuenta: los comentarios, las versiones o, si es de acceso, el propio panel. */
+  function abrirAviso(tipo: string) {
+    if (tipo.startsWith('comment')) setTab('comments')
+    else if (tipo.startsWith('version')) setTab('versions')
+    else navigate('/executive')
+  }
+
+  async function renombrarVista(v: { id: string; name: string }) {
+    const name = await pedirTexto({ title: t('datagovernance.renombrar'), message: '', label: t('common.name'), required: true, defaultValue: v.name })
+    if (name?.trim() && name.trim() !== v.name) toggleViewMutation.mutate({ id: v.id, name: name.trim() })
+  }
 
   function submitComment() {
     const msg = newComment.trim()
@@ -244,7 +264,7 @@ export default function BiDashboardCollabPanel({ dashboardKey = 'main' }: BiDash
                       </div>
                       <div className="bidacopa-row-5">
                         <span>{c.author_name ?? t('bidashboardcollab.usuario')}</span>
-                        {c.widget_id && <span>{t('bidashboardcollab.widget')} {c.widget_id}</span>}
+                        {BLOQUES_DEL_PANEL[c.widget_id ?? ''] && <span>· {t(BLOQUES_DEL_PANEL[c.widget_id ?? ''])}</span>}
                         {c.created_at && <span>· {fmtDateTime(c.created_at)}</span>}
                         {c.resolved && <span className="chip-dato" style={chipColor('var(--success)')}>{t('bidashboardcollab.resuelto')}</span>}
                       </div>
@@ -314,6 +334,8 @@ export default function BiDashboardCollabPanel({ dashboardKey = 'main' }: BiDash
                     <span className="chip-dato" style={chipColor(v.active === false ? 'var(--text-3)' : 'var(--accent)')}>
                       {v.active === false ? t('bidashboardcollab.inactiva') : t('bidashboardcollab.activa')}
                     </span>
+                    <Button size="sm" variant="secondary" icon={<Eye />} onClick={() => navigate(rutaDelPanel(bloqueDe(v.filters)))}>{t('common.open')}</Button>
+                    <IconButton variante="caja" ariaLabel={t('settings_sections.editar_x', { nombre: v.name })} onClick={() => void renombrarVista(v)}><Pencil aria-hidden /></IconButton>
                     <Button
                       size="sm"
                       variant="secondary"
@@ -420,6 +442,7 @@ export default function BiDashboardCollabPanel({ dashboardKey = 'main' }: BiDash
                       {v.created_by_name && ` · ${v.created_by_name}`}
                     </div>
                   </div>
+                  <Button size="sm" variant="ghost" icon={<Eye />} onClick={() => setVersionAbierta(v)}>{t('bidashboardcollab.ver_contenido')}</Button>
                   <Button
                     size="sm"
                     variant="ghost"
@@ -463,6 +486,7 @@ export default function BiDashboardCollabPanel({ dashboardKey = 'main' }: BiDash
                       {n.created_at && fmtDateTime(n.created_at)}
                     </div>
                   </div>
+                  <Button size="sm" variant="secondary" icon={<Eye />} onClick={() => abrirAviso(n.event_type)}>{t('common.open')}</Button>
                   <Button
                     size="sm"
                     variant="ghost"
@@ -475,6 +499,11 @@ export default function BiDashboardCollabPanel({ dashboardKey = 'main' }: BiDash
             </div>
           )}
         </div>
+      )}
+      {versionAbierta && (
+        <Modal open size="lg" title={`${t('bidashboardcollab.version')} ${versionAbierta.version}`} subtitle={versionAbierta.change_log} onClose={() => setVersionAbierta(null)}>
+          <pre className="ds-codigo ds-codigo--bloque">{JSON.stringify(versionAbierta.config, null, 2)}</pre>
+        </Modal>
       )}
     </Card>
   )

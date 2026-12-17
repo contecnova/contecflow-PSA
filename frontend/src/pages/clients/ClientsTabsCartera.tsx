@@ -5,7 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { openConfirmGlobal } from '../../context/ConfirmContext'
 import { useToast } from '../../context/ToastContext'
 import { clientExtApi, clientsApi, contractsApi, type ClientContact, type Contract, licensesApi } from '../../services/api'
-import { Button, Spinner, EmptyState, Modal, PieDeModal, IconButton, Select, Checkbox, useErroresDeCampo, Input } from '../../components/ui'
+import { Button, Spinner, EmptyState, Modal, PieDeModal, Pulsable, IconButton, Select, Checkbox, useErroresDeCampo, Input } from '../../components/ui'
 import { fmtCurrency, fmtDate, extractErr } from '../../utils/helpers'
 import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
@@ -14,6 +14,9 @@ import { CredencialesDelPortal } from './PortalUsersTab'
 import { AccionesDeUsuarioDelPortal, SeccionContrasenaInicial, contrasenaInicialPorDefecto, datosDeContrasenaInicial, type ContrasenaInicial } from './AccionesUsuarioPortal'
 import { ModalEditarContacto } from './ModalEditarContacto'
 import { invalidarContactosDelCliente, rolesDeContacto } from './contactosCliente'
+import { useAuth } from '../../context/AuthContext'
+import EnlaceAFicha from '../../components/fichas/EnlaceAFicha'
+import FichaLicencia from '../../components/alm/FichaLicencia'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { alpha } from '../../constants/theme'
 import { STALE_ALWAYS } from '../../constants/timings'
@@ -101,8 +104,7 @@ export function ProjectsTab({ cid }: { cid: string }) {
             <div className="clpata-row-2">
               <div>
                 <div className="clpata-row-3">
-                  <span className="u-text2-mono-xs">{p.code}</span>
-                  <span className="u-md-700">{p.name}</span>
+                  <span className="u-md-700"><EnlaceAFicha tipo="proyecto" id={p.id} codigo={p.code} nombre={p.name} /></span>
                   <span className="clpata-box-29 clients-page-tabs-e1" style={{ '--clients-page-tabs-background': alpha((statusColor[p.status] || 'var(--text-2)'), '20'), '--clients-page-tabs-color': statusColor[p.status] || 'var(--text-2)' } as CSSProperties}>
                     {statusLabel[p.status] || p.status}
                   </span>
@@ -280,6 +282,8 @@ export function LicensesTab({ cid }: { cid: string }) {
   const qc = useQueryClient()
   const [showLink, setShowLink] = useState(false)
   const [selectedLic, setSelectedLic] = useState('')
+  const { puede } = useAuth()
+  const [abierta, setAbierta] = useState<string | null>(null)
   const [licNote, setLicNote] = useState('')
 
   const { data: linked = [] } = useQuery<LinkedLicense[]>({ queryKey: ['client-licenses', cid], queryFn: () => clientExtApi.licenses(cid).then(r => r.data) })
@@ -312,7 +316,9 @@ export function LicensesTab({ cid }: { cid: string }) {
       ) : linked.map(l => (
         <div key={l.link_id} className="ds-card ds-card--compacto clpata-panel3">
           <div>
-            <div className="u-md-700">{l.name}</div>
+            {puede('alm.gestionar')
+              ? <Pulsable className="ficha-enlace u-md-700" onClick={() => setAbierta(l.license_id)}>{l.name}</Pulsable>
+              : <div className="u-md-700">{l.name}</div>}
             <div className="u-text2-sm">
               {l.total_seats && traducir('clientstabs.n_puestos', { n: l.total_seats })}
               {l.expiry_date && ` · ${traducir('clientstabs.vence', { fecha: fmtDate(l.expiry_date) })}`}
@@ -326,6 +332,7 @@ export function LicensesTab({ cid }: { cid: string }) {
           </div>
         </div>
       ))}
+      {abierta && <FichaLicencia licenseId={abierta} onClose={() => setAbierta(null)} />}
       {showLink && (
         <Modal open title={traducir('clientstabs.vincular_licencia')} onClose={() => setShowLink(false)} size="sm">
           <div className="u-mb-14">
@@ -386,7 +393,7 @@ export function ContractsTab({ cid }: { cid: string }) {
       ) : linked.map(c => (
         <div key={c.link_id ?? c.contract_id} className="ds-card ds-card--compacto clpata-panel3">
           <div>
-            <div className="u-md-700">{c.title}</div>
+            <div className="u-md-700"><EnlaceAFicha tipo="contrato" id={c.contract_id} nombre={c.title} /></div>
             <div className="u-text2-sm">
               {c.reference && `${traducir('clientstabs.ref', { ref: c.reference })} · `}
               {c.total_amount && `${fmtCurrency(c.total_amount, c.currency || monedaEmpresa)} · `}

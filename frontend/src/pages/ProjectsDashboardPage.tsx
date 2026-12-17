@@ -12,7 +12,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { dashboardApi, analyticsApi, risksApi } from '../services/api'
 import { useAllProjects } from '../hooks/useProjects'
-import { EmptyState, KpiCard, SelectorDePeriodo, Cargando } from '../components/ui'
+import { Button, EmptyState, KpiCard, SelectorDePeriodo, Cargando } from '../components/ui'
 import StatusBadge from '../components/ui/StatusBadge'
 import PageShell from '../components/layout/PageShell'
 import PageHeader from '../components/layout/PageHeader'
@@ -32,6 +32,9 @@ import { useAuth } from '../context/AuthContext'
 import { colorDeEstado, etiquetaDeEstado } from '../constants/catalogos'
 import { STALE_DEFAULT_MS } from '../constants/timings'
 import type { FilaDeMetrica, KpisDelCuadroDeMando, SaludDeProyecto } from '../services/api/tipos-analitica'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
+import EnlaceARuta from '../components/fichas/EnlaceARuta'
+import { useIr } from '../hooks/useIr'
 import FiltroTipoDeCliente, { paramsDeTipo, type TipoDeCliente } from '../components/FiltroTipoDeCliente'
 import './ProjectsDashboardPage.css'
 
@@ -40,6 +43,9 @@ import './ProjectsDashboardPage.css'
 export default function ProjectsDashboardPage() {
   const t = useAppT()
   const tono = useTono()
+  const ir = useIr()
+  const [enLista, setEnLista] = useState<'criticos' | 'riesgo'>('criticos')
+  const [todos, setTodos] = useState(false)
   // Periodo libre (16-11-2026): antes 30/90/365 días propios. La métrica es por
   // día de calendario y sin serie: sin hora ni agrupación.
   const periodo = usePeriodo({ defecto: '30d', granularidades: SIN_HORA })
@@ -108,8 +114,13 @@ export default function ProjectsDashboardPage() {
   const tonoPresupuesto = (p: SaludDeProyecto) => p.budget_tone ?? tono('presupuesto', p.budget_used_pct || 0)
   const isCrit = (p: SaludDeProyecto) => (p.schedule_deviation_days || 0) > 0 || tonoPresupuesto(p) === 'danger'
   const isWarn = (p: SaludDeProyecto) => !isCrit(p) && (tonoPresupuesto(p) === 'warning' || (p.alerts_count || 0) > 0)
-  const crit = health.filter(isCrit).length
-  const warn = health.filter(isWarn).length
+  const criticos = health.filter(isCrit)
+  const enRiesgo = health.filter(isWarn)
+  const crit = criticos.length
+  const warn = enRiesgo.length
+  const verEnRiesgo = warn > 0 && (enLista === 'riesgo' || crit === 0)
+  const listados = verEnRiesgo ? enRiesgo : criticos
+  const mostrados = todos ? listados : listados.slice(0, 8)
   const ok = Math.max(health.length - crit - warn, 0)
   const onTimePct = health.length > 0 ? Math.round((ok / health.length) * 100) : 0
   const onTimeColor = onTimePct >= 80 ? COLOR.success : onTimePct >= 60 ? COLOR.warning : COLOR.danger
@@ -130,6 +141,7 @@ export default function ProjectsDashboardPage() {
   const statusRows = Object.entries(statusCounts)
     .sort((a, b) => b[1] - a[1])
     .map(([status, count]) => ({
+      status,
       label: etiquetaDeEstado(t as never, status),
       count,
       color: colorDeEstado(status),
@@ -151,18 +163,20 @@ export default function ProjectsDashboardPage() {
 
         {/* KPI row */}
         <div className="ds-grid-stats">
-          <KpiCard icon={<Hexagon />} label={t('projects_dashboard.kpi_total')} value={total} />
+          <KpiCard icon={<Hexagon />} label={t('projects_dashboard.kpi_total')} value={total} onClick={ir('/projects')} />
           {/* D4: la cifra del catálogo (`proyectos_activos`), la misma que BI y Nexus; si no la sirve, la del panel. */}
-          <KpiDelCatalogo icon={<Activity />} label={t('projects_dashboard.kpi_active')} respaldo={active}
+          <KpiDelCatalogo icon={<Activity />} label={t('projects_dashboard.kpi_active')} respaldo={active} onClick={ir('/projects?status=active')}
             metrica={{ clave: 'proyectos_activos', origen: 'proyectos/activos' }} tono={() => ({ accent: true })} />
           <KpiCard icon={<AlertOctagon />} label={t('projects_dashboard.kpi_critical')} value={crit} danger={crit > 0}
+            onClick={crit > 0 ? () => setEnLista('criticos') : undefined}
             sub={crit > 0 ? t('projects_dashboard.critical_sub_active') : t('projects_dashboard.critical_sub_none')} />
           <KpiCard icon={<Zap />} label={t('projects_dashboard.kpi_at_risk')} value={warn} warning={warn > 0}
+            onClick={warn > 0 ? () => setEnLista('riesgo') : undefined}
             sub={t('projects_dashboard.at_risk_sub')} />
-          <KpiCard icon={<AlertTriangle />} label={t('projects_dashboard.kpi_open_risks')} value={risks.length}
+          <KpiCard icon={<AlertTriangle />} label={t('projects_dashboard.kpi_open_risks')} value={risks.length} onClick={ir('/risks')}
             danger={highRisks > 0} warning={highRisks === 0 && risks.length > 0}
             sub={highRisks > 0 ? `${highRisks} ${t('projects_dashboard.high_severity_sub')}` : undefined} />
-          {kpis && <KpiCard icon={<ListTodo />} label={t('projects_dashboard.kpi_overdue_tasks')} value={overdue} warning={overdue > 0} />}
+          {kpis && <KpiCard icon={<ListTodo />} label={t('projects_dashboard.kpi_overdue_tasks')} value={overdue} warning={overdue > 0} onClick={ir('/tasks?view=list&overdue=1')} />}
         </div>
 
         {/* Gauges */}
@@ -195,8 +209,8 @@ export default function ProjectsDashboardPage() {
             {statusRows.length === 0
               ? <EmptyState icon={<BarChart3 />} title={t('projects_dashboard.no_status_data')} description={t('projects_dashboard.no_status_data_desc')} />
               : statusRows.map(row => (
-                  <BarRow key={row.label}
-                    label={row.label} count={row.count}
+                  <BarRow key={row.status}
+                    label={<EnlaceARuta a={`/projects?status=${row.status}`}>{row.label}</EnlaceARuta>} count={row.count}
                     total={Math.max(total, 1)} color={row.color} />
                 ))
             }
@@ -204,13 +218,10 @@ export default function ProjectsDashboardPage() {
         </div>
 
         {/* At-risk list */}
-        {crit > 0 && (
-          <SectionCard title={t('projects_dashboard.section_critical_projects')} badge={crit}>
+        {listados.length > 0 && (
+          <SectionCard title={t(verEnRiesgo ? 'projects_dashboard.kpi_at_risk' : 'projects_dashboard.section_critical_projects')} badge={listados.length}>
             <div className="ds-stack-sm">
-              {health
-                .filter(p => (p.schedule_deviation_days ?? 0) > 0 || (p.budget_used_pct ?? 0) > 100)
-                .slice(0, 8)
-                .map(p => {
+              {mostrados.map(p => {
                   const budPct = Math.round(p.budget_used_pct || 0)
                   const grave = budPct > 100
                   const RiskIcon = grave ? AlertOctagon : AlertCircle
@@ -219,8 +230,7 @@ export default function ProjectsDashboardPage() {
                       <RiskIcon size={16} className="pdash-critico__icono" aria-hidden />
                       <div className="u-flex1-min0">
                         <div className="pdash-critico__nombre">
-                          {p.project_code && <span className="pdash-critico__codigo">{p.project_code}</span>}
-                          {p.project_name}
+                          <EnlaceAFicha tipo="proyecto" id={p.project_id} codigo={p.project_code} nombre={p.project_name} />
                         </div>
                         <div className="ds-muted">
                           {t('projects_dashboard.budget_label')}: {budPct}% · {t('projects_dashboard.deviation_label')}: {(p.schedule_deviation_days ?? 0) > 0 ? t('projects_dashboard.desviacion_dias', { n: p.schedule_deviation_days ?? 0 }) : t('projects_dashboard.deviation_ok')}
@@ -230,6 +240,11 @@ export default function ProjectsDashboardPage() {
                     </div>
                   )
                 })}
+              {listados.length > 8 && (
+                <div><Button size="sm" variant="ghost" aria-expanded={todos} onClick={() => setTodos(v => !v)}>
+                  {todos ? t('projects_dashboard.ver_menos') : t('projects_dashboard.ver_todos', { n: listados.length })}
+                </Button></div>
+              )}
             </div>
           </SectionCard>
         )}

@@ -62,20 +62,29 @@ def motivo_de_exigencia(db, user, org_id: Optional[str], p: Optional[PoliticaDeC
     return None
 
 
-def factores(db, user, p: PoliticaDeCuenta) -> dict:
-    """Factores del usuario que cuentan según los métodos permitidos."""
+def con_passkey(db, user_ids) -> set:
+    """Las personas con una passkey activa, en una consulta."""
+    from app.models.mfa import WebAuthnCredential
+    return {uid for (uid,) in db.query(WebAuthnCredential.user_id).filter(
+        WebAuthnCredential.user_id.in_(list(user_ids) or [""]), WebAuthnCredential.is_active.is_(True)).distinct()}
+
+
+def factores(db, user, p: PoliticaDeCuenta, con_llave: Optional[set] = None) -> dict:
+    """Factores del usuario que cuentan según los métodos permitidos. `con_llave`: quienes tienen una passkey activa,
+    ya leídos (listas de muchas personas, PENDIENTE 89)."""
     from app.services.auth_service.webauthn import user_has_passkeys
     metodos = p.metodos()
     totp = bool(user.mfa_enabled and user.mfa_secret) and "totp" in metodos
-    llave = "webauthn" in metodos and user_has_passkeys(db, user.id)
+    llave = "webauthn" in metodos and (user.id in con_llave if con_llave is not None else user_has_passkeys(db, user.id))
     return {"totp": totp, "webauthn": llave, "alguno": totp or llave}
 
 
-def estado(db, user, org_id: Optional[str], p: Optional[PoliticaDeCuenta] = None, *, abrir_gracia: bool = False) -> dict:
+def estado(db, user, org_id: Optional[str], p: Optional[PoliticaDeCuenta] = None, *, abrir_gracia: bool = False,
+           con_llave: Optional[set] = None) -> dict:
     """Marcas de MFA para la pantalla y para las guardas."""
     p = p or leer(db, org_id)
     motivo = motivo_de_exigencia(db, user, org_id, p)
-    tiene = factores(db, user, p)["alguno"] if motivo else True
+    tiene = factores(db, user, p, con_llave)["alguno"] if motivo else True
     salida = {"mfa_required": bool(motivo), "mfa_required_by": motivo, "mfa_enrollment_required": False,
               "mfa_grace_until": None, "mfa_allowed_methods": sorted(p.metodos())}
     if not motivo or tiene or motivo == "org":

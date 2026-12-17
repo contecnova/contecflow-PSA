@@ -44,6 +44,8 @@ Press the {{public_forms.submissions}} number on the form. Under {{public_forms.
 
 > [!importante] When you delete a form, its link stops working immediately. If you only want to pause it for a while, edit it and untick {{public_forms.active_form_label}}.
 
+Press a submission to read all the answers and open the ticket or task that was created.
+
 ## {{ajustes.s_portal_translations}}: reviewing what the client reads
 
 Notices and the catalogue are translated automatically into the portal's languages. While nobody reviews a version, the client sees it marked as machine-translated. It is worth reviewing the important ones.

@@ -5,6 +5,7 @@
 import type { ComponentProps } from 'react'
 import type GanttChart from '../../components/GanttChart'
 import type { useAppT } from '../../i18n/AppLangContext'
+import type { ProjectPhase } from '../../services/api'
 import { z } from 'zod'
 
 export const PROJ_COLS = [
@@ -41,7 +42,6 @@ export type ProjectSummary = {
   start_date?: string | null
   end_date_planned?: string | null
 }
-export type ProjectPhase = { id: string; name: string; start_date?: string | null; end_date?: string | null; status?: string }
 /** `ProjectOut` (app/schemas/projects.py): el detalle. No trae las tareas: el Gantt por proyecto
  *  las pide aparte a `GET /tasks?project_id=`. */
 export type ProjectDetail = ProjectSummary & {
@@ -54,6 +54,11 @@ export type ProjectDetail = ProjectSummary & {
   retainer_amount?: number | null
   retainer_day?: number | null
   project_manager?: { full_name: string } | null
+  pm_id?: string | null
+  budget_hours?: number | null
+  billing_rate?: number | null
+  tags?: string | null
+  end_date_real?: string | null
   phases?: ProjectPhase[]
   tasks_total?: number
   tasks_done?: number
@@ -75,9 +80,14 @@ export type ProjectForm = {
   billing_type: string
   retainer_amount: string | number
   retainer_day: string | number
+  pm_id: string
+  budget_hours: string | number
+  billing_rate: string | number
+  tags: string
+  end_date_real: string
 }
 /** Al subcontratado le llegan sin correo ni dedicación (`politica_de_visibilidad`, segunda auditoría 2026-11). */
-export type ProjectMember = { id: string; user_id: string; full_name: string; email?: string; role: string; allocation_pct?: number; avatar_initials?: string; external_company?: string | null }
+export type ProjectMember = { id: string; user_id: string; full_name: string; email?: string; role: string; allocation_pct?: number; avatar_initials?: string; external_company?: string | null; start_date?: string | null; end_date?: string | null; notes?: string | null }
 /** Solicitud de mejora del portal (`/portal/feature-requests/team`). */
 export type FeatureRequest = {
   id: string
@@ -98,8 +108,6 @@ export type RespondForm = { pm_response: string; estimated_hours: string | numbe
 export type RespondBody = { pm_response?: string; estimated_hours?: number; estimated_cost?: number; estimated_delivery_weeks?: number; status: string }
 // Alta de plantilla (TemplateCreate): las fases y tareas son dicts; el servicio lee
 // `estimated_weeks` de cada fase y `estimated_hours` de cada tarea (billing_reports_service/plantillas.py).
-export type NewTemplatePhase = { name: string; estimated_weeks: number; tasks: Array<{ title: string; estimated_hours: number }> }
-export type NewTemplate = { name: string; description: string; project_type: string; estimated_weeks: number; estimated_hours?: number; phases: NewTemplatePhase[] }
 export type InstantiateForm = { name: string; client_id: string; client_name: string; start_date: string; budget_amount: string; pm_id?: string }
 export type GanttTasks = ComponentProps<typeof GanttChart>['tasks']
 
@@ -135,6 +143,8 @@ export function makeProjectFormSchema(t: Traductor) {
     retainer_amount: z.union([z.string(), z.number(), z.null()]).optional(),
     retainer_day: z.union([z.string(), z.number(), z.null()]).optional(),
     billing_type: z.string().optional(),
+    budget_hours: z.union([z.string(), z.number(), z.null()]).optional(),
+    billing_rate: z.union([z.string(), z.number(), z.null()]).optional(),
   }).superRefine((data, ctx) => {
     if (data.start_date && data.end_date_planned && data.end_date_planned < data.start_date) {
       ctx.addIssue({ code: 'custom', path: ['end_date_planned'], message: t('projects.error_date_range') })
@@ -142,6 +152,9 @@ export function makeProjectFormSchema(t: Traductor) {
     const budget = Number(data.budget_amount || 0)
     if (!Number.isNaN(budget) && budget < 0) {
       ctx.addIssue({ code: 'custom', path: ['budget_amount'], message: t('projects.error_budget_negative') })
+    }
+    for (const campo of ['budget_hours', 'billing_rate'] as const) {
+      if (Number(data[campo] || 0) < 0) ctx.addIssue({ code: 'custom', path: [campo], message: t('projects.error_budget_negative') })
     }
     const contrato = Number(data.contract_amount || 0)
     if (!Number.isNaN(contrato) && contrato < 0) {

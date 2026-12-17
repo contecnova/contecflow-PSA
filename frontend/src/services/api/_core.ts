@@ -31,7 +31,11 @@ function _readCookie(name: string): string | null {
 // Audit #C1: also echo the CSRF token from the readable `csrf_token` cookie into
 // the X-CSRF-Token header on unsafe methods (no-op if the cookie is absent —
 // preparation for backend-side CSRF_DOUBLE_SUBMIT=1).
+/** Cuándo salió la petición: lo usa el freno de `refrescoTrasEscritura`. */
+type ConInicio = { iniciadaEn?: number }
+
 api.interceptors.request.use((config) => {
+  ;(config as ConInicio).iniciadaEn = Date.now()
   if (config.data instanceof FormData) {
     delete config.headers['Content-Type']
   }
@@ -132,7 +136,7 @@ api.interceptors.response.use((res) => {
   desenvolverSobre(res)
   // 18-11-2026: tras crear/editar/borrar con éxito se refrescan las pantallas
   // (ver refrescoTrasEscritura.ts); antes cada pantalla lo hacía a mano y fallaba.
-  trasEscritura(res?.config?.method, res?.config?.url)
+  trasEscritura(res?.config?.method, res?.config?.url, (res?.config as ConInicio | undefined)?.iniciadaEn)
   // Tras entrar, cambiar de empresa o renovar, la cookie de fin de sesión es nueva.
   if (/\/auth\/|\/organizations\/.*(switch|entrar|impersonate)/.test(res?.config?.url || '')) programarRenovacionDeSesion()
   return res

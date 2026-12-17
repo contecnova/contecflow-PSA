@@ -21,6 +21,18 @@ from app.services.ai_modules._base import (
     log_action, map_reduce_analysis,
 )
 
+def _enlaces(db: Session, c: AIContract) -> dict:
+    """Proyecto del análisis y su cliente; sin proyecto, el cliente que se llama exactamente igual en su empresa."""
+    from app.models.clients import Client
+    p = c.project
+    cliente_id = p.client_id if p else None
+    if cliente_id is None and c.client_name:
+        cliente_id = db.query(Client.id).filter(Client.organization_id == c.organization_id,
+                                                Client.name == c.client_name).limit(1).scalar()
+    return {"project_code": p.code if p else None, "project_name": p.name if p else None, "client_id": cliente_id,
+            "client_name": c.client_name or (p.client_name if p else None)}
+
+
 def list_ai_contracts(db: Session, project_id=None, current_user=None):
     # H22: filtro multi-tenant — los AIContract sin project_id (textos pegados
     # ad-hoc) se filtran por created_by; los enlazados a project se filtran
@@ -87,7 +99,7 @@ def get_ai_contract(db: Session, contract_id: str, current_user=None) -> dict:
             return None
     return {
         "id": contract.id,
-        "client_name": contract.client_name,
+        **_enlaces(db, contract),
         "project_id": contract.project_id,
         "filename": contract.filename,
         "status": contract.status,

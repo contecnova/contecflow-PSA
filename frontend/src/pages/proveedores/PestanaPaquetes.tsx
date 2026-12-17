@@ -17,7 +17,9 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Briefcase, CheckCircle2, ClipboardCheck, FileBarChart, Globe, Link2, ListPlus, Paperclip, Pencil, Play, Plus, Send, X } from 'lucide-react'
-import { Button, Card, Checkbox, EmptyState, Input, Modal, PieDeModal, Select, Spinner, useErroresDeCampo, Textarea, Aviso } from '../../components/ui'
+import { Button, Card, Checkbox, EmptyState, Input, Modal, PieDeModal, Select, Spinner, useErroresDeCampo, Textarea, Aviso, Pulsable } from '../../components/ui'
+import EnlaceAFicha from '../../components/fichas/EnlaceAFicha'
+import FichaDePaquete from './FichaDePaquete'
 import StatusBadge from '../../components/ui/StatusBadge'
 import { usePersonasInternas } from '../../components/externos/FormularioDeExterno'
 import { etiquetaDePersona } from '../../components/ui/MarcaExterno'
@@ -328,6 +330,7 @@ export default function PestanaPaquetes({ sub }: { sub: Subcontratista }) {
   const { gestionar } = usePermisosDeProveedores()
   const [editando, setEditando] = useState<PaqueteDeTrabajo | null | 'nuevo'>(null)
   const [tareas, setTareas] = useState<PaqueteDeTrabajo | null>(null)
+  const [abierto, setAbierto] = useState<string | null>(null)
   const [informe, setInforme] = useState<PaqueteDeTrabajo | null>(null)
   const { data: paquetes = [], isLoading } = useQuery({
     queryKey: ['suppliers', 'work-packages', sub.id],
@@ -358,6 +361,7 @@ export default function PestanaPaquetes({ sub }: { sub: Subcontratista }) {
     paso.mutate({ id: w.id, p })
   }
   const nombres = Object.fromEntries(paquetes.map(w => [w.id, w.title]))
+  const ficha = paquetes.find(w => w.id === abierto)
 
   if (isLoading) return <Spinner />
   return (
@@ -376,13 +380,13 @@ export default function PestanaPaquetes({ sub }: { sub: Subcontratista }) {
               <div className="prv-cabecera-item">
                 <div className="u-min0">
                   <div className="u-row-center-8">
-                    <span className="prv-titulo-item">{w.title}</span>
+                    <Pulsable className="ficha-enlace prv-titulo-item" onClick={() => setAbierto(w.id)}>{w.title}</Pulsable>
                     <StatusBadge kind={TONO_PAQUETE[w.status] || 'neutral'} caps={false}>{etiquetaDe(t, 'paquete_estado_', w.status)}</StatusBadge>
                     <StatusBadge kind="neutral" caps={false}>{etiquetaDe(t, 'alcance_', w.scope_type)}</StatusBadge>
                   </div>
+                  <div className="prv-sub"><EnlaceAFicha tipo="proyecto" id={w.project_id} nombre={w.project_name} /></div>
                   <div className="prv-sub">
                     {[
-                      w.project_name,
                       (w.planned_start || w.planned_end) && `${fmtDate(w.planned_start)} – ${fmtDate(w.planned_end)}`,
                       w.price != null && fmtMoneda(w.price, { moneda: w.currency }),
                       w.progress_pct != null && t('proveedores.avance_n', { pct: fmtNumber(w.progress_pct, 0) }),
@@ -415,6 +419,10 @@ export default function PestanaPaquetes({ sub }: { sub: Subcontratista }) {
       )}
       <InformesDeProveedor sub={sub} de="work_package" nombres={nombres} />
       {editando && <FormularioDePaquete sub={sub} paquete={editando === 'nuevo' ? null : editando} onClose={() => setEditando(null)} />}
+      {ficha && (
+        <FichaDePaquete paquete={ficha} onClose={() => setAbierto(null)}
+          acciones={gestionar && <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => { setAbierto(null); setEditando(ficha) }}>{t('subcontractors.edit')}</Button>} />
+      )}
       {tareas && <ExternalizarTareas paquete={tareas} onClose={() => setTareas(null)} />}
       {informe && <FormularioDeInforme sub={sub} paqueteId={informe.id} onClose={() => setInforme(null)} />}
     </div>

@@ -10,7 +10,7 @@
 
 | Pantalla | Casos |
 |---|---|
-| Panel ejecutivo (/executive) | UAT-BI-001 a UAT-BI-004 |
+| Panel ejecutivo (/executive) | UAT-BI-001 a UAT-BI-004, UAT-BI-082 |
 | Preguntar a los datos (/preguntar) | UAT-BI-005 a UAT-BI-012 |
 | Métricas (/metricas) | UAT-BI-013 a UAT-BI-019 |
 | Capa semántica (/metricas/catalogo) | UAT-BI-020 a UAT-BI-025 |
@@ -28,8 +28,9 @@
 | Plataforma de datos (/data-platform) | UAT-BI-070 a UAT-BI-073 |
 | Gobierno del dato (/data-governance) | UAT-BI-074 a UAT-BI-078 |
 | Idioma y rendimiento del grupo | UAT-BI-079 a UAT-BI-080 |
+| Todo se abre, se edita y se enlaza | UAT-BI-083 a UAT-BI-086 |
 
-Total de casos: 80.
+Total de casos: 86.
 
 ## Panel ejecutivo (/executive)
 
@@ -939,4 +940,64 @@ Total de casos: 80.
   1. Abrir el panel ejecutivo, hacer una pregunta con una métrica certificada y abrir «Informes».
 - **Esperado:**
   - Cada pantalla carga con menos de 30 consultas y la API principal en menos de 300 ms; la pregunta indica el tiempo en milisegundos y la segunda vez sale más rápida.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+## Todo se abre, se edita y se enlaza
+
+### UAT-BI-083 · Informes: editar el programado y filtrar cada bloque
+- **Ruta:** `/reports` y `/informes` · **Rol:** pm (ana.torres) · **Tipo:** funcional
+- **Precondición:** Un informe programado cuyo último envío falló y un informe propio con dos métricas.
+- **Pasos:**
+  1. En «Programados» abrir el informe y leer el último error.
+  2. Cambiar la frecuencia a semanal, «Día de la semana» y «Hora de envío (0 a 23)»; guardar.
+  3. En el constructor, editar el informe y añadir un filtro a un bloque.
+  4. Ejecutarlo.
+- **Esperado:**
+  - Se lee «El último envío falló» con su motivo.
+  - Aparece «Informe programado guardado» sin tener que borrarlo y crearlo.
+  - El filtro se elige por nombre y solo afecta a su bloque.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-BI-084 · Alertas: resueltas, enlaces y edición de la regla
+- **Ruta:** `/alerts` · **Rol:** admin · **Tipo:** funcional
+- **Precondición:** Alertas abiertas y resueltas, una de una tarea bloqueada, y una regla inteligente.
+- **Pasos:**
+  1. Pasar de «Abiertas» a «Resueltas» y pulsar una tarjeta de cifras.
+  2. Abrir el origen de la alerta de la tarea.
+  3. En «Inteligentes» pulsar «Editar regla de alerta» y cambiar nombre, umbral y gravedad.
+- **Esperado:**
+  - La tarjeta filtra y «Quitar filtro» lo deshace.
+  - El enlace abre la tarea.
+  - La métrica y la condición salen fijas: «La métrica y la condición no se cambian, para que el historial siga cuadrando. Si necesitas otras, crea una regla nueva».
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-BI-085 · De una cifra a la ficha del proyecto
+- **Ruta:** `/evm`, `/portfolio`, `/risk-scores`, `/portfolio/intake` · **Rol:** pm (ana.torres) · **Tipo:** funcional
+- **Precondición:** Cartera con proyectos en riesgo y una propuesta en borrador.
+- **Pasos:**
+  1. En EVM pulsar la tarjeta de proyectos en riesgo y abrir uno.
+  2. Repetir en cartera y en riesgo del proyecto.
+  3. Abrir una propuesta, editarla y guardar.
+  4. Con una propuesta aprobada, convertirla eligiendo «Nombre del proyecto» y «Jefe de proyecto».
+  5. Abrir la ya convertida.
+- **Esperado:**
+  - Cada proyecto abre su ficha; las tarjetas filtran y se ve el filtro puesto.
+  - La propuesta enseña todos sus datos, con la puntuación y «Motivo de la decisión».
+  - El proyecto nace con el nombre y el responsable elegidos.
+  - La convertida dice «Esta propuesta ya no se puede editar: está en revisión, aprobada o convertida en proyecto».
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-BI-086 · Datos: versiones, vistas, marcadores y sensibilidad
+- **Ruta:** `/data-platform` y `/data-governance` · **Rol:** admin · **Tipo:** funcional
+- **Precondición:** Un conjunto de datos con dos versiones, una vista, un marcador, un campo clasificado a mano y otro del catálogo.
+- **Pasos:**
+  1. Abrir una versión y comparar dos.
+  2. En la vista y el marcador pulsar «Cambiar el nombre»; marcar «Compartir con toda la empresa»; borrarlos.
+  3. Cambiar el nivel de un campo y quitar la clasificación.
+  4. Resolver una solicitud de protección de datos escribiendo «Cómo se resolvió».
+- **Esperado:**
+  - La comparación enseña «Filas añadidas» y «Filas quitadas».
+  - Los cambios se ven al momento.
+  - La clasificación que viene «del catálogo de métricas» no se quita.
+  - La nota queda guardada en la solicitud.
 - **Resultado:** ☐ OK ☐ KO — notas:

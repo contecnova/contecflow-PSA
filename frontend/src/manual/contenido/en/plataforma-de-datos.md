@@ -37,6 +37,8 @@ It lets you know what changed between two loads.
 
 It tells you how many rows were added and how many were removed.
 
+In the list of versions, press a date to see how the data was that day.
+
 ## Viewing Microsoft 365 usage
 
 Under {{bio365.titulo}} you will find {{bio365.tab_informes}} and {{bio365.tab_adopcion}}: how many people use each program and how many licences there are for each product. Press {{bio365.sincronizar}} to bring it up to date. The connection is set up in [Settings](app:/settings/m365-informes).
@@ -58,6 +60,8 @@ For a fuller record, with names, dates and filters, use the [company audit](app:
 
 It appears in the list with its level. Under {{datagovernance.linaje_de_datos}} you can note which table another one comes from: it helps you know what breaks if you change the first.
 
+The level can be changed in the same list. Saved views can be opened and renamed with {{datagovernance.renombrar}}. A bookmark is seen by everyone else if you switch on {{datagovernance.compartir_con_todos}}.
+
 ## Handling a data protection request
 
 A person writes asking you to give them their data, or to delete it. The law gives you 30 days.
@@ -71,6 +75,8 @@ A person writes asking you to give them their data, or to delete it. The law giv
 > [!ojo] Deleting personal data can't be undone. Before you do, check that the requester is who they say they are and that there is no legal obligation to keep the data.
 
 In {{bigdpr.tab_consentimiento}} you record what each person accepts and what they withdraw. {{bigdpr.tab_mascaras}} hides a field from anyone who shouldn't see it in full. {{bigdpr.tab_estadisticas}} counts the pending requests and those past their deadline.
+
+When you resolve it, write {{bigdpr.como_se_resolvio}}: it is the proof that you answered.
 
 ## Making sure everything is still in order
 

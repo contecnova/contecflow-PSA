@@ -38,6 +38,10 @@ Choose the scheduled trigger and, in {{automations.cron_preset}}, how often. {{a
 
 With {{automations.pause_btn}} you stop it without deleting it.
 
+### Combining conditions
+
+With {{automations.anadir_grupo}} you put several together: for example, that the amount is over €5,000 **and** the client is Acme **or** Globex. When you edit the rule you can change each group.
+
 ## Doing your step in a process
 
 Luis has to review a supplier's onboarding.
@@ -76,6 +80,10 @@ Processes that come from another screen, such as approvals or Service Desk ones,
 ### Finding where it gets stuck
 
 In {{bpm.metricas}}, look at {{bpm.cuellos_de_botella}} and {{bpm.instancias_atascadas}}. If a step always waits, put more people on it or remove it.
+
+### Changing the details or starting from a copy
+
+{{bpm.editar_datos}} changes the name, the owner or the deadline without touching the drawing. {{bpm.duplicar}} creates another identical process, for you to adapt.
 
 ## If something doesn't work
 

@@ -7,9 +7,9 @@ import { type CSSProperties, useState, useId } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { performanceApi } from '../../services/api'
 import { Button, Modal, PieDeModal, Pulsable, Select, Spinner, EmptyState, useErroresDeCampo, Textarea, Input, IconButton } from '../../components/ui'
-import { Plus, Save, Trash2, X, Map as MapIcon, Flag } from 'lucide-react'
+import { Plus, Save, Trash2, Pencil, X, Map as MapIcon, Flag } from 'lucide-react'
 import { useToast } from '../../context/ToastContext'
-import { confirmar } from '../../context/ConfirmContext'
+import { confirmar, pedirTexto } from '../../context/ConfirmContext'
 import { extractErr, fmtDate } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import DateInput from '../../components/ui/DateInput'
@@ -119,7 +119,8 @@ export function DevPlansTab({ subjectId, subjectName }: { subjectId?: string; su
   )
 }
 
-function NewDevPlanModal({ subjectId, onClose }: { subjectId?: string; onClose: () => void }) {
+/** Alta de un plan y, con `plan`, corrección de sus datos (sus objetivos se editan en la ficha). */
+function NewDevPlanModal({ subjectId, plan, onClose }: { subjectId?: string; plan?: DevPlan; onClose: () => void }) {
   const { t } = useAppLang()
   const idCampo = useId()
   const traducir = useAppT()
@@ -129,7 +130,7 @@ function NewDevPlanModal({ subjectId, onClose }: { subjectId?: string; onClose: 
     title: string; summary: string; target_date: string; next_review_at: string
     goals: { title: string; due_date: string }[]
   }>({
-    title: '', summary: '', target_date: '', next_review_at: '',
+    title: plan?.title ?? '', summary: plan?.summary ?? '', target_date: plan?.target_date?.slice(0, 10) ?? '', next_review_at: plan?.next_review_at?.slice(0, 10) ?? '',
     goals: [{ title: '', due_date: '' }],
   })
 
@@ -139,23 +140,25 @@ function NewDevPlanModal({ subjectId, onClose }: { subjectId?: string; onClose: 
   const addRow = () => setForm(f => ({ ...f, goals: [...f.goals, { title: '', due_date: '' }] }))
   const removeRow = (idx: number) => setForm(f => ({ ...f, goals: f.goals.filter((_, i) => i !== idx) }))
 
+  const datos = () => ({
+    title: form.title.trim(), summary: form.summary.trim() || null,
+    target_date: form.target_date || null, next_review_at: form.next_review_at || null,
+  })
   const campos = useErroresDeCampo()
   const msg = (k: string) => campos.de(k) ? <div className="u-field-error">{campos.de(k)}</div> : null
   const { mutate, isPending } = useMutation({
     onMutate: () => campos.limpiar(),
-    mutationFn: () => performanceApi.createPlan({
+    mutationFn: () => plan ? performanceApi.updatePlan(plan.id, datos()) : performanceApi.createPlan({
       subject_id: subjectId,
-      title: form.title.trim(),
-      summary: form.summary.trim() || null,
-      target_date: form.target_date || null,
-      next_review_at: form.next_review_at || null,
+      ...datos(),
       goals: form.goals.filter(g => g.title.trim()).map(g => ({
         title: g.title.trim(), due_date: g.due_date || null,
       })),
     }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['dev-plans', subjectId] })
-      toast.success(t('pagina_perf.plan_creado'))
+      if (plan) qc.invalidateQueries({ queryKey: ['dev-plan', plan.id] })
+      toast.success(t(plan ? 'pagina_perf.plan_guardado' : 'pagina_perf.plan_creado'))
       onClose()
     },
     onError: (e: unknown) => { campos.recoger(e); toast.error(extractErr(e, t('pagina_perf.error_al_crear_plan'))) },
@@ -164,7 +167,7 @@ function NewDevPlanModal({ subjectId, onClose }: { subjectId?: string; onClose: 
   return (
     <Modal open onClose={onClose}
       title={<span className="performance-reviews-page-e7">
-        <MapIcon size={16} /> {traducir('performancereviews.nuevo_plan_de_desarrollo')}
+        <MapIcon size={16} /> {plan ? t('pagina_perf.editar_plan') : traducir('performancereviews.nuevo_plan_de_desarrollo')}
       </span>}>
       <div className="ds-stack">
         <div className="ds-field">
@@ -179,7 +182,7 @@ function NewDevPlanModal({ subjectId, onClose }: { subjectId?: string; onClose: 
           <DateInput error={campos.de('next_review_at')} label={traducir('performancereviews.proxima_revision_2')} id={`${idCampo}-4`} value={form.next_review_at}
               onChange={e => { campos.limpiar('next_review_at'); setForm(f => ({ ...f, next_review_at: e.target.value })) }} />
         </div>
-        <div className="ds-field" role="group" aria-labelledby={`${idCampo}-objetivos-et`}>
+        {!plan && <div className="ds-field" role="group" aria-labelledby={`${idCampo}-objetivos-et`}>
           <div id={`${idCampo}-objetivos-et`} className="ds-field__label">
             <Flag size={12} className="perf-box-38" />{' '}{t('pagina_perf.objetivos_iniciales')}
           </div>
@@ -203,12 +206,12 @@ function NewDevPlanModal({ subjectId, onClose }: { subjectId?: string; onClose: 
           <Button size="sm" variant="ghost" onClick={addRow}>
             <Plus /> {traducir('performancereviews.anadir_objetivo')}
           </Button>
-        </div>
+        </div>}
         <div className="performance-reviews-page-e12">
           <Button variant="secondary" onClick={onClose}>{t('pagina_perf.cancelar')}</Button>
           <Button onClick={() => mutate()} disabled={!form.title.trim() || isPending}
             loading={isPending}>
-            <Save />{' '}{t('pagina_perf.crear_plan')}
+            <Save />{' '}{t(plan ? 'common.save' : 'pagina_perf.crear_plan')}
           </Button>
         </div>
       </div>
@@ -222,6 +225,7 @@ function DevPlanModal({ planId, onClose }: { planId: string; onClose: () => void
   const toast = useToast()
   const qc = useQueryClient()
   const [newGoal, setNewGoal] = useState('')
+  const [editando, setEditando] = useState(false)
 
   const { data: plan, isLoading } = useQuery<DevPlan>({
     queryKey: ['dev-plan', planId],
@@ -238,8 +242,8 @@ function DevPlanModal({ planId, onClose }: { planId: string; onClose: () => void
     onSuccess: () => { invalidate(); toast.success(t('pagina_perf.estado_actualizado')) },
     onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
-  const { mutate: setGoalStatus } = useMutation({
-    mutationFn: ({ id, status }: { id: string; status: string }) => performanceApi.updateGoal(id, { status }),
+  const { mutate: cambiarObjetivo } = useMutation({
+    mutationFn: ({ id, ...cambios }: { id: string; status?: string; title?: string; due_date?: string | null }) => performanceApi.updateGoal(id, cambios),
     onSuccess: invalidate,
     onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
@@ -274,6 +278,13 @@ function DevPlanModal({ planId, onClose }: { planId: string; onClose: () => void
           ))}
         </div>
 
+        <div className="ds-row-wrap">
+          {plan.target_date && <span className="ds-muted u-xs">{t('pagina_perf.fecha_objetivo')}: {fmtDate(plan.target_date)}</span>}
+          {plan.next_review_at && <span className="ds-muted u-xs">{traducir('performancereviews.proxima_revision_2')}: {fmtDate(plan.next_review_at)}</span>}
+          <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setEditando(true)}>{t('pagina_perf.editar_plan')}</Button>
+        </div>
+        {editando && <NewDevPlanModal subjectId={plan.subject_id} plan={plan} onClose={() => setEditando(false)} />}
+
         {plan.summary && (
           <div className="ds-card--inset perf-box-14">
             <div className="ds-eyebrow">{t('pagina_perf.contexto')}</div>
@@ -295,12 +306,18 @@ function DevPlanModal({ planId, onClose }: { planId: string; onClose: () => void
                         {g.title}
                       </div>
                       <div className="ds-muted u-xs">
-                        {g.due_date && t('pagina_perf.vence', { due_date: fmtDate(g.due_date) })}
                         {g.completed_at && t('pagina_perf.completado_3', { completed_at: fmtDate(g.completed_at) })}
                       </div>
                     </div>
+                    <DateInput aria-label={t('pagina_perf.fecha_objetivo')} value={g.due_date?.slice(0, 10) ?? ''} className="ds-input perf-box-39"
+                      onChange={e => cambiarObjetivo({ id: g.id, due_date: e.target.value || null })} />
+                    <IconButton variante="caja" ariaLabel={t('pagina_perf.editar_objetivo', { nombre: g.title })} title={t('pagina_perf.editar_objetivo', { nombre: g.title })}
+                      onClick={async () => {
+                        const title = await pedirTexto({ title: t('pagina_perf.editar_objetivo', { nombre: g.title }), message: t('pagina_perf.editar_objetivo_msg'), defaultValue: g.title, required: true })
+                        if (title?.trim()) cambiarObjetivo({ id: g.id, title: title.trim() })
+                      }}><Pencil /></IconButton>
                     <Select suelto placeholder={false} value={g.status}
-                      onChange={e => setGoalStatus({ id: g.id, status: e.target.value })} className="perf-input-3">
+                      onChange={e => cambiarObjetivo({ id: g.id, status: e.target.value })} className="perf-input-3">
                       {Object.entries(GOAL_STATUS_CFG).map(([k, v]) => (
                         <option key={k} value={k}>{t(v.label)}</option>
                       ))}

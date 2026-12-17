@@ -16,6 +16,8 @@ import { type CSSProperties, useState, useRef, useCallback, useMemo, useEffect, 
 import { alpha } from '../constants/theme'
 import './GanttChart.css'
 import { px } from '../utils/estilos'
+import EnlaceAFicha from './fichas/EnlaceAFicha'
+import type { TipoDeFicha } from './fichas/rutas'
 
 type Zoom = 'day' | 'week' | 'month' | 'quarter'
 
@@ -45,6 +47,8 @@ interface GanttItem {
    *  (la tarea no tiene start/due). Se pintan con trama y borde discontinuo;
    *  arrastrar la barra las fija. */
   is_planned?: boolean
+  /** PENDIENTE 88: qué se abre al pulsar la fila, si no es lo que dice `abre`. */
+  ficha?: { tipo: TipoDeFicha; id: string }
 }
 
 interface GanttDep {
@@ -191,6 +195,30 @@ interface GanttChartProps {
   showBaseline?: boolean
   dependencies?: GanttDep[]
   aiSuggestions?: Record<string, AiSuggestion>
+  /** PENDIENTE 88: qué es cada fila; su título y su barra abren esa ficha. */
+  abre?: TipoDeFicha
+}
+
+function fichaDe(item: GanttItem, abre?: TipoDeFicha) {
+  return item.ficha ?? (abre ? { tipo: abre, id: item.id } : null)
+}
+
+function TituloDeFila({ item, abre }: { item: GanttItem; abre?: TipoDeFicha }) {
+  const ficha = fichaDe(item, abre)
+  const titulo = item.title || item.name
+  return ficha ? <EnlaceAFicha tipo={ficha.tipo} id={ficha.id}>{titulo}</EnlaceAFicha> : <>{titulo}</>
+}
+
+function BarraQueAbre({ item, abre, arrastrada, children }: {
+  item: GanttItem; abre?: TipoDeFicha; arrastrada: React.RefObject<boolean>; children: React.ReactNode
+}) {
+  const ficha = fichaDe(item, abre)
+  if (!ficha) return <>{children}</>
+  return (
+    <g onClickCapture={e => { if (arrastrada.current) { e.preventDefault(); e.stopPropagation() } }}>
+      <EnlaceAFicha tipo={ficha.tipo} id={ficha.id} ariaLabel={item.title || item.name}>{children}</EnlaceAFicha>
+    </g>
+  )
 }
 
 export default function GanttChart({
@@ -202,6 +230,7 @@ export default function GanttChart({
   showBaseline = false,
   dependencies = [],
   aiSuggestions = {},
+  abre,
 }: GanttChartProps) {
   const traducir = useAppT()
     const t = useAppT()
@@ -215,6 +244,8 @@ export default function GanttChart({
   const tramaId = `gantt-trama-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`
   const scrollRef = useRef<HTMLDivElement>(null)
   const labelRef  = useRef<HTMLDivElement>(null)
+  /** Soltar una barra arrastrada también es un clic: ese no abre la ficha. */
+  const arrastrada = useRef(false)
   const dayPx = DAY_PX[zoom]
 
   const allItems: GanttItem[] = mode === 'portfolio' ? projects : tasks
@@ -324,6 +355,7 @@ export default function GanttChart({
   }, [])
 
   const startDrag = useCallback((e: React.MouseEvent, item: GanttItem, type: 'move' | 'resize') => {
+    arrastrada.current = false
     if (type === 'resize' && e.shiftKey && onDepCreate) {
       e.preventDefault(); e.stopPropagation()
       const svgR  = scrollRef.current?.getBoundingClientRect()
@@ -365,6 +397,7 @@ export default function GanttChart({
     let ultimo: DragState | null = null
     const onMove = (me: MouseEvent) => {
       const dDays = Math.round((me.clientX - startX) / dayPx)
+      if (dDays !== 0) arrastrada.current = true
       if (type === 'move') {
         ultimo = { id: item.id, start: fmtDate(origS ? addDays(origS, dDays) : null), end: fmtDate(origE ? addDays(origE, dDays) : null), type: 'move' }
         setDragState(ultimo)
@@ -380,7 +413,7 @@ export default function GanttChart({
       document.removeEventListener('mousemove', onMove)
       document.removeEventListener('mouseup', onUp)
       setDragState(null)
-      if (ultimo) onTaskUpdate(ultimo)
+      if (ultimo && arrastrada.current) onTaskUpdate(ultimo)
     }
     document.addEventListener('mousemove', onMove)
     document.addEventListener('mouseup', onUp)
@@ -457,15 +490,15 @@ export default function GanttChart({
                         className="gantchar-box-6">
                         {collapsed.has(item.id) ? <ChevronRight size={12} aria-hidden /> : <ChevronDown size={12} aria-hidden />}
                       </Pulsable>
-                      <span className="gantchar-box-7">
-                        {item.title || item.name}
+                      <span className="gantchar-box-7" title={item.title || item.name}>
+                        <TituloDeFila item={item} />
                       </span>
                     </>
                   ) : (
                     <>
                       <div className={`gantchar-box-17 gantt-chart-e4 ${item.is_milestone ? 'gantt-chart-m12' : 'gantt-chart-m13'}`} style={{ '--gantt-chart-background': dotColor } as CSSProperties} />
-                      <span className={`gantchar-box-18 ${isOverdue ? 'gantt-chart-m14' : 'gantt-chart-m15'}`}>
-                        {item.title || item.name}
+                      <span className={`gantchar-box-18 ${isOverdue ? 'gantt-chart-m14' : 'gantt-chart-m15'}`} title={item.title || item.name}>
+                        <TituloDeFila item={item} abre={abre} />
                       </span>
                       {(item.story_points ?? 0) > 0 && (
                         <span className="gantchar-box-8">
@@ -610,6 +643,7 @@ export default function GanttChart({
                   })()}
 
                   {/* Main bar (planificada: trama + borde discontinuo) */}
+                  <BarraQueAbre item={item} abre={abre} arrastrada={arrastrada}>
                   <rect x={x1} y={bY} width={bW} height={bH} rx={4}
                     fill={alpha(barColor, planificada ? '14' : '28')} stroke={barColor} strokeWidth={isDragging ? 2 : 1}
                     strokeDasharray={planificada ? '4 3' : undefined}
@@ -618,6 +652,7 @@ export default function GanttChart({
                     onMouseDown={e => startDrag(e, item, 'move')}>
                     {planificada && <title>{t('ganttchart.planificada_ayuda')}</title>}
                   </rect>
+                  </BarraQueAbre>
                   {planificada && (
                     <rect x={x1} y={bY} width={bW} height={bH} rx={4} fill={`url(#${tramaId})`} className="gantchar-box-14" />
                   )}

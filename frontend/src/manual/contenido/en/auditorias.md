@@ -29,6 +29,8 @@ The audit appears with its code and Diego sees it under {{aud.bandeja}}.
 
 ![The list of audits](captura:auditorias-lista)
 
+If the date, the place or the person changes, open it and press {{common.edit}}. You can do this until it starts.
+
 ## Reviewing and closing it
 
 **Ana does this**, once Diego has submitted it.
@@ -52,6 +54,8 @@ It becomes {{aud.estado_cerrada}}. With {{aud.informe_pdf}} you take the report 
 7. Press {{aud.marcar_corregido}} and, with another person, {{aud.cerrar_hallazgo}}.
 
 With {{aud.destino}} the finding can go to a project's risk register or be saved as an improvement idea.
+
+Press a finding or an action to see its whole history and correct it. A closed finding and a verified action can no longer be edited: they are part of the record.
 
 ## Scheduling recurring ones
 
@@ -87,6 +91,8 @@ In {{aud.ext_pestana}}, {{aud.ext_asignar}} sends a form to several companies at
 ## Seeing how we're doing
 
 The {{aud.panel}} tab brings together the average score, the overdue ones, the open findings and the repeated failures. Start with {{aud.nc_repetidas}}: if something comes up again, the cause wasn't fixed.
+
+The counts can be pressed and open the list of what they count.
 
 ## If something doesn't work
 

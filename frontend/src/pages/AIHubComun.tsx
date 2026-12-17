@@ -26,7 +26,11 @@ export interface ProviderForm {
   priority: number
 }
 
-export interface AiPolicy { id: string; name: string; is_active?: boolean; scope?: string; action?: string; applies_to_roles?: string[] }
+export interface AiPolicy {
+  id: string; name: string; description?: string | null; is_active?: boolean; scope?: string; action?: string
+  applies_to_roles?: string[]; applies_to_modules?: string[]; pii_entity_types?: string[]; redact_strategy?: string
+  forbidden_keywords?: string[]; max_prompt_tokens?: number; priority?: number
+}
 
 export interface AiAuditEntry {
   id: string
@@ -36,4 +40,10 @@ export interface AiAuditEntry {
   was_blocked?: boolean
   action_taken?: string | null
   pii_types_found?: string[]
+  user_id?: string | null
+  user_name?: string | null
+  policy_id?: string | null
+  blocked_reason?: string | null
+  original_length?: number
+  warnings?: string[]
 }

@@ -36,6 +36,7 @@ import json
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, timedelta
+from functools import cache, lru_cache
 from typing import Iterable, Optional
 
 from sqlalchemy.orm import Session
@@ -75,6 +76,17 @@ class AusenciaEnDia:
                 "modo": self.modo}
 
 
+@lru_cache(maxsize=8192)
+def _horas_netas(del_dia: tuple[Tramo, ...], pausa_minutos: int, tramos: tuple[Tramo, ...]) -> float:
+    """Horas de `tramos` descontando su parte de la pausa del día. Función pura: la plantilla repite unas pocas
+    combinaciones y las pantallas la piden varias veces por persona y día (PENDIENTE 89)."""
+    bruto = tr.total_horas(del_dia)
+    if bruto <= 0:
+        return 0.0
+    parte = tr.total_horas(tramos)
+    return round(max(0.0, parte - (pausa_minutos / 60) * (parte / bruto)), 4)
+
+
 @dataclass
 class DiaEfectivo:
     fecha: date
@@ -91,11 +103,7 @@ class DiaEfectivo:
     # ── Horas ────────────────────────────────────────────────────────────────
     def _neto(self, tramos: Iterable[Tramo]) -> float:
         """Horas de unos tramos del día descontando la parte proporcional de la pausa."""
-        bruto = tr.total_horas(self.tramos)
-        parte = tr.total_horas(tramos)
-        if bruto <= 0:
-            return 0.0
-        return round(max(0.0, parte - (self.pausa_minutos / 60) * (parte / bruto)), 4)
+        return _horas_netas(tuple(self.tramos), self.pausa_minutos, tuple(tramos))
 
     @property
     def horas_teoricas(self) -> float:
@@ -167,6 +175,7 @@ class _Empresa:
     oficinas: dict
     grupos: dict            # user_id -> [grupo_id]
     tramos_de_jornadas: dict = field(default_factory=dict)  # (jornada_id, día de la semana) -> tramos
+    selectores: dict = field(default_factory=dict)  # ids de asignaciones -> la que manda cada día
 
 
 def _empresa(db: Session, org: Optional[str]) -> _Empresa:
@@ -397,6 +406,19 @@ def _poner_jornada(dia: DiaEfectivo, u, grupos: list, emp: _Empresa, horas_dia: 
         dia.tramos = (Tramo(emp.inicio, fin),) if fin > emp.inicio else ()
 
 
+def _semana_fija(u, grupos: list, emp: _Empresa, horas_dia: float, propias: list, elegir, desde: date) -> Optional[dict]:
+    """{día de la semana: (tramos, pausa, origen, jornada)} si ninguna asignación de la persona depende de la fecha:
+    todas sus semanas son iguales y se calculan una vez (PENDIENTE 89). Si alguna tiene fechas, None."""
+    if not all(_siempre_vigente(a) for a in propias):
+        return None
+    semana = {}
+    for d in dias(desde, desde + timedelta(days=6)):
+        dia = DiaEfectivo(fecha=d)
+        _poner_jornada(dia, u, grupos, emp, horas_dia, elegir)
+        semana[d.weekday()] = (dia.tramos, dia.pausa_minutos, dia.origen, dia.jornada_id)
+    return semana
+
+
 def _horario_de_persona(u, emp: _Empresa, plan: dict, festivos: dict, contrato, desde: date,
                         hasta: date) -> dict[date, DiaEfectivo]:
     """{fecha: DiaEfectivo} de una persona, sin ausencias."""
@@ -405,15 +427,22 @@ def _horario_de_persona(u, emp: _Empresa, plan: dict, festivos: dict, contrato, 
     sede = emp.oficinas.get(u.office_id) if u.office_id else None
     # PENDIENTE 79: qué asignaciones de jornada le aplican no depende del día (`_aplica`); antes se miraban todas
     # las de la empresa cada día (110 000 llamadas en la bandeja de ausencias).
-    elegir = _selector_de_jornada([a for a in emp.asignaciones if _aplica(a, u, grupos)])
+    propias = [a for a in emp.asignaciones if _aplica(a, u, grupos)]
+    quien = tuple(a.id for a in propias)  # PENDIENTE 88: la plantilla comparte pocas combinaciones de asignaciones
+    elegir = emp.selectores.get(quien) or emp.selectores.setdefault(quien, cache(_selector_de_jornada(propias)))
+    semana = _semana_fija(u, grupos, emp, horas_dia, propias, elegir, desde)
     por_dia: dict[date, DiaEfectivo] = {}
     for d in dias(desde, hasta):
-        dia = DiaEfectivo(fecha=d)
         tid, origen = plan.get((u.id, d), (None, None))
         oficina = sede
         if origen:
+            dia = DiaEfectivo(fecha=d)
             oficina = _poner_turno(dia, tid, origen, emp, sede)
+        elif semana is not None:
+            tramos, pausa, de, jornada_id = semana[d.weekday()]
+            dia = DiaEfectivo(d, tramos, pausa, de, None, jornada_id)
         else:
+            dia = DiaEfectivo(fecha=d)
             _poner_jornada(dia, u, grupos, emp, horas_dia, elegir)
         del_dia = festivos.get(d)
         dia.festivo = _festivo(del_dia, oficina) if del_dia else None

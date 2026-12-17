@@ -9,7 +9,8 @@ from app.core.abac_enforce import enforce_abac
 from app.core.responses import APIListResponse, APIResponse
 from app.models.user import User
 from app.models.resources import ChangeRequest
-from app.services import change_service
+from app.services import change_service, politica_de_visibilidad
+from app.services.cab_service import ventanas_de_cambio
 from app.schemas.changes import CRIn, CRReview
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import error_http, desde_valor
@@ -116,6 +117,21 @@ def get_all_pending(
     ]
     return APIListResponse.ok(items=result, page=page, page_size=page_size)
 
+
+
+@router.get("/all/one/{cr_id}", summary="Una solicitud de cambio con su proyecto y sus ventanas")
+def get_change_request(
+    cr_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    cr = change_service.get_one(db, cr_id)
+    if not cr:
+        raise error_http(404, "no_encontrado", detail="CR no encontrada", que="solicitud_de_cambio")
+    politica_de_visibilidad.exigir_proyecto_visible(db, current_user, cr.project_id)
+    ficha = ChangeRequestOut.from_orm_obj(cr, project_name=cr.project.name if cr.project else None,
+                                          project_code=cr.project.code if cr.project else None)
+    return APIResponse.ok(data={**ficha.model_dump(), "windows": ventanas_de_cambio(db, cr.id)})
 
 
 @router.get("/{project_id}", summary="Solicitudes de cambio de un proyecto")

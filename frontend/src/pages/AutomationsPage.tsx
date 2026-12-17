@@ -14,20 +14,20 @@ import { extractErr, fmtDateTime, fmtNumber } from '../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
 import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { automationsApi, usersApi } from '../services/api'
+import { automationsApi } from '../services/api'
 import { useListaDeProyectos } from '../hooks/useListas'
-import type { AccionDeRegla, CatalogoDeAutomatizaciones, CondicionDeRegla, PlantillaDeRegla, ReglaDeAutomatizacion, SimulacionDeRegla } from '../services/api/tipos-plataforma'
-import { Buscador, Button, Modal, PieDeModal, Spinner, EmptyState, Page, Table, KpiCard, IconButton, StatusBadge, Select, Checkbox, Radio, useErroresDeCampo, Input } from '../components/ui'
+import type { AccionDeRegla, CatalogoDeAutomatizaciones, PlantillaDeRegla, ReglaDeAutomatizacion, SimulacionDeRegla } from '../services/api/tipos-plataforma'
+import { Buscador, Button, Modal, PieDeModal, Spinner, EmptyState, Page, Table, KpiCard, IconButton, StatusBadge, Select, Checkbox, useErroresDeCampo, Input } from '../components/ui'
 import {
   Bot, FileStack, Plus, Zap, Pause, Play, Settings as SettingsIcon,
   ListChecks, FolderKanban, Wallet, AlertTriangle, Clock, Palmtree, Ticket, Receipt, TrendingUp, FileText,
   CheckCircle2, CalendarClock, Bell, User, Users, Mail, Link2, MessageSquare, RefreshCw, ArrowUp, ListPlus,
   ArrowUpCircle, PenLine, FileCheck, Pencil, Trash2, X, ArrowRight, Check, History, FlaskConical,
 } from 'lucide-react'
-import { ProjectSelect, UserSelect } from '../components/ui/EntitySelect'
-import { etiquetaDeCodigo, humanizar } from '../lib/legible'
+import { EditorDeCondiciones, FraseDeCondicion } from '../components/automatizaciones/Condiciones'
+import { aGrupo, condicionVacia, paraGuardar, type GrupoDeCondiciones } from '../components/automatizaciones/grupos'
 import { useAppT } from '../i18n/AppLangContext'
-import { POLL_DEFAULT_MS, STALE_REFERENCE_DATA_MS } from '../constants/timings'
+import { POLL_DEFAULT_MS } from '../constants/timings'
 
 // Solo iconos (lucide): qué disparadores y acciones hay lo dice el catálogo del motor.
 // El icono del disparador sale de su familia (task_*, ticket_*…); el de la acción, de su tipo.
@@ -52,14 +52,6 @@ const ACTION_ICONS: Record<string, ReactNode> = {
   update_field: <PenLine size={14} />, create_approval: <FileCheck size={14} />,
 }
 
-// Revisión 2026-11: condiciones en grupo («todas» / «alguna»). La pantalla edita
-// un nivel; un grupo anidado que venga de la API se conserva tal cual.
-const esGrupo = (c: CondicionDeRegla | null | undefined) => !!c && ('conditions' in c || 'match' in c)
-function aGrupo(c: CondicionDeRegla | null | undefined): { match: string; conditions: CondicionDeRegla[] } {
-  if (!c) return { match: 'all', conditions: [] }
-  if (esGrupo(c)) return { match: c.match || 'all', conditions: c.conditions || [] }
-  return { match: 'all', conditions: [c] }
-}
 const CRON_PLANTILLAS: Array<[string, string]> = [
   ['cron_daily', '0 9 * * *'], ['cron_weekdays', '0 9 * * 1-5'], ['cron_monday', '0 8 * * 1'],
   ['cron_monthly', '0 9 1 * *'], ['cron_hourly', '0 * * * *'],
@@ -95,23 +87,6 @@ function highlightText(text: string | null | undefined, term: string) {
         </mark>
       : <span key={idx}>{part}</span>
   ))
-}
-
-// ── Condiciones a la vista: el campo y su valor con nombre, nunca la clave ni el id ──
-type Traducir = ReturnType<typeof useAppT>
-const CAMPOS_DE_PERSONA = new Set(['user_id', 'assignee_id'])
-const CAMPOS_DE_ESTADO = new Set(['status', 'old_status', 'priority', 'stage', 'old_stage'])
-const nombreDelCampo = (t: Traducir, campo?: string) => campo ? t('automations.campo_' + campo, humanizar(campo)) : ''
-
-function ValorDeCondicion({ campo = '', valor }: { campo?: string; valor: unknown }) {
-  const t = useAppT()
-  const texto = String(valor ?? '')
-  const { data: personas } = useQuery({ queryKey: ['users', 'directory'], queryFn: () => usersApi.directory().then(r => r.data),
-    staleTime: STALE_REFERENCE_DATA_MS, enabled: CAMPOS_DE_PERSONA.has(campo) })
-  const { data: proyectos } = useListaDeProyectos(undefined, { enabled: campo === 'project_id' })
-  if (campo === 'project_id') return <>{proyectos?.find(p => p.id === texto)?.name ?? '—'}</>
-  if (CAMPOS_DE_PERSONA.has(campo)) return <>{personas?.find(p => p.id === texto)?.full_name ?? '—'}</>
-  return <>{CAMPOS_DE_ESTADO.has(campo) ? etiquetaDeCodigo(t, 'estado', texto) : texto}</>
 }
 
 // ── Rule card ─────────────────────────────────────────────────────────────────
@@ -158,12 +133,7 @@ function RuleCard({ rule, onEdit, onDelete, onTest, onToggle, onHistory, highlig
           <span className="aut-chip-kw">{t('automations.si_label')} </span>
           <span className="u-text1 aut-icono-texto">{trigger.icon} {highlightText(t('automations.trig_' + rule.trigger_type, trigger.label), highlightTerm)}</span>
           {rule.schedule_cron && <span className="u-text2"> · <code className="ds-codigo">{rule.schedule_cron}</code></span>}
-          {rule.trigger_conditions && aGrupo(rule.trigger_conditions).conditions.map((c: CondicionDeRegla, i: number) => (
-            <span key={i} className="u-text2">
-              {i === 0 ? ' · ' : ` ${t(aGrupo(rule.trigger_conditions).match === 'any' ? 'automations.or_lbl' : 'automations.and_lbl')} `}
-              {esGrupo(c) ? `(${t('automations.nested_group')})` : <>{nombreDelCampo(t, c.field)} {t('automations.op_' + c.operator)} <strong className="u-text1"><ValorDeCondicion campo={c.field} valor={c.value} /></strong></>}
-            </span>
-          ))}
+          {rule.trigger_conditions && <span className="u-text2"> · <FraseDeCondicion condicion={rule.trigger_conditions} /></span>}
         </div>
         <span className="aut-arrow" aria-hidden="true"><ArrowRight size={16} /></span>
         <div className="u-wrap-6">
@@ -173,7 +143,7 @@ function RuleCard({ rule, onEdit, onDelete, onTest, onToggle, onHistory, highlig
               <div key={i} className="aut-chip aut-chip--then">
                 <span className="aut-chip-kw">{t('automations.entonces_label')} </span>
                 <span className="u-text1 aut-icono-texto">{aCfg.icon} {highlightText(t('automations.act_' + a.type, aCfg.label), highlightTerm)}</span>
-                {a.params?.message && <span className="u-text2"> · &quot;{a.params.message.slice(0, 40)}&quot;</span>}
+                {a.params?.message && <span className="u-text2"> · &quot;{a.params.message}&quot;</span>}
               </div>
             )
           })}
@@ -184,7 +154,7 @@ function RuleCard({ rule, onEdit, onDelete, onTest, onToggle, onHistory, highlig
         <span className="aut-icono-texto"><Zap size={12} aria-hidden="true" /> {rule.run_count || 0} {t('automations.executions')}</span>
         {rule.last_run_at && <span>{t('automations.last_exec')}: {fmtDateTime(rule.last_run_at)}</span>}
         {rule.next_run_at && rule.is_active && <span className="aut-icono-texto"><CalendarClock size={12} aria-hidden="true" /> {t('automations.next_run')}: {fmtDateTime(rule.next_run_at)}</span>}
-        {rule.last_error && <span className="u-danger aut-icono-texto"><AlertTriangle size={12} aria-hidden="true" /> {rule.last_error.slice(0, 60)}</span>}
+        {rule.last_error && <span className="u-danger aut-icono-texto"><AlertTriangle size={12} aria-hidden="true" /> {rule.last_error}</span>}
       </div>
     </div>
   )
@@ -207,13 +177,11 @@ function RuleModal({ rule, onClose }: { rule?: ReglaDeAutomatizacion; onClose: (
     actions: rule?.actions || [{ type: 'create_alert', params: { message: '', severity: 'warning' } }] as AccionDeRegla[],
   })
   const [hasCondition, setHasCondition] = useState(!!rule?.trigger_conditions)
-  const inicial = aGrupo(rule?.trigger_conditions)
-  const [match, setMatch] = useState(inicial.match)
-  const [condiciones, setCondiciones] = useState<CondicionDeRegla[]>(
-    inicial.conditions.length ? inicial.conditions : [{ field: '', operator: 'equals', value: '' }])
+  const [grupo, setGrupo] = useState<GrupoDeCondiciones>(() => {
+    const g = aGrupo(rule?.trigger_conditions)
+    return g.conditions.length ? g : { ...g, conditions: [condicionVacia()] }
+  })
   const [cron, setCron] = useState<string>(rule?.schedule_cron || '0 9 * * 1-5')
-  const cambiarCondicion = (i: number, campo: string, valor: string) =>
-    setCondiciones(cs => cs.map((c, j) => j === i ? { ...c, [campo]: valor } : c))
 
   // 23-11-2026 (04 A8): lista compartida de proyectos.
   const { data: projects = [] } = useListaDeProyectos()
@@ -246,10 +214,7 @@ function RuleModal({ rule, onClose }: { rule?: ReglaDeAutomatizacion; onClose: (
   const isSchedule = !!triggerDefs.find(d => d.type === form.trigger_type)?.schedule
 
   const handleSave = () => {
-    // Las filas a medias no se mandan; una sola condición viaja como antes.
-    const validas = condiciones.filter(c => esGrupo(c) || c.field)
-    const trigger_conditions = !hasCondition || !validas.length ? null
-      : validas.length === 1 && !esGrupo(validas[0]) ? validas[0] : { match, conditions: validas }
+    const trigger_conditions = hasCondition ? paraGuardar(grupo) : null
     mutate({ ...form, trigger_conditions, schedule_cron: isSchedule ? cron.trim() : null })
   }
 
@@ -304,45 +269,7 @@ function RuleModal({ rule, onClose }: { rule?: ReglaDeAutomatizacion; onClose: (
               </div>
             )}
             {hasCondition && (
-              <div className="aut-box aut-box--stack">
-                {condiciones.length > 1 && (
-                  <div role="radiogroup" aria-label={t('automations.match_lbl')} className="aut-match">
-                    {(['all', 'any'] as const).map(m => (
-                      <label key={m} className="aut-match-opt">
-                        <Radio aria-label={t('automations.match_' + m)} name={`${idPrefix}-match`} checked={match === m} onChange={() => setMatch(m)} />
-                        {t('automations.match_' + m)}
-                      </label>
-                    ))}
-                  </div>
-                )}
-                {condiciones.map((c, i) => esGrupo(c) ? (
-                  <div key={i} className="u-text3-sm">({t('automations.nested_group')})</div>
-                ) : (
-                  <div key={i} className="aut-cond-row">
-                    <Select label={t('automations.field_lbl')} placeholder={false} id={`${idPrefix}-condition-field-${i}`} value={c.field || ''} onChange={e => cambiarCondicion(i, 'field', e.target.value)}>
-                        <option value="">{t('automations.select_lbl')}</option>
-                        {fields.map((f: string) => <option key={f} value={f}>{nombreDelCampo(t, f)}</option>)}
-                      </Select>
-                    <Select label={t('automations.operator_lbl')} placeholder={false} id={`${idPrefix}-condition-operator-${i}`} value={c.operator || 'equals'} onChange={e => cambiarCondicion(i, 'operator', e.target.value)}>
-                        {(catalog?.operators ?? []).map(o => <option key={o} value={o}>{t('automations.op_' + o, o)}</option>)}
-                      </Select>
-                    {c.field === 'project_id'
-                      ? <ProjectSelect label={t('automations.value_lbl')} id={`${idPrefix}-condition-value-${i}`} value={String(c.value || '')} onChange={id => cambiarCondicion(i, 'value', id)} />
-                      : CAMPOS_DE_PERSONA.has(c.field ?? '')
-                        ? <UserSelect label={t('automations.value_lbl')} id={`${idPrefix}-condition-value-${i}`} value={String(c.value || '')} onChange={id => cambiarCondicion(i, 'value', id)} />
-                        : <Input label={t('automations.value_lbl')} id={`${idPrefix}-condition-value-${i}`} value={c.value || ''} onChange={e => cambiarCondicion(i, 'value', e.target.value)} placeholder={t('automations.value_lbl')} />}
-                    <IconButton ariaLabel={t('automations.remove_condition')} disabled={condiciones.length === 1}
-                      onClick={() => setCondiciones(cs => cs.filter((_, j) => j !== i))}>
-                      <X size={14} aria-hidden="true" />
-                    </IconButton>
-                  </div>
-                ))}
-                <div>
-                  <Button size="sm" variant="secondary" icon={<Plus />} onClick={() => setCondiciones(cs => [...cs, { field: '', operator: 'equals', value: '' }])}>
-                    {t('automations.add_condition_row')}
-                  </Button>
-                </div>
-              </div>
+              <EditorDeCondiciones grupo={grupo} onChange={setGrupo} campos={fields} operadores={catalog?.operators ?? []} idPrefix={idPrefix} />
             )}
           </div>
         </div>
@@ -539,10 +466,10 @@ export default function AutomationsPage(): JSX.Element {
       <div>
       {/* Stats */}
       <div className="ds-grid-stats aut-mb">
-        <KpiCard icon={<Zap />} label={t('automations.stats_active')} value={fmtNumber(active, 0)} accent />
-        <KpiCard icon={<Pause />} label={t('automations.stats_paused')} value={fmtNumber(rules.length - active, 0)} />
+        <KpiCard icon={<Zap />} label={t('automations.stats_active')} value={fmtNumber(active, 0)} accent onClick={() => setFilterActive(true)} ariaLabel={t('automations.filter_active')} />
+        <KpiCard icon={<Pause />} label={t('automations.stats_paused')} value={fmtNumber(rules.length - active, 0)} onClick={() => setFilterActive(false)} ariaLabel={t('automations.filter_paused')} />
         <KpiCard icon={<Play />} label={t('automations.stats_total_exec')} value={fmtNumber(rules.reduce((s, r) => s + (r.run_count || 0), 0), 0)} />
-        <KpiCard icon={<SettingsIcon />} label={t('automations.stats_total_rules')} value={fmtNumber(rules.length, 0)} />
+        <KpiCard icon={<SettingsIcon />} label={t('automations.stats_total_rules')} value={fmtNumber(rules.length, 0)} onClick={() => setFilterActive(null)} ariaLabel={t('automations.filter_all')} />
       </div>
 
       {/* Filters */}
@@ -619,7 +546,7 @@ export default function AutomationsPage(): JSX.Element {
                   <div className="aut-tpl-name">{tpl.name}</div>
                   <div className="aut-tpl-trigger aut-icono-texto">
                     {trigger.icon} {t('automations.trig_' + tpl.trigger_type, trigger.label)}
-                    {tpl.trigger_conditions && <> · {nombreDelCampo(t, tpl.trigger_conditions.field)} {t('automations.op_' + tpl.trigger_conditions.operator, tpl.trigger_conditions.operator)} <ValorDeCondicion campo={tpl.trigger_conditions.field} valor={tpl.trigger_conditions.value} /></>}
+                    {tpl.trigger_conditions && <> · <FraseDeCondicion condicion={tpl.trigger_conditions} /></>}
                   </div>
                   <div className="aut-tpl-actions">
                     {tpl.actions.map((a, i) => {

@@ -387,3 +387,9 @@ def get_allocations(expense_id: str, db: Session = Depends(get_db), current_user
 def put_allocations(expense_id: str, body: list[ParteIn], db: Session = Depends(get_db),
                     current_user: User = Depends(requiere_capacidad("gastos.usar"))):
     return APIResponse.ok(data={"items": gav.repartir(db, current_user, expense_id, [p.model_dump() for p in body])})
+
+
+# La última: una ruta literal declarada después (p. ej. /export) quedaría tapada por esta.
+@router.get("/{expense_id}", summary="Un gasto (el propio, o cualquiera si se gestionan gastos)")
+def get_expense(expense_id: str, db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("gastos.trabajar"))):
+    return APIResponse.ok(data=_expense_out(gav.gasto_visible(db, current_user, expense_id)))

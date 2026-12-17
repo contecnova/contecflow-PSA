@@ -10,15 +10,17 @@ from app.services.textos_de_salida import texto
 logger = logging.getLogger(__name__)
 
 
-def list_ticket_templates_query(db: Session, ticket_type=None):
-    q = db.query(TicketTemplate).filter(TicketTemplate.is_active == True)
+def list_ticket_templates_query(db: Session, ticket_type=None, incluir_inactivas: bool = False):
+    q = db.query(TicketTemplate)
+    if not incluir_inactivas:
+        q = q.filter(TicketTemplate.is_active == True)
     if ticket_type:
         q = q.filter(TicketTemplate.ticket_type == ticket_type)
     return q
 
 
-def list_ticket_templates_payload(db: Session, ticket_type=None) -> list[dict]:
-    templates = list_ticket_templates_query(db, ticket_type).all()
+def list_ticket_templates_payload(db: Session, ticket_type=None, incluir_inactivas: bool = False) -> list[dict]:
+    templates = list_ticket_templates_query(db, ticket_type, incluir_inactivas).all()
     return [serialize_ticket_template(template) for template in templates]
 
 
@@ -30,6 +32,7 @@ def serialize_ticket_template(template: TicketTemplate) -> dict:
         "custom_fields": template.custom_fields,
         "default_priority": template.default_priority.value if template.default_priority else None,
         "description_template": template.description_template,
+        "is_active": bool(template.is_active),
     }
 
 
@@ -64,7 +67,7 @@ def get_ticket_template_or_404(db: Session, template_id: str, detail: str = "Pla
 
 
 def apply_ticket_template_update(template: TicketTemplate, payload: dict) -> None:
-    for field in ("name", "is_active", "default_priority", "description_template"):
+    for field in ("name", "ticket_type", "is_active", "default_priority", "description_template"):
         if field in payload:
             setattr(template, field, payload[field])
     if "custom_fields" in payload:
@@ -78,7 +81,10 @@ def create_ticket_template_record(db, payload: dict) -> TicketTemplate:
 
 
 def update_ticket_template_record(db: Session, template_id: str, payload: dict) -> TicketTemplate:
-    template = get_ticket_template_or_404(db, template_id, detail=texto("ok.plantilla_no_encontrada"))
+    # También las inactivas: es como se vuelven a activar.
+    template = db.query(TicketTemplate).filter(TicketTemplate.id == template_id).first()
+    if template is None:
+        raise error(404, "no_encontrado", detail=texto("ok.plantilla_no_encontrada"), que="plantilla")
     apply_ticket_template_update(template, payload)
     return template
 

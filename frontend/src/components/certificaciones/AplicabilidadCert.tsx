@@ -7,9 +7,10 @@
  */
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useSearchParams } from 'react-router-dom'
 import { ListChecks, ShieldCheck } from 'lucide-react'
 import {
-  Button, Buscador, Card, DateInput, FiltrosDeLista, Input, Modal, PieDeModal, SelectRico, Switch, Tabla, Textarea,
+  Button, Buscador, Card, DateInput, FiltrosDeLista, Input, Modal, PieDeModal, SelectRico, Switch, Tabla, TaskSelect, Textarea,
 } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useAuth } from '../../context/AuthContext'
@@ -17,21 +18,27 @@ import { useToast } from '../../context/ToastContext'
 import { extractErr, fmtDate, fmtDateTime } from '../../utils/helpers'
 import { useListaDeUsuarios } from '../../hooks/useListas'
 import { CLAVES_CERT, certApi } from '../../services/api/certificaciones'
-import type { Eficacia, FilaSoA, Prueba } from '../../services/api/certificaciones'
+import type { Eficacia, Evidencia, FilaSoA, Prueba } from '../../services/api/certificaciones'
 import { ESTADOS_MATRIZ, Estado, useNombreDeMarco } from './comun'
 import type { PropsDePestana } from './comun'
+import FichaDeEvidencia from './FichaDeEvidencia'
+import EnlaceAFicha from '../fichas/EnlaceAFicha'
+import { useFichaEnUrl } from '../../hooks/useFichaEnUrl'
 import { etiquetaDeCodigo } from '../../lib/legible'
 
 export default function AplicabilidadCert({ programaId }: PropsDePestana) {
   const t = useAppT()
   const nombreMarco = useNombreDeMarco()
   const [q, setQ] = useState('')
-  const [estado, setEstado] = useState('')
-  const [marco, setMarco] = useState('')
-  const [abierta, setAbierta] = useState<FilaSoA | null>(null)
+  // Desde el panel o la matriz se llega con la norma o la fila en la dirección.
+  const [params] = useSearchParams()
+  const [estado, setEstado] = useState(params.get('estado') ?? '')
+  const [marco, setMarco] = useState(params.get('marco') ?? '')
+  const [idAbierta, abrir, cerrar] = useFichaEnUrl('fila')
   const filtros = { q: q || undefined, estado: estado || undefined, marco: marco || undefined }
   const { data: filas = [], isLoading } = useQuery({ queryKey: CLAVES_CERT.aplicabilidad(programaId, filtros),
     queryFn: () => certApi.aplicabilidad(programaId, filtros), enabled: !!programaId })
+  const abierta = filas.find(f => f.id === idAbierta)
   const { data: marcos = [] } = useQuery({ queryKey: CLAVES_CERT.marcos, queryFn: certApi.marcos })
   if (!programaId) return <p className="cert-apagado">{t('cert.elige_programa')}</p>
   return (
@@ -46,7 +53,7 @@ export default function AplicabilidadCert({ programaId }: PropsDePestana) {
           ...marcos.map(m => ({ valor: m.clave, etiqueta: m.nombre }))]} />
       </FiltrosDeLista>
       <Tabla<FilaSoA> etiqueta={t('cert.aplicabilidad')} filas={filas} cargando={isLoading} ordenable
-        onFila={setAbierta} vacio={{ icono: <ListChecks />, titulo: t('cert.sin_filas') }}
+        onFila={f => abrir(f.id)} vacio={{ icono: <ListChecks />, titulo: t('cert.sin_filas') }}
         columnas={[
           { key: 'control', label: t('cert.control'), cabeceraDeFila: true, render: (_v, f) => (
             <div className="cert-celda"><span>{f.titulo}</span>
@@ -63,7 +70,7 @@ export default function AplicabilidadCert({ programaId }: PropsDePestana) {
           { key: 'estado_matriz', label: t('cert.situacion'), render: (_v, f) => <Estado valor={f.estado_matriz} /> },
           { key: 'ultima_revision', label: t('cert.ultima_revision'), render: (_v, f) => fmtDate(f.ultima_revision) },
         ]} />
-      {abierta && <FichaDeFila fila={abierta} onClose={() => setAbierta(null)} />}
+      {abierta && <FichaDeFila key={abierta.id} fila={abierta} onClose={cerrar} />}
     </div>
   )
 }
@@ -90,7 +97,12 @@ function FichaDeFila({ fila, onClose }: { fila: FilaSoA; onClose: () => void }) 
   const guardar = useMutation({ mutationFn: (d: Record<string, unknown>) => certApi.editarFila(f.id, d), onSuccess: listo, onError: error })
   const eficacia = useMutation({ mutationFn: (e: Eficacia) => certApi.eficacia(f.id, e), onSuccess: listo, onError: error })
   const dividir = useMutation({ mutationFn: () => certApi.dividirSede(f.id, sede), onSuccess: listo, onError: error })
+  const [tarea, setTarea] = useState('')
+  const [evidencia, setEvidencia] = useState<Evidencia | null>(null)
+  const vincular = useMutation({ mutationFn: () => certApi.vincularTarea(f.id, tarea), onError: error,
+    onSuccess: () => { setTarea(''); qc.invalidateQueries({ queryKey: CLAVES_CERT.fila(fila.id, 'tareas') }); toast.success(t('cert.guardado')) } })
   const personas = [{ valor: '', etiqueta: t('cert.sin_asignar') }, ...usuarios.map(u => ({ valor: u.id, etiqueta: u.full_name }))]
+  if (evidencia) return <FichaDeEvidencia evidencia={evidencia} onClose={() => setEvidencia(null)} />
   return (
     <Modal open title={`${f.control} · ${f.titulo}`} subtitle={<Estado valor={f.estado_matriz} />} onClose={onClose} size="xl"
       avisarSinGuardar={false}>
@@ -131,6 +143,9 @@ function FichaDeFila({ fila, onClose }: { fila: FilaSoA; onClose: () => void }) 
             columnas={[
               { key: 'tipo', label: t('cert.tipo'), render: (_v, p) => t(`cert.prueba_${p.tipo}`) },
               { key: 'poblacion', label: t('cert.poblacion_muestra'), render: (_v, p) => `${p.muestra ?? '—'} / ${p.poblacion ?? '—'}` },
+              { key: 'periodo', label: t('cert.periodo'), render: (_v, p) => (p.periodo_desde || p.periodo_hasta ? `${fmtDate(p.periodo_desde)} – ${fmtDate(p.periodo_hasta)}` : '—') },
+              { key: 'metodo', label: t('cert.metodo'), render: (_v, p) => p.metodo || '—' },
+              { key: 'excepciones', label: t('cert.excepciones'), render: (_v, p) => p.excepciones || '—' },
               { key: 'resultado', label: t('cert.resultado'), render: (_v, p) => t(`cert.resultado_${p.resultado}`) },
               { key: 'probado', label: t('cert.probado_por'), render: (_v, p) => `${p.probado ?? '—'} · ${fmtDate(p.probado_en)}` },
             ]} />
@@ -139,12 +154,17 @@ function FichaDeFila({ fila, onClose }: { fila: FilaSoA; onClose: () => void }) 
         <Card>
           <h3 className="cert-bloque__titulo">{t('cert.tareas')}</h3>
           <Tabla etiqueta={t('cert.tareas')} filas={tareas} vacio={{ titulo: t('cert.sin_tareas') }}
-            columnas={[{ key: 'code', label: t('cert.codigo') }, { key: 'title', label: t('cert.titulo') },
-              { key: 'status', label: t('cert.estado'), render: (_v, x) => etiquetaDeCodigo(t, 'estado', (x as { status?: string }).status) }]} />
+            columnas={[{ key: 'code', label: t('cert.codigo'), render: (_v, x) => <EnlaceAFicha tipo="tarea" id={x.id} nombre={x.code} /> }, { key: 'title', label: t('cert.titulo') },
+              { key: 'status', label: t('cert.estado'), render: (_v, x) => etiquetaDeCodigo(t, 'estado', x.status) }]} />
+          {gestionar && (
+            <div className="cert-acciones">
+              <TaskSelect value={tarea} onChange={setTarea} />
+              <Button size="sm" variant="secondary" disabled={!tarea} loading={vincular.isPending} onClick={() => vincular.mutate()}>{t('cert.vincular_tarea')}</Button>
+            </div>)}
         </Card>
         <Card>
           <h3 className="cert-bloque__titulo">{t('cert.evidencias')}</h3>
-          <Tabla etiqueta={t('cert.evidencias')} filas={evidencias} vacio={{ titulo: t('cert.sin_evidencias') }}
+          <Tabla<Evidencia> etiqueta={t('cert.evidencias')} filas={evidencias} onFila={setEvidencia} vacio={{ titulo: t('cert.sin_evidencias') }}
             columnas={[
               { key: 'titulo', label: t('cert.titulo') },
               { key: 'origen', label: t('cert.origen'), render: (_v, e) => t(`cert.origen_${e.origen}`) },

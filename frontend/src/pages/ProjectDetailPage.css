@@ -256,3 +256,16 @@
   text-decoration: none;
 }
 
+
+.pd-card-2--pulsable {
+  width: 100%;
+  text-align: left;
+}
+
+.pd-card-2--pulsable:hover {
+  background: var(--surface-3);
+}
+
+.pd-bloque {
+  display: block;
+}

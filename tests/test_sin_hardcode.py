@@ -170,7 +170,7 @@ _SALIDA = [
     "app/services/ai_modules/voice.py", "app/api/v1/endpoints/integrations_hub.py",
     "app/services/integrations.py",
 ]
-_MARCA_TECNICA = re.compile(r"^(contecflow[.:_/-]|X-Contecflow-|Contecflow-Test/)", re.I)
+_MARCA_TECNICA = re.compile(r"^(contecflow[.:_/-]|contecflowassist$|X-Contecflow-|Contecflow-Test/)", re.I)
 # `/contecflow` es el nombre del comando de barra de Slack/Teams: un identificador
 # que se registra en la app de Slack, no texto de marca.
 _COMANDO_DE_BARRA = re.compile(r"/contecflow\b")

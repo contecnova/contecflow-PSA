@@ -43,6 +43,10 @@ When it is read, it will change to {{proveedores.informe_estado_reviewed}}. If t
 | {{proveedores.informe_tipo_service_log}} | You detail what you have done: interventions, changes, on-call duty |
 | {{proveedores.informe_tipo_sla_evidence}} | You show that you have met the deadlines |
 
+### Correcting a report already sent
+
+Until someone has reviewed it, press {{prov88.corregir}} to change it or {{prov88.retirar}} to remove it. After that it is no longer possible: send another one.
+
 ## Seeing what you have been commissioned to do
 
 In {{proveedores.tab_paquetes}}, each job shows its status and its {{proveedores.criterios_aceptacion}}. Read them before delivering: it is what they are going to check.

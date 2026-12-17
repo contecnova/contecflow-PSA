@@ -43,6 +43,8 @@ Lo pueden hacer dirección, jefes de proyecto, jefes de equipo y RR. HH.
 
 El informe aparece en la lista con su próximo envío. {{reportes_ui.enviar_ahora}} lo manda en el momento y {{reportes_ui.pausar}} lo detiene sin borrarlo.
 
+Para cambiar el día, la {{reportes_ui.hora_de_envio}} o los correos, pulsa {{common.edit}} en ese informe. Si pone {{reportes_ui.ultimo_envio_fallo}}, debajo se explica por qué.
+
 ## Montar un informe con varias cifras
 
 El [Constructor de informes](app:/informes) trabaja con las métricas de la empresa. Cada bloque es una.
@@ -59,6 +61,8 @@ Cada bloque enseña su gráfico, su tabla y {{analitica.origen_del_dato}}. Con {
 ### Cambiar un informe de serie
 
 Los que traen el origen {{constructorinformes.origen_sistema}} no se tocan. Ábrelo y pulsa {{constructorinformes.personalizar}}: tu empresa pasa a usar la versión cambiada. Con {{constructorinformes.restaurar}} se vuelve al original.
+
+Cada bloque puede llevar sus propios filtros, por ejemplo un solo cliente o un solo proyecto, elegidos por su nombre.
 
 ## Descargar los datos en Excel
 

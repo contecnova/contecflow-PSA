@@ -3,7 +3,7 @@ import type { AxiosResponse } from 'axios'
 import type { ConfirmacionOk } from './tipos-alm'
 import type { EstimacionDeEsfuerzo, SugerenciaDeAsignacion } from './tipos-rendimiento'
 import type { AccesoBi, CambioDeReaccionBi, CatalogoIa, ComentarioBi, DiagnosticoIa, EjecucionDeGobiernoBi, EnrutadoIa, EstadisticasIa, GastoIaDeHoy, LinajeBi, ListaConCuenta, MarcadorBi, ModelosSincronizadosIa, ProveedorIa, PruebaDeProveedorIa, ReglasDeGobiernoBi, ResumenDeGobiernoBi, RutasIa, SaludPredictiva, SensibilidadDeCampoBi, SincronizacionIa, VistaCompartidaBi } from './tipos-grc'
-import type { AdopcionO365, AlertaDisparadaBi, AvisoDePanelBi, BorradoDeDsr, CapacidadesDeAnomaliasBi, ComparticionDePanelBi, ConectorEtl, ConectoresEtl, ConfigO365, ConsentimientoBi, DeteccionDeAnomaliasBi, DiferenciaDeInstantaneasBi, EjecucionDeInformeProgramado, EstadisticasRgpd, EvaluacionDeAlertasBi, HistorialDeConsentimientoBi, InformeO365, InformeProgramado, InformeProgramadoCreado, InstantaneaDeDatasetBi, VersionesDeDatasetBi, LinajeDePlataformaBi, MascaraDeCampoBi, MetricaPersonalizadaBi, MetricasDeAlertaBi, MetricasDePrevisionBi, PortabilidadDeDsr, PrevisionBi, PrevisionesBi, PruebaDeConectorEtl, RegistroDeConectorEtl, ReglaDeAlertaBi, ResultadoDeAbandonoBi, ResumenDeEnviosBi, SincronizacionEtl, SincronizacionO365, SolicitudDsr, VersionDePanelBi } from './tipos-bi'
+import type { DatosDeInstantaneaBi, AdopcionO365, AlertaDisparadaBi, AvisoDePanelBi, BorradoDeDsr, CapacidadesDeAnomaliasBi, ComparticionDePanelBi, ConectorEtl, ConectoresEtl, ConfigO365, ConsentimientoBi, DeteccionDeAnomaliasBi, DiferenciaDeInstantaneasBi, EjecucionDeInformeProgramado, EstadisticasRgpd, EvaluacionDeAlertasBi, HistorialDeConsentimientoBi, InformeO365, InformeProgramado, InformeProgramadoCreado, InstantaneaDeDatasetBi, VersionesDeDatasetBi, LinajeDePlataformaBi, MascaraDeCampoBi, MetricaPersonalizadaBi, MetricasDeAlertaBi, MetricasDePrevisionBi, PortabilidadDeDsr, PrevisionBi, PrevisionesBi, PruebaDeConectorEtl, RegistroDeConectorEtl, ReglaDeAlertaBi, ResultadoDeAbandonoBi, ResumenDeEnviosBi, SincronizacionEtl, SincronizacionO365, SolicitudDsr, VersionDePanelBi } from './tipos-bi'
 import type { AlertasDeMetricas, AnomaliasDeImputacion, DesgloseDeMargen, FiltroDeMargen, CatalogoDeMetricas, CierreAutomatico, ClusterFusionado, ClustersDeAlertas, ComandoDeVoz, ComandoDeVozTranscrito, ConfigDeAutoResolucion, ConfigDelAgenteDeVoz, ConfigDelMotorSemantico, ConfigDelMotorSemanticoGuardada, ConsultaDeMetrica, Conversacion, CorreccionDeAsignacion, CasoDudoso, ConversacionResumen, ConversacionesArchivadas, DecisionDePasoDelAgente, EjecucionDelAgente, EjecucionDelAgenteEnCola, EjecucionDelAgenteResumen, EmbeddingsReconstruidos, EntrenamientoDelModelo, EscaneoDeCorrelacion, EstadisticasDeAutoResolucion, EstadisticasDeCorrelacion, EstadisticasDelMotorSemantico, EstadoDelAgente, EstimacionDelBacklog, EtapaDelEmbudoOlap, HorasPorSemana, KpisOlap, MargenMensualOlap, ModeloDePrediccion, NarrativaEjecutiva, OpcionesDeFiltroAnalitico, PerfilSemantico, PerfilSemanticoGuardado, PerfilesSemanticosGenerados, PrediccionDeDesvio, PrediccionImposible, RegistroDePrediccion, RespuestaDelAsistente, RiesgoDeLaCartera, SaludDeProyectoOlap, SesionDeVoz, SesionDeVozCreada, SesionesDeVoz, SugerenciaDeAsignacionDeTicket, SugerenciasDelGantt, TextoTransformado, TicketDeSesionDeVoz, TrabajoDeAutoResolucion, UtilizacionAvanzada, UtilizacionOlap, ValoracionDeRespuesta } from './tipos-analitica'
 import type { ParamsPeriodoApi } from '../../utils/periodo'
 import api, { type PathId, type QueryParams } from './_core'
@@ -43,6 +43,8 @@ export const biCollaborationApi = {
   updateGovernanceRules: (payload: unknown): Promise<AxiosResponse<ReglasDeGobiernoBi>> => api.patch('/bi/governance/rules', payload),
   runGovernanceChecks: (): Promise<AxiosResponse<EjecucionDeGobiernoBi>>              => api.post('/bi/governance/run-checks'),
   lastGovernanceRun: (): Promise<AxiosResponse<{ result: EjecucionDeGobiernoBi | null }>>                => api.get('/bi/governance/last-run'),
+  cachePolicy: (): Promise<AxiosResponse<{ critical_refresh_seconds: number }>> => api.get('/bi/collaboration/cache-policy'),
+  updateCachePolicy: (critical_refresh_seconds: number): Promise<AxiosResponse<{ critical_refresh_seconds: number }>> => api.patch('/bi/collaboration/cache-policy', { critical_refresh_seconds }),
   // Dashboard shares
   listDashboardShares:    (key: PathId): Promise<AxiosResponse<ComparticionDePanelBi[]>> => api.get(`/bi/collaboration/dashboards/${key}/shares`),
   shareDashboard:         (key: PathId, data: unknown): Promise<AxiosResponse<{ ok: boolean; share: ComparticionDePanelBi }>> => api.post(`/bi/collaboration/dashboards/${key}/shares`, data),
@@ -65,6 +67,7 @@ export const biPlatformApi = {
   // un conector ETL). Las rutas `/bi/platform/versioning/*` se retiraron.
   createSnapshot: (datasetKey: string, description = ''): Promise<AxiosResponse<InstantaneaDeDatasetBi>> => api.post('/bi/versioning/snapshots', { dataset_key: datasetKey, description }),
   listSnapshots: (datasetKey: string): Promise<AxiosResponse<VersionesDeDatasetBi>> => api.get('/bi/versioning/snapshots', { params: { dataset_key: datasetKey } }),
+  getSnapshot: (datasetKey: string, versionId: string): Promise<AxiosResponse<DatosDeInstantaneaBi>> => api.get(`/bi/versioning/snapshots/${versionId}`, { params: { dataset_key: datasetKey } }),
   diffSnapshots: (datasetKey: string, v1: string, v2: string): Promise<AxiosResponse<DiferenciaDeInstantaneasBi>> => api.get('/bi/versioning/diff', { params: { dataset_key: datasetKey, v1, v2 } }),
 }
 export const biSmartAlertsApi = {
@@ -79,11 +82,13 @@ export const biSmartAlertsApi = {
   seedDefaults: (): Promise<AxiosResponse<ConfirmacionOk>> => api.post('/bi/alerts/seed-defaults'),
   listCustomMetrics: (): Promise<AxiosResponse<ListaConCuenta<MetricaPersonalizadaBi>>> => api.get('/bi/alerts/custom-metrics'),
   createCustomMetric: (payload: unknown): Promise<AxiosResponse<MetricaPersonalizadaBi>> => api.post('/bi/alerts/custom-metrics', payload),
+  updateCustomMetric: (key: PathId, payload: unknown): Promise<AxiosResponse<MetricaPersonalizadaBi>> => api.patch(`/bi/alerts/custom-metrics/${key}`, payload),
   deleteCustomMetric: (key: PathId): Promise<AxiosResponse<void>> => api.delete(`/bi/alerts/custom-metrics/${key}`),
 }
 export const biBookmarksApi = {
   list: (): Promise<AxiosResponse<ListaConCuenta<MarcadorBi>>>                             => api.get('/bi/bookmarks'),
   create: (payload: unknown): Promise<AxiosResponse<MarcadorBi>>                    => api.post('/bi/bookmarks', payload),
+  update: (id: PathId, payload: { name?: string; description?: string; shared?: boolean }): Promise<AxiosResponse<MarcadorBi>> => api.patch(`/bi/bookmarks/${id}`, payload),
   delete: (id: PathId): Promise<AxiosResponse<void>>                         => api.delete(`/bi/bookmarks/${id}`),
 }
 export const biGovernanceAuditApi = {
@@ -93,6 +98,7 @@ export const biGovernanceAuditApi = {
   trackLineage: (payload: unknown): Promise<AxiosResponse<{ ok: boolean; edge: LinajeBi }>>              => api.post('/bi/governance/lineage', payload),
   listFieldSensitivity: (dataset_id?: string): Promise<AxiosResponse<ListaConCuenta<SensibilidadDeCampoBi>>>   => api.get('/bi/governance/field-sensitivity', { params: dataset_id ? { dataset_id } : undefined }),
   upsertFieldSensitivity: (payload: unknown): Promise<AxiosResponse<{ ok: boolean; field: SensibilidadDeCampoBi }>>    => api.put('/bi/governance/field-sensitivity', payload),
+  deleteFieldSensitivity: (id: PathId): Promise<AxiosResponse<ConfirmacionOk>> => api.delete(`/bi/governance/field-sensitivity/${id}`),
 }
 // ── Predictive Observability ──────────────────────────────────────────────────
 export const predictiveObservabilityApi = {

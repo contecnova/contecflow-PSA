@@ -2326,6 +2326,13 @@ regla técnica: [docs/BPM.md](docs/BPM.md) §13.
 
 **vitest en Windows** (10-12-2026): lanzarlo desde PowerShell o `cmd` con la ruta tal cual (`C:\...`). Desde Git Bash, o desde una carpeta abierta como `c:\...`, vitest carga dos copias de sí mismo y **todos** los ficheros fallan al cargar con «Cannot read properties of undefined (reading 'config')» sin ejecutar un solo test: no es un fallo del código.
 
+**Lo editable tiene pantalla** (17-12-2026): `tests/test_todo_lo_editable_tiene_pantalla_2026_12.py` lee el código, sin base de datos, y falla en dos casos:
+
+- **Un `PATCH` o `PUT` que ninguna pantalla llama.** Lo normal es hacer la pantalla. Si no toca, añade la ruta a `SIN_PANTALLA`, con el verbo y la ruta tal cual (`"PATCH /kb/{article_id}"`) y el motivo: la ruta se compone al vuelo, la llama otro sistema, otra ruta hace lo mismo o está por decidir. Si falta la pantalla, el motivo empieza por `HUECO` y la ruta se apunta en el punto 90 de `docs/auditoria/PENDIENTE.md`. Al hacer la pantalla, quita la ruta: la prueba también falla si sobra.
+- **Un enlace con un parámetro que su página no lee** (`/tasks?id=`): abriría la pantalla sin abrir nada. Esto no admite excepciones.
+
+Comprueba que el frontend llama a la ruta, no que el botón se vea: eso se mira en el navegador.
+
 El proyecto no usa CI/CD remoto: los gates se pasan en local con `scripts/ci_local.sh` antes de publicar.
 
 ### 16.6 Calidad a mano: PostgreSQL, cobertura y stylelint
@@ -2605,8 +2612,8 @@ La categoría **Mi trabajo** del menú reúne lo del día a día de cada persona
 
 | Pestaña | Contenido |
 |---|---|
-| **Notificaciones** | Avisos de la aplicación y alertas del sistema. Marcar uno o todos como leídos. |
-| **Menciones** | Donde te han mencionado con `@`. Marcar como leídas. |
+| **Notificaciones** | Avisos de la aplicación y alertas del sistema. Cada uno abre su origen; las cifras filtran. Marcar uno o todos como leídos. |
+| **Menciones** | Donde te han mencionado con `@`, con el texto entero y el enlace a la conversación. Marcar como leídas. |
 | **Aprobaciones** | Lo que espera tu decisión (lo mismo que `/approvals`, ver [36](#36-aprobaciones)). |
 | **Procesos** | Tus tareas de procesos BPM (si tienes la bandeja de procesos, ver [34](#34-bpm-procesos)). |
 | **Mi cuaderno** | Casillas pendientes y etiquetas de tus notas (ver [19](#19-mi-cuaderno)). |
@@ -2637,13 +2644,13 @@ forma; la retención y el bloqueo legal de la campana no cambian de alcance.
 | **Calendario** | Las tareas en un mes. |
 | **Carga por persona** | Horas asignadas frente al horario de cada persona (con proyecto elegido). |
 
-Las vistas de tabla, línea temporal, calendario y carga se pueden **guardar** con sus filtros; las guardadas pueden ser personales o compartidas (compartir es de administración y PM).
+Las vistas de tabla, línea temporal, calendario y carga se pueden **guardar** con sus filtros; las guardadas pueden ser personales o compartidas (compartir es de administración y PM). Cada persona renombra, comparte y borra las suyas.
 
 **Cómo se usa.**
 
 1. Filtra por proyecto, estado, prioridad, persona, texto, «mías» o «vencidas». Los filtros van a la URL: puedes guardar el enlace.
 2. **Nueva tarea**: título, proyecto, persona, prioridad (crítica, alta, media, baja), fechas, horas estimadas, etiquetas y descripción (con editor de IA).
-3. Abre una tarea para editarla. Pestañas del detalle: detalle, comentarios, documentos e **Historial** (movimientos entre columnas). Los estados disponibles son los del flujo del proyecto. **Sugerir persona** y **Estimar esfuerzo** usan la IA.
+3. Abre una tarea para editarla. Pestañas del detalle: detalle, comentarios (cada uno edita los suyos), documentos e **Historial** (movimientos entre columnas). El detalle enlaza proyecto, épica y sprint, y deja cambiar fase, avance y restricción de fechas. Los estados disponibles son los del flujo del proyecto. **Sugerir persona** y **Estimar esfuerzo** usan la IA.
 4. **Auto-planificar** (administración y PM) propone fechas a las tareas sin planificar y las aplica si aceptas.
 
 **Estados y transiciones permitidas.**
@@ -2667,11 +2674,11 @@ Las vistas de tabla, línea temporal, calendario y carga se pueden **guardar** c
 
 ### 18.4 Calendario
 
-**Qué es.** Vista mensual de solo lectura (`/calendar`) con vencimientos de tareas, hitos de proyecto, inicio y fin de sprints y ausencias. Se abre desde el icono de calendario de la barra superior.
+**Qué es.** Vista mensual (`/calendar`) con vencimientos de tareas, hitos de proyecto, inicio y fin de sprints y ausencias. Se abre desde el icono de calendario de la barra superior.
 
 **Para quién.** Personal interno (capacidad `colaboracion.ver`).
 
-**Cómo se usa.** Cambia de mes con las flechas y filtra por tipo (todo, tarea, hito, sprint, ausencia). No se crean ni editan eventos desde aquí.
+**Cómo se usa.** Cambia de mes con las flechas y filtra por tipo (todo, tarea, hito, sprint, ausencia). Cada evento abre su tarea, hito, sprint o ausencia, y «+N» enseña el día entero. No se crean ni editan eventos desde aquí.
 
 **Consejos.** Carga como mucho 100 tareas por mes y los 20 sprints más recientes de la empresa. El calendario del chat (Google Calendar o Microsoft 365) es otro: ver [37](#37-colaboración-chat-llamadas-y-reuniones).
 
@@ -2810,14 +2817,14 @@ Abrir una pantalla no siempre permite escribir en ella: crear y editar proyectos
 
 ### 20.1 Cartera: de la idea al proyecto
 
-**Panel de proyectos** («Salud del portfolio», `/projects-dashboard`). KPIs de la cartera: total y activos, críticos y en riesgo, riesgos abiertos, tareas vencidas, % a tiempo, consumo de presupuesto, proyectos por tipo y estado, y la lista de críticos. Solo lectura.
+**Panel de proyectos** («Salud del portfolio», `/projects-dashboard`). KPIs de la cartera: total y activos, críticos y en riesgo, riesgos abiertos, tareas vencidas, % a tiempo, consumo de presupuesto, proyectos por tipo y estado, y la lista de críticos. Cada proyecto abre su ficha y las cifras y los estados llevan a su lista; las barras por tipo son informativas.
 
 **Propuestas de cartera** (`/portfolio/intake`): entrada de ideas a la cartera con puntuación y fases (stage-gate).
 
-1. Cualquier interno **propone** una iniciativa (también desde una nota del cuaderno).
+1. Cualquier interno **propone** una iniciativa (también desde una nota del cuaderno). Cada propuesta abre su ficha, donde se edita mientras no esté en revisión, aprobada o convertida.
 2. Se **puntúa** con los criterios ponderados de la empresa.
 3. Pasa por **fases**; cada fase la decide el motor de aprobaciones con su flujo (o administración/PM en pantalla si no hay flujo). Hace falta la puntuación mínima de la fase (o `PORTFOLIO_MIN_SCORE_TO_ADVANCE`).
-4. Aprobada, se **convierte en proyecto** (con su plantilla si la tiene). La pantalla compara las horas pedidas por rol con las libres del equipo.
+4. Aprobada, se **convierte en proyecto** (con su plantilla si la tiene), eligiendo el nombre y el jefe de proyecto. La pantalla compara las horas pedidas por rol con las libres del equipo.
 
 Criterios y fases: **Configuración › Proyectos y trabajo › Entrada a la cartera** (`/settings/cartera`).
 
@@ -2835,22 +2842,22 @@ Criterios y fases: **Configuración › Proyectos y trabajo › Entrada a la car
 
 | Pestaña | Qué contiene |
 |---|---|
-| Resumen | Datos del proyecto, editables en línea |
+| Resumen | Datos del proyecto. **Editar** abre el formulario completo: jefe de proyecto, horas, tarifa, etiquetas y fin real incluidos |
 | Tareas | Las vistas de trabajo de [18.3](#183-tareas), fijas en el proyecto |
 | Gantt | El Gantt del proyecto con sus paneles (ver 20.3) |
 | Sprints | Los sprints del proyecto |
 | Presupuesto y finanzas | Solo quien gestiona el proyecto |
 | Valor ganado | KPIs y curva S (solo gestión) |
 | Hitos y facturación | Hitos facturables (solo gestión) |
-| Equipo | Miembros, rol y dedicación |
-| Riesgos | Registro de riesgos |
+| Equipo | Miembros: añadir, editar (papel, dedicación, fechas y notas) y quitar (administración y PM) |
+| Riesgos | Riesgos del proyecto: abrir, crear y editar |
 | RACI, UAT | Las pantallas globales, fijas en el proyecto |
 | IA | Salud y riesgo de retraso, simulación, estimación de horas, persona sugerida |
 | Documentos | Documentos del proyecto |
 | Lecciones | Lecciones que aplican y las propias |
 | Recursos técnicos | Licencias y equipos del proyecto |
 
-**Plantillas.** **Guardar como plantilla** en la ficha crea una plantilla desde el proyecto (fases, tareas con rol y duración, dependencias, riesgos, entregables). Al aplicarla, el proyecto nuevo sale ya planificado. Se gestionan en **Configuración › Proyectos y trabajo › Plantillas de proyecto** (`/settings/project-templates`) y en la vista Plantillas de `/projects`.
+**Plantillas.** **Guardar como plantilla** en la ficha crea una plantilla desde el proyecto (fases, tareas con rol y duración, dependencias, riesgos, entregables). Al aplicarla, el proyecto nuevo sale ya planificado. Se gestionan en **Configuración › Proyectos y trabajo › Plantillas de proyecto** (`/settings/project-templates`) y en la vista Plantillas de `/projects`. Cada plantilla se abre entera y se edita o borra; los proyectos ya creados con ella no cambian. El detalle de un proyecto en `/projects` permite crear y editar sus **fases**.
 
 **Estados de proyecto:** planificación, activo, en espera, pausado, completado, cerrado, cancelado, archivado. Un proyecto completado, cerrado, cancelado o archivado no admite horas nuevas.
 
@@ -2868,10 +2875,10 @@ Criterios y fases: **Configuración › Proyectos y trabajo › Entrada a la car
 
 El calendario de cada persona sale de su horario efectivo (turnos, jornadas, festivos y ausencias, ver [22.3](#223-turnos-jornadas-y-horario-efectivo)). Días laborables de la empresa, holguras y recálculo automático: **Configuración**, grupo de proyectos (`PLANNING_WORKDAYS`, `PLANNING_CRITICAL_FLOAT_DAYS`, `PLANNING_AUTO_RECALCULATE`).
 
-**Dependencias** (`/dependencies`): crear y borrar dependencias entre tareas de un proyecto con tipo y desfase; marca las tareas bloqueadas. Una dependencia que cerraría un ciclo se rechaza.
+**Dependencias** (`/dependencies`): crear, editar (tipo y desfase) y borrar dependencias entre tareas de un proyecto con tipo y desfase; marca las tareas bloqueadas. Una dependencia que cerraría un ciclo se rechaza.
 
-**Épicas** (`/epics`, «Épicas»): épicas por proyecto (título, color, prioridad, fechas, estado), vista de roadmap y ficha con el avance y sus tareas.
-**Gantt de épicas** (`/epic-gantt`): el roadmap como línea temporal, con dependencias entre épicas (FS, SS, FF o «relacionada», con desfase).
+**Épicas** (`/epics`, «Épicas»): épicas por proyecto (título, color, prioridad, fechas, estado), vista de roadmap y ficha con el avance y sus tareas, que se abren desde ella.
+**Gantt de épicas** (`/epic-gantt`): el roadmap como línea temporal, con dependencias entre épicas (FS, SS, FF o «relacionada», con desfase), que se editan sin borrarlas.
 
 **Sprints** (`/sprints`):
 
@@ -2879,20 +2886,20 @@ El calendario de cada persona sale de su horario efectivo (turnos, jornadas, fes
 2. Añade tareas del backlog.
 3. **Iniciar** (solo uno activo por proyecto; guarda los puntos planificados).
 4. **Cerrar**: cuenta los puntos hechos, calcula la velocidad y devuelve al backlog lo no terminado.
-5. Anota la **retrospectiva**.
+5. Anota la **retrospectiva**. Los sprints terminados se abren con ella y con sus tareas; los demás se editan.
 
-**IA de planificación de sprint** (`/sprint-planning`): propone el contenido de un sprint con las tareas «por hacer» del proyecto y una capacidad en puntos (prioridad primero, tareas pequeñas antes). Aceptar el plan añade sus tareas al sprint elegido.
+**IA de planificación de sprint** (`/sprint-planning`): propone el contenido de un sprint con las tareas «por hacer» del proyecto y una capacidad en puntos (prioridad primero, tareas pequeñas antes). Aceptar el plan añade sus tareas al sprint elegido. Los planes guardados conservan su razonamiento y sus tareas.
 
 **Burnup y velocidad** (`/sprint-charts`) y **Flujo acumulado** (`/cumulative-flow`), en Analítica y BI, muestran la evolución de los sprints y del flujo.
 
 ### 20.4 Ejecutar: hitos, entregables, RACI, UAT, registro de cambios, wiki, Git
 
-- **Entregables** (`/deliverables`): entregables formales por proyecto (o vista de todos), con fecha, responsable, contacto del cliente y criterios de aceptación. Estados: planificado, en curso, en revisión, entregado, aceptado, rechazado. **Aceptar** y **Rechazar** solo sobre uno entregado.
+- **Entregables** (`/deliverables`): entregables formales por proyecto (o vista de todos), con fecha, responsable, contacto del cliente y criterios de aceptación. Estados: planificado, en curso, en revisión, entregado, aceptado, rechazado. **Aceptar** y **Rechazar** solo sobre uno entregado. Su ficha lleva el enlace al documento. La descripción la ve el cliente en el portal.
 - **Hitos y facturación**: pestaña de la ficha de proyecto y `/milestone-billing` (ver [32](#32-finanzas-facturación-gastos-rentabilidad-y-presupuestos)).
-- **Matriz RACI** (`/raci`): por proyecto, elemento (entregable, hito, fase o libre) × persona × papel (R, A, C, I). Es documental: no da permisos ni dispara avisos.
+- **Matriz RACI** (`/raci`): por proyecto, elemento (entregable, hito, fase o libre) × persona × papel (R, A, C, I). El papel se cambia en la celda, sin quitar a la persona. Es documental: no da permisos ni dispara avisos.
 - **UAT — Aceptación de usuario** (`/uat`): casos de prueba por proyecto (pasos, resultado esperado, prioridad, tarea, persona) y su ejecución (pendiente, superado, fallido, bloqueado, omitido). **Exportar para el cliente** genera el informe.
 - **Registro de cambios** (`/changelog`): notas de versión por proyecto, a mano o **Generar** desde las tareas terminadas en un periodo.
-- **Wiki** (`/wiki`): espacios y páginas por bloques, versiones (restaurables), etiquetas, búsqueda y edición simultánea. Leer y buscar: personal interno; crear y editar espacios y páginas: administración y PM.
+- **Wiki** (`/wiki`): espacios y páginas por bloques, versiones (se leen antes de restaurarlas), comentarios, etiquetas, búsqueda y edición simultánea. Leer y buscar: personal interno; crear y editar espacios y páginas: administración y PM. Un espacio con páginas no se elimina.
   Las etiquetas de la wiki, las propias del cuaderno y las de los documentos son un solo modelo con su ámbito
   (catálogo del espacio, privadas de una persona, texto libre) y se pintan con la misma pieza (01-12-2026, migración
   244, [docs/propuestas/DUPLICADOS.md](docs/propuestas/DUPLICADOS.md) D-26).
@@ -2902,8 +2909,8 @@ El calendario de cada persona sale de su horario efectivo (turnos, jornadas, fes
 
 ### 20.5 Controlar: riesgos, cambios, valor ganado, lecciones
 
-- **Riesgos** (`/risks`): registro por proyecto y vista de cartera. Probabilidad (muy baja a muy alta) × impacto (despreciable a crítico) dan la puntuación y el nivel. Respuesta, plan de mitigación y contingencia, responsable, fecha de revisión, coste e impacto en plazo. Estados: identificado, en análisis, mitigando, en seguimiento, cerrado, materializado. **Riesgo del proyecto** (`/risk-scores`, Analítica y BI) da la puntuación por proyecto: una sola, con dos componentes (estado actual por reglas y previsión de desvío) y un solo semáforo, el peor de los dos; la leen también el panel de BI, Nexus y la alerta **Riesgo de proyecto** (umbral por empresa en Configuración › Alertas) (01-12-2026, migración 254, [DUPLICADOS.md](docs/propuestas/DUPLICADOS.md) D-32).
-- **Control de cambios** (`/changes`): peticiones de cambio de alcance, coste o plazo. Borrador → **Enviar** → revisión (aprobada o rechazada) → **Implementar**. Pestaña de pendientes (administración y PM) y pestaña **CAB y ventanas**: los miembros votan y administración cierra (una decisión contra la mayoría o con empate pide motivo, que queda en la auditoría). Los impactos son informativos: aprobar no cambia presupuesto ni fechas.
+- **Riesgos** (`/risks`): registro por proyecto y vista de cartera. Cada riesgo abre su ficha; la matriz y las cifras filtran. Probabilidad (muy baja a muy alta) × impacto (despreciable a crítico) dan la puntuación y el nivel. Respuesta, plan de mitigación y contingencia, responsable, fecha de revisión, coste e impacto en plazo. Estados: identificado, en análisis, mitigando, en seguimiento, cerrado, materializado. **Riesgo del proyecto** (`/risk-scores`, Analítica y BI) da la puntuación por proyecto: una sola, con dos componentes (estado actual por reglas y previsión de desvío) y un solo semáforo, el peor de los dos; la leen también el panel de BI, Nexus y la alerta **Riesgo de proyecto** (umbral por empresa en Configuración › Alertas) (01-12-2026, migración 254, [DUPLICADOS.md](docs/propuestas/DUPLICADOS.md) D-32).
+- **Control de cambios** (`/changes`): peticiones de cambio de alcance, coste o plazo. Borrador → **Enviar** → revisión (aprobada o rechazada) → **Implementar**. Pestaña de pendientes (administración y PM) y pestaña **CAB y ventanas**: los miembros leen la ficha del cambio y votan, y administración cierra (una decisión contra la mayoría o con empate pide motivo, que queda en la auditoría). Administración crea, edita y borra las **ventanas** y programa en ellas los cambios aprobados; con cambios programados, una ventana no se borra. Los impactos son informativos: aprobar no cambia presupuesto ni fechas.
 - **EVM — Valor ganado** (`/evm` y pestaña de la ficha): presupuesto a la conclusión de la línea base vigente (o del presupuesto), valor planificado, valor ganado por el avance real de cada tarea, índices y curva S diaria (`EVM_SNAPSHOTS_ENABLED`).
 - **Lecciones aprendidas** (`/lessons`):
   1. **Pendientes de capturar**: proyectos, problemas, incidentes graves y sprints cerrados sin lección. **Capturar lección** abre el formulario con los hechos medidos y, si está activa, una propuesta de la IA.
@@ -2940,7 +2947,7 @@ La planificación de personas (capacidad, previsión, planificador visual, nivel
 |---|---|---|
 | **Registrar** | `/imputar` | Imputar, editar y borrar horas |
 | **Cronómetro** | `/timer` | Medir el tiempo y crear la imputación al parar |
-| **Semana** | `/timesheets` | Parte semanal: enviar, y aprobar o rechazar (responsables) |
+| **Semana** | `/timesheets` | Parte semanal: enviar, y aprobar, rechazar o devolver (responsables) |
 
 La pestaña elegida no queda en la URL: para enlazar directamente usa `/timer` o `/timesheets`.
 
@@ -2948,7 +2955,7 @@ La pestaña elegida no queda en la URL: para enlazar directamente usa `/timer` o
 
 1. Abre **Tiempo › Registrar** (o **Imputar horas** en Mi día, o **+ › horas** en la barra).
 2. Elige proyecto, tarea, fecha y horas, y guarda.
-3. La rejilla de la semana muestra lo imputado; cada entrada se puede editar o borrar.
+3. La rejilla de la semana muestra lo imputado; cada entrada se puede editar o borrar. Al pulsar un día se ven y se corrigen las suyas.
 
 **Reglas que aplica el servidor.**
 
@@ -2968,8 +2975,9 @@ Cada hora guarda su coste del día (tarifa × horas, en la moneda de la empresa)
 ### 21.3 Parte semanal y aprobación
 
 1. En **Semana**, revisa la semana y pulsa enviar. Una semana vacía no se envía.
-2. El responsable la ve en sus pendientes y la **aprueba** o **rechaza**.
-3. Un parte rechazado se corrige y se reenvía.
+2. El responsable la ve en sus pendientes, la revisa línea a línea y la **aprueba**, la **rechaza** o la **devuelve** con
+   lo que hay que cambiar. Los partes ya resueltos se abren en solo lectura.
+3. Un parte rechazado o devuelto se corrige y se reenvía (los dos quedan como «rechazado»; las notas dicen cuál).
 
 Estados: borrador → enviado → aprobado o rechazado; rechazado → enviado. Aprobar marca como aprobadas las horas de esa semana.
 
@@ -3105,9 +3113,9 @@ La categoría **Equipo y personas** del menú. Las pantallas de capacidad y plan
 
 ### 23.1 Ver al equipo
 
-- **Panel de equipo** (`/team-dashboard`): plantilla, OKR, evaluaciones que te tocan, formación, ausentes hoy y ausencias pendientes; utilización de la semana; plantilla por departamento y rol. Solo lectura. Es la página de inicio de RR. HH.
+- **Panel de equipo** (`/team-dashboard`): plantilla, OKR, evaluaciones que te tocan, formación, ausentes hoy y ausencias pendientes; utilización de la semana; plantilla por departamento y rol. Las cifras llevan a su pantalla y el departamento filtra Recursos; los roles son informativos. Es la página de inicio de RR. HH.
 - **Recursos** (`/resources`), cuatro pestañas:
-  1. **Equipo**: tarjetas con la carga de la semana. Administración edita datos, departamento, capacidad semanal y tarifa.
+  1. **Equipo**: tarjetas con la carga de la semana; cada persona abre su ficha (contacto, proyectos, habilidades y, con permiso, carga). Administración edita datos, departamento, capacidad semanal y tarifa.
   2. **Heatmap**: personas × semanas (4 a 12). **+ Reserva** crea una reserva de persona en un proyecto: firme (cuenta contra la capacidad) o tentativa (solo se muestra).
   3. **SmartMatch**: busca quién encaja por habilidades, rol, horas, fechas y tarifa máxima.
   4. **Burnout Monitor**: riesgo de agotamiento por las horas de las últimas 8 semanas.
@@ -3115,17 +3123,17 @@ La categoría **Equipo y personas** del menú. Las pantallas de capacidad y plan
 
 ### 23.2 Planificar capacidad
 
-- **Capacidad** (`/capacity`): horas planificadas por persona, proyecto y semana (4 a 26 semanas). Clic en una celda o **Nueva asignación**; se arrastra para mover. El servidor rechaza lo que supera la capacidad de la semana o choca con una ausencia aprobada.
+- **Capacidad** (`/capacity`): horas planificadas por persona, proyecto y semana (4 a 26 semanas). Clic en una celda o **Nueva asignación**; una celda admite varias y cada una se abre y se edita. Se arrastra para mover. El servidor rechaza lo que supera la capacidad de la semana o choca con una ausencia aprobada.
 - **Planificación de recursos** (`/resources/planning`): disponibilidad por semana, habilidades del equipo y quién está libre por habilidad, alertas, histórico de utilización y nivelación.
 - **Previsión de recursos** (`/resource-forecast`): carga futura por persona y semana (hasta 52) y resumen ejecutivo. Las reservas tentativas se muestran aparte y no ocupan capacidad.
 - **Planificador visual** (`/resource-scheduler`): crear y mover reservas con el ratón (8 a 24 semanas). Arrastra en una fila para crear; arrastra una barra para moverla; modo **Asignar**: suelta una persona en un proyecto. Una reserva firme no puede superar la capacidad. Solo con ratón (no táctil).
 
 ### 23.3 Habilidades, objetivos y desarrollo
 
-- **Habilidades** (`/skills`): catálogo (administración y RR. HH.), perfil de cada persona (nivel básico a experto, años, certificado, historial), matriz del equipo y búsqueda para staffing. Cada persona puede añadir o mejorar sus propias habilidades.
-- **OKRs** (`/okrs`): objetivos por año y periodo (T1–T4, S1, S2, anual), resultados clave medibles y **check-ins**. El avance del objetivo es la media de sus resultados clave.
-- **Evaluaciones de desempeño** (`/performance-reviews`): ciclos con cuestionario, evaluaciones individuales y 360° (autoevaluación, pares, responsable, ascendente) con umbral de anonimato, panel por campaña con PDF y **planes de desarrollo**. Los ciclos los gestionan administración y RR. HH.; los recordatorios salen cada día a `NOTIFICATIONS_PERF_REMINDERS_TIME`. El cuestionario de cada ciclo se edita con el constructor común de formularios (texto por idioma, Traducir; solo con el ciclo en borrador; al activarlo queda congelado; docs/AUDITORIAS.md §16.8.3).
-- **Formación y certificaciones** (`/training`): catálogo de cursos, inscripciones y certificaciones con aviso de las caducadas o que caducan en 60 días. Cada persona registra las suyas; administración y RR. HH., las de cualquiera.
+- **Habilidades** (`/skills`): catálogo (administración y RR. HH.), perfil de cada persona (nivel básico a experto, años, certificado, historial), matriz del equipo, quién tiene cada habilidad y búsqueda para staffing. Cada persona puede añadir o mejorar sus propias habilidades.
+- **OKRs** (`/okrs`): objetivos por año y periodo (T1–T4, S1, S2, anual), resultados clave medibles y **check-ins**. Cada resultado clave se edita. El avance del objetivo es la media de sus resultados clave.
+- **Evaluaciones de desempeño** (`/performance-reviews`): ciclos con cuestionario, evaluaciones individuales y 360° (autoevaluación, pares, responsable, ascendente) con umbral de anonimato, panel por campaña con PDF y **planes de desarrollo**. Ciclos (hasta cerrarlos), planes y objetivos se editan, y la 360° se cierra en pantalla. Los ciclos los gestionan administración y RR. HH.; los recordatorios salen cada día a `NOTIFICATIONS_PERF_REMINDERS_TIME`. El cuestionario de cada ciclo se edita con el constructor común de formularios (texto por idioma, Traducir; solo con el ciclo en borrador; al activarlo queda congelado; docs/AUDITORIAS.md §16.8.3).
+- **Formación y certificaciones** (`/training`): catálogo de cursos, inscripciones y certificaciones con aviso de las caducadas o que caducan en 60 días. Cada persona registra las suyas; administración y RR. HH., las de cualquiera. Las inscripciones se editan (estado, nota, fechas) y se quitan.
 
 ### 23.4 Estructura de coste
 
@@ -3435,6 +3443,14 @@ gestionan desde la misma pestaña (administrador).
 
 #### Consejos
 
+- El solicitante, el agente, el proyecto, el cliente y el CI del ticket son enlaces, y la dirección guarda la pestaña, los
+  filtros y lo que tengas abierto: cópiala para enseñárselo a otra persona.
+- Cada apunte de **tiempo** lo corrige su autor o la administración, mientras no haya pasado a los partes de horas.
+- *Convertir en artículo*, en la resolución, crea un borrador con el problema y la solución. Los tickets relacionados se
+  unen con *Vincular*.
+- El **incidente mayor** se abre desde su lista. Lo corrige, resuelve, cierra o reabre la administración; para resolverlo
+  hay que explicar cómo.
+- Un artículo guarda sus versiones: se leen y se recuperan sin perder la actual. Un cambio se **cancela**, no se borra.
 - Abre un ticket concreto con `/service-desk?ticket=<id>`: es el enlace de cada aviso.
 - Antes de responder, mira el bloque *Posibles duplicados*: fusionar a tiempo ahorra dos conversaciones.
 - Usa *Pendiente del cliente* en vez de dejar el ticket en curso: para el SLA y la respuesta del cliente lo
@@ -3531,6 +3547,14 @@ Los secretos de las configuraciones leídas nunca se guardan: se enmascaran.
   enlace solo lo ve quien tiene `software.config`.
 - El análisis de impacto de un cambio ya incluye el software y los hallazgos de los CIs afectados.
 
+#### Fichas y duplicados
+
+- Pulsa un CI en cualquier pantalla (`/cmdb?id=`) para ver sus datos, atributos, zona, relaciones y tickets. Se edita ahí
+  mismo con `cmdb.gestionar`.
+- Donde antes se escribía el código del CI, ahora se busca por código, nombre, host o IP.
+- **Fusionar duplicados** (solo administración, en el informe de duplicados): tickets, relaciones y activos pasan al que se
+  conserva y el otro queda retirado, con constancia en el historial de los dos.
+
 #### Más detalle
 
 [docs/CMDB_SOFTWARE_Y_VULNERABILIDADES.md](docs/CMDB_SOFTWARE_Y_VULNERABILIDADES.md) (modelo, fuentes, fórmulas
@@ -3564,6 +3588,9 @@ CMDB responde a «qué se ejecuta»; ALM, a «qué se ha comprado y quién lo ti
 | Uso real | Uso, Recuperación, Ajuste de nivel, Cumplimiento, Software no controlado |
 
 `/alm?tab=<pestaña>` abre una directamente.
+
+Cada activo, licencia, contrato y proveedor tiene su **ficha**, con dirección propia (`/alm?id=`, `?licencia=`, `?contrato=`,
+`?proveedor=`). Desde ella se va al titular, al CI, al cliente y al resto de lo contratado, y se edita con `alm.gestionar`.
 
 ### 26.2 Activos y hardware
 
@@ -3664,14 +3691,13 @@ calcular la salud, `clientes.dirigir`. Contratos con IA (`/contracts-ai`) pide `
 2. Busca y filtra por estado; cambia entre vista de lista y de tarjetas.
 3. Abre un cliente. Pestañas: **Contactos** (principal, facturación, técnico, dirección, soporte…), **Proyectos**
    (vincular y desvincular), **Contratos**, **Licencias**, **Facturas** (en una unidad interna, *Coste y
-   presupuesto*), **Tickets SD** (lectura) y **Portal**.
+   presupuesto*), **Tickets SD** y **Portal**. Cada fila abre su ficha en su pantalla.
 4. **Portal** tiene sus subpestañas: **Accesos** (usuarios del portal), **UAT**, **Solicitudes**, **Mensajes**,
    **Documentos** y **Configuración** (idioma por defecto del portal, máximo de usuarios, si el cliente puede editar
    su perfil y cambiar la contraseña, nivel de SLA…). Ver [29. Portal de clientes](#29-portal-de-clientes).
 5. *Editar* abre la ficha. No hay botón de borrar cliente.
 
-No hay registro de actividades comerciales en pantalla: las actividades de una oportunidad solo se manejan por API
-(`/api/v1/pipeline/{id}/activities`).
+Las actividades comerciales (notas, llamadas, correos, reuniones) se apuntan en la ficha de cada oportunidad del pipeline.
 
 ### 27.2 Pipeline comercial (`/pipeline`)
 
@@ -3680,10 +3706,11 @@ No hay registro de actividades comerciales en pantalla: las actividades de una o
 2. **Etapas**: Lead → Cualificado → Propuesta → Negociación → Ganado; además Perdido y Cancelada. Se cambia la etapa
    desde la tarjeta; solo se ofrecen los pasos permitidos (Ganado y Cancelada son finales; una perdida puede volver
    a Lead).
-3. En el detalle: *Generar propuesta* (rellena una plantilla, no usa IA), *Ver propuesta* y *Marcar enviada* (anota
+3. En el detalle (también desde la tarjeta del tablero): **Actividades**, *Generar propuesta* (rellena la plantilla
+   elegida de *Configuración → Finanzas → Plantillas de propuesta* o la de serie; no usa IA), *Ver propuesta* y *Marcar enviada* (anota
    la fecha; no envía nada).
 4. *Convertir a proyecto*: crea el proyecto en planificación con el presupuesto y la tarifa de la oportunidad, su
-   contrato de ingresos y marca la oportunidad como ganada.
+   contrato de ingresos y marca la oportunidad como ganada. Desde entonces se edita el proyecto, no la oportunidad.
 
 **Regla de totales** (la misma en la pantalla, la API, BI, informes y el asistente):
 
@@ -3703,6 +3730,7 @@ en [docs/PIPELINE_COMERCIAL.md](docs/PIPELINE_COMERCIAL.md).
 - **Contratos** (`/contracts`): contrato comercial por proyecto. El tipo decide el dato obligatorio: precio cerrado
   (importe total), tiempo y materiales (tarifa), bolsa de horas (horas) o cuota mensual (importe mensual). Estados:
   borrador, activo, vencido, cancelado. Dentro, **órdenes de trabajo** (abierta, en curso, completada, facturada).
+  Cliente, tipo e inicio solo se cambian en borrador; un contrato con órdenes no se elimina.
   Las horas consumidas de una bolsa son las imputadas en el proyecto entre las fechas del contrato. Ningún contrato
   vence solo, y «facturada» en una orden es una etiqueta: no crea factura.
 - **Contratos con IA** (`/contracts-ai`): se abre desde el enlace de la cabecera de la ficha del proyecto. Analiza el
@@ -3712,7 +3740,7 @@ en [docs/PIPELINE_COMERCIAL.md](docs/PIPELINE_COMERCIAL.md).
 ### 27.4 NPS y salud del cliente (`/nps`)
 
 1. Elige un cliente y registra una respuesta de 0 a 10; se clasifica como promotor, pasivo o detractor.
-2. Consulta el resumen de NPS de N días y el histórico de salud.
+2. Consulta el resumen de NPS de N días, lee cada respuesta (filtra por categoría) y el histórico de salud.
 3. *Calcular salud* guarda una foto con sus componentes; la clasificación ordena a los clientes **activos** por su
    última foto (una por cliente; no entran los desactivados, inactivos ni perdidos).
 
@@ -3830,7 +3858,7 @@ Los usuarios del portal no son usuarios de la aplicación.
 | Grupo | Sección | Qué hace |
 |---|---|---|
 | Resumen | Inicio | Panel de sus proyectos |
-| Entrega | Hoja de ruta | Avance, hitos y entregables |
+| Entrega | Hoja de ruta | Avance, hitos y entregables, con sus fechas y la descripción de cada entregable |
 | Entrega | Pruebas UAT | Sesiones de aceptación: enviar resultados y reportar fallos |
 | Entrega | Solicitudes | Pestaña *Demandas* (el [31. Flujo de demanda](#31-flujo-de-demanda)) y las peticiones de cambio clásicas (crear, decidir el presupuesto, retirar) |
 | Soporte | Autoservicio | Sus tickets, nuevo ticket desde el catálogo público o formularios, comentarios, valoración CSAT, base de conocimiento y *Asistente y chat* |
@@ -3902,14 +3930,17 @@ del contenido (artículos de la base de conocimiento, por ejemplo) se revisan en
 ### 29.5 Estado público de un proyecto (`/portal/view/:token`)
 
 Página de solo lectura, sin login, con el estado, los hitos y los entregables de un proyecto, a la que se llega por
-un enlace firmado que caduca (`PORTAL_SHARE_LINK_EXPIRE_HOURS`, 72 h por defecto). No hay botón en la interfaz que
-cree el enlace: se genera por API (`POST /api/v1/portal/share-link/{project_id}`).
+un enlace firmado que caduca (`PORTAL_SHARE_LINK_EXPIRE_HOURS`, 72 h por defecto). Se crea, se copia y
+se revoca en **Portal de clientes › Enlaces de seguimiento** (o por API: `POST /api/v1/portal/share-link/{project_id}`);
+la dirección solo se enseña al crearlo.
 
 ### 29.6 Administración del portal (`/client-portal`)
 
 En **Clientes y finanzas → Portal de clientes**, la gestión del portal **por proyecto** (la ficha del cliente la hace
-por cliente): pestañas **Contactos**, **UAT** (crear sesiones y casos, gestionar fallos), **Solicitudes**
-(responder), **Mensajes**, **Documentos** (publicar) y **Wiki** (páginas visibles en el portal).
+por cliente): pestañas **Contactos**, **UAT** (crear y editar sesiones y casos, gestionar y reabrir fallos),
+**Solicitudes** (responder, y corregir la respuesta mientras el cliente no decida), **Mensajes**, **Documentos**
+(publicar, corregir, retirar), **Wiki** (páginas visibles en el portal) y **Enlaces de seguimiento**. Lo que el cliente
+ya firmó no se edita.
 
 ### 29.7 Formularios públicos
 
@@ -3920,7 +3951,7 @@ por cliente): pestañas **Contactos**, **UAT** (crear sesiones y casos, gestiona
    categoría por defecto, mensaje de éxito y correos a avisar.
 2. *Copiar enlace*: página propia sin login en `/intake/:token`.
 3. *Copiar código para tu web*: un `<script>` que dibuja el formulario en cualquier web, en el idioma de la empresa.
-4. Revisa los envíos de cada formulario. Cada envío crea el ticket o la tarea en la empresa del formulario.
+4. Revisa los envíos de cada formulario: cada uno enseña sus respuestas y enlaza con lo que creó. Cada envío crea el ticket o la tarea en la empresa del formulario.
 
 #### Consejos
 
@@ -4011,7 +4042,8 @@ puntuación 0-100 (SLA, entregas a tiempo, rechazos, desviación de factura, doc
 2. **Qué ve la persona externa**: sus paquetes de trabajo, sus servicios con el SLA medido, sus informes, el consumo
    del periodo y sus estados de cuenta.
 3. **Qué puede hacer**: subir informes de avance, periódicos, partes de servicio o evidencias de SLA, con ficheros
-   adjuntos (pasan antivirus). Llegan a la ficha marcados «Desde el portal» y avisan al responsable interno.
+   adjuntos (pasan antivirus). Llegan a la ficha marcados «Desde el portal» y avisan al responsable interno. Hasta que
+   se revisan, puede corregirlos o retirarlos.
 
 Solo ve lo de su proveedor; nunca datos internos ni personas de la empresa. Con el proveedor suspendido, el portal
 queda en solo lectura; con el acceso caducado, no entra.
@@ -4128,7 +4160,7 @@ Valores comunes a todo el módulo:
 
 1. Elige el periodo (por defecto, 90 días).
 2. Lee las tarjetas. Clientes, pipeline y facturas pendientes son cifras **de hoy**, no del periodo; la tarjeta lo indica.
-3. En **Tipos de cambio** puedes añadir uno (moneda origen, moneda destino y tipo).
+3. En **Tipos de cambio** puedes añadir uno (moneda origen, moneda destino y tipo) o corregirlo en su fila, con su fecha. Los que has puesto tú se pueden borrar; los oficiales, no.
 
 **Consejos.** Si quieres que los tipos se descarguen solos del BCE cada día, activa `EXCHANGE_RATES_AUTO_UPDATE` (Config. dinámica). El color del margen sigue los umbrales de semáforo de la empresa (ver [§33.9](#339-umbrales-de-semáforo)).
 
@@ -4156,7 +4188,7 @@ Valores comunes a todo el módulo:
 
 **Facturas que se crean solas.** Los proyectos con iguala mensual (`recurring_retainer`) generan su factura mensual en borrador el día configurado (tarea diaria del worker).
 
-**Cobro con Stripe.** Si la empresa configura Stripe (`STRIPE_*`), la API puede crear un enlace de pago para una factura y el webhook `POST /api/v1/invoices/stripe/webhook` la marca como pagada al completarse el cobro (exige `STRIPE_WEBHOOK_SECRET` y la firma de Stripe). En la pantalla **no hay botón** de enlace de pago: se usa por API.
+**Cobro con Stripe.** Si la empresa configura Stripe (`STRIPE_*`), la ficha de una factura ofrece **Enlace de pago** y el webhook `POST /api/v1/invoices/stripe/webhook` la marca como pagada al completarse el cobro (exige `STRIPE_WEBHOOK_SECRET` y la firma de Stripe). Al volver de pagar se abre esa factura.
 
 **Consejos.**
 
@@ -4176,6 +4208,8 @@ Valores comunes a todo el módulo:
 1. Elige el proyecto y crea un hito: nombre, fecha y **importe** o **porcentaje** (del total de los contratos del proyecto o, sin contratos, de su presupuesto).
 2. **Completar** (y **Deshacer** si te equivocas) → **Solicitar aprobación** → **Aprobar** o **Rechazar** (con motivo).
 3. **Generar factura**: crea una factura en borrador con una línea, que se gestiona en Facturación.
+4. Edita o borra un hito desde su fila. El importe y el porcentaje no cambian desde que se pide la aprobación: para
+   corregirlos, se rechaza antes. Cada cambio queda en la auditoría.
 
 **Consejos.** Quien pide la aprobación de un hito no puede aprobarla ni rechazarla (segregación de funciones). Completar un hito reconoce ingresos si el contrato de ingresos usa el método «por hito». Desde Rentabilidad también se editan hitos, pero se facturan siempre aquí.
 
@@ -4221,7 +4255,7 @@ Valores comunes a todo el módulo:
 **Cómo se usa.**
 
 1. Filtra la cartera por estado y abre un proyecto.
-2. Lee las cifras:
+2. Lee las cifras y las personas del proyecto; **Abrir el proyecto** lleva a su ficha:
    - **Ingresos** = tarifa × horas facturables (con tablas de tarifas, la tarifa de cada imputación). En precio cerrado sin tarifa, la suma de los hitos facturados.
    - **Coste** = personal (coste de las imputaciones) + gastos del proyecto (aprobados o reembolsados, su parte del reparto) + horas de subcontratistas, todo en la moneda de la empresa. La ficha enseña las tres partes.
    - CPI, SPI, EAC, margen al terminar y bandera de riesgo (crítico, aviso, bien).
@@ -4237,7 +4271,8 @@ Valores comunes a todo el módulo:
 
 **Cómo se usa.** Tres pestañas: **Contratos ASC 606**, **Entradas contables** y una ayuda.
 
-1. Crea un contrato de ingresos para un proyecto (valor y método) y añádele obligaciones. Métodos:
+1. Crea un contrato de ingresos para un proyecto (valor y método) y añádele obligaciones, que se marcan como cumplidas. Contratos y obligaciones se editan con rastro
+   en la auditoría. Métodos:
 
    | Método | Cómo reconoce |
    |---|---|
@@ -4248,7 +4283,7 @@ Valores comunes a todo el módulo:
    | `completed_contract` | todo el resto el mes en que cierra el proyecto |
 
 2. **Ejecutar mes** reconoce el último mes terminado del año elegido. Además, una tarea del worker lo hace sola el día 1 de cada mes (sin repetir lo ya reconocido).
-3. **Cerrar** o **reabrir** periodos: un periodo cerrado no se toca.
+3. **Cerrar** o **reabrir** periodos: un periodo cerrado no se toca. Cada cierre enseña quién lo hizo, cuándo y sus notas.
 4. **Revertir** una entrada (no se deshace).
 
 **Consejos.** Sin tarifa, los métodos por horas no reconocen nada (queda un aviso en el registro). Convertir una oportunidad del pipeline en proyecto crea su contrato de ingresos. Las entradas contables se listan pero **no se exportan** todavía. Este contrato no es el de la pantalla Contratos: son tablas distintas.
@@ -4267,6 +4302,8 @@ Valores comunes a todo el módulo:
 4. **Enviar a aprobación**. Con un flujo de aprobación de tipo `budget`, la decisión se toma en la bandeja de Aprobaciones; sin flujo, la toman `BUDGET_APPROVER_ROLES` en el propio presupuesto.
 5. **Escenarios y versiones**: **Nueva versión** (reprevisión) y escenarios (optimista, pesimista…) con sus supuestos; **Comparar** dos versiones o escenarios.
 6. **Supuestos**: inflación y notas; al cambiarlos se recalculan las partidas calculadas.
+7. **Editar datos** cambia la cabecera en borrador o rechazado. Las campañas se corrigen y se amplía su plazo, y las
+   plantillas se abren y se editan con sus partidas.
 
 **Cómo se usa (seguir un presupuesto aprobado).** Aparecen tres pestañas más:
 
@@ -4302,7 +4339,8 @@ El real se calcula solo, nunca se teclea: coste de las imputaciones, horas de su
 
 **Cómo se usa.**
 
-1. Crea un escenario: nombre, horizonte en semanas (12 por defecto) y proyectos (nombre, inicio, fin, horas totales).
+1. Crea o edita un escenario: nombre, horizonte en semanas (12 por defecto) y proyectos (nombre, inicio, fin, horas
+   totales). Al editarlo se borra su resultado.
 2. **Calcular**: demanda total, capacidad semanal, pico y media de utilización y semanas sobrecargadas.
 
 **Consejos.** La capacidad suma las horas semanales de las personas activas de los roles de `SCENARIO_CAPACITY_ROLES` (`DEFAULT_WEEKLY_CAPACITY_HOURS`, 40, si la persona no tiene las suyas). **No descuenta ausencias.** La demanda suma las reservas firmes del equipo en el horizonte.
@@ -4345,14 +4383,14 @@ La categoría **Analítica y BI** reúne los cuadros e informes. Al pulsar la ca
 1. **Métricas**: navega por categoría y abre una en el **Explorador**.
 2. **Explorador**: métrica, periodo, tipo de gráfico (diez), filtros por proyecto, persona, departamento o top N. **Guardar**, **CSV** o **PNG**. Compara con el periodo anterior.
 3. **Plantillas**: informes predefinidos. **Guardados**: los tuyos (se guardan en el servidor y te siguen a otro equipo).
-4. **Programados** (solo responsables, `informes.programar`): nombre, métrica, frecuencia (diaria, semanal, mensual), destinatarios y «adjuntar PDF». Cada fila: **Pausar/Activar**, **Enviar ahora**, **PDF** y borrar. Se envían por correo; sin SMTP configurado el envío falla y lo dice.
+4. **Programados** (solo responsables, `informes.programar`): nombre, métrica, frecuencia (diaria, semanal, mensual), destinatarios y «adjuntar PDF». Cada fila: **Pausar/Activar**, **Enviar ahora**, **PDF**, editar (también el día y la hora) y borrar; si el último envío falló, dice por qué. Se envían por correo; sin SMTP configurado el envío falla y lo dice.
 
 **Constructor de informes** (`/informes`; `informes.usar` y `analitica.metricas`; `/report-builder` lleva aquí durante una versión). Desde el 24-11-2026 es el **único generador de informes**: sustituye al constructor de entidades, a los presets de BI («Report Builder v2» y «avanzado») y al catálogo de informes de facturación. Un informe es una lista de **métricas del catálogo** del motor analítico ([§33.10](#3310-motor-analítico-preguntar-a-los-datos-métricas-y-capa-semántica)), así que sus cifras son las mismas que en BI, Nexus, alertas y paneles.
 
 1. Elige un informe de la lista (de sistema, personalizados por la empresa, propios o compartidos). Los que vienen de un constructor retirado llevan la marca **Revisar**: su forma original (entidad y columnas) no tiene equivalente exacto en métricas.
 2. **Ejecutar**: cada métrica sale con su tabla o gráfico, la versión de la métrica, el motor y el recibo. Una métrica que no puedes ver (sin certificar, datos salariales o personales) dice por qué y el resto del informe sale igual.
 3. **Exportar** CSV, XLSX o PDF (`exportar.usar`).
-4. Con `informes.gestionar` (dirección y PM): **Nuevo**, **Editar** (métrica, dimensiones, periodo, grano y límite; hasta 12 métricas), **Personalizar** un informe de sistema para toda la empresa y **Borrar** (o volver al de serie).
+4. Con `informes.gestionar` (dirección y PM): **Nuevo**, **Editar** (métrica, dimensiones, filtros, periodo, grano y límite; hasta 12 métricas), **Personalizar** un informe de sistema para toda la empresa y **Borrar** (o volver al de serie).
 
 **Programarlo**: las entregas de BI (`/api/v1/bi/delivery/schedules`) envían un informe de esta lista por correo, Slack o Teams, en XLSX, CSV, JSON o PDF, con «enviar solo si cambia». Todos los programas (estos y los de **Programados**) se guardan en la misma tabla y los envía el mismo proceso cada hora.
 
@@ -4378,7 +4416,7 @@ La categoría **Analítica y BI** reúne los cuadros e informes. Al pulsar la ca
 
 **Cómo se usa.**
 
-- **Operativas**: cada alerta tiene **Ver origen**, marcar como leída y **Resolver**. El motor corre cada día a las 08:00 (`NOTIFICATIONS_ALERTS_TIME`).
+- **Operativas**: cada alerta tiene **Ver origen**, marcar como leída y **Resolver**; las resueltas se consultan aparte y las cifras filtran. El motor corre cada día a las 08:00 (`NOTIFICATIONS_ALERTS_TIME`).
 
   | Regla | Salta cuando |
   |---|---|
@@ -4389,7 +4427,7 @@ La categoría **Analítica y BI** reúne los cuadros e informes. Al pulsar la ca
   | Riesgo de plazo | un proyecto activo vence en N días |
   | Riesgo de proyecto | el semáforo único del proyecto (estado actual y previsión) llega al nivel N o peor (1 bajo … 4 crítico; 3 por defecto). Una sola alerta abierta por proyecto: se pone al día si cambia y se resuelve sola si baja (01-12-2026, D-32) |
 
-- **Inteligentes**: crea reglas sobre una métrica (umbral, tendencia, anomalía) y pulsa **Evaluar ahora**. Revisa el historial y reconoce entradas. Desde el 29-11-2026 las 133 métricas de alerta son métricas de serie del **catálogo único** del motor analítico (`serie_<clave>` en `/metricas`, misma cifra que la alerta): si tu empresa **retira** una en el catálogo, deja de poder elegirse y sus reglas dejan de evaluarse; las de costes por persona solo las ve quien tiene `costes.ver`.
+- **Inteligentes**: crea reglas sobre una métrica (umbral, tendencia, anomalía), edita su nombre, umbral, gravedad y espera entre avisos (la métrica y la condición no) y pulsa **Evaluar ahora**. Revisa el historial y reconoce entradas. Desde el 29-11-2026 las 133 métricas de alerta son métricas de serie del **catálogo único** del motor analítico (`serie_<clave>` en `/metricas`, misma cifra que la alerta): si tu empresa **retira** una en el catálogo, deja de poder elegirse y sus reglas dejan de evaluarse; las de costes por persona solo las ve quien tiene `costes.ver`.
 
 **Consejos.** Cada alerta se activa, se le pone umbral y gravedad en Configuración › **Alertas** (`/settings/alert-config`). Las alertas inteligentes **solo se evalúan al pulsar** «Evaluar ahora». El motor crea las alertas en la aplicación; no manda correo.
 
@@ -4525,8 +4563,8 @@ Tres pantallas en la categoría **Analítica y BI**:
 
 1. **Modelar.** Editor gráfico con panel de propiedades, o importa un `.bpmn` (sin DTD ni entidades: sin XXE). Tareas de usuario y de servicio, compuertas exclusivas, inclusivas y paralelas, subprocesos, llamadas a otros procesos, temporizadores, mensajes, errores y eventos de borde.
 2. **Asignar y fijar plazos.** A una persona, a quien inició, a roles, a grupos de aprobación o a colas; plazo por tarea con aviso y escalado; formularios tipados; variables con tipo y marca de dato personal.
-3. **Versionar.** Borrador → publicada → retirada. Solo se publica lo ejecutable; las instancias en curso siguen en su versión (con migración opcional). **Probar** simula sin escribir nada.
-4. **Ejecutar.** Bandeja (también en **Bandeja de entrada** `/inbox`, pestaña **Procesos**), instancias con su diagrama e historial; suspender, reanudar, cancelar, reasignar y reintentar. Mensajes por API con clave de negocio.
+3. **Versionar.** Borrador → publicada → retirada. Solo se publica lo ejecutable; las instancias en curso siguen en su versión (con migración opcional). **Probar** simula sin escribir nada. Los datos del proceso (nombre, responsable, SLA) se editan y el proceso se puede **duplicar**.
+4. **Ejecutar.** Bandeja (también en **Bandeja de entrada** `/inbox`, pestaña **Procesos**), instancias con su diagrama e historial; suspender, reanudar, cancelar, reasignar y reintentar. Las instancias atascadas y las de los subprocesos se abren con sus datos. Mensajes por API con clave de negocio.
 
 **Tareas automáticas.** Lista cerrada, sin código: ticket, cambio, demanda, aprobación, políticas, aviso y variables, con reintentos e incidentes.
 
@@ -4573,7 +4611,7 @@ Tres pantallas en la categoría **Analítica y BI**:
 
 1. Pulsa **Nueva regla**. Nombre, descripción y proyecto (vacío = todos los de la empresa).
 2. Elige el **disparador**. Solo se ofrecen los que algo emite de verdad.
-3. Opcional: **Añadir condición** (campo, operador, valor). Con dos o más, **Se cumplen todas** o **Basta con una**. Operadores: igual, distinto, mayor que, menor que, contiene. Una condición que no se puede evaluar cuenta como falsa.
+3. Opcional: **Añadir condición** (campo, operador, valor). Con dos o más, **Se cumplen todas** o **Basta con una**; se pueden anidar grupos. Operadores: igual, distinto, mayor que, menor que, contiene. Una condición que no se puede evaluar cuenta como falsa.
 4. Con el disparador **Programada**, aparece **Cuándo**: cinco campos (minuto, hora, día, mes, día de la semana) en la zona de la empresa, con plantillas (cada día a las 9:00, laborables a las 9:00, lunes a las 8:00, día 1 del mes, cada hora). La tarjeta enseña la próxima ejecución.
 5. Añade una o más **acciones** (los parámetros obligatorios llevan `*`) y guarda.
 6. En cada tarjeta: **Pausar/Activar**, **Probar** (simulación: dice qué haría cada acción, sin ejecutar nada), **Historial** (ejecuciones reales y el resultado de cada acción) y borrar.
@@ -4631,7 +4669,7 @@ Contecflow tiene **un solo motor de aprobaciones** para gastos, partes de horas,
 1. Filtra por tipo.
 2. Abre una solicitud. Verás el resumen y, si viene de una política, el exceso, los niveles añadidos («paso añadido por política») y **Ver por qué**.
 3. **Aprobar** o **Rechazar** con una nota (el rechazo pide motivo). Si el paso exige adjunto, súbelo.
-4. Para varias a la vez, selecciónalas y apruébalas en bloque.
+4. Para varias a la vez, selecciónalas y apruébalas en bloque. La pestaña **Historial** guarda las ya resueltas.
 5. **Fuera de la oficina**: indica un delegado y las fechas. Mientras dure, tu delegado (de la misma empresa y activo) recibe y puede decidir tus aprobaciones.
 
 **Aprobar por correo.** Cada aprobador recibe un correo con un enlace firmado para él y ese paso, válido `APPROVAL_EMAIL_LINK_HOURS` (72 h). Abre `/approvals/decide`, una página sin login con el resumen; la decisión se toma con un botón (abrir el enlace no decide nada, porque los antivirus de correo abren enlaces solos). Pasa las mismas comprobaciones que la bandeja. Si ya se decidió o el paso cambió, el enlace responde que ya no vale.
@@ -4682,7 +4720,7 @@ Tipos que se abren y se aplican solos: documentos (por categoría), gastos, part
 
 | Pestaña | Para qué |
 |---|---|
-| **Flujos** | Crear un flujo: tipo de entidad, categoría (documentos), predeterminado, flujo encadenado, condiciones de uso y reglas de auto-aprobación (con controles, sin JSON). Añadir pasos. **Validar** y **Publicar**; **Clonar versión** para cambiar uno publicado. **Diseñar gráficamente** abre un lienzo con nodos de aprobar, informar, condición (ramas Sí/No), paralelo y fin; al guardar se compila en pasos. |
+| **Flujos** | Crear un flujo: tipo de entidad, categoría (documentos), predeterminado, flujo encadenado, condiciones de uso y reglas de auto-aprobación (con controles, sin JSON). Añadir pasos y editar su nombre y descripción. **Validar** y **Publicar**; **Clonar versión** para cambiar uno publicado. **Diseñar gráficamente** abre un lienzo con nodos de aprobar, informar, condición (ramas Sí/No), paralelo y fin; al guardar se compila en pasos. |
 | **Plantillas** | Crear un flujo desde una plantilla. |
 | **Simulador** | Qué flujo y qué ruta tomaría una solicitud (eliges al solicitante en el selector de personas). |
 | **Cuellos de botella** | Tiempo medio, rechazo, pendientes y riesgo de SLA por paso, con recomendaciones. |
@@ -4707,7 +4745,7 @@ Tipos que se abren y se aplican solos: documentos (por categoría), gastos, part
 
 **Qué es.** Chat interno al estilo Teams (`/chat`): espacios, equipos y canales, conversaciones directas y de grupo, hilos, reacciones, mensajes fijados y guardados, borradores, búsqueda, presencia, adjuntos, llamadas y comandos.
 
-**Para quién.** Personal interno (`colaboracion.ver`). La administración del chat (retención, cumplimiento) es de administración: **Configuración › Seguridad y GRC › Administración del chat** (`/settings/chat-admin`).
+**Para quién.** Personal interno (`colaboracion.ver`). La administración del chat (retención, cumplimiento, webhooks) es de administración: **Configuración › Seguridad y GRC › Administración del chat** (`/settings/chat-admin`). Las políticas de retención y los webhooks se editan, se apagan y se borran; una política por equipo o canal pide elegir cuál.
 
 **Cómo se usa.**
 
@@ -4717,7 +4755,8 @@ Tipos que se abren y se aplican solos: documentos (por categoría), gastos, part
 4. Menú de cada mensaje: reaccionar, editar, borrar, fijar, guardar o **enlazar** con una tarea, un ticket, un entregable o un riesgo.
 5. **Traducir**: cada mensaje se puede ver traducido a tu idioma (si la empresa tiene la traducción activa), con «Ver original».
 6. **Comandos**: un mensaje que empieza por `/` ejecuta una acción, por ejemplo `/task`, `/ticket`, `/imputar 30m`, `/risk`, `/decision`, `/poll Pregunta? | A | B`, `/standup`, `/meet`, `/recap`. La lista sale del propio chat.
-7. **Buscar mensajes** desde la cabecera.
+7. **Buscar mensajes** desde la cabecera. Cada resultado, mensaje fijado o guardado salta a su conversación.
+8. **Editar canal**: nombre, tema, descripción y miembros.
 
 El panel flotante del chat (icono de la barra superior) permite leer y responder sin salir de la pantalla; **abrir completo** lleva a `/chat`.
 
@@ -4873,7 +4912,7 @@ La IA de contecflow es **opcional**: casi todo funciona sin ella. Cuando se usa,
 2. Guarda y pulsa **Probar** (petición real). **Sincronizar modelos** lee la lista del proveedor. Marca uno como **predeterminado**.
 3. **Orden de respaldo**: si el elegido falla, se prueban los demás de menor a mayor.
 4. Pestaña **Por función**: proveedor y modelo para cada función (asistente, agente, borradores del service desk, autorresolución, cambios, base de conocimiento, documentos, contratos, reuniones, narrativa BI, Preguntar a los datos, desempate semántico, portal, voz…). Vacío = el predeterminado.
-5. Pestañas **Uso** (llamadas, tokens y coste por módulo), **Gobierno** (registro de evaluaciones de las políticas de IA, solo lectura), **Observabilidad** y **Guía**. Botón **Diagnóstico**.
+5. Pestañas **Uso** (llamadas, tokens y coste por módulo), **Gobierno** (políticas de IA: crear, editar y desactivar, y el registro de sus evaluaciones), **Observabilidad** y **Guía**. Botón **Diagnóstico**.
 
 **IA agnóstica (04-12-2026).** Ningún proveedor ni modelo está fijado en el código: cada empresa elige entre todos los
 del catálogo (`app/core/ai_models.json`, sección `_proveedores`; una instalación puede usar el suyo con
@@ -4911,10 +4950,13 @@ un tipo de proveedor fijo fuera del catálogo.
 - **Módulos**: encender o apagar cada módulo de IA y fijar su límite diario de acciones. Módulos: NexusAssist, NexusAgent, NexusOracle, Asistente de reuniones, Inteligencia de contratos, IA de base de conocimiento, IA del portal, Comandos de voz, Agentes externos (MCP), Mi cuaderno y Del ticket al PR. **MCP y Del ticket al PR están apagados** hasta que alguien los enciende; el resto, encendidos.
 - **Uso**: llamadas y tokens por módulo.
 - **Auditoría**: el **registro** de las últimas acciones de IA (fecha, módulo, acción).
+- **Paquetes de control**: qué controles asume la empresa. Dejan constancia en la auditoría; no cambian ningún ajuste.
+- **Instrucciones del asistente**: el texto que recibe antes de cada pregunta, por versiones; se puede volver a una
+  anterior o a las de serie. Solo lo usa el asistente.
 
 Un módulo apagado responde 403 con el motivo; al pasar su límite diario, 429.
 
-**Datos que salen.** Lo que se envía a un proveedor externo es el texto de la petición y su contexto. Las políticas de protección (ocultar datos personales o bloquear) se evalúan en la entrada y la salida del asistente y del agente cuando la empresa tiene políticas activas; esas políticas se gestionan hoy por API (no hay editor en pantalla y no vienen sembradas). Para no enviar nada fuera, usa un proveedor local (Ollama). Del ticket al PR oculta los datos personales del ticket antes de enviarlo al modelo ([§40](#40-del-ticket-al-pr)).
+**Datos que salen.** Lo que se envía a un proveedor externo es el texto de la petición y su contexto. Las políticas de protección (ocultar datos personales o bloquear) se evalúan en la entrada y la salida del asistente y del agente cuando la empresa tiene políticas activas; esas políticas se crean, se editan y se desactivan en **Proveedores de IA › Gobierno** (`/settings/ai-hub`); no vienen sembradas. Para no enviar nada fuera, usa un proveedor local (Ollama). Del ticket al PR oculta los datos personales del ticket antes de enviarlo al modelo ([§40](#40-del-ticket-al-pr)).
 
 **Configuración por empresa.** Proveedores, función → modelo, tope de gasto, módulos y límites son **de cada empresa**: una empresa nunca usa el proveedor ni la clave de otra, tampoco en tareas de fondo.
 
@@ -5030,7 +5072,7 @@ Todo queda en el panel «Del ticket al PR» del ticket o la tarea: estado, plan,
 | | `vacations` Vacaciones | Derecho anual | `personas.config` |
 | | `horas-extra` Horas extra | Reglas y liquidación | `horas_extra.config` (Dirección, RRHH) |
 | | `cuaderno` Mi cuaderno | Etiquetas, plantillas, papelera, IA, voz, acceso excepcional | `cuaderno.config` (Dirección) |
-| Proyectos y trabajo | `catalogos` Catálogos | Tipos de proyecto, sectores de cliente, categorías de gasto | `proyectos.config` (Dirección, PM) |
+| Proyectos y trabajo | `catalogos` Catálogos | Tipos de proyecto, sectores de cliente, categorías de gasto; nombre, color y orden de los estados de proyecto y tarea | `proyectos.config` (Dirección, PM) |
 | | `project-templates` Plantillas de proyecto | Plantillas | `proyectos.config` |
 | | `issue-types` Tipos de tarea | Tipos de incidencia por proyecto | `proyectos.config` |
 | | `project-workflows` Flujos de estado | Estados y transiciones de tareas | `proyectos.config` |
@@ -5045,7 +5087,8 @@ Todo queda en el panel «Del ticket al PR» del ticket o la tarea: estado, plan,
 | | `sd-voz` Agente de voz | Saludo, idioma, teclas | `sd.administrar` |
 | | `sd-cambios-estandar` Cambios estándar | Catálogo de modelos preaprobados por el CAB | `sd.gestionar` (gestores) |
 | | `cmdb-software` Software y vulnerabilidades | Fuentes de avisos, SLA de remediación, licencias | `software.config` (Dirección) |
-| Finanzas | `rates` Tarifas | Tablas de tarifas | `tarifas.config` (Dirección, PM) |
+| Finanzas | `rates` Tarifas | Tablas de tarifas y excepciones por cliente o proyecto | `tarifas.config` (Dirección, PM) |
+| | `propuestas` Plantillas de propuesta | Textos con los que se genera la propuesta de una oportunidad | `comercial.gestionar` (gestores) |
 | | `user-costs` Estructura de coste | Perfiles de coste y costes por país | `costes.config` (Dirección, RRHH) |
 | | `proveedores` Proveedores | Plantillas de contrato, servicios, umbrales | `proveedores.config` (Dirección, PM) |
 | | `clientes-internos` Clientes internos | Servicios compartidos y reparto de cargos | `interno.cargos` (Dirección) |
@@ -5066,7 +5109,7 @@ Todo queda en el panel «Del ticket al PR» del ticket o la tarea: estado, plan,
 | | `git` Git | Webhooks de GitHub/GitLab (solo lectura) | `proyectos.gobierno` (Dirección, PM) |
 | | `jira` Jira | Integración con Jira | `org.administrar` |
 | | `enterprise` Empresa: SSO, webhooks y OAuth | SSO, webhooks salientes, OAuth, integraciones Slack/Teams | `org.administrar` |
-| | `webhook-log` Registro de webhooks | Entregas recibidas | `org.administrar` |
+| | `webhook-log` Registro de webhooks | Webhooks de la empresa (crear, editar, probar, borrar) y sus llamadas | `org.administrar` |
 | | `developer` Portal de desarrolladores | Claves y apps OAuth | `integraciones.desarrollo` (Dirección, PM) |
 | | `mcp` Agentes de código (MCP) | [§39](#39-mcp-agentes-de-código-externos) | `mcp.usar` (todos; ajustes, Dirección) |
 | | `ticket-a-pr` Del ticket al PR | [§40](#40-del-ticket-al-pr) | `ticket_pr.config` (Dirección) |
@@ -5075,7 +5118,7 @@ Todo queda en el panel «Del ticket al PR» del ticket o la tarea: estado, plan,
 | | `recertificacion` Recertificación de accesos | Lo que revisa cada responsable | `seguridad.recertificar` (gestores) |
 | | `mfa` Mi verificación en dos pasos | Tu MFA | cualquiera |
 | | `grc` GRC y segregación de funciones | Matriz GRC y reglas SoD | `org.administrar` |
-| | `chat-admin` Administración del chat | Moderación y retención | `org.administrar` |
+| | `chat-admin` Administración del chat | Moderación, retención y webhooks | `org.administrar` |
 | Portal de clientes | `public-forms` Formularios públicos | Formularios sin login | `portal.formularios` (Dirección, PM) |
 | | `portal-translations` Traducciones del portal | Revisión de textos del portal | `org.administrar` |
 | Alertas y métricas | `alert-config` Alertas · `metrics` Métricas | Umbral, gravedad y activación de cada alerta | `org.administrar` |

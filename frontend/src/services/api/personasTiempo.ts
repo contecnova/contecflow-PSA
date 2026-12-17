@@ -2,7 +2,7 @@
 import type { AxiosResponse } from 'axios'
 import type { ConfirmacionOk, SkillDelCatalogo } from './tipos-alm'
 import type { Campana360, CicloDeEvaluacion, EjecucionDeRecordatorios, EvaluacionDeDesempeno, EvaluadoresElegibles, FormularioDeCiclo, TraduccionDeCuestionario, Historico360, KpisDeCiclo, KpisDeDesempeno, ObjetivoDeDesarrollo, PanelDeCampana360, PlanDeDesarrollo, PreguntaDeEvaluacion } from './tipos-rendimiento'
-import type { Absence, AusenciaRevisada, CalendarioDeAusencias, CambioDeNivelDeSkill, Certificacion, CertificacionBorrada, ComentarioEnHilo, ComentarioEnHiloCreado, ComentarioResuelto, Curso, CursoCreado, FotoDeSalud, FotoDeSaludCreada, IdCreado, Imputacion, Inscripcion, LineaDeTimesheet, MatrizDeSkills, Mencion, MencionLeida, MencionesLeidas, PersonaPorSkills, PlanDeCapacidad, PlanDeCapacidadCreado, PlanDeCapacidadMovido, RespuestaNpsCreada, ResumenNps, ResumenSemanal, SaldoDeVacaciones, SaludDeClienteEnRanking, SesionDeCronometro, SkillAsignada, SkillCreada, SkillDePersona, SkillsPorPersona, SoloMensaje, Timesheet, TimesheetCambiado } from './tipos-personas'
+import type { Absence, AusenciaRevisada, CalendarioDeAusencias, CambioDeNivelDeSkill, Certificacion, CertificacionBorrada, ComentarioEnHilo, ComentarioEnHiloCreado, ComentarioResuelto, Curso, CursoCreado, FotoDeSalud, FotoDeSaludCreada, IdCreado, Imputacion, Inscripcion, LineaDeTimesheet, MatrizDeSkills, Mencion, MencionLeida, MencionesLeidas, PersonaPorSkills, PlanDeCapacidad, PlanDeCapacidadCreado, PlanDeCapacidadMovido, RespuestaNps, RespuestaNpsCreada, ResumenNps, ResumenSemanal, SaldoDeVacaciones, SaludDeClienteEnRanking, SesionDeCronometro, SkillAsignada, SkillCreada, SkillDePersona, SkillsPorPersona, SoloMensaje, Timesheet, TimesheetCambiado } from './tipos-personas'
 import type { AltaMfa, CambioDeMiembro, DetalleDeOrganizacion, EntradaComo, EstadoMfa, MetaDeLista, MfaActivado, OkConMensaje, Organizacion, OrganizacionCreada, PermisoDeProyecto } from './tipos-plataforma'
 import type { InstantaneasDeAgotamiento, MonitorDeAgotamiento } from './tipos-analitica'
 import api, { type PathId, type QueryParams } from './_core'
@@ -33,6 +33,8 @@ export const trainingApi = {
   updateCert:  (id: PathId, data: unknown): Promise<AxiosResponse<IdCreado>> => api.patch(`/training/certifications/${id}`, data),
   deleteCert:  (id: PathId): Promise<AxiosResponse<CertificacionBorrada>> => api.delete(`/training/certifications/${id}`),
   enroll:      (data: unknown): Promise<AxiosResponse<IdCreado>> => api.post('/training/enrollments', data),
+  updateEnrollment: (id: PathId, data: unknown): Promise<AxiosResponse<IdCreado>> => api.patch(`/training/enrollments/${id}`, data),
+  deleteEnrollment: (id: PathId): Promise<AxiosResponse<ConfirmacionOk>> => api.delete(`/training/enrollments/${id}`),
   enrollments: (params?: QueryParams): Promise<AxiosResponse<Inscripcion[]>> => api.get('/training/enrollments', { params }),
 }
 export type { Absence } from './tipos-personas'
@@ -75,11 +77,13 @@ export const timesheetsApi = {
   weekLines:   (weekStart: PathId): Promise<AxiosResponse<LineaDeTimesheet[]>> => api.get(`/timesheets/my/${weekStart}/lines`),
   submit:      (weekStart: PathId): Promise<AxiosResponse<TimesheetCambiado>> => api.post(`/timesheets/my/${weekStart}/submit`),
   review:      (id: PathId, data: unknown): Promise<AxiosResponse<TimesheetCambiado>> => api.post(`/timesheets/${id}/review`, data),
+  sendBack:    (id: PathId, notes: string): Promise<AxiosResponse<TimesheetCambiado>> => api.post(`/timesheets/${id}/send-back`, { notes }),
 }
 // ── Skills ────────────────────────────────────────────────────────────────────
 export const skillsApi = {
   catalog:        (): Promise<AxiosResponse<SkillDelCatalogo[]>>               => api.get('/skills/catalog'),
   createCatalog:  (data: unknown): Promise<AxiosResponse<SkillCreada>> => api.post('/skills/catalog', data),
+  updateCatalog:  (id: PathId, data: unknown): Promise<AxiosResponse<{ id: string; name: string }>> => api.patch(`/skills/catalog/${id}`, data),
   deleteCatalog:  (id: PathId): Promise<AxiosResponse<ConfirmacionOk>> => api.delete(`/skills/catalog/${id}`),
   userSkills:     (userId: PathId): Promise<AxiosResponse<SkillDePersona[]>> => api.get(`/skills/users/${userId}`),
   byUser:         (): Promise<AxiosResponse<SkillsPorPersona>> => api.get('/skills/users'),
@@ -95,6 +99,7 @@ export const npsApi = {
   /** Periodo libre: `desde`/`hasta`/`granularidad`/`tz` (o `days`, compatibilidad). */
   summary:        (id: PathId, params?: QueryParams): Promise<AxiosResponse<ResumenNps>> => api.get(`/nps/${id}/summary`, { params }),
   health:         (id: PathId, limit: number): Promise<AxiosResponse<FotoDeSalud[]>> => api.get(`/nps/${id}/health`, { params: { limit } }),
+  responses:      (id: PathId): Promise<AxiosResponse<RespuestaNps[]>> => api.get(`/nps/${id}/responses`, { params: { limit: 200 } }),
   healthCompute:  (id: PathId): Promise<AxiosResponse<FotoDeSaludCreada>> => api.post(`/nps/${id}/health-compute`),
   respond:        (id: PathId, data: unknown): Promise<AxiosResponse<RespuestaNpsCreada>> => api.post(`/nps/${id}/responses`, data),
 }
@@ -104,6 +109,8 @@ export const performanceApi = {
   myReviews:     (): Promise<AxiosResponse<EvaluacionDeDesempeno[]>>             => api.get('/performance/my-reviews'),
   cycleReviews:  (id: PathId): Promise<AxiosResponse<EvaluacionDeDesempeno[]>>           => api.get(`/performance/cycles/${id}/reviews`),
   createCycle:   (data: unknown): Promise<AxiosResponse<{ id: string; name: string }>>         => api.post('/performance/cycles', data),
+  updateCycle:   (id: PathId, data: unknown): Promise<AxiosResponse<{ id: string; name: string }>> => api.patch(`/performance/cycles/${id}`, data),
+  closeCampaign: (id: PathId): Promise<AxiosResponse<Campana360>> => api.post(`/performance/campaigns/${id}/close`),
   activateCycle: (id: PathId): Promise<AxiosResponse<{ status: string }>>           => api.post(`/performance/cycles/${id}/activate`),
   closeCycle:    (id: PathId): Promise<AxiosResponse<{ status: string }>>           => api.post(`/performance/cycles/${id}/close`),
   // Asignar evaluación (qué evaluador evalúa a qué evaluado dentro de un ciclo)
@@ -167,6 +174,7 @@ export const organizationsApi = {
 export const mentionsApi = {
   comments:           (entityType: PathId, entityId: PathId): Promise<AxiosResponse<ComentarioEnHilo[]>> => api.get('/epics/comments', { params: { entity_type: entityType, entity_id: entityId } }),
   createComment:      (entityType: PathId, entityId: PathId, data: unknown): Promise<AxiosResponse<ComentarioEnHiloCreado>> => api.post('/epics/comments', data, { params: { entity_type: entityType, entity_id: entityId } }),
+  editComment:        (id: PathId, content: string): Promise<AxiosResponse<{ id: string; content: string }>> => api.patch(`/epics/comments/${id}`, { content }),
   resolveComment:     (id: PathId): Promise<AxiosResponse<ComentarioResuelto>> => api.patch(`/epics/comments/${id}/resolve`),
   deleteComment:      (id: PathId): Promise<AxiosResponse<ConfirmacionOk>> => api.delete(`/epics/comments/${id}`),
   mentions:           (onlyUnread: boolean): Promise<AxiosResponse<Mencion[]>> => api.get('/activity/mentions/my', { params: { unread_only: onlyUnread } }),

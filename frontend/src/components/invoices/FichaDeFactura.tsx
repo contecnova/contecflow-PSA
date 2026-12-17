@@ -9,11 +9,12 @@
  */
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Download, Plus, Trash2 } from 'lucide-react'
+import { Download, Link2, Plus, Trash2 } from 'lucide-react'
 import { invoicesApi } from '../../services/api'
 import type { Factura, LineaDeFactura } from '../../services/api/tipos-finanzas'
-import { Button, IconButton, Modal, Spinner, StatusBadge, TablaSimple, Input, Textarea } from '../ui'
+import { Button, EstadoDeError, IconButton, Modal, Spinner, StatusBadge, TablaSimple, Input, Textarea } from '../ui'
 import DateInput from '../ui/DateInput'
+import EnlaceAFicha from '../fichas/EnlaceAFicha'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { openConfirmGlobal } from '../../context/ConfirmContext'
@@ -34,18 +35,19 @@ const dinero = (n: number | undefined, moneda: string) => formatearMoneda(n ?? 0
 const importe = (l: Linea) => Math.round((Number(l.quantity) || 0) * (Number(l.unit_price) || 0) * (1 - (Number(l.discount_pct) || 0) / 100) * 100) / 100
 
 export default function FichaDeFactura({ id, onClose, onPdf, onEstado, etiquetaDeEstado }: {
-  id: string; onClose: () => void; onPdf: () => void; onEstado: (status: string) => void
+  id: string; onClose: () => void; onPdf: (f: Factura) => void; onEstado: (status: string) => void
   etiquetaDeEstado: (status: string) => { label: string; color: string }
 }) {
   const fmtMoneda = useFormatoMoneda()
   const t = useAppT()
   const toast = useToast()
   const qc = useQueryClient()
-  const { data: f, isLoading } = useQuery<Factura>({ queryKey: ['invoice', id], queryFn: () => invoicesApi.get(id).then(r => r.data) })
+  const { data: f, isLoading, isError, error, refetch } = useQuery<Factura>({ queryKey: ['invoice', id], queryFn: () => invoicesApi.get(id).then(r => r.data) })
   const [editando, setEditando] = useState(false)
   const [form, setForm] = useState<Record<string, string | number>>({})
   const [lineas, setLineas] = useState<Linea[]>([])
   const [guardando, setGuardando] = useState(false)
+  const [enlace, setEnlace] = useState<string | null>(null)
   useEffect(() => {
     if (!f) return
     setForm({ ...Object.fromEntries(CABECERA.map(c => [c, (f[c] as string) || ''])), tax_rate: f.tax_rate ?? 0 })
@@ -68,6 +70,14 @@ export default function FichaDeFactura({ id, onClose, onPdf, onEstado, etiquetaD
       catch (e) { toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) }
     },
   })
+  const enlaceDePago = async () => {
+    try {
+      const { url } = (await invoicesApi.enlaceDePago(id)).data
+      await navigator.clipboard?.writeText(url)
+      setEnlace(url)
+    } catch (e) { toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) }
+  }
+  if (isError) return <Modal open onClose={onClose} title={t('invoices.ficha_abrir')} size="lg"><EstadoDeError error={error} onReintentar={() => void refetch()} /></Modal>
   if (isLoading || !f) return <Modal open onClose={onClose} title={t('invoices.ficha_abrir')} size="lg"><Spinner /></Modal>
   const borrador = f.status === 'draft'
   const estado = etiquetaDeEstado(f.status)
@@ -90,12 +100,14 @@ export default function FichaDeFactura({ id, onClose, onPdf, onEstado, etiquetaD
                 ? (c.endsWith('_date')
                   ? <DateInput aria-label={t(`invoices.campo_${c}`)} value={String(form[c] ?? '')} onChange={e => setForm(v => ({ ...v, [c]: e.target.value }))} className="fidefa-campo" />
                   : <Input aria-label={t(`invoices.campo_${c}`)} type="text" value={String(form[c] ?? '')} onChange={e => setForm(v => ({ ...v, [c]: e.target.value }))} inputClassName="fidefa-campo" />)
-                : <div className="u-sm">{c.endsWith('_date') ? fmtDate(f[c] as string) : ((f[c] as string) || '—')}</div>}
+                : <div className="u-sm">{c === 'client_name'
+                  ? <EnlaceAFicha tipo="cliente" id={f.client_id} nombre={f.client_name} />
+                  : c.endsWith('_date') ? fmtDate(f[c] as string) : ((f[c] as string) || '—')}</div>}
             </label>
           ))}
           <div>
             <div className="fidefa-etiqueta">{t('invoices.project')}</div>
-            <div className="u-sm">{f.project_code ? `${f.project_code} · ${f.project_name ?? ''}` : '—'}</div>
+            <div className="u-sm"><EnlaceAFicha tipo="proyecto" id={f.project_id} codigo={f.project_code} nombre={f.project_name} /></div>
           </div>
           <div>
             <div className="fidefa-etiqueta">{t('invoices.ficha_periodo')}</div>
@@ -157,6 +169,7 @@ export default function FichaDeFactura({ id, onClose, onPdf, onEstado, etiquetaD
           {editando ? <Textarea aria-label={t('invoices.campo_notes')} value={String(form.notes ?? '')} onChange={e => setForm(v => ({ ...v, notes: e.target.value }))} rows={2} inputClassName="fidefa-campo" />
             : <div className="fidefa-txt-4">{f.notes || '—'}</div>}
         </label>
+        {enlace && <p className="u-text2-sm">{t('facturas88.enlace_copiado')} <a className="ficha-enlace" href={enlace} target="_blank" rel="noopener noreferrer">{t('facturas88.abrir_enlace')}</a></p>}
         <div className="fidefa-row-2">
           {editando ? (<>
             <Button onClick={guardar} loading={guardando}>{t('invoices.ficha_guardar')}</Button>
@@ -166,7 +179,8 @@ export default function FichaDeFactura({ id, onClose, onPdf, onEstado, etiquetaD
             {borrador && <Button variant="secondary" onClick={() => onEstado('sent')}>{t('invoices.send')}</Button>}
             {(f.status === 'sent' || f.status === 'overdue') && <Button variant="secondary" onClick={() => onEstado('paid')}>{t('invoices.paid')}</Button>}
             {['draft', 'sent', 'overdue'].includes(f.status) && !(Number(f.importe_cobrado) > 0) && <Button variant="ghost" onClick={() => onEstado('cancelled')}>{t('invoices.ficha_anular')}</Button>}
-            <Button variant="secondary" icon={<Download />} onClick={onPdf}>{t('invoices.download_pdf')}</Button>
+            {(f.status === 'sent' || f.status === 'overdue') && <Button variant="secondary" icon={<Link2 />} onClick={() => void enlaceDePago()}>{t('facturas88.enlace_de_pago')}</Button>}
+            <Button variant="secondary" icon={<Download />} onClick={() => onPdf(f)}>{t('invoices.download_pdf')}</Button>
             {borrador && <Button variant="danger" icon={<Trash2 />} onClick={borrar}>{t('invoices.ficha_borrar')}</Button>}
           </>)}
         </div>

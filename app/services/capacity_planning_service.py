@@ -56,29 +56,22 @@ def get_booking_conflicts(
 
     conflicts = []
 
-    for uid, user_bks in user_bookings.items():
-        capacity_per_day = jornada_de_empresa(db, registro=user_bks[0])
-        capacidad = _capacidad_por_dia(db, uid, user_bks, capacity_per_day)
-        daily: dict = defaultdict(float)
-        for b in user_bks:
-            d = b.start_date
-            while d <= b.end_date:
-                # M35 (auditoría 22-11-2026): solo días que la persona trabaja
-                # (su horario: sin fines de semana, festivos ni ausencias).
-                if capacidad.get(d, 0) > 0:
-                    daily[d] += (b.hours_per_day or capacidad[d])
-                d += timedelta(days=1)
+    # PENDIENTE 89: el horario y el nombre de todas las personas de una vez (antes, unas veinte consultas por persona),
+    # y solo de los días que se piden.
+    horarios = _horarios_de_reservas(db, bookings, start_date, end_date)
+    nombres = dict(db.query(User.id, User.full_name).filter(User.id.in_(list(user_bookings)))) if bookings else {}
+    jornadas: dict = {}
 
-        overloaded_days = [
-            {"date": str(d), "hours": round(h, 1), "utilization_pct": round(h / capacidad[d] * 100, 1)}
-            for d, h in daily.items()
-            if capacidad.get(d) and h / capacidad[d] * 100 > threshold_pct
-        ]
+    for uid, user_bks in user_bookings.items():
+        empresa = user_bks[0].organization_id
+        if empresa not in jornadas:
+            jornadas[empresa] = jornada_de_empresa(db, registro=user_bks[0])
+        capacidad = _capacidad_por_dia(horarios.get(uid), user_bks, jornadas[empresa], start_date, end_date)
+        overloaded_days = _dias_sobrecargados(user_bks, capacidad, threshold_pct)
         if overloaded_days:
-            user_obj = db.query(User).filter(User.id == uid).first()
             conflicts.append({
                 "user_id": uid,
-                "user_name": user_obj.full_name if user_obj else uid,
+                "user_name": nombres.get(uid, uid),
                 "overloaded_days": sorted(overloaded_days, key=lambda x: x["date"]),
                 "max_utilization_pct": max(d["utilization_pct"] for d in overloaded_days),
                 "bookings_count": len(user_bks),
@@ -91,18 +84,49 @@ def get_booking_conflicts(
     }
 
 
-def _capacidad_por_dia(db: Session, uid, reservas, defecto: float) -> dict:
+def _dias_sobrecargados(reservas, capacidad: dict, umbral_pct: float) -> list[dict]:
+    """Los días en que las reservas de una persona superan el umbral de su horario."""
+    horas: dict = defaultdict(float)
+    for r in reservas:
+        d = r.start_date
+        while d <= r.end_date:
+            # M35 (auditoría 22-11-2026): solo días que la persona trabaja
+            # (su horario: sin fines de semana, festivos ni ausencias).
+            if capacidad.get(d, 0) > 0:
+                horas[d] += (r.hours_per_day or capacidad[d])
+            d += timedelta(days=1)
+    return [{"date": str(d), "hours": round(h, 1), "utilization_pct": round(h / capacidad[d] * 100, 1)}
+            for d, h in horas.items() if h / capacidad[d] * 100 > umbral_pct]
+
+
+def _horarios_de_reservas(db: Session, reservas: list, inicio: Optional[date], fin: Optional[date]) -> dict:
+    """{persona: {día: horario}} de todas las personas con reservas, por tramos de `MAX_DIAS` (el tope de `horarios`)."""
+    from app.services.horario import efectivo as hor
+    if not reservas:
+        return {}
+    desde = max(filter(None, (inicio, min(r.start_date for r in reservas))))
+    hasta = min(filter(None, (fin, max(r.end_date for r in reservas))))
+    salida: dict = {}
+    while desde <= hasta:
+        tope = min(hasta, desde + timedelta(days=hor.MAX_DIAS - 1))
+        personas = {r.user_id for r in reservas if r.start_date <= tope and r.end_date >= desde}
+        for uid, dias in hor.horarios(db, personas, desde, tope).items():
+            salida.setdefault(uid, {}).update(dias)
+        desde = tope + timedelta(days=1)
+    return salida
+
+
+def _capacidad_por_dia(dias: Optional[dict], reservas, defecto: float, inicio: Optional[date] = None,
+                       fin: Optional[date] = None) -> dict:
     """{día: horas disponibles} de la persona en el rango de sus reservas, por su
     horario efectivo (horario, festivos de empresa y sede, contrato, ausencias).
     M35: antes contaban sábados, domingos y festivos y se dividía por la jornada."""
-    from app.services.horario import efectivo as hor
-    desde = min(r.start_date for r in reservas)
-    hasta = max(r.end_date for r in reservas)
-    dias = (hor.horarios(db, [uid], desde, hasta) or {}).get(uid, {})
+    desde = max(filter(None, (inicio, min(r.start_date for r in reservas))))
+    hasta = min(filter(None, (fin, max(r.end_date for r in reservas))))
     if not dias:   # sin horario calculable: lunes a viernes con la jornada de la empresa
         salida, d = {}, desde
         while d <= hasta:
             salida[d] = defecto if d.weekday() < 5 else 0.0
             d += timedelta(days=1)
         return salida
-    return {d: float(x.horas or 0) for d, x in dias.items()}
+    return {d: float(x.horas or 0) for d, x in dias.items() if desde <= d <= hasta}

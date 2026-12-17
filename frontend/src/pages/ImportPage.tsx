@@ -5,12 +5,11 @@ import { useState, useRef, useEffect, useId } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { importApi } from '../services/api'
 import type { ErrorDeFilaImportada, ResultadoDeImportacion, ValidacionDeImportacion } from '../services/api/tipos-plataforma'
-import { Button, Card, EmptyState, KpiCard, Page, StatusBadge, Select, TablaSimple } from '../components/ui'
-import type { StatusBadgeKind } from '../components/ui/StatusBadge'
-import { AlertTriangle, CheckCircle2, Download, FileSearch, FileUp, History, Loader2, Upload, XCircle } from 'lucide-react'
+import { Button, Card, KpiCard, Page, Select, TablaSimple } from '../components/ui'
+import { AlertTriangle, CheckCircle2, Download, FileSearch, FileUp, Loader2, Upload, XCircle } from 'lucide-react'
 import { useAppT } from '../i18n/AppLangContext'
-import { etiquetaCodigo } from '../i18n/etiquetaCodigo'
-import { downloadBlob, extractErr, fmtDateTime } from '../utils/helpers'
+import { downloadBlob, extractErr } from '../utils/helpers'
+import HistorialDeImportaciones from '../components/importacion/HistorialDeImportaciones'
 import { CLOCK_TICK_MS } from '../constants/timings'
 import './ImportPage.css'
 
@@ -51,10 +50,6 @@ function ImportTab() {
   const { data: template } = useQuery({
     queryKey: ['import-template', entityType],
     queryFn: () => importApi.template(entityType).then(r => r.data),
-  })
-  const { data: jobs = [] } = useQuery({
-    queryKey: ['import-jobs'],
-    queryFn: () => importApi.jobs().then(r => r.data),
   })
 
   const validateFile = async (file: File) => {
@@ -110,7 +105,6 @@ function ImportTab() {
     downloadBlob(blob, `plantilla_${entityType}.csv`)
   }
 
-  const ESTADO_KIND: Record<string, StatusBadgeKind> = { completed: 'success', partial: 'warning', failed: 'danger' }
 
   return (
     <div>
@@ -201,7 +195,7 @@ function ImportTab() {
                     <TablaSimple claseTabla="impt-table">
                       <thead><tr>{Object.keys((validation.preview ?? [])[0] || {}).map(k => <th key={k} className="impt-th">{k}</th>)}</tr></thead>
                       <tbody>
-                        {(validation.preview ?? []).map((row,i) => <tr key={i}>{Object.values(row).map((v,j) => <td key={j} className="impt-td">{String(v).slice(0,30)}</td>)}</tr>)}
+                        {(validation.preview ?? []).map((row,i) => <tr key={i}>{Object.values(row).map((v,j) => <td key={j} className="impt-td">{String(v ?? '')}</td>)}</tr>)}
                       </tbody>
                     </TablaSimple>
                   </div>
@@ -228,27 +222,7 @@ function ImportTab() {
           )}
         </div>
 
-        {/* Import history */}
-        <div className="ds-card ds-card--plano import-page-e5">
-          <div className="impt-box-11">{t('import_data.import_history')}</div>
-          {jobs.length === 0 ? (
-            <EmptyState icon={<History />} title={t('import_data.no_imports')} />
-          ) : (
-            jobs.slice(0,10).map(j => (
-              <div key={j.id} className="impt-grid-3">
-                <StatusBadge kind={ESTADO_KIND[j.status ?? ''] ?? 'neutral'} caps={false}>
-                  {etiquetaCodigo(t, 'import_data.estado', j.status)}
-                </StatusBadge>
-                <div className="u-min0">
-                  <div className="impt-box-13">{ENTITY_LABELS[j.entity_type as keyof typeof ENTITY_LABELS]||j.entity_type}</div>
-                  <div className="u-text3-xs impt-corta">{j.filename} · {fmtDateTime(j.started_at)}</div>
-                </div>
-                <span className="impt-label-2">{j.succeeded}/{j.total_rows}</span>
-                <span className="impt-label-3">{(j.failed_rows ?? 0) > 0 ? t('import_data.con_errores', { n: j.failed_rows ?? 0 }) : ''}</span>
-              </div>
-            ))
-          )}
-        </div>
+        <HistorialDeImportaciones entidades={ENTITY_LABELS} />
       </div>
     </div>
   )

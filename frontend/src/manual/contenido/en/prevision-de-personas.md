@@ -20,6 +20,8 @@ For the numbers to mean anything, each person needs their weekly capacity in the
 
 The {{prevision_recursos_ui.vista_resumen}} view puts the whole team into one bar per week. It helps you decide whether a new project fits next month.
 
+Press a week or the figure of overloaded people to keep only those who need help. The projects in the detail open when you press them.
+
 ## Booking on the calendar
 
 Example: Ana books Luis for two weeks on a project.

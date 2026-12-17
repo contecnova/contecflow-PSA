@@ -28,11 +28,12 @@ from typing import Optional
 
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, lazyload
 
 from app.core.codigos_de_error import error
+from app.db.precarga import precargar
 from app.models.auditorias import (
-    ESTRATEGIAS, ORIGEN_MODULO, SELECCIONES_DE_BANCO, AudAmbito, AudAuditoria, AudNivelLpa, AudPlan, AudPrograma,
+    ESTRATEGIAS, ORIGEN_MODULO, SELECCIONES_DE_BANCO, AudAmbito, AudAuditoria, AudNivelLpa, AudPlan, AudPrograma, AudTipo,
 )
 from app.models.formularios import FrmBanco, FrmPlantilla
 from app.services.auditorias import catalogo, recurrencia
@@ -105,7 +106,7 @@ def ser_programa(db: Session, p: AudPrograma, *, con_planes: bool = False) -> di
     if con_planes:
         planes = db.query(AudPlan).filter(AudPlan.organization_id == org, AudPlan.programa_id == p.id) \
             .order_by(AudPlan.codigo).all()
-        d["lista_planes"] = [ser_plan(db, x) for x in planes]
+        d["lista_planes"] = ser_planes(db, planes)
     return d
 
 
@@ -214,8 +215,30 @@ def nivel(db: Session, org: str, numero: Optional[int]) -> Optional[AudNivelLpa]
     return db.query(AudNivelLpa).filter(AudNivelLpa.organization_id == org, AudNivelLpa.nivel == numero).first()
 
 
-def ser_plan(db: Session, plan: AudPlan, *, proximas: int = 5) -> dict:
-    t = catalogo.tipo(db, plan.organization_id, plan.tipo)
+def ser_planes(db: Session, planes: list[AudPlan]) -> list[dict]:
+    """Una lista de planes con sus tipos, ámbitos, programas y personas en una consulta de cada (PENDIENTE 89)."""
+    if not planes:
+        return []
+    from app.models.user import User
+    tipos = {t.clave: t for t in db.query(AudTipo).filter(AudTipo.organization_id == planes[0].organization_id)}
+    ambitos = {a.id: a for a in precargar(db, AudAmbito, (i for p in planes for i in (p.ambito_ids or [])))}
+    _fichas = [precargar(db, AudPrograma, (p.programa_id for p in planes)),
+               precargar(db, User, (i for p in planes for i in (p.auditores or [])), lazyload("*"))]
+    return [ser_plan(db, p, tipos=tipos, ambitos=ambitos) for p in planes]
+
+
+def _ambitos_de(db: Session, plan: AudPlan, cargados: Optional[dict]) -> dict:
+    """{id: nombre} de los ámbitos del plan que son de su empresa."""
+    if not plan.ambito_ids:
+        return {}
+    filas = [cargados[i] for i in plan.ambito_ids if i in cargados] if cargados is not None else \
+        db.query(AudAmbito).filter(AudAmbito.organization_id == plan.organization_id, AudAmbito.id.in_(plan.ambito_ids))
+    return {a.id: a.nombre for a in filas if a.organization_id == plan.organization_id}
+
+
+def ser_plan(db: Session, plan: AudPlan, *, proximas: int = 5, tipos: Optional[dict] = None,
+             ambitos: Optional[dict] = None) -> dict:
+    t = tipos.get(plan.tipo) if tipos is not None else catalogo.tipo(db, plan.organization_id, plan.tipo)
     regla = regla_de(db, plan)
     fechas: list[str] = []
     if regla and plan.activo:
@@ -226,9 +249,7 @@ def ser_plan(db: Session, plan: AudPlan, *, proximas: int = 5) -> dict:
         except Exception:      # una regla antigua no válida no rompe la lista
             logger.debug("Auditorías: regla no válida en el plan %s", plan.codigo, exc_info=True)
             fechas = []
-    ambitos = {a.id: a.nombre for a in db.query(AudAmbito).filter(AudAmbito.organization_id == plan.organization_id,
-                                                                  AudAmbito.id.in_(plan.ambito_ids or []))} \
-        if plan.ambito_ids else {}
+    ambitos = _ambitos_de(db, plan, ambitos)
     return {"id": plan.id, "codigo": plan.codigo, "nombre": plan.nombre, "tipo": plan.tipo,
             "tipo_nombres": (t.nombres if t else None) or {}, "plantilla_id": plan.plantilla_id,
             "programa_id": plan.programa_id, "ambito_ids": plan.ambito_ids or [],
@@ -255,7 +276,7 @@ def listar_planes(db: Session, usuario, *, programa_id: Optional[str] = None, ti
         q = q.filter(AudPlan.nivel_lpa == nivel_lpa)
     if activos is not None:
         q = q.filter(AudPlan.activo.is_(bool(activos)))
-    return [ser_plan(db, p) for p in q.order_by(AudPlan.codigo).all()]
+    return ser_planes(db, q.order_by(AudPlan.codigo).all())
 
 
 def ver_plan(db: Session, usuario, plan_id: str) -> dict:

@@ -37,7 +37,7 @@ export default function PirPage(): JSX.Element {
       <Tabs
         ariaLabel={t('nav.pir')}
         active={tab}
-        onChange={id => cambiar('tab', id)}
+        onChange={id => setParams({ tab: id }, { replace: true })}
         items={[
           { id: 'mias', label: t('pir.mis_pir'), icon: <Inbox size={14} /> },
           { id: 'todas', label: t('pir.todas'), icon: <List size={14} /> },

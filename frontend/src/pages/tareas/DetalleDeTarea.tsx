@@ -8,7 +8,7 @@ import { useToast } from '../../context/ToastContext'
 import { useInvalidate } from '../../hooks/useInvalidate'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { tasksApi, customFieldsApi, semanticApi, issueTypesApi, usersApi, type PersonaVisible } from '../../services/api'
-import { Button, Avatar, Tabs, Drawer, Select, Checkbox, IconButton, useErroresDeCampo, Input, Textarea, EmptyState, PieDeModal } from '../../components/ui'
+import { Button, Avatar, Tabs, Drawer, Select, Checkbox, IconButton, useErroresDeCampo, Input, Textarea, PieDeModal } from '../../components/ui'
 import { Ban, Brain, Building2, CalendarClock, CheckCircle2, Clock, Pencil, Save, Trash2, X } from 'lucide-react'
 import { fmtDate, fmtNumber, extractErr } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
@@ -35,9 +35,12 @@ import {
   type TaskBody,
   type TaskForm,
   etiquetaDeCampo,
+  formularioDe,
   useNombreDeEstado,
 } from './compartido'
 import { HistorialDeMovimientos, useWorkflowStatusOptions } from './TarjetasKanban'
+import EnlaceAFicha from '../../components/fichas/EnlaceAFicha'
+import { CamposDePlan, ComentariosDeTarea, UbicacionDeTarea } from './ContextoDeTarea'
 import CorregirAsignacion from '../../components/asignacion-ia/CorregirAsignacion'
 
 export function TaskDetailModal({ task, open, onClose }: { task: Task | null; open: boolean; onClose: () => void }) {
@@ -64,21 +67,7 @@ export function TaskDetailModal({ task, open, onClose }: { task: Task | null; op
   useEffect(() => {
     if (task) {
       setIsEditing(false)
-      setForm({
-        title:           task.title           || '',
-        description:     task.description     || '',
-        status:          task.status          || 'todo',
-        priority:        task.priority        || 'medium',
-        assignee_id:     task.assignee_id     || task.assignee?.id || '',
-        supplier_id:     task.supplier_id     || '',
-        supplier_work_package_id: task.supplier_work_package_id || '',
-        estimated_hours: task.estimated_hours ?? '',
-        start_date:      task.start_date      ? task.start_date.split('T')[0] : '',
-        due_date:        task.due_date        ? task.due_date.split('T')[0] : '',
-        blocked_reason:  task.blocked_reason  || '',
-        tags:            task.tags            || '',
-        issue_type:      task.issue_type      || '',
-      })
+      setForm(formularioDe(task))
     }
   }, [task])
 
@@ -87,6 +76,10 @@ export function TaskDetailModal({ task, open, onClose }: { task: Task | null; op
     queryKey: ['users', 'directory'],
     queryFn: () => usersApi.directory().then(r => r.data),
   })
+
+  // La lista no dice dónde está la tarea ni trae el hilo recién escrito: lo da el detalle.
+  const { data: ficha } = useQuery({ queryKey: ['tasks', 'ficha', task?.id], queryFn: () => tasksApi.get(task!.id).then(r => r.data), enabled: open && !!task?.id, retry: false })
+  const comentarios = ficha?.comments ?? task?.comments ?? []
 
   const statusOptions = useWorkflowStatusOptions(task?.project_id, t)
   const nombreDeEstado = useNombreDeEstado(statusOptions)
@@ -178,21 +171,7 @@ export function TaskDetailModal({ task, open, onClose }: { task: Task | null; op
 
   const cancelEdit = () => {
     // Revert form to current task values
-    setForm({
-      title:           task.title           || '',
-      description:     task.description     || '',
-      status:          task.status          || 'todo',
-      priority:        task.priority        || 'medium',
-      assignee_id:     task.assignee_id     || task.assignee?.id || '',
-      supplier_id:     task.supplier_id     || '',
-      supplier_work_package_id: task.supplier_work_package_id || '',
-      estimated_hours: task.estimated_hours ?? '',
-      start_date:      task.start_date      ? task.start_date.split('T')[0] : '',
-      due_date:        task.due_date        ? task.due_date.split('T')[0] : '',
-      blocked_reason:  task.blocked_reason  || '',
-      tags:            task.tags            || '',
-      issue_type:      task.issue_type      || '',
-    })
+    setForm(formularioDe(task))
     setSemSuggestion(null); setSemEffort(null)
     setIsEditing(false)
   }
@@ -222,7 +201,7 @@ export function TaskDetailModal({ task, open, onClose }: { task: Task | null; op
         <Tabs
           items={[
             { id: 'detail',   label: t('tasks.tab_details') },
-            { id: 'comments', label: t('tasks.tab_comments'), count: task.comments?.length },
+            { id: 'comments', label: t('tasks.tab_comments'), count: comentarios.length },
             ...(puedeVerDocumentos ? [{ id: 'docs', label: t('tasks.tab_docs') }] : []),
             { id: 'history',  label: t('tasks.tab_historial') },
           ]}
@@ -255,7 +234,7 @@ export function TaskDetailModal({ task, open, onClose }: { task: Task | null; op
               {task.assignee ? (
                 <div className="u-row-center-8">
                   <Avatar name={task.assignee.full_name} size={22} />
-                  <span className="u-base-600">{task.assignee.full_name}</span>
+                  <span className="u-base-600"><EnlaceAFicha tipo="persona" id={task.assignee.id} nombre={task.assignee.full_name} /></span>
                   {/* 23-11-2026: la IA eligió mal → persona correcta (aprende el motor) y se reasigna. */}
                   <CorregirAsignacion itemType="task" itemId={task.id} asignadoActual={task.assignee_id || task.assignee.id}
                     onCorregida={async uid => {
@@ -291,6 +270,8 @@ export function TaskDetailModal({ task, open, onClose }: { task: Task | null; op
               </div>
             )}
           </div>
+
+          <UbicacionDeTarea tarea={ficha} />
 
           {/* Description */}
           {task.description && (
@@ -428,6 +409,7 @@ export function TaskDetailModal({ task, open, onClose }: { task: Task | null; op
           <Input error={campos.de('estimated_hours')} label={t('tasks.estimated_hours')} id={`${idCampo}-horas`} type="number" value={form.estimated_hours} onChange={set('estimated_hours')} placeholder={t('tasks.estimated_hours')} min="0" step="0.5" />
           <DateInput error={campos.de('start_date')} label={t('tasks.date_start')} id={`${idCampo}-4`} value={form.start_date} onChange={set('start_date')} />
           <DateInput error={campos.de('due_date')} label={t('tasks.due_date')} id={`${idCampo}-5`} value={form.due_date} onChange={set('due_date')} />
+          <CamposDePlan projectId={task.project_id} form={form} poner={set} error={campos.de} />
 
           {/* Descripción */}
           <div className="ui-field ui-rejilla-campos__ancho">
@@ -503,21 +485,7 @@ export function TaskDetailModal({ task, open, onClose }: { task: Task | null; op
       {/* ── COMENTARIOS ── */}
       {tab === 'comments' && (
         <div className="tsk-tab-panel">
-          {(!task.comments || task.comments.length === 0) ? <EmptyState compacto title={t('tasks.no_comments')} /> : (
-            <div className="tsk-comments">
-              {task.comments.map(c => (
-                <div key={c.id} className="u-row-10">
-                  <Avatar name={c.author?.full_name || '?'} size={28} />
-                  <div className="tsk-comment">
-                    <div className="u-text2-xs-mb4">
-                      <strong className="u-text1">{c.author?.full_name}</strong> · {fmtDate(c.created_at)}
-                    </div>
-                    <div className="tsk-comment-body">{c.content}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
+          <ComentariosDeTarea comentarios={comentarios} />
           <div className="u-row-8">
             <Textarea aria-label={t('tasks.add_comment')} value={comment} onChange={e => setComment(e.target.value)}
               placeholder={t('tasks.add_comment')}

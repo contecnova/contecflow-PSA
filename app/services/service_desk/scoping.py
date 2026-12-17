@@ -172,21 +172,11 @@ def get_scoped_ticket_or_404(
 def scope_problem_query(q, db: Session, current_user: User):
     if current_user.is_superadmin:
         return q
-    org_user_ids = _org_user_ids_subquery(db, current_user)
-    org_project_ids = _org_project_ids_subquery(db, current_user)
-    if org_user_ids is None or org_project_ids is None:
+    if not current_user.organization_id:
         return q.filter(False)
-    return q.filter(
-        or_(
-            Problem.owner_user_id.in_(org_user_ids),
-            Problem.project_id.in_(org_project_ids),
-            Problem.ci_id.in_(
-                db.query(ConfigurationItem.id).filter(
-                    ConfigurationItem.project_id.in_(org_project_ids)
-                ).scalar_subquery()
-            ),
-        )
-    )
+    # PENDIENTE 88: se acotaba por responsable, proyecto o CI, así que un problema sin ninguno de los tres (lo que
+    # crea «Nuevo error conocido») no lo veía nadie. Manda la empresa del problema, que es obligatoria.
+    return q.filter(Problem.organization_id == current_user.organization_id)
 
 
 def scope_ci_query(q, db: Session, current_user: User):

@@ -58,6 +58,9 @@ def list_tickets_payload(
     page: int = 1,
     page_size: int = 25,
     archivo=None,
+    abiertos: bool = False,
+    desde: Optional[datetime] = None,
+    hasta: Optional[datetime] = None,
 ) -> dict:
     from app.core.archivo import filtrar as filtrar_archivo
     query = build_ticket_list_query(
@@ -73,9 +76,16 @@ def list_tickets_payload(
         sla_breached=sla_breached,
         search=search,
     )
-    # PENDIENTE 79 (pieza 4): sin `archivo`, los cerrados hace más de N años salen de la lista general; con proyecto o
-    # búsqueda la petición ya está acotada y se incluyen.
-    query = filtrar_archivo(query, Ticket, archivo, acotada=bool(project_id or search))
+    # PENDIENTE 88: los enlaces de los indicadores del soporte («abiertos», «creados en el periodo»).
+    if abiertos:
+        query = query.filter(Ticket.status.notin_(ESTADOS_DE_TICKET_CERRADOS))
+    if desde:
+        query = query.filter(Ticket.created_at >= desde)
+    if hasta:
+        query = query.filter(Ticket.created_at < hasta)
+    # PENDIENTE 79 (pieza 4): sin `archivo`, los cerrados hace más de N años salen de la lista general; con proyecto,
+    # búsqueda o fechas la petición ya está acotada y se incluyen.
+    query = filtrar_archivo(query, Ticket, archivo, acotada=bool(project_id or search or desde))
 
     total = query.count()
     tickets = query.order_by(Ticket.created_at.desc()).offset((page - 1) * page_size).limit(page_size).all()

@@ -21,7 +21,7 @@ def avance(fases: Optional[dict]) -> float:
     return round(hechas / len(FASES) * 100, 1)
 
 
-def _ver(db, org: str, f, usuarios: dict, contactos: dict) -> dict:
+def _ver(f, usuarios: dict, contactos: dict, despliegues: dict) -> dict:
     fases = []
     for nombre in FASES:
         dato = (f.fases or {}).get(nombre)
@@ -31,16 +31,21 @@ def _ver(db, org: str, f, usuarios: dict, contactos: dict) -> dict:
     siguiente = next((x["fase"] for x in fases if not x["hecha"]), None)
     return {"codigo": f.codigo, "nombre": f.nombre, "client_id": f.client_id,
             "responsable_contacto_id": f.responsable_contacto_id, "responsable": contactos.get(f.responsable_contacto_id),
-            "fases": fases, "siguiente": siguiente, "avance": avance(f.fases)}
+            "despliegue": despliegues.get(f.despliegue_id), "fases": fases, "siguiente": siguiente, "avance": avance(f.fases)}
 
 
-def _nombres(db, org: str, filas: list) -> tuple[dict, dict]:
+def _nombres(db, org: str, filas: list) -> tuple[dict, dict, dict]:
+    from app.models.fde import ClienteDespliegue as D
     usuarios, contactos = set(), {f.responsable_contacto_id for f in filas}
     for f in filas:
         for dato in (f.fases or {}).values():
             usuarios.add((dato or {}).get("por"))
             contactos.add((dato or {}).get("contacto"))
-    return comun.nombres_de_usuarios(db, org, usuarios), comun.nombres_de_contactos(db, org, contactos)
+    ids = {f.despliegue_id for f in filas if f.despliegue_id}
+    despliegues = {i: {"codigo": c, "nombre": n} for i, c, n in db.query(D.id, D.codigo, D.nombre)
+                   .filter(D.organization_id == org, D.id.in_(ids))} if ids else {}
+    return (comun.nombres_de_usuarios(db, org, usuarios), comun.nombres_de_contactos(db, org, contactos),
+            despliegues)
 
 
 def listar(db, user, client_id: str) -> list[dict]:
@@ -48,8 +53,8 @@ def listar(db, user, client_id: str) -> list[dict]:
     comun.exigir_cuenta(db, user, client_id)
     org = user.organization_id
     filas = db.query(F).filter(F.organization_id == org, F.client_id == client_id).order_by(F.codigo).all()
-    usuarios, contactos = _nombres(db, org, filas)
-    return [_ver(db, org, f, usuarios, contactos) for f in filas]
+    nombres = _nombres(db, org, filas)
+    return [_ver(f, *nombres) for f in filas]
 
 
 def avance_de_cliente(db, org: str, client_id: str) -> dict:
@@ -81,8 +86,7 @@ def _fuente(db, org: str, codigo: str):
 
 
 def _vista(db, org: str, f) -> dict:
-    usuarios, contactos = _nombres(db, org, [f])
-    return _ver(db, org, f, usuarios, contactos)
+    return _ver(f, *_nombres(db, org, [f]))
 
 
 def guardar(db, user, datos: dict, codigo: Optional[str] = None) -> dict:

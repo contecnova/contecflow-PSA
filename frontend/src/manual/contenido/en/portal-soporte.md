@@ -70,6 +70,8 @@ If we call you through the portal, the notice appears with {{portal:governedconv
 
 ![Status of your services](captura:portal-soporte-estado)
 
+Press an incident of yours to open its ticket. Those opened by someone else are only shown by name.
+
 ## Asking about your account
 
 1. Open [{{portal:pv.nav_asistente}}](portal:asistente_cuenta).

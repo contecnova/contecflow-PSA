@@ -426,7 +426,7 @@ def get_profitability(
         proj_q = proj_q.filter(Project.organization_id == org)
     elif current_user is not None and not getattr(current_user, "is_superadmin", False):
         return []
-    projects = proj_q.all()
+    projects = proj_q.options(lazyload(Project.phases)).all()
     cifras = margen_en_bloque(db, projects, date_from, date_to)
 
     result = []

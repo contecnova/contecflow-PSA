@@ -181,6 +181,23 @@ def obtener(db: Session, user, propuesta_id: str) -> PortfolioProposal:
     return _propio(db, user, PortfolioProposal, propuesta_id)
 
 
+def ficha_de_propuesta(db: Session, user, propuesta_id: str) -> dict:
+    """La propuesta con el nombre de quien la pide, su patrocinador, su cartera y su plantilla (solo en la ficha)."""
+    from app.models.portfolio import Portfolio
+    from app.models.user import User
+    from app.models.advanced_config import ProjectTemplate
+    p = obtener(db, user, propuesta_id)
+    personas = dict(db.query(User.id, User.full_name).filter(
+        User.id.in_([i for i in (p.requested_by, p.sponsor_id) if i])).all())
+
+    def nombre(modelo, fila_id):
+        return db.query(modelo.name).filter(modelo.id == fila_id).scalar() if fila_id else None
+
+    return {**propuesta_dict(db, p, fases(db, user)), "requested_by_name": personas.get(p.requested_by),
+            "sponsor_name": personas.get(p.sponsor_id), "portfolio_name": nombre(Portfolio, p.portfolio_id),
+            "template_name": nombre(ProjectTemplate, p.template_id)}
+
+
 _CAMPOS = ("title", "description", "portfolio_id", "sponsor_id", "client_id", "estimated_budget",
            "estimated_hours", "wanted_start", "wanted_end", "template_id")
 

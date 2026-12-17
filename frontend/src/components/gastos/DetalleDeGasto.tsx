@@ -13,17 +13,21 @@ import { gastosApi, politicasApi } from '../../services/api'
 import type { Gasto } from '../../services/api/tipos-finanzas'
 import ExplicacionDeEntidad from '../politicas/ExplicacionDeEntidad'
 import './gastos-politicas.css'
-import { Button, Modal, Spinner, Pulsable, Select, Input, EmptyState } from '../ui'
+import { Button, DatosDeFicha, Modal, Spinner, Pulsable, Select, Input, EmptyState } from '../ui'
+import EnlaceAFicha from '../fichas/EnlaceAFicha'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
-import { extractErr, localeActivo } from '../../utils/helpers'
+import { extractErr, fmtDate, localeActivo } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 
 import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
 import { useListaDeProyectos } from '../../hooks/useListas'
+import { useCatalogo } from '../../hooks/useCatalogo'
 import { confirmar } from '../../context/ConfirmContext'
 /** Lo que la ficha lee del gasto (serialize_expense). */
 type GastoMin = Pick<Gasto, 'id' | 'code' | 'description' | 'amount' | 'currency' | 'status' | 'km'>
+  & Partial<Pick<Gasto, 'user_id' | 'user_name' | 'project_id' | 'project_name' | 'category' | 'expense_date' | 'is_billable' | 'notes' | 'rejection_reason'>
+    & { city?: string | null; country?: string | null; trip?: string | null; attendees?: number | null }>
 
 
 export default function DetalleDeGasto({ gasto, editable, onClose }: { gasto: GastoMin; editable: boolean; onClose: () => void }) {
@@ -43,6 +47,7 @@ export default function DetalleDeGasto({ gasto, editable, onClose }: { gasto: Ga
   const [tipoNuevo, setTipoNuevo] = useState('')
   const doc = (d: string) => t(`pol.doc_${d}`, d)
   const proyectos = useListaDeProyectos()
+  const categorias = useCatalogo('expense-categories')
   useEffect(() => {
     if (rep.data) setPartes(rep.data.items.map(p => ({ project_id: p.project_id, percentage: String(p.percentage) })))
   }, [rep.data])
@@ -72,10 +77,24 @@ export default function DetalleDeGasto({ gasto, editable, onClose }: { gasto: Ga
   }
   const importe = Number(gasto.amount) || 0
   const dinero = (n: number) => fmtMoneda(n, { moneda: gasto.currency })
+  const datos = [
+    { clave: 'estado', etiqueta: t('expenses.estado'), valor: t(`expenses.st_${gasto.status}`, gasto.status) },
+    { clave: 'tipo', etiqueta: t('expenses.tipo'), valor: gasto.category ? categorias.etiqueta(gasto.category) : null },
+    { clave: 'proyecto', etiqueta: t('expenses.proyecto'), valor: <EnlaceAFicha tipo="proyecto" id={gasto.project_id} nombre={gasto.project_name ?? t('expenses.sin_proyecto')} /> },
+    { clave: 'persona', etiqueta: t('expenses.solicitante'), valor: <EnlaceAFicha tipo="persona" id={gasto.user_id} nombre={gasto.user_name} /> },
+    { clave: 'fecha', etiqueta: t('expenses.fecha_del_gasto'), valor: gasto.expense_date ? fmtDate(gasto.expense_date) : null },
+    { clave: 'lugar', etiqueta: t('gas.ciudad'), valor: [gasto.city, gasto.country].filter(Boolean).join(', ') },
+    { clave: 'viaje', etiqueta: t('gas.viaje'), valor: gasto.trip },
+    { clave: 'asistentes', etiqueta: t('gas.asistentes'), valor: gasto.attendees },
+    { clave: 'facturable', etiqueta: t('expenses.billable'), valor: gasto.is_billable ? t('common.yes') : t('common.no') },
+    { clave: 'rechazo', etiqueta: t('expenses.motivo_de_rechazo'), valor: gasto.rejection_reason },
+  ].filter(d => d.valor)
 
   return (
     <Modal open onClose={onClose} size="lg" title={`${gasto.code ?? ''} — ${gasto.description ?? ''}`} subtitle={`${dinero(importe)}${gasto.km ? ` · ${gasto.km} km` : ''}`}>
       <div className="u-stack-20">
+        <DatosDeFicha datos={datos} />
+        {gasto.notes && <p className="u-text2-sm u-prewrap">{gasto.notes}</p>}
         <section className="gp-seccion" aria-label={t('gas.politicas')}>
           <h4 className="gp-titulo">{borrador && pol.data && !pol.data.puede_enviar
             ? <ShieldAlert size={14} aria-hidden /> : <ShieldCheck size={14} aria-hidden />}{t('gas.politicas')}</h4>

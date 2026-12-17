@@ -25,6 +25,14 @@ Used by management and project managers. If you want to see the whole sale, thro
 
 If it is lost, move it to {{pipeline.stage_lost}} instead of deleting it: that way the {{pagina_pipe.win_rate}} tells the truth.
 
+### Recording what you discuss
+
+1. Press the card to open the details and go to {{oportunidad88.actividades}}.
+2. Choose whether it was a note, a call, an email or a meeting.
+3. Fill in {{oportunidad88.que_ha_pasado}} and press {{oportunidad88.apuntar}}.
+
+That way, whoever carries on with the sale knows where it was left. In {{oportunidad88.plantilla}} you choose which text the proposal is generated with; the texts are prepared in [{{ajustes.s_propuestas}}](app:/settings/propuestas).
+
 ## Turning it into a project
 
 1. On the opportunity's record, press {{pagina_pipe.convertir_a_proyecto}} and confirm.
@@ -57,6 +65,12 @@ If the contract is a framework and the work is ordered in parts, use work orders
 1. Open the contract and press {{contracts.nueva_ot}}.
 2. Enter the {{contracts.nombre_de_la_orden}}, the amount, the hours and the dates.
 3. Press {{contractspage.crear_ot}}. Change its status as it progresses.
+
+### Changing or deleting a contract
+
+Open it and press {{common.edit}}. The client, the type and the start date can only be changed while it is a draft; after that, cancel it and create another. A work order is corrected the same way, from the contract.
+
+Deleting a contract is for management, and it is only possible if it has no work orders.
 
 ## Reviewing a contract with AI
 

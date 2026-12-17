@@ -907,7 +907,7 @@ def grafo(db: Session, org, product_id: Optional[str] = None, instance_id: Optio
 # ── Exportación ──────────────────────────────────────────────────────────────
 
 def exportar_hallazgos_csv(db: Session, org, idioma: Optional[str] = None) -> str:
-    from app.services.cmdb_software.gestion import serializar
+    from app.services.cmdb_software.gestion import serializar_varios
     from app.services.analitica.salida.exportar import csv_texto
     # Sin ids a la vista (30-11-2026): cabecera de negocio y la remediación por su número/código
     # (antes, los UUID del ticket, el cambio, el problema y la tarea).
@@ -922,8 +922,7 @@ def exportar_hallazgos_csv(db: Session, org, idioma: Optional[str] = None) -> st
                for tipo, campo in (("ticket", "ticket_id"), ("itsm_change", "change_id"),
                                    ("problem", "problem_id"), ("task", "task_id"))}
     filas = []
-    for f in hallazgos:
-        d = serializar(db, f, org=org)
+    for d in serializar_varios(db, hallazgos, org):
         filas.append([d["vuln_id"], d["severity"], d["priority_score"], d["status"], d["kev"], d["cvss_score"],
                     d["epss_score"], d["product_name"], d["affected_version"], d["fixed_version"],
                     f"{d['parent_product_name'] or ''} {d['parent_version'] or ''}".strip(), d["ci_name"],

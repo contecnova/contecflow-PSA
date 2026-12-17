@@ -50,6 +50,8 @@ Sara tiene una idea: un portal interno de formación.
 
 La propuesta pasa a {{cartera.estado_in_review}} y le llega a quien decide. La puntuación sale sola, según el peso que la empresa da a cada criterio.
 
+Pulsa el título para leerla entera. Puedes editarla mientras sea un borrador o la hayan rechazado.
+
 ## Decidir una propuesta
 
 **Lo hace Ana o dirección**, nunca quien la propuso.
@@ -62,6 +64,8 @@ La propuesta pasa a {{cartera.estado_in_review}} y le llega a quien decide. La p
 Aparece {{cartera.ver_proyecto}} en la fila: el proyecto ya existe, con el nombre y el presupuesto de la propuesta. Sigue en [Proyectos](manual:proyectos).
 
 Los criterios, sus pesos y las fases se cambian en [Ajustes](manual:admin-proyectos).
+
+Al convertirla puedes cambiar el {{cartera.nombre_del_proyecto}} y elegir al {{cartera.jefe_de_proyecto}}.
 
 ## Si algo no sale
 

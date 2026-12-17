@@ -12,11 +12,16 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { governanceApi, aiProvidersApi } from '../services/api'
 import {
   AudioLines, BarChart3, BookOpen, Bot, ClipboardList, Cpu, FileText, GitPullRequest, Globe, MessageSquare, Mic, Plug,
-  Settings, Shield, Sparkles, TrendingUp, Type, Zap,
+  PackageCheck, PenLine, Settings, Shield, Sparkles, TrendingUp, Type, Zap,
 } from 'lucide-react'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from 'recharts'
 import { Card, EmptyState, KpiCard, Page, Tabs, Switch } from '../components/ui'
 import { useAppT } from '../i18n/AppLangContext'
+import { useNavigate } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext'
+import { puedeAbrir } from '../permisos/navegacion'
+import PaquetesDePolitica from '../components/gobernanza/PaquetesDePolitica'
+import InstruccionesDeIa from '../components/gobernanza/InstruccionesDeIa'
 import './GovernancePage.css'
 import { TOOLTIP_SUPERFICIE_3_SM } from '../constants/estilosGrafico'
 
@@ -45,6 +50,8 @@ export default function GovernancePage(): JSX.Element {
   const t = useAppT()
   const qc = useQueryClient()
   const toast = useToast()
+  const navegar = useNavigate()
+  const { puede } = useAuth()
   const [tab, setTab] = useState('modules')
 
   const { data: configs = [] } = useQuery({
@@ -90,18 +97,21 @@ export default function GovernancePage(): JSX.Element {
     { id: 'modules', label: t('governance.tab_modules'), icon: <Settings size={14} /> },
     { id: 'usage', label: t('governance.tab_usage'), icon: <BarChart3 size={14} /> },
     { id: 'audit', label: t('governance.tab_audit'), icon: <ClipboardList size={14} /> },
+    { id: 'packs', label: t('governance.tab_paquetes'), icon: <PackageCheck size={14} /> },
+    ...(puede('ia.administrar') ? [{ id: 'prompts', label: t('governance.tab_instrucciones'), icon: <PenLine size={14} /> }] : []),
   ]
 
   return (
     <Page icon={<Shield size={18} />} title={t('nav.governance')} subtitle={t('governance.subtitle')}>
       <div className="ds-grid-stats">
         <KpiCard icon={<Bot />} label={t('governance.kpi_active_modules')}
-          value={`${activeCount}/${configs.length || Object.keys(MODULE_CFG).length}`} />
+          value={`${activeCount}/${configs.length || Object.keys(MODULE_CFG).length}`} onClick={() => setTab('modules')} ariaLabel={t('governance.tab_modules')} />
         <KpiCard icon={<MessageSquare />} label={t('governance.kpi_total_calls')}
-          value={(stats?.total_calls || 0).toLocaleString(localeActivo())} />
-        <KpiCard icon={<Type />} label={t('governance.kpi_tokens')} value={tokensLegibles} />
+          value={(stats?.total_calls || 0).toLocaleString(localeActivo())} onClick={() => setTab('audit')} ariaLabel={t('governance.tab_audit')} />
+        <KpiCard icon={<Type />} label={t('governance.kpi_tokens')} value={tokensLegibles} onClick={() => setTab('usage')} ariaLabel={t('governance.tab_usage')} />
         <KpiCard icon={<Cpu />} label={t('governance.kpi_active_provider')}
-          value={defaultProv?.name || t('governance.kpi_not_configured')} danger={!defaultProv} />
+          value={defaultProv?.name || t('governance.kpi_not_configured')} danger={!defaultProv}
+          {...(puedeAbrir('/ai-hub', puede) ? { onClick: () => navegar('/ai-hub'), ariaLabel: t('governance.kpi_active_provider') } : {})} />
       </div>
 
       <Tabs items={pestanas} active={tab} onChange={setTab} ariaLabel={t('nav.governance')} />
@@ -134,6 +144,9 @@ export default function GovernancePage(): JSX.Element {
           })}
         </div>
       )}
+
+      {tab === 'packs' && <PaquetesDePolitica />}
+      {tab === 'prompts' && <InstruccionesDeIa />}
 
       {/* USAGE TAB */}
       {tab === 'usage' && (

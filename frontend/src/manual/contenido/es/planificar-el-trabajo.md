@@ -26,6 +26,8 @@ Ana planifica la tienda en línea de Acme Industries.
 
 El avance de la épica sale de sus tareas hechas. En {{epics.roadmap}} se ven todas en el tiempo.
 
+Pulsa el nombre de una épica para leerla entera, editarla y abrir sus tareas.
+
 ## Preparar y empezar un sprint
 
 Un sprint es un periodo corto, casi siempre de dos semanas, con un trabajo cerrado.
@@ -45,6 +47,8 @@ Al acabar, Ana pulsa {{sprints.cerrar_sprint}}. En {{sprints.velocity}} se ve cu
 
 > [!consejo] En [IA de planificación de sprint](app:/sprint-planning), la IA propone qué tareas caben. No cambia nada hasta que pulsas {{sprint_planning.accept_btn}}.
 
+Si cambian el objetivo o las fechas, usa {{common.edit}}. Los sprints terminados también se abren, con sus tareas y lo que se comentó al cerrarlos.
+
 ## Decir qué va antes de qué
 
 La pasarela de pago no se puede probar sin el catálogo.
@@ -53,6 +57,8 @@ La pasarela de pago no se puede probar sin el catálogo.
 2. En {{dependencies.from_task}}, elige la que va primero: el catálogo.
 3. En {{dependencies.to_task}}, elige la que espera: la pasarela.
 4. Deja el tipo en {{pagina_deps.bloquea_fin_inicio}} y pulsa {{pagina_deps.crear_dependencia}}.
+
+Para cambiar el tipo o los días de espera, usa {{dependencies.editar_dependencia}}.
 
 ## Colocar las tareas en el tiempo
 
@@ -64,6 +70,8 @@ La pasarela de pago no se puede probar sin el catálogo.
 ![El Gantt del proyecto](captura:planificar-el-trabajo-gantt)
 
 > [!importante] Mover una tarea no mueve las que dependen de ella. Vuelve a planificar para recolocarlas.
+
+Pulsa el nombre o la barra de una tarea para abrirla sin salir del plan.
 
 ## Guardar el plan para comparar
 

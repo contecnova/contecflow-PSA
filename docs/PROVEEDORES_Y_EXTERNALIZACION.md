@@ -230,6 +230,15 @@ documentos vigentes y riesgo. Puntuación 0-100 ponderada con tono del umbral
   muestra en «Clientes y finanzas» a quien la tiene. `/supplier-portal` con
   `proveedores.portal` (externos), en «Mi trabajo».
 - **Portal del proveedor** (`/supplier-portal`, §13).
+- **Fichas y correcciones (17-12-2026, PENDIENTE 88)**, en la ficha del proveedor:
+  - **Asignación** viva: se corrige (`PATCH /enterprise/subcontractors/assignments/{id}`).
+  - **Parte**: se corrige o borra si es manual y no está facturado; el coste se recalcula con la tarifa vigente
+    (`PATCH /enterprise/subcontractors/{sub}/timelogs/{log}`).
+  - **Tarifas por hora**: alta y baja. Una tarifa en uso no se borra.
+  - **Paquete de trabajo**: ficha con alcance, fechas, precio, criterios y tareas.
+  - **Consumo**: se corrige si se escribió a mano o se importó y su estado de cuenta no está cerrado.
+  - **Factura recibida**: pagos parciales, rechazar y volver a recibida. Su importe no se edita: se rechaza y se registra
+    la correcta. Quien la aprobó no registra el pago.
 
 ## 9. API (`/api/v1/suppliers`)
 
@@ -261,7 +270,7 @@ POST  /suppliers/work-packages/{wid}/start | deliver | accept | reject | cancel
 POST  /suppliers/work-packages/{wid}/tasks        {task_ids}
 GET   /suppliers/by-project/{project_id}
 GET/POST /suppliers/{id}/reports ; POST /suppliers/reports/{rid}/review
-GET/POST /suppliers/{id}/usage ; DELETE /suppliers/usage/{uid}
+GET/POST /suppliers/{id}/usage ; PATCH/DELETE /suppliers/usage/{uid}
 GET   /suppliers/contracts/{cid}/forecast?desde&hasta
 POST  /suppliers/contracts/{cid}/statements       {period_start, period_end}
 GET   /suppliers/{id}/statements
@@ -384,6 +393,7 @@ capacidad `proveedores.portal`, solo rol `subcontractor`, en «Mi trabajo»).
 | `GET /supplier-portal/work-packages` | Sus paquetes de trabajo (alcance, fechas, precio, avance, rechazo) |
 | `GET /supplier-portal/services` y `/services/{sid}/sla` | Sus servicios con SLA objetivo, último recuento y SLA medido en su cola |
 | `GET /supplier-portal/reports`, `POST /supplier-portal/reports` | Sus informes; subir avance (`progress`, de un paquete), informe periódico (`periodic`), parte de servicio (`service_log`) o evidencia de SLA (`sla_evidence`), con enlaces |
+| `PATCH` y `DELETE /supplier-portal/reports/{rid}` (17-12-2026) | Corregir o retirar un informe suyo hasta que se revisa. Al retirarlo, sus ficheros quedan archivados. Auditado |
 | `POST /supplier-portal/reports/{rid}/attachments` | Fichero de evidencia (mientras el informe no está revisado) |
 | `GET /supplier-portal/reports/{rid}/attachments/{doc}/open` | Enlace firmado de un adjunto suyo |
 | `GET /supplier-portal/usage?desde&hasta` | Consumo medido del periodo por contrato activo (la previsión) y consumos registrados |

@@ -21,6 +21,8 @@ Un riesgo es algo que todavía no ha pasado. Ana teme que Acme Industries tarde 
 
 El riesgo sale en {{risks.tabs.register}} con su nivel. {{risks.tabs.matrix}} los coloca por gravedad: empieza por los de arriba a la derecha. Cuando ya no pueda ocurrir, edítalo y pásalo a {{risks.options.status_closed}}.
 
+Pulsa un riesgo para leerlo entero y editarlo. Las cifras y las casillas de la matriz filtran la lista; para volver a verlos todos, pulsa {{risks_page.quitar_filtro}}.
+
 ## Tramitar un cambio
 
 Acme pide que la tienda admita pagos a plazos. No estaba en el contrato, así que hay que decidirlo.
@@ -41,6 +43,10 @@ Cuando el cambio esté hecho, pulsa {{changes.implement}}.
 
 Si en tu empresa los cambios se votan, hazlo en {{changes.tab_cab}}. Votar no decide por sí solo: alguien cierra la votación.
 
+Antes de votar, pulsa el cambio: su ficha enseña el coste, el plan de pruebas y cómo se deshace si sale mal.
+
+Los cambios aprobados se pueden poner en una ventana de mantenimiento, que es el rato reservado para hacerlos: pulsa {{changes.programar}} y elige la ventana. Las ventanas las crea dirección con {{changes.nueva_ventana}}. Si una ya tiene cambios, se edita pero no se borra.
+
 ## Entregar algo al cliente
 
 Un entregable es algo que habéis prometido, como un manual o una versión.
@@ -56,6 +62,8 @@ Después, otra persona pulsa {{deliverables.aceptar}}, o {{deliverables.rechazar
 ![Los entregables del proyecto](captura:cambios-riesgos-y-entregables-entregables)
 
 En {{deliverables.tab_vista_global}} están los de todos los proyectos. Mira ahí lo que va con retraso.
+
+Pulsa el nombre de un entregable para abrirlo. Si pegas su dirección en {{deliverables.documento_url}}, cualquiera del proyecto lo lee con {{deliverables.abrir_documento}}.
 
 ## Repartir responsabilidades
 
@@ -74,6 +82,8 @@ La matriz RACI dice quién hace qué en cada parte del proyecto:
 4. Repite con las demás personas, con el mismo nombre de elemento.
 
 > [!consejo] Pon una sola A en cada fila. La pantalla deja poner más, pero si responden dos, no responde nadie.
+
+Si alguien pasa a tener otra letra, pulsa la letra y elige la nueva: no hace falta quitarlo.
 
 ## Si algo no sale
 

@@ -41,6 +41,15 @@ class RateTableIn(BaseModel):
     applies_to:  str = Field("role", max_length=largo_de_columna("rate_tables.applies_to"))     # role | department | client
     is_default:  bool = False
 
+
+class RateTableCambioIn(BaseModel):
+    name:        Optional[str] = Field(None, min_length=1, max_length=largo_de_columna("rate_tables.name"))
+    description: Optional[str] = Field(None, max_length=largo_de_columna("rate_tables.description"))
+    applies_to:  Optional[str] = Field(None, pattern="^(role|department|client)$", max_length=largo_de_columna("rate_tables.applies_to"))
+    is_default:  Optional[bool] = None
+    is_active:   Optional[bool] = None
+
+
 class RateEntryIn(BaseModel):
     label:         str = Field(max_length=largo_de_columna("rate_entries.label"))
     cost_rate:     Optional[float] = None
@@ -87,7 +96,7 @@ def create_rate_table(
     current_user: User = Depends(requiere_capacidad("tarifas.gestionar")),
 ):
     t = _svc.create_rate_table(db, payload.model_dump(), current_user.organization_id, current_user.is_superadmin)
-    return APIResponse.ok(data=_table_out(t, include_entries=True))
+    return APIResponse.ok(data=_table_out(t, include_entries=True, db=db))
 
 
 @router.get("/effective", summary="Tarifa efectiva para un rol en un cliente/proyecto y fecha")
@@ -120,18 +129,18 @@ def get_rate_table(
     current_user: User = Depends(requiere_capacidad("tarifas.gestionar")),
 ):
     t = _svc.get_rate_table_or_404(db, table_id, current_user.organization_id, current_user.is_superadmin)
-    return APIResponse.ok(data=_table_out(t, include_entries=True))
+    return APIResponse.ok(data=_table_out(t, include_entries=True, db=db))
 
 
 @router.patch("/{table_id}", summary="Actualizar tabla")
 def update_rate_table(
     table_id: str,
-    payload: dict = Body(...),
+    payload: RateTableCambioIn,
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("tarifas.gestionar")),
 ):
-    t = _svc.update_rate_table(db, table_id, payload, current_user.organization_id, current_user.is_superadmin)
-    return APIResponse.ok(data=_table_out(t, include_entries=True))
+    t = _svc.update_rate_table(db, table_id, payload.model_dump(exclude_unset=True, exclude_none=True), current_user.organization_id, current_user.is_superadmin)
+    return APIResponse.ok(data=_table_out(t, include_entries=True, db=db))
 
 
 @router.delete("/{table_id}", summary="Eliminar tabla")
@@ -157,7 +166,7 @@ def duplicate_rate_table(
         db, table_id, escalation_pct, new_name,
         current_user.organization_id, current_user.is_superadmin,
     )
-    return APIResponse.ok(data=_table_out(new_table, include_entries=True))
+    return APIResponse.ok(data=_table_out(new_table, include_entries=True, db=db))
 
 
 # ── CRUD Entradas ──────────────────────────────────────────────────────────────

@@ -42,7 +42,9 @@ import {
   History,
   HandCoins,
 } from 'lucide-react'
-import FichaActivo from '../../components/alm/FichaActivo'
+import EnlaceAFicha from '../../components/fichas/EnlaceAFicha'
+import { TitularAlm } from '../../components/alm/EnlaceAlm'
+import { useFichaEnUrl } from '../../hooks/useFichaEnUrl'
 import { fmtCurrency, fmtDate, extractErr, fmtSumaPorMoneda } from '../../utils/helpers'
 import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
 import { useAppT } from '../../i18n/AppLangContext'
@@ -262,6 +264,12 @@ function ExpiringPanel({ assets, onRenew }: { assets: Asset[]; onRenew: (a: Pick
   )
 }
 
+/** El formulario del alta, abierto desde la ficha. */
+export function EditarActivo({ asset, onClose }: { asset: Partial<Asset>; onClose: () => void }) {
+  const { data: vendors = [] } = useQuery<Vendor[]>({ queryKey: ['alm-vendors'], queryFn: () => vendorsApi.list(undefined).then(r => r.data) })
+  return <AssetModal asset={asset} vendors={vendors} onClose={onClose} />
+}
+
 export function AssetsTab() {
   const t = useAppT()
   const monedaEmpresa = useFormatoMoneda().moneda
@@ -293,7 +301,7 @@ export function AssetsTab() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['alm-assets'] }),
     onError: e => toast.error(extractErr(e, t('ai.generic_error'))),
   })
-  const [ficha, setFicha] = useState<string | null>(null)
+  const [, setFicha] = useFichaEnUrl()
   const { mutate: renovar } = useMutation({
     mutationFn: (a: Pick<Asset, 'id' | 'name'>) => assetsApi.refreshTicket(a.id).then(r => r.data),
     onSuccess: d => {
@@ -356,7 +364,7 @@ export function AssetsTab() {
                   </span>
                 </div>
                 <div className="alm-asset__info">
-                  {a.holder_name      && <span className="alm-meta-ico"><User size={14} aria-hidden="true" />{a.holder_name}{a.holder_type !== 'user' ? ` (${t(`alm.holder_${a.holder_type}`)})` : ''}</span>}
+                  {a.holder_name      && <span className="alm-meta-ico"><User size={14} aria-hidden="true" /><TitularAlm tipo={a.holder_type} id={a.holder_id} nombre={a.holder_name} />{a.holder_type !== 'user' ? ` (${t(`alm.holder_${a.holder_type}`)})` : ''}</span>}
                   {a.loan_due         && <span className="alm-meta-ico"><HandCoins size={14} aria-hidden="true" />{t('alm.loan_due_on', { date: fmtDate(a.loan_due) })}</span>}
                   {a.location         && <span className="alm-meta-ico"><MapPin size={14} aria-hidden="true" />{a.location}</span>}
                   {a.serial_number    && <span className="alm-meta-ico"><Hash size={14} aria-hidden="true" />{t('alm.assets_serial_short')} {a.serial_number}</span>}
@@ -364,7 +372,7 @@ export function AssetsTab() {
                   {a.warranty_expiry  && <span className={`alm-meta-ico${a.warranty_expired ? ' alm-tone--danger' : ''}`}>{a.warranty_expired && <AlertTriangle size={14} aria-hidden="true" />}{t('alm.garantia')} {fmtDate(a.warranty_expiry)}</span>}
                   {a.purchase_price   && <span className="alm-meta-ico"><Coins size={14} aria-hidden="true" />{fmtCurrency(a.purchase_price, monedaDe(a))} · {t('alm.assets_book_short')} {fmtCurrency(a.book_value || 0, monedaDe(a))}</span>}
                   {a.installed_licenses > 0 && <span className="alm-meta-ico"><Package size={14} aria-hidden="true" />{t('alm.assets_installed_licenses', { n: a.installed_licenses })}</span>}
-                  {a.ci_id && <span className="alm-meta-ico"><LinkIcon size={14} aria-hidden="true" />{t('alm.assets_label_ci')}: {a.ci_code} · {a.ci_name}</span>}
+                  {a.ci_id && <span className="alm-meta-ico"><LinkIcon size={14} aria-hidden="true" />{t('alm.assets_label_ci')}: <EnlaceAFicha tipo="ci" id={a.ci_id} codigo={a.ci_code} nombre={a.ci_name} /></span>}
                   {a.eol_date && <span>{t('alm.expiry_eol')}: {fmtDate(a.eol_date)}</span>}
                   {a.lease_expiry && <span>{t('alm.expiry_lease')}: {fmtDate(a.lease_expiry)}</span>}
                   {a.next_maintenance_date && <span>{t('alm.expiry_maintenance')}: {fmtDate(a.next_maintenance_date)}</span>}
@@ -384,7 +392,6 @@ export function AssetsTab() {
         <Pagination page={page} totalPages={totalPages} onChange={setPage} total={total} pageSize={ALM_PAGE_SIZE} maxVisible={5} />
       </div>
       {modal !== null && <AssetModal asset={Object.keys(modal).length ? modal : null} vendors={vendors} onClose={() => setModal(null)} />}
-      {ficha && <FichaActivo assetId={ficha} onClose={() => setFicha(null)} />}
     </div>
   )
 }

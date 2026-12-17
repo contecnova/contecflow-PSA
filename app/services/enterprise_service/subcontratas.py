@@ -289,15 +289,19 @@ def delete_subcontractor_rate(sub_id: str, rate_id: str, db: Session) -> dict:
 
 
 def get_subcontractor_assignments(sub_id: str, db: Session) -> list:
+    from app.models.project import ProjectMember
     from app.services.externos.horas import consumo, umbral
     assignments = db.query(SubcontractorAssignment).options(
         joinedload(SubcontractorAssignment.project),
         joinedload(SubcontractorAssignment.rate),
         joinedload(SubcontractorAssignment.worker),
     ).filter(SubcontractorAssignment.subcontractor_id == sub_id).all()
+    miembros = {m.id: m for m in db.query(ProjectMember).filter(
+        ProjectMember.id.in_([a.project_member_id for a in assignments if a.project_member_id]))}
     salida = []
     for a in assignments:
         c = consumo(db, a)
+        m = miembros.get(a.project_member_id)
         u = umbral(db, a.organization_id)
         salida.append({
             "id": a.id, "project_id": a.project_id,
@@ -317,6 +321,8 @@ def get_subcontractor_assignments(sub_id: str, db: Session) -> list:
             "end_date": str(a.end_date) if a.end_date else None,
             "is_active": bool(a.is_active), "ended_at": str(a.ended_at) if a.ended_at else None,
             "project_member_id": a.project_member_id,
+            "member_role": getattr(m.role, "value", m.role) if m else None,
+            "allocation_pct": m.allocation_pct if m else None,
             "notes": a.notes,
         })
     return salida
@@ -329,6 +335,11 @@ def create_subcontractor_assignment(sub_id: str, payload, current_user, db: Sess
     if not sub:
         raise ValueError("not_found")
     return asignaciones.crear(db, sub, payload, current_user)
+
+
+def update_subcontractor_assignment(assignment_id: str, payload, current_user, db: Session) -> dict:
+    from app.services.externos import asignaciones
+    return asignaciones.editar(db, assignment_id, payload.model_dump(exclude_unset=True), current_user)
 
 
 def end_subcontractor_assignment(sub_id, assignment_id: str, end_date, current_user, db: Session) -> dict:
@@ -632,6 +643,35 @@ def create_timelog(sub_id: str, payload: dict, db: Session) -> dict:
     db.add(log)
     db.commit()
     return {"ok": True, "id": log.id, "cost_amount": cost_amount}
+
+
+def update_timelog(sub_id: str, log_id: str, payload, current_user, db: Session) -> dict:
+    """Corrige un parte manual sin facturar; el coste sale otra vez de la tarifa vigente en su fecha (A43)."""
+    from app.core.codigos_de_error import error
+    from app.services.externos.tarifas import tarifa_de_asignacion
+    log = db.query(SubcontractorTimeLog).filter(
+        SubcontractorTimeLog.id == log_id, SubcontractorTimeLog.subcontractor_id == sub_id,
+        SubcontractorTimeLog.is_active == True).first()
+    if not log:
+        raise ValueError("not_found")
+    if log.is_invoiced:
+        raise ValueError("already_invoiced")
+    datos = payload.model_dump(exclude_unset=True)
+    for obligatorio in ("log_date", "hours"):
+        if obligatorio in datos and datos[obligatorio] is None:
+            raise error(422, "campo_obligatorio", campo=obligatorio)
+    antes = {k: str(getattr(log, k)) for k in (*datos, "cost_amount")}
+    for k, v in datos.items():
+        setattr(log, k, v)
+    if {"log_date", "hours"} & datos.keys():
+        tarifa = tarifa_de_asignacion(db, log.assignment, log.log_date)
+        if not tarifa:
+            raise error(422, "externo_sin_tarifa")
+        log.cost_amount = round(log.hours * tarifa[0], 2)
+    audit_log(db, current_user, "UPDATE", "subcontractor_timelogs", log.id, str(log.log_date), old_values=antes,
+              new_values={**{k: str(v) for k, v in datos.items()}, "cost_amount": str(log.cost_amount)})
+    db.commit()
+    return {"ok": True, "id": log.id, "cost_amount": log.cost_amount}
 
 
 def delete_timelog(sub_id: str, log_id: str, db: Session) -> dict:

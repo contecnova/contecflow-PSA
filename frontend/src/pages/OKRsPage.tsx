@@ -18,7 +18,10 @@ import StatusBadge from '../components/ui/StatusBadge'
 import type { StatusBadgeKind } from '../components/ui/StatusBadge'
 import { CheckCircle2, ChevronDown, ChevronRight, Pencil, Plus, Target, Trash2, TrendingUp, Trophy, X, ListChecks } from 'lucide-react'
 import { useToast } from '../context/ToastContext'
-import { extractErr } from '../utils/helpers'
+import { extractErr, fmtDate } from '../utils/helpers'
+import { useAuth } from '../context/AuthContext'
+import { useListaDeProyectos } from '../hooks/useListas'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
 import { useTono } from '../hooks/useOrgSettings'
 import type { Tono } from '../utils/umbrales'
 import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
@@ -79,7 +82,8 @@ function ProgressRing({ pct, size=44, stroke=4, color='var(--accent)' }: { pct: 
   )
 }
 
-function KRRow({ kr, onDelete }: { kr: KeyResult; onDelete: (id: string | number) => void }) {
+function KRRow({ kr, onDelete, onEdit }: { kr: KeyResult; onDelete: (id: string | number) => void; onEdit: (kr: KeyResult) => void }) {
+  const gestiona = useAuth().puede('okr.gestionar')
   const fmtMoneda = useFormatoMoneda()
   const tono = useTono()
   const t = useAppT()
@@ -111,13 +115,16 @@ function KRRow({ kr, onDelete }: { kr: KeyResult; onDelete: (id: string | number
           <div className="okr-kr__titulo">{kr.title}</div>
           <div className="okr-kr__meta">
             {kr.current_value ?? 0} / {kr.target_value} {unidad}
-            {kr.owner_name && <span> · {kr.owner_name}</span>}
+            {kr.owner_name && <span> · <EnlaceAFicha tipo="persona" id={kr.owner_id} nombre={kr.owner_name} /></span>}
+            {kr.due_date && <span> · {t('okrs.fecha_limite')}: {fmtDate(kr.due_date)}</span>}
           </div>
+          {kr.notes && <p className="ds-ficha__texto okr-kr__meta">{kr.notes}</p>}
         </div>
         <Button size="sm" variant="secondary" icon={<TrendingUp />} onClick={() => setShowCheckin(s => !s)}>
           {t('pagina_okr.actualizar')}
         </Button>
-        <IconButton variante="caja" tono="peligro" ariaLabel={t('pagina_okr.eliminar_kr_corto')} onClick={() => onDelete(kr.id)}><Trash2 /></IconButton>
+        {gestiona && <IconButton variante="caja" ariaLabel={t('pagina_okr.editar_kr')} onClick={() => onEdit(kr)}><Pencil /></IconButton>}
+        {gestiona && <IconButton variante="caja" tono="peligro" ariaLabel={t('pagina_okr.eliminar_kr_corto')} onClick={() => onDelete(kr.id)}><Trash2 /></IconButton>}
       </div>
       {showCheckin && (
         <div className="okr-kr__checkin">
@@ -138,15 +145,18 @@ function KRRow({ kr, onDelete }: { kr: KeyResult; onDelete: (id: string | number
   )
 }
 
-function ObjectiveCard({ obj, onEdit, onAddKR, onDeleteObj, onDeleteKR }: {
+function ObjectiveCard({ obj, proyecto, onEdit, onAddKR, onEditKR, onDeleteObj, onDeleteKR }: {
   obj: Objective
   onEdit: (obj: Objective) => void
+  proyecto?: { id: string; code?: string | null; name?: string | null }
   onAddKR: (obj: Objective) => void
+  onEditKR: (kr: KeyResult) => void
   onDeleteObj: (id: string | number) => void
   onDeleteKR: (id: string | number) => void
 }) {
   const t = useAppT()
   const tono = useTono()
+  const gestiona = useAuth().puede('okr.gestionar')
   const [expanded, setExpanded] = useState(true)
   const statusCfg = STATUS_CFG[obj.status ?? ''] || STATUS_CFG.draft
   const pct = obj.progress ?? 0
@@ -164,30 +174,32 @@ function ObjectiveCard({ obj, onEdit, onAddKR, onDeleteObj, onDeleteKR }: {
           <div className="okr-obj__meta">
             <StatusBadge kind={statusCfg.kind} caps={false}>{t(statusCfg.label)}</StatusBadge>
             <span>{etiquetaPeriodo(obj.period, t)} {obj.year}</span>
-            {obj.owner_name && <span>· {obj.owner_name}</span>}
+            {obj.owner_name && <span>· <EnlaceAFicha tipo="persona" id={obj.owner_id} nombre={obj.owner_name} /></span>}
+            {proyecto && <span>· <EnlaceAFicha tipo="proyecto" id={proyecto.id} codigo={proyecto.code} nombre={proyecto.name} /></span>}
             <span>· {obj.key_results?.length || 0}{' '}{t('pagina_okr.krs')}</span>
           </div>
+          {expanded && obj.description && <p className="ds-ficha__texto u-text2-sm">{obj.description}</p>}
         </div>
-        <div className="okr-obj__acciones">
+        {gestiona && <div className="okr-obj__acciones">
           <Button size="sm" variant="secondary" icon={<Plus />} onClick={() => onAddKR(obj)}>
             {t('pagina_okr.kr')}
           </Button>
           <IconButton variante="caja" ariaLabel={t('pagina_okr.editar_objetivo')} onClick={() => onEdit(obj)}><Pencil /></IconButton>
           <IconButton variante="caja" tono="peligro" ariaLabel={t('pagina_okr.eliminar_objetivo')} onClick={() => onDeleteObj(obj.id)}><Trash2 /></IconButton>
-        </div>
+        </div>}
       </div>
 
       {expanded && (obj.key_results?.length ?? 0) > 0 && (
         <div className="okr-obj__krs">
           {(obj.key_results ?? []).map((kr) => (
-            <KRRow key={kr.id} kr={kr} onDelete={onDeleteKR} />
+            <KRRow key={kr.id} kr={kr} onDelete={onDeleteKR} onEdit={onEditKR} />
           ))}
         </div>
       )}
       {expanded && (!obj.key_results || obj.key_results.length === 0) && (
         <div className="okr-obj__krs">
           <EmptyState icon={<ListChecks />} title={t('pagina_okr.sin_resultados_clave')} description={t('okrs.sin_key_results_pulsa_quot_kr_quot')}
-            action={<Button size="sm" icon={<Plus />} onClick={() => onAddKR(obj)}>{t('okrs.add_kr')}</Button>} />
+            action={gestiona ? <Button size="sm" icon={<Plus />} onClick={() => onAddKR(obj)}>{t('okrs.add_kr')}</Button> : undefined} />
         </div>
       )}
     </Card>
@@ -310,15 +322,15 @@ function ObjModal({ obj, onClose }: { obj: Objective | null; onClose: () => void
   )
 }
 
-function KRModal({ objective, onClose }: { objective: Objective; onClose: () => void }) {
+function KRModal({ objective, kr, onClose }: { objective: Objective; kr?: KeyResult | null; onClose: () => void }) {
   const idCampo = useId()
   const t = useAppT()
   const toast = useToast()
   const qc = useQueryClient()
   const [form, setForm] = useState({
-    objective_id: objective.id, title: '', kr_type: 'percentage',
-    target_value: 100, current_value: 0, unit: '',
-    owner_id: '', due_date: '', notes: '',
+    objective_id: objective.id, title: kr?.title ?? '', kr_type: kr?.kr_type ?? 'percentage',
+    target_value: kr?.target_value ?? 100, current_value: kr?.current_value ?? 0, unit: kr?.unit ?? '',
+    owner_id: kr?.owner_id ?? '', due_date: kr?.due_date ?? '', notes: kr?.notes ?? '',
   })
 
   const { data: users = [] } = useQuery<UserPick[]>({
@@ -336,7 +348,11 @@ function KRModal({ objective, onClose }: { objective: Objective; onClose: () => 
       ) as Record<string, unknown>
       // El KR siempre vive bajo un objective: aseguramos el id por si la limpieza lo borrara
       payload.objective_id = objective.id
-      return okrsApi.createKR(payload)
+      if (!kr) return okrsApi.createKR(payload)
+      // El valor actual lo mueven los check-ins, que dejan su rastro: aquí no se toca.
+      delete payload.objective_id
+      delete payload.current_value
+      return okrsApi.updateKR(kr.id, payload)
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['okrs'] }); onClose() },
     onError: (e: unknown) => { if (!campos.recoger(e)) toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) },
@@ -344,7 +360,7 @@ function KRModal({ objective, onClose }: { objective: Objective; onClose: () => 
 
   return (
     <Modal open onClose={onClose}
-      title={t('okrs.nuevo_key_result')}
+      title={t(kr ? 'pagina_okr.editar_kr' : 'okrs.nuevo_key_result')}
       subtitle={t('pagina_okr.para_el_objetivo', { title: objective.title })}
       size="md">
       <div className="ds-stack">
@@ -353,7 +369,7 @@ function KRModal({ objective, onClose }: { objective: Objective; onClose: () => 
         </div>
         <div className="okr-grid-3">
           <div className="ds-field">
-            <Select label={t('pagina_okr.tipo')} placeholder={false} id={`${idCampo}-2`} value={form.kr_type} onChange={e => { campos.limpiar('kr_type'); setForm(f => ({ ...f, kr_type: e.target.value })) }}>
+            <Select label={t('pagina_okr.tipo')} placeholder={false} id={`${idCampo}-2`} value={form.kr_type} onChange={e => { campos.limpiar('kr_type'); setForm(f => ({ ...f, kr_type: e.target.value as KeyResult['kr_type'] })) }}>
               {Object.entries(KR_TYPE_CFG).map(([v, c]) => <option key={v} value={v}>{t(c.label)}</option>)}
             </Select>{msg('kr_type')}
           </div>
@@ -382,8 +398,8 @@ function KRModal({ objective, onClose }: { objective: Objective; onClose: () => 
         </div>
         <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('pagina_okr.cancelar')}</Button>
-          <Button icon={<Plus />} onClick={() => mutate()} disabled={!form.title} loading={isPending}>
-            {t('okrs.add_kr')}
+          <Button icon={kr ? undefined : <Plus />} onClick={() => mutate()} disabled={!form.title} loading={isPending}>
+            {t(kr ? 'pagina_okr.guardar_cambios' : 'okrs.add_kr')}
           </Button>
         </PieDeModal>
       </div>
@@ -403,6 +419,11 @@ export default function OKRsPage() {
   const [showObjModal, setShowObjModal] = useState(false)
   const [editingObj, setEditingObj] = useState<Objective | null>(null)
   const [addKRFor, setAddKRFor] = useState<Objective | null>(null)
+  const [editingKR, setEditingKR] = useState<KeyResult | null>(null)
+  const [soloEnCamino, setSoloEnCamino] = useState(false)
+  const gestiona = useAuth().puede('okr.gestionar')
+  const { data: proyectos = [] } = useListaDeProyectos()
+  const proyectoDe = (id: string | null) => (id ? proyectos.find(p => String(p.id) === id) : undefined)
 
   const { data: objectives = [], isLoading } = useQuery({
     queryKey: ['okrs', year, period],
@@ -425,7 +446,9 @@ export default function OKRsPage() {
   const avgProgress = totalObjs > 0
     ? Math.round(objectives.reduce((s, o) => s + (o.progress || 0), 0) / totalObjs)
     : 0
-  const onTrack = objectives.filter((o) => tono('okr', o.progress || 0) === 'success').length
+  const enCamino = (o: Objective) => tono('okr', o.progress || 0) === 'success'
+  const onTrack = objectives.filter(enCamino).length
+  const visibles = soloEnCamino ? objectives.filter(enCamino) : objectives
   const nuevo = () => { setEditingObj(null); setShowObjModal(true) }
 
   return (
@@ -433,7 +456,7 @@ export default function OKRsPage() {
       icon={<Trophy size={18} />}
       title={t('nav.okrs')}
       subtitle={t('okrs.subtitle')}
-      actions={<Button icon={<Plus />} onClick={nuevo}>{t('okrs.new_objective')}</Button>}
+      actions={gestiona ? <Button icon={<Plus />} onClick={nuevo}>{t('okrs.new_objective')}</Button> : undefined}
     >
       {/* Filtros */}
       <Card>
@@ -450,21 +473,22 @@ export default function OKRsPage() {
 
       {/* KPIs */}
       <div className="ds-grid-stats">
-        <KpiCard icon={<Target />} label={t('pagina_okr.objetivos_activos')} value={totalObjs} />
+        <KpiCard icon={<Target />} label={t('pagina_okr.objetivos_activos')} value={totalObjs} onClick={() => setSoloEnCamino(false)} />
         <KpiCard icon={<TrendingUp />} label={t('pagina_okr.progreso_medio')} value={`${avgProgress}%`} warning={totalObjs > 0 && avgProgress < 60} />
-        <KpiCard icon={<CheckCircle2 />} label={t('pagina_okr.en_camino_60')} value={onTrack} />
+        <KpiCard icon={<CheckCircle2 />} label={t('pagina_okr.en_camino_60')} value={onTrack} accent={soloEnCamino} onClick={() => setSoloEnCamino(v => !v)} />
       </div>
 
       {isLoading ? <Spinner /> : objectives.length === 0 ? (
         <Card>
           <EmptyState icon={<Trophy />} title={t('okrs.sin_objetivos')}
             description={t('pagina_okr.crea_tu_primer_okr')}
-            action={<Button icon={<Plus />} onClick={nuevo}>{t('okrs.new_objective')}</Button>} />
+            action={gestiona ? <Button icon={<Plus />} onClick={nuevo}>{t('okrs.new_objective')}</Button> : undefined} />
         </Card>
       ) : (
         <div data-export-table="okrs-list" className="u-stack-12">
-          {objectives.map((obj) => (
-            <ObjectiveCard key={obj.id} obj={obj}
+          {visibles.map((obj) => (
+            <ObjectiveCard key={obj.id} obj={obj} proyecto={proyectoDe(obj.project_id)}
+              onEditKR={k => { setEditingKR(k); setAddKRFor(obj) }}
               onEdit={(o) => { setEditingObj(o); setShowObjModal(true) }}
               onAddKR={setAddKRFor}
               onDeleteObj={(id) => { openConfirmGlobal({ message: t('pagina_okr.eliminar_objetivo_y_krs'), onConfirm: () => deleteObj(id), danger: true }) }}
@@ -477,7 +501,7 @@ export default function OKRsPage() {
       {showObjModal && (
         <ObjModal obj={editingObj} onClose={() => { setShowObjModal(false); setEditingObj(null) }} />
       )}
-      {addKRFor && <KRModal objective={addKRFor} onClose={() => setAddKRFor(null)} />}
+      {addKRFor && <KRModal objective={addKRFor} kr={editingKR} onClose={() => { setAddKRFor(null); setEditingKR(null) }} />}
     </Page>
   )
 }

@@ -41,6 +41,8 @@ Acme Industries 委托了一个网店项目。**由 Ana 操作。**
 
 从这一刻起，Luis 就能看到该项目，并可以在其中登记工时。
 
+如果某人的角色或投入比例发生变化，请在团队列表中直接编辑：无需移除后再添加。也可以在那里登记其参与项目的起止日期。
+
 ## 跟踪进展
 
 项目详情用选项卡汇集了项目的所有内容：
@@ -57,7 +59,9 @@ Acme Industries 委托了一个网店项目。**由 Ana 操作。**
 
 涉及资金的三个选项卡只有管理层和项目经理能看到。
 
-修改项目数据由管理层和项目经理负责。要修改名称、状态、结束日期或预算，请进入 {{project_detail.tab_overview}}，点击 {{project_detail.edit_button}}，然后点击 {{project_detail.save_changes}}。
+修改项目数据由管理层和项目经理负责。要修改名称、客户、项目经理、日期或预算，请进入 {{project_detail.tab_overview}}，点击 {{project_detail.edit_button}}，然后点击 {{project_detail.save_changes}}。
+
+使用 {{proyectos_ui.anadir_fase}} 创建阶段，风险也可以在同一页面打开和编辑。客户、项目经理和每位团队成员都是链接：点击即可查看其信息。
 
 ## 答复客户的请求
 
@@ -72,6 +76,8 @@ Acme Industries 委托了一个网店项目。**由 Ana 操作。**
 ## 一次查看全部
 
 **面向管理层和项目经理。** [项目看板](app:/projects-dashboard)统计每种状态下有多少项目、多少按时进行，以及哪些是 {{projects_dashboard.section_critical_projects}}：即超期或超预算的项目。每天先从这些开始。
+
+数字和状态都可以点击：每一项会打开对应的项目列表，每个项目会打开其详情。
 
 ## 关闭项目
 

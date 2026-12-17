@@ -216,15 +216,17 @@ CALLES = ("Calle Mayor", "Avenida de la Constitución", "Paseo de la Castellana"
 
 
 #: Columnas de texto que guardan JSON (se copian de una fila existente o van vacías).
-TEXTO_JSON = r"(json|payload|metadata|config|settings|params|parameters|data|values|schema|options|filters|vars)_?$"
+TEXTO_JSON = (r"(json|payload|metadata|config|settings|params|parameters|data|values|schema|options|filters|vars"
+              r"|conditions|actions|aliases|recipients|scopes|steps_log|context|snapshot|events|servicios|elementos|fields"
+              r"|definition|permissions|votes|variables|semana|ciclo|role_mapping|member_ids|affected_cis)_?$")
+
+
+#: Las que guardan una lista (el resto, un objeto).
+PLURALES = re.compile(r"(s|list|lista|items|ids|tags|etiquetas|history|historial|semana|ciclo)$")
 
 
 class _Falta(Exception):
     """No hay con qué rellenar una columna obligatoria (p. ej. su tabla ajena está vacía)."""
-
-
-def _nombre_legible(tabla: str) -> str:
-    return tabla.replace("_", " ").strip().capitalize()
 
 
 def _prefijo(tabla: str) -> str:
@@ -308,7 +310,7 @@ REGLAS_TEXTO: tuple = (
     (r"(^|_)(code|codigo|reference|referencia|ref|number|numero|sku|slug|key|clave)$", _r_codigo),
     (r"(url|link|href|endpoint|webhook|website|web)$", _r_url),
     (r"(phone|telefono|mobile|movil)", _r_telefono),
-    (r"(hash|token|secret|signature|firma|fingerprint|huella|checksum|nonce|salt|password)", _r_hex),
+    (r"(hash|token|secret|signature|firma|fingerprint|huella|sha256|p256dh|^auth$|checksum|nonce|salt|password)", _r_hex),
     (r"(file_?name|filename|fichero|original_name)", _r_fichero),
     (r"(path|storage_key|ruta|object_key|blob)", _r_ruta),
     (r"(currency|moneda)", _fijo("EUR", "EUR", "EUR", "USD", "GBP")),
@@ -334,6 +336,12 @@ REGLAS_TEXTO: tuple = (
     (r"(description|descripcion|notes|notas|comment|comentario|body|cuerpo|content|contenido|summary|resumen"
      r"|message|mensaje|reason|motivo|detail|detalle|observ|text|texto|answer|respuesta|justific)", _r_frase),
     (r"(name|nombre|title|titulo|subject|asunto|label|etiqueta|topic|tema)", _r_titulo),
+    (r"(entity|entidad)(_type)?$", _fijo("project", "task", "expense", "ticket", "document")),
+    (r"(event|evento|trigger_type|action)$", _fijo("created", "updated", "approved", "closed")),
+    (r"(^|_)(field|campo)$", _fijo("status", "priority", "title", "due_date")),
+    (r"(^|_)(role|rol)$", _fijo("pm", "employee", "team_lead", "admin")),
+    (r"(^|_)(module|modulo|dominio)$", _fijo("projects", "finance", "support", "people")),
+    (r"^(value|valor)$", lambda g, c, f: g.ctx.elegir(TITULOS)),
 )
 REGLAS_TEXTO = tuple((re.compile(p), f) for p, f in REGLAS_TEXTO)
 
@@ -476,13 +484,22 @@ class _Generador:
     def _texto_nuevo(self, col, nombre: str) -> str:
         if nombre in ("name", "nombre", "legal_name", "razon_social") and TABLAS_DE_EMPRESAS.match(col.table.name):
             return self.ctx.nombre_empresa()
-        regla = next((f for p, f in REGLAS_TEXTO if p.search(nombre)), None)
-        return regla(self, col, None) if regla else f"{_nombre_legible(col.table.name)} {self.ctx.siguiente('t')}"
+        regla = next((f for p, f in REGLAS_TEXTO if p.search(nombre)), _r_titulo)
+        return regla(self, col, None)
 
-    def texto(self, col, unico: bool) -> str:
+    def _sin_regla(self, nombre: str) -> bool:
+        return not CATEGORICAS.search(nombre) and not any(p.search(nombre) for p, _ in REGLAS_TEXTO)
+
+    def texto(self, col, unico: bool) -> str | None:
+        """PENDIENTE 88: antes, una columna sin regla recibía «Nombre de tabla 123», que se leía en pantalla y rompía las
+        que guardan JSON. Ahora copia el valor de otra fila y, si no hay ninguno y puede ir vacía, va vacía."""
         nombre = col.name.lower()
+        if not unico and (self._sin_regla(nombre) or CATEGORICAS.search(nombre)):
+            valor = self.valor_muestra(col)
+            if valor is not None or col.nullable:
+                return valor
         if isinstance(_tipo_base(col.type), sa.Text) and re.search(TEXTO_JSON, nombre):
-            return self.valor_muestra(col) or "{}"
+            return self.valor_muestra(col) or ("[]" if PLURALES.search(nombre) else "{}")
         valor = self.valor_muestra(col) if not unico and CATEGORICAS.search(nombre) else None
         valor = str(valor if valor is not None else self._texto_nuevo(col, nombre))
         if unico and "@" in valor:
@@ -529,8 +546,7 @@ class _Generador:
         valor = self.valor_muestra(col)
         if valor is not None:
             return valor
-        plural = re.search(r"(s|list|lista|items|ids|tags|etiquetas|history|historial)$", col.name.lower())
-        return [] if plural else {}
+        return [] if PLURALES.search(col.name.lower()) else {}
 
     def booleano(self, col) -> bool:
         nombre = col.name.lower()

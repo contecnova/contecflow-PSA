@@ -12,6 +12,7 @@
  * etiquetas de acción corregidas («Asignar al grupo» salía como «Acción»).
  */
 import { useEffect, useMemo, useState, useId } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { AlertOctagon, AlertTriangle, Pencil, Plus, Route, Ticket, Trash2, X } from 'lucide-react'
 import { useToast } from '../../context/ToastContext'
@@ -26,6 +27,8 @@ import Pagination from '../../components/ui/Pagination'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useListaDeUsuarios } from '../../hooks/useListas'
 import { confirmar } from '../../context/ConfirmContext'
+import { useFichaEnUrl } from '../../hooks/useFichaEnUrl'
+import FichaDeIncidenteMayor from '../../components/servicedesk/FichaDeIncidenteMayor'
 import { extractErr, localeActivo } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import { PBadge, PRIORITY_LABEL, SBadge, etiquetaSd, fmtDate } from './sdUtils'
@@ -78,13 +81,28 @@ function TRow({ t: ticket, onClick }: { t: Ticket; onClick: () => void }) {
 }
 
 const TICKETS_POR_PAGINA = 50
+/** Valor del filtro de estado para «los que no están terminados». */
+const ABIERTOS = 'abiertos'
 
 export function TicketList({ queueOnly, onSelect }: { queueOnly?: boolean; onSelect: (tk: Ticket) => void }) {
   const t = useAppT()
+  // PENDIENTE 88: los indicadores del soporte enlazan aquí con su filtro en la dirección
+  // (`?tab=all&status=&priority=&type=&assigned_to=&abiertos=1&incumplido=1&desde=&hasta=`).
+  const [params, setParams] = useSearchParams()
+  const pedido = (k: string) => (queueOnly ? '' : params.get(k) ?? '')
   const [search, setSearch] = useState('')
-  const [filterPrio, setFilterPrio] = useState('')
-  const [filterStatus, setFilterStatus] = useState('')
-  const [filterType, setFilterType] = useState('')
+  const [filterPrio, setFilterPrio] = useState(() => pedido('priority'))
+  const [filterStatus, setFilterStatus] = useState(() => (pedido('abiertos') ? ABIERTOS : pedido('status')))
+  const [filterType, setFilterType] = useState(() => pedido('type'))
+  const enlazado = { assigned_to: pedido('assigned_to'), incumplido: pedido('incumplido'), desde: pedido('desde'), hasta: pedido('hasta') }
+  const hayEnlazado = Object.values(enlazado).some(Boolean)
+  const quitarEnlazado = () => setParams(p => {
+    const n = new URLSearchParams(p)
+    for (const k of Object.keys(enlazado)) n.delete(k)
+    return n
+  }, { replace: true })
+  const { data: personas = [] } = useListaDeUsuarios()
+  const agente = personas.find(u => u.id === enlazado.assigned_to)?.full_name
   // PENDIENTE 79: los cerrados hace más de N años salen de «Todos» salvo que se pidan (`FiltroArchivado` del kit).
   const [archivo, setArchivo] = useState<ValorArchivo>(ARCHIVO_POR_DEFECTO)
   // Auditoria 2026-11: «Mi cola» se quedaba en 25 y «Todos» en 100, y la
@@ -96,10 +114,10 @@ export function TicketList({ queueOnly, onSelect }: { queueOnly?: boolean; onSel
     const espera = setTimeout(() => { setBusqueda(search.trim()); setPage(1) }, SEARCH_DEBOUNCE_MS)
     return () => clearTimeout(espera)
   }, [search])
-  useEffect(() => { setPage(1) }, [filterPrio, filterStatus, filterType, archivo])
+  useEffect(() => { setPage(1) }, [filterPrio, filterStatus, filterType, archivo, enlazado.assigned_to, enlazado.incumplido, enlazado.desde, enlazado.hasta])
 
   const { data: pagina, isLoading } = useQuery<{ items: Ticket[]; total: number }>({
-    queryKey: ['sd-tickets', queueOnly, filterPrio, filterStatus, filterType, queueOnly ? '' : busqueda, queueOnly ? '' : archivo, page],
+    queryKey: ['sd-tickets', queueOnly, filterPrio, filterStatus, filterType, queueOnly ? '' : busqueda, queueOnly ? '' : archivo, page, enlazado],
     queryFn: () => {
       // El interceptor deja la lista en `data` y la paginación en `meta`.
       const leer = (r: AxiosResponse<Ticket[]> & { meta?: { total?: number } }) =>
@@ -109,7 +127,12 @@ export function TicketList({ queueOnly, onSelect }: { queueOnly?: boolean; onSel
       }
       return ticketsApi.list({
         priority: filterPrio || undefined,
-        status: filterStatus || undefined,
+        status: filterStatus === ABIERTOS ? undefined : filterStatus || undefined,
+        abiertos: filterStatus === ABIERTOS || undefined,
+        assigned_to: enlazado.assigned_to || undefined,
+        sla_breached: enlazado.incumplido ? true : undefined,
+        desde: enlazado.desde || undefined,
+        hasta: enlazado.hasta || undefined,
         ticket_type: filterType || undefined,
         search: busqueda || undefined,
         archivo,
@@ -138,7 +161,7 @@ export function TicketList({ queueOnly, onSelect }: { queueOnly?: boolean; onSel
   }, [tickets, search, queueOnly])
 
   const { sort: ticketSort, setSort: setTicketSort, sortedData: sortedTickets } = useSort(filtered, 'number')
-  const hayFiltro = !!(search.trim() || filterPrio || filterStatus || filterType || (!queueOnly && archivo !== ARCHIVO_POR_DEFECTO))
+  const hayFiltro = hayEnlazado || !!(search.trim() || filterPrio || filterStatus || filterType || (!queueOnly && archivo !== ARCHIVO_POR_DEFECTO))
 
   return (
     <div>
@@ -151,6 +174,7 @@ export function TicketList({ queueOnly, onSelect }: { queueOnly?: boolean; onSel
         </Select>
         <Select suelto placeholder={false} aria-label={t('service_desk.filter_all_statuses')} value={filterStatus} onChange={e => setFilterStatus(e.target.value)} className="sdqr-filter">
           <option value="">{t('service_desk.filter_all_statuses')}</option>
+          {!queueOnly && <option value={ABIERTOS}>{t('soporte88.abiertos')}</option>}
           {['new', 'assigned', 'in_progress', 'pending_client', 'pending_third', 'resolved', 'closed', 'cancelled'].map(s =>
             <option key={s} value={s}>{t(`service_desk.${TICKET_STATUS_KEY[s]}`)}</option>)}
         </Select>
@@ -162,6 +186,14 @@ export function TicketList({ queueOnly, onSelect }: { queueOnly?: boolean; onSel
         {/* «Mi cola» solo tiene abiertos: no hay archivo que elegir. */}
         {!queueOnly && <FiltroArchivado valor={archivo} onChange={setArchivo} />}
       </div>
+      {hayEnlazado && (
+        <div className="u-wrap-center-8">
+          {enlazado.assigned_to && <StatusBadge kind="info" caps={false}>{t('soporte88.filtro_agente', { n: agente ?? '…' })}</StatusBadge>}
+          {enlazado.incumplido && <StatusBadge kind="danger" caps={false}>{t('soporte88.filtro_incumplido')}</StatusBadge>}
+          {enlazado.desde && <StatusBadge kind="info" caps={false}>{t('soporte88.filtro_periodo', { desde: fmtDate(enlazado.desde), hasta: enlazado.hasta ? fmtDate(enlazado.hasta) : '…' })}</StatusBadge>}
+          <Button size="sm" variant="ghost" icon={<X />} onClick={quitarEnlazado}>{t('soporte88.quitar_filtro')}</Button>
+        </div>
+      )}
 
       {isLoading ? <Cargando /> :
        filtered.length === 0 ? (
@@ -201,6 +233,7 @@ export function MajorIncidents() {
   const qc = useQueryClient()
   const toast = useToast()
   const [showDeclare, setShowDeclare] = useState(false)
+  const [abierto, abrir, cerrar] = useFichaEnUrl()
 
   type MI = SdIncidenteMayor
   const { data: mis = [], isLoading } = useQuery({
@@ -225,7 +258,7 @@ export function MajorIncidents() {
             <div key={m.id} className="sdqr-mi-banner__row">
               <div className="u-flex1-min0">
                 <span className="sdqr-mi-banner__number">{m.number}</span>
-                <span className="sdqr-mi-banner__text">{m.title}</span>
+                <Pulsable className="sdqr-mi-banner__text" onClick={() => abrir(m.id)}>{m.title}</Pulsable>
               </div>
               <div className="u-text2-xs">{t('service_desk.mi_declared_at')} {fmtDate(m.declared_at)}</div>
             </div>
@@ -259,9 +292,9 @@ export function MajorIncidents() {
                 </thead>
                 <tbody>
                   {sortedMis.map(m => (
-                    <tr key={m.id}>
+                    <tr key={m.id} className="sdqr-row" onClick={() => abrir(m.id)}>
                       <td className="sdqr-td--number sdqr-td--danger">{m.number}</td>
-                      <td className="sdqr-td--title"><div className="sdqr-title">{m.title}</div></td>
+                      <td className="sdqr-td--title"><Pulsable className="sdqr-title" onClick={e => { e.stopPropagation(); abrir(m.id) }}>{m.title}</Pulsable></td>
                       <td><StatusBadge kind={m.severity === 'P1' ? 'danger' : 'orange'} caps={false}>{etiquetaDeCodigo(t, 'legible.severidad', m.severity)}</StatusBadge></td>
                       <td><StatusBadge kind={m.status === 'active' ? 'danger' : 'success'} caps={false}>{etiquetaSd('mi_st', m.status)}</StatusBadge></td>
                       <td className="sdqr-td--muted">{m.commander || '—'}</td>
@@ -276,6 +309,7 @@ export function MajorIncidents() {
         </>
       )}
 
+      {abierto && <FichaDeIncidenteMayor key={abierto} id={abierto} onClose={cerrar} />}
       {showDeclare && (
         <DeclareMIModal onClose={() => setShowDeclare(false)} onSaved={() => {
           qc.invalidateQueries({ queryKey: ['sd-major-incidents'] })

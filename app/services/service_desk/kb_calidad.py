@@ -379,6 +379,9 @@ def resumen(db: Session) -> dict:
     from app.models.user import User
     responsables = dict(db.query(User.id, User.full_name).filter(
         User.id.in_([g.owner_id for g in huecos if g.owner_id] or ["__none__"])).all())
+    from app.models.task import Task
+    tareas = {i: (c, n) for i, c, n in db.query(Task.id, Task.code, Task.title).filter(
+        Task.id.in_([g.task_id for g in huecos if g.task_id] or ["__none__"])).all()}
     return {
         "gaps": [{"id": g.id, "question": g.question, "times_asked": g.times_asked, "source": g.source,
                   "last_asked_at": g.last_asked_at.isoformat() if g.last_asked_at else None,
@@ -386,6 +389,8 @@ def resumen(db: Session) -> dict:
                   "owner_id": g.owner_id, "owner_name": responsables.get(g.owner_id),
                   "due_date": g.due_date.isoformat() if g.due_date else None,
                   "follow_status": g.follow_status or "pendiente", "task_id": g.task_id,
+                  "task_code": tareas.get(g.task_id, (None, None))[0],
+                  "task_title": tareas.get(g.task_id, (None, None))[1],
                   "article_id": g.article_id, "article_number": titulos.get(g.article_id)} for g in huecos],
         "corrections": [{"id": c.id, "question": c.question, "answer": c.answer, "is_public": c.is_public,
                          "usage_count": c.usage_count,
@@ -427,6 +432,25 @@ ESTADOS_DE_SEGUIMIENTO = ("pendiente", "en_curso", "hecho")
 
 from app.core.codigos_de_error import error  # noqa: E402
 from app.services.textos_de_salida import texto_para
+
+
+def editar_correccion(db: Session, usuario, corr_id: str, cambios: dict) -> KBCorrection:
+    """Corrige la respuesta guardada (y su pregunta, que se vuelve a vectorizar). Confirma."""
+    from app.services.audit import audit_log
+    corr = db.query(KBCorrection).filter(KBCorrection.id == corr_id).first()
+    if corr is None:
+        raise error(404, "no_encontrado_generico")
+    antes = {k: getattr(corr, k) for k, v in cambios.items() if getattr(corr, k) != v}
+    for k in antes:
+        setattr(corr, k, cambios[k])
+    if "question" in antes:
+        vec = _vector(corr.question)
+        corr.question_vec = json.dumps(vec) if vec else None
+    if antes:
+        audit_log(db, usuario, "UPDATE", "sd_kb_corrections", corr.id, corr.question[:200],
+                  old_values=antes, new_values={k: cambios[k] for k in antes})
+    db.commit()
+    return corr
 
 
 def _hueco(db: Session, gap_id: str) -> KBGap:

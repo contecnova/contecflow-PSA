@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from datetime import date
 from typing import Optional
 
+from app.core import timeutil
 from app.db.session import get_db
 from app.core.deps import (
     get_current_user,
@@ -45,7 +46,8 @@ def get_booking_conflicts(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("reservas.gestionar")),
 ):
-    sd = start_date
+    # PENDIENTE 89: sin fechas, de hoy en adelante (un choque pasado ya no se puede arreglar y repasaba todo el histórico).
+    sd = start_date or (None if end_date else timeutil.today())
     ed = end_date
     return APIResponse.ok(data=capacity_planning_service.get_booking_conflicts(user_id, sd, ed, threshold_pct, db))
 

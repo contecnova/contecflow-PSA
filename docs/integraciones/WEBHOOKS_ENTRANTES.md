@@ -62,3 +62,6 @@ con sesión de usuario (comandos del bot), no una llamada de un tercero firmada.
   y se reintenta (antes, 500).
 - `POST /webhooks/fire/{slug}` admite `X-Contecflow-Delivery` para que un reenvío no dispare el flujo dos veces.
 - Una firma mala de un disparador queda anotada (antes no dejaba rastro).
+
+**17-12-2026 (PENDIENTE 88).** La dirección de un webhook se cambia en su tarjeta con «Cambiar la dirección»: la anterior
+deja de valer en el acto. Cada llamada recibida se abre con su contenido.

@@ -36,6 +36,8 @@ Una unidad interna es un departamento, un área o una empresa del grupo que reci
 
 Las personas salen solas de su departamento, área o centro de coste. Si alguien tiene además un papel especial (por ejemplo, quien firma las entregas), elígelo en {{internos.persona}} y {{internos.designacion}}, y pulsa {{internos.designar}}.
 
+En la ficha, cada coste de un proyecto enlaza con él.
+
 ## Pasar el cargo del mes
 
 1. En {{internos.tab_cargos}}, pulsa {{internos.generar_borrador}}.

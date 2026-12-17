@@ -282,13 +282,61 @@ def _informe_propio(db: Session, sub, informe_id: str):
     return r
 
 
-def subir_adjunto(db: Session, user, informe_id: str, nombre: str, content_type: str, contenido: bytes,
-                  ip: Optional[str] = None) -> dict:
-    """Adjunta un fichero (evidencia) a un informe del propio proveedor, mientras no esta revisado."""
-    w, sub = exigir(db, user, escribir=True)
+def _informe_sin_revisar(db: Session, sub, informe_id: str):
     r = _informe_propio(db, sub, informe_id)
     if r.status == "reviewed":
         raise error(409, "proveedor_informe_revisado")
+    return r
+
+
+def _foto(r) -> dict:
+    return {"period_start": str(r.period_start or ""), "period_end": str(r.period_end or ""),
+            "progress_pct": r.progress_pct, "summary": r.summary, "risks": r.risks}
+
+
+def editar_informe(db: Session, user, informe_id: str, datos: dict) -> dict:
+    """Corrige un informe propio mientras nadie lo ha revisado."""
+    from app.models.proveedores import SupplierWorkPackage
+    _, sub = exigir(db, user, escribir=True)
+    r = _informe_sin_revisar(db, sub, informe_id)
+    if "summary" in datos and not (datos["summary"] or "").strip():
+        raise error(422, "campo_obligatorio", campo="summary")
+    antes = _foto(r)
+    for k, v in datos.items():
+        setattr(r, k, v)
+    if r.period_start and r.period_end and r.period_end < r.period_start:
+        raise error(422, "proveedor_fechas_no_validas")
+    if r.work_package_id and datos.get("progress_pct") is not None:
+        wp = db.get(SupplierWorkPackage, r.work_package_id)
+        if wp is not None and wp.status not in ("accepted", "cancelled"):
+            wp.progress_pct = r.progress_pct
+    audit_log(db, user, "UPDATE", "supplier_reports", r.id, sub.name, old_values=antes, new_values=_foto(r),
+              metadata={"via": "portal"})
+    db.commit()
+    db.refresh(r)
+    return _informe_publico(ser.informe(r))
+
+
+def retirar_informe(db: Session, user, informe_id: str) -> dict:
+    """Retira un informe propio sin revisar; sus ficheros quedan archivados."""
+    from app.models.documents import Document
+    _, sub = exigir(db, user, escribir=True)
+    r = _informe_sin_revisar(db, sub, informe_id)
+    ficheros = [a["document_id"] for a in (r.attachments or []) if a.get("document_id")]
+    if ficheros:
+        db.query(Document).filter(Document.id.in_(ficheros)).update({"is_archived": True}, synchronize_session=False)
+    audit_log(db, user, "DELETE", "supplier_reports", r.id, sub.name,
+              old_values={**_foto(r), "report_type": r.report_type}, metadata={"via": "portal", "documents": ficheros})
+    db.delete(r)
+    db.commit()
+    return {"ok": True}
+
+
+def subir_adjunto(db: Session, user, informe_id: str, nombre: str, content_type: str, contenido: bytes,
+                  ip: Optional[str] = None) -> dict:
+    """Adjunta un fichero (evidencia) a un informe del propio proveedor, mientras no esta revisado."""
+    _, sub = exigir(db, user, escribir=True)
+    r = _informe_sin_revisar(db, sub, informe_id)
     return guardar_adjunto(db, user, sub, r, nombre, content_type, contenido, ip, via="portal")
 
 

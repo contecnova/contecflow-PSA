@@ -20,7 +20,9 @@ import { Activity, AlertTriangle, Boxes, CheckCircle2, Copy, GitCompare, Layers,
 import { Bar, BarChart, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useAppT } from '../../i18n/AppLangContext'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
-import { EmptyState, KpiCard, StatusBadge, TablaSimple } from '../ui'
+import { useState } from 'react'
+import { Button, EmptyState, KpiCard, StatusBadge, TablaSimple } from '../ui'
+import EnlaceAFicha from '../fichas/EnlaceAFicha'
 import type { StatusBadgeKind } from '../ui'
 import { BarRow, GaugeCard, typePalette } from '../dashboard/DashKit'
 import { useTono } from '../../hooks/useOrgSettings'
@@ -46,7 +48,7 @@ export interface SaludDeReconciliacion {
   duplicate_external_ids: number; reconciliation_score: number
   by_provider: Record<string, { total: number; active: number; retired: number }>
 }
-interface CiResumido { name: string | null; hostname: string | null; ip_address: string | null }
+interface CiResumido { id?: string; name: string | null; hostname: string | null; ip_address: string | null }
 /** Un candidato de `/sd/cmdb/discovery/reconciliation-candidates`. */
 export interface CandidatoADuplicado { provider: string | null; confidence: number; keeper: CiResumido; duplicate: CiResumido }
 /** `/sd/cmdb/discovery/drift-report`. */
@@ -191,13 +193,15 @@ function CiEnFila({ ci }: { ci: CiResumido }) {
   const sub = [ci.hostname, ci.ip_address].filter(Boolean).join(' · ')
   return (
     <span className="sdp-enlace__cuerpo">
-      <span className="sdp-enlace__titulo"><span className="sdp-wrap">{ci.name || '—'}</span></span>
+      <span className="sdp-enlace__titulo"><EnlaceAFicha tipo="ci" id={ci.id} nombre={ci.name} className="sdp-wrap" /></span>
       {sub && <span className="sdp-enlace__sub u-mono">{sub}</span>}
     </span>
   )
 }
 
-export function InformeCandidatos({ datos }: { datos: CandidatoADuplicado[] }) {
+export function InformeCandidatos({ datos, onFusionar, fusionando }: {
+  datos: CandidatoADuplicado[]; onFusionar?: (c: CandidatoADuplicado) => void; fusionando?: string
+}) {
   const t = useAppT()
   const tono = useTono()
   const proveedor = useProveedor()
@@ -210,6 +214,7 @@ export function InformeCandidatos({ datos }: { datos: CandidatoADuplicado[] }) {
             <th>{t('sd_informes.col_duplicado')}</th>
             <th>{t('sd_informes.col_proveedor')}</th>
             <th>{t('sd_informes.col_confianza')}</th>
+            {onFusionar && <th><span className="u-sr-only">{t('soporte88.fusionar')}</span></th>}
           </tr>
         </thead>
         <tbody>
@@ -221,6 +226,7 @@ export function InformeCandidatos({ datos }: { datos: CandidatoADuplicado[] }) {
                 <td><CiEnFila ci={c.duplicate} /></td>
                 <td>{proveedor(c.provider)}</td>
                 <td><Barra pct={pct} color={colorDeTono(tono('riesgo', pct))} etiqueta={t('sd_informes.confianza_aria', { pct })} /></td>
+                {onFusionar && <td><Button size="sm" variant="secondary" loading={fusionando === c.duplicate.id} disabled={!!fusionando} onClick={() => onFusionar(c)}>{t('soporte88.fusionar')}</Button></td>}
               </tr>
             )
           })}
@@ -269,7 +275,7 @@ export function InformeDeriva({ datos }: { datos: InformeDeDeriva }) {
         <tbody>
           {items.map(it => (
             <tr key={it.ci_id}>
-              <td><CiEnFila ci={{ name: it.name, hostname: it.hostname, ip_address: it.ip_address }} /></td>
+              <td><CiEnFila ci={{ id: it.ci_id, name: it.name, hostname: it.hostname, ip_address: it.ip_address }} /></td>
               <td>{it.ci_type ? etiquetaCodigo(t, 'sd_mercado.clase_base', codigo(it.ci_type)) : '—'}</td>
               <td>{it.environment ? etiquetaCodigo(t, 'sd_informes.entorno', it.environment) : '—'}</td>
               <td>{proveedor(it.provider)}</td>
@@ -277,7 +283,7 @@ export function InformeDeriva({ datos }: { datos: InformeDeDeriva }) {
               <td>
                 {(it.recent_changelog ?? []).length === 0 ? <span className="u-text3-sm">—</span> : (
                   <ul className="sdp-lista">
-                    {it.recent_changelog.slice(0, 3).map((c, i) => (
+                    {it.recent_changelog.map((c, i) => (
                       <li key={i} title={fmtDateTime(c.created_at)}>
                         <span className="sdp-wrap">
                           {c.field ? <span className="u-mono">{c.field}</span> : null}
@@ -332,6 +338,8 @@ const MAX_FILAS = 12
 
 export function InformeRetirada({ datos }: { datos: ImpactoDeRetirada }) {
   const t = useAppT()
+  const [todosLosCis, setTodosLosCis] = useState(false)
+  const [todosLosActivos, setTodosLosActivos] = useState(false)
   const r = datos.summary
   const cis = [...(datos.impacted_cis ?? [])].sort((a, b) => a.depth - b.depth)
   const activos = datos.impacted_assets ?? []
@@ -377,9 +385,9 @@ export function InformeRetirada({ datos }: { datos: ImpactoDeRetirada }) {
               </tr>
             </thead>
             <tbody>
-              {cis.slice(0, MAX_FILAS).map(c => (
+              {cis.slice(0, todosLosCis ? cis.length : MAX_FILAS).map(c => (
                 <tr key={c.ci_id}>
-                  <td className="sdp-wrap">{c.ci_name}</td>
+                  <td className="sdp-wrap"><EnlaceAFicha tipo="ci" id={c.ci_id} nombre={c.ci_name} /></td>
                   <td>{c.ci_type ? etiquetaCodigo(t, 'sd_mercado.clase_base', codigo(c.ci_type)) : '—'}</td>
                   <td><Nivel nivel={c.criticality} /></td>
                   <td>{c.relation ? etiquetaCodigo(t, 'sd_informes.relacion', c.relation) : '—'}</td>
@@ -388,7 +396,7 @@ export function InformeRetirada({ datos }: { datos: ImpactoDeRetirada }) {
               ))}
             </tbody>
           </TablaSimple>
-          {cis.length > MAX_FILAS && <p className="u-hint">{t('sd_informes.y_mas', { n: cis.length - MAX_FILAS })}</p>}
+          {cis.length > MAX_FILAS && !todosLosCis && <Button size="sm" variant="ghost" onClick={() => setTodosLosCis(true)}>{t('cmdb88.ver_todos', { n: cis.length })}</Button>}
         </div>
       )}
       {activos.length > 0 && (
@@ -405,12 +413,12 @@ export function InformeRetirada({ datos }: { datos: ImpactoDeRetirada }) {
               </tr>
             </thead>
             <tbody>
-              {activos.slice(0, MAX_FILAS).map(a => (
+              {activos.slice(0, todosLosActivos ? activos.length : MAX_FILAS).map(a => (
                 <tr key={a.id}>
                   <td>
                     <span className="sdp-enlace__titulo">
                       {a.asset_tag && <span className="u-mono sdp-enlace__numero">{a.asset_tag}</span>}
-                      <span className="sdp-wrap">{a.name}</span>
+                      <EnlaceAFicha tipo="activo" id={a.id} nombre={a.name} className="sdp-wrap" />
                     </span>
                   </td>
                   <td>{a.type ? etiquetaCodigo(t, 'almint.tipo_equipo', a.type) : '—'}</td>
@@ -421,7 +429,7 @@ export function InformeRetirada({ datos }: { datos: ImpactoDeRetirada }) {
               ))}
             </tbody>
           </TablaSimple>
-          {activos.length > MAX_FILAS && <p className="u-hint">{t('sd_informes.y_mas', { n: activos.length - MAX_FILAS })}</p>}
+          {activos.length > MAX_FILAS && !todosLosActivos && <Button size="sm" variant="ghost" onClick={() => setTodosLosActivos(true)}>{t('cmdb88.ver_todos', { n: activos.length })}</Button>}
         </div>
       )}
       <div>

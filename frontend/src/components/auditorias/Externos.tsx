@@ -25,6 +25,7 @@ import { certApi } from '../../services/api/certificaciones'
 import { CLAVES_EXT, extApi } from '../../services/api/auditoriasExternos'
 import { CLAVES_AUD_PLAN, audPlanApi } from '../../services/api/auditoriasPlanificacion'
 import type { AccesoExterno, AsignadaFuera, ConfigExternos, RegistroDeAcceso } from '../../services/api/auditoriasExternos'
+import EnlaceAFicha from '../fichas/EnlaceAFicha'
 import { EstadoAud, SemaforoAud, textoEn, useCatalogoAud } from './comun'
 
 export default function Externos(): JSX.Element {
@@ -161,6 +162,7 @@ function Riesgo({ auditoria, onClose }: { auditoria: AsignadaFuera; onClose: () 
                 return sig
               })} />))}
         </div>
+        {data && !data.se_puede && data.evaluaciones.length === 0 && <Aviso tono="aviso">{t('aud.ext_riesgo_no_se_puede')}</Aviso>}
         {data?.nivel && <StatusBadge kind="neutral" caps={false}>{t('aud.ext_nivel_propuesto', { nivel: data.nivel, score: data.score ?? '—' })}</StatusBadge>}
         <PieDeModal>
           <Button icon={<ShieldAlert />} disabled={!data?.se_puede || Object.keys(actuales).length === 0} loading={crear.isPending}
@@ -203,7 +205,7 @@ function Enlaces() {
           vacio={{ icono: <Link2 />, titulo: t('aud.ext_sin_enlaces') }}
           columnas={[
             { key: 'auditor', label: t('aud.ext_auditor'), cabeceraDeFila: true },
-            { key: 'auditoria', label: t('aud.ext_alcance'), render: (_v, x) => x.auditoria ?? x.plan ?? '—' },
+            { key: 'auditoria', label: t('aud.ext_alcance'), render: (_v, x) => (x.auditoria ? <EnlaceAFicha tipo="auditoria" id={x.auditoria_id} nombre={x.auditoria} /> : x.plan ?? '—') },
             { key: 'modo', label: t('aud.ext_modo'), render: (_v, x) => t(`aud.ext_modo_${x.modo}`) },
             { key: 'hasta', label: t('aud.ext_hasta'), render: (_v, x) => fmtDateTime(x.hasta) },
             { key: 'vigente', label: t('aud.estado'), render: (_v, x) => (

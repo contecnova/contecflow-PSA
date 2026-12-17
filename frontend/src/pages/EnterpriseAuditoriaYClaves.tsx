@@ -3,17 +3,17 @@ import { useAppLang, useAppT } from '../i18n/AppLangContext'
 import { useState, useId, useRef } from 'react'
 import type { CSSProperties } from 'react'
 import { openConfirmGlobal } from '../context/ConfirmContext'
-import { extractErr, downloadBlob, fmtDateTime } from '../utils/helpers'
+import { extractErr, downloadBlob, fmtDate, fmtDateTime } from '../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
 import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { enterpriseApi, apiKeysApi } from '../services/api'
-import type { ClaveDeApi, ClaveDeApiCreada, EventoDeAuditoria, VerificacionDeCadena } from '../services/api/tipos'
-import { Button, Modal, PieDeModal, EmptyState, KpiCard, Input } from '../components/ui'
+import type { ClaveDeApi, ClaveDeApiCreada, VerificacionDeCadena } from '../services/api/tipos'
+import { Button, Checkbox, Modal, PieDeModal, EmptyState, KpiCard, Input } from '../components/ui'
+import DateInput from '../components/ui/DateInput'
+import RegistroDeAuditoria from '../components/auditoria/RegistroDeAuditoria'
 import { CheckCircle2, FileUp, Key, KeyRound, Plus, ScrollText, ShieldCheck } from 'lucide-react'
-import { AUDIT_LOG_PAGE_SIZE, AUDIT_LOG_SMALL_PAGE_SIZE } from '../constants/pagination'
-import { type AltaProps, type ApiKeyForm, etiq } from './EnterpriseComun'
-import { etiquetaDeCodigo, etiquetaDeTipo } from '../lib/legible'
+import { AMBITOS_DE_CLAVE, type AltaProps, type ApiKeyForm, etiq } from './EnterpriseComun'
 
 /** Cadena a prueba de manipulación del registro (revisión 2026-11). */
 function CadenaDeAuditoria() {
@@ -87,65 +87,26 @@ function CadenaDeAuditoria() {
 }
 
 export function AuditTab() {
-  const { t } = useAppLang()
-  const traducir = useAppT()
-  const { data: logs = [] } = useQuery<EventoDeAuditoria[]>({
-    queryKey: ['audit-ent'],
-    queryFn: () => enterpriseApi.auditLog({page:1,page_size:AUDIT_LOG_PAGE_SIZE}).then(r => r.data?.logs || []), // 23-11-2026: sin .catch tragado (avisa el onError global)
-  })
-  const { data: resetRequestLogs = [] } = useQuery<EventoDeAuditoria[]>({
-    queryKey: ['audit-ent-reset-request'],
-    queryFn: () => enterpriseApi.auditLog({page:1,page_size:AUDIT_LOG_SMALL_PAGE_SIZE,action:'PASSWORD_RESET_REQUEST'}).then(r => r.data?.logs || []),
-  })
-  const { data: resetCompleteLogs = [] } = useQuery<EventoDeAuditoria[]>({
-    queryKey: ['audit-ent-reset-complete'],
-    queryFn: () => enterpriseApi.auditLog({page:1,page_size:AUDIT_LOG_SMALL_PAGE_SIZE,action:'PASSWORD_RESET_COMPLETE'}).then(r => r.data?.logs || []),
-  })
-
-  const passwordResetLogs = [...resetCompleteLogs, ...resetRequestLogs]
-    .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))
-    .slice(0, 20)
+  const t = useAppT()
+  const [accion, setAccion] = useState('')
+  // Solo el total de cada KPI; las filas las pide el registro.
+  const contar = (action?: string) => enterpriseApi.auditLog({ page: 1, page_size: 1, ...(action ? { action } : {}) }).then(r => r.data.total)
+  const { data: total } = useQuery({ queryKey: ['audit-ent', 'total'], queryFn: () => contar() })
+  const { data: solicitados } = useQuery({ queryKey: ['audit-ent', 'total', 'PASSWORD_RESET_REQUEST'], queryFn: () => contar('PASSWORD_RESET_REQUEST') })
+  const { data: completados } = useQuery({ queryKey: ['audit-ent', 'total', 'PASSWORD_RESET_COMPLETE'], queryFn: () => contar('PASSWORD_RESET_COMPLETE') })
+  const kpi = (icono: JSX.Element, etiqueta: string, valor: number | undefined, filtro: string) => (
+    <KpiCard icon={icono} label={etiqueta} value={valor ?? '—'} accent={accion === filtro} onClick={() => setAccion(filtro)} ariaLabel={t('approvals.filtrar_por', { que: etiqueta })} />
+  )
 
   return (
     <div className="ent-grid-6">
       <CadenaDeAuditoria />
       <div className="ds-grid-stats">
-        <KpiCard icon={<ScrollText />} label={t('pagina_ent.total_eventos')} value={logs.length} />
-        <KpiCard icon={<KeyRound />} label={t('pagina_ent.reset_solicitados')} value={resetRequestLogs.length} />
-        <KpiCard icon={<CheckCircle2 />} label={t('pagina_ent.reset_completados')} value={resetCompleteLogs.length} />
+        {kpi(<ScrollText />, t('pagina_ent.total_eventos'), total, '')}
+        {kpi(<KeyRound />, t('pagina_ent.reset_solicitados'), solicitados, 'PASSWORD_RESET_REQUEST')}
+        {kpi(<CheckCircle2 />, t('pagina_ent.reset_completados'), completados, 'PASSWORD_RESET_COMPLETE')}
       </div>
-
-      <div className="ds-card ds-card--plano enterprise-page-e2">
-        <div className="ent-box-20">
-          {traducir('enterprise.eventos_de_recuperacion_de_contrasena')}
-        </div>
-        {passwordResetLogs.length === 0 ? <EmptyState icon={<KeyRound />} title={traducir('enterprise.sin_eventos_de_recuperacion')} /> :
-          passwordResetLogs.map((l, i) => (
-            <div key={l.id||i} className="ent-grid-8">
-              <span className="ent-label-8">{fmtDateTime(l.created_at)}</span>
-              <span className={`u-600 ${l.action === 'PASSWORD_RESET_COMPLETE' ? 'enterpri-sx3' : 'enterpri-sx9'}`}>{etiq(t, 'pagina_ent.accion', l.action)}</span>
-              <span className="u-text2">{l.resource_name || l.resource || '-'}</span>
-              <span className="u-text3">{l.user_name||''}</span>
-            </div>
-          ))
-        }
-      </div>
-
-      <div className="ds-card ds-card--plano enterprise-page-e2">
-        <div className="ent-box-20">
-          {t('pagina_ent.audit_log_general_ultimos_30')}
-        </div>
-      {logs.length === 0 ? <EmptyState icon={<ScrollText />} title={traducir('enterprise.sin_entradas_en_el_audit_log')} /> :
-        logs.slice(0,30).map((l, i) => (
-          <div key={l.id||i} className="ent-grid-8">
-            <span className="ent-label-8">{fmtDateTime(l.created_at)}</span>
-            <span className="ent-label-4">{etiquetaDeCodigo(t, 'legible.accion', l.action)}</span>
-            <span className="u-text2">{etiquetaDeTipo(t, l.resource)} {l.resource_name||''}</span>
-            <span className="u-text3">{l.user_name||''}</span>
-          </div>
-        ))
-      }
-      </div>
+      <RegistroDeAuditoria key={accion} accion={accion || undefined} />
     </div>
   )
 }
@@ -157,11 +118,11 @@ export function APIKeysTab({ showCreate, setShowCreate }: AltaProps) {
   const toast = useToast()
   const qc = useQueryClient()
   const [newKey, setNewKey] = useState<ClaveDeApiCreada | null>(null)
-  const [form, setForm] = useState<ApiKeyForm>({ name:'', rate_limit_per_hour:1000 })
+  const [form, setForm] = useState<ApiKeyForm>({ name:'', scopes:['read'], rate_limit_per_hour:1000, rate_limit_per_day:10000, expires_at:'' })
 
   const { data: keys = [] } = useQuery<ClaveDeApi[]>({ queryKey:['api-keys'], queryFn:() => apiKeysApi.list().then(r => r.data) })
   const { mutate: create } = useMutation({
-    mutationFn: (d: ApiKeyForm) => apiKeysApi.create({ ...d, scopes:['read'] }).then(r => r.data),
+    mutationFn: (d: ApiKeyForm) => apiKeysApi.create({ ...d, expires_at: d.expires_at || null }).then(r => r.data),
     onSuccess: (data) => { qc.invalidateQueries({ queryKey: ['api-keys'] }); setNewKey(data); setShowCreate(false) },
     onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
@@ -188,6 +149,7 @@ export function APIKeysTab({ showCreate, setShowCreate }: AltaProps) {
               <div>
                 <div className="ent-label-4">{k.name}</div>
                 <code className="ds-codigo u-text2-xs">{k.key_prefix}...</code>
+                {k.expires_at && <div className="u-text2-xs">{t('pagina_ent.caduca_el')}: {fmtDate(k.expires_at)}</div>}
               </div>
               <span className="u-text2">{(k.scopes||[]).map(s => etiq(t, 'developer.scope', s)).join(', ')}</span>
               <span className="u-text2">{t('pagina_ent.peticiones_hoy', { usadas: k.requests_today || 0, limite: k.rate_limit_per_day })}</span>
@@ -202,9 +164,18 @@ export function APIKeysTab({ showCreate, setShowCreate }: AltaProps) {
           <div className="u-stack-14">
             <Input label={t('pagina_ent.nombre')} id={`${idCampo}-2`} value={form.name} onChange={e => setForm(f => ({...f, name:e.target.value}))} placeholder={traducir('enterprise.nombre_de_la_clave')} />
             <Input label={traducir('enterprise.limite_por_hora')} id={`${idCampo}-1`} type="number" value={form.rate_limit_per_hour} onChange={e => setForm(f => ({...f, rate_limit_per_hour:+e.target.value}))} />
+            <Input label={t('pagina_ent.limite_por_dia')} id={`${idCampo}-3`} type="number" min={1} value={form.rate_limit_per_day} onChange={e => setForm(f => ({...f, rate_limit_per_day:+e.target.value}))} />
+            <DateInput label={t('pagina_ent.caduca_el')} value={form.expires_at} onChange={e => setForm(f => ({...f, expires_at:e.target.value}))} />
+            <fieldset className="ds-grupo-opciones">
+              <legend>{t('developer.scopes')}</legend>
+              {AMBITOS_DE_CLAVE.map(s => (
+                <Checkbox key={s} checked={form.scopes.includes(s)} label={etiq(t, 'developer.scope', s)}
+                  onChange={v => setForm(f => ({ ...f, scopes: v ? [...f.scopes, s] : f.scopes.filter(x => x !== s) }))} />
+              ))}
+            </fieldset>
             <PieDeModal>
               <Button variant="secondary" onClick={() => setShowCreate(false)}>{t('pagina_ent.cancelar')}</Button>
-              <Button onClick={() => create(form)} disabled={!form.name}>{t('pagina_ent.crear')}</Button>
+              <Button onClick={() => create(form)} disabled={!form.name || !form.scopes.length}>{t('pagina_ent.crear')}</Button>
             </PieDeModal>
           </div>
         </Modal>

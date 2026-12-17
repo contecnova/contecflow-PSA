@@ -787,6 +787,7 @@ def ticket_out(t: "Ticket", include_comments: bool = False, include_internal: bo
             t.requester_user.full_name if t.requester_user
             else (t.requester_client.full_name if t.requester_client else t.requester_name)
         ),
+        "requester_user_id": t.requester_user_id,
         "requester_email": (
             t.requester_user.email if t.requester_user
             else (t.requester_client.email if t.requester_client else t.requester_email)
@@ -800,6 +801,7 @@ def ticket_out(t: "Ticket", include_comments: bool = False, include_internal: bo
         "assigned_group_id": t.assigned_group_id,
         "assigned_group_name": t.assigned_group.name if t.assigned_group else None,
         "project_id": t.project_id,
+        "project_code": t.project.code if t.project else None,
         "project_name": t.project.name if t.project else None,
         "client_id": t.client_id,
         "client_name": (t.client.name if t.client else None) if hasattr(t, "client") else None,

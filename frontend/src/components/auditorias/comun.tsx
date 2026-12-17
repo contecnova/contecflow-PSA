@@ -59,6 +59,11 @@ export function useCatalogoAud() {
   return useQuery({ queryKey: CLAVES_AUD.catalogo, queryFn: audApi.catalogo, staleTime: 5 * 60_000 })
 }
 
+/** Dónde se abre una auditoría: en su ficha o, si es de Certificaciones, en su pestaña con la ficha abierta. */
+export function rutaDeAuditoria(a: { id: string; origen: string }): string {
+  return a.origen === 'certificacion' ? `/certificaciones?tab=auditorias&id=${a.id}` : `/auditorias/${a.id}`
+}
+
 /** Personas de la empresa como opciones de `SelectRico`. */
 export function useOpcionesDePersonas(vacio: string) {
   const { data: usuarios = [] } = useListaDeUsuarios()

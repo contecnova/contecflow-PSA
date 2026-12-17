@@ -70,6 +70,8 @@ resumen: 创建工单，跟踪进展，与真人沟通，并查看是否有故�
 
 ![您的服务状态](captura:portal-soporte-estado)
 
+点击您自己的事件可以打开对应的工单。由其他人提交的事件只显示名称。
+
 ## 询问您的账户
 
 1. 打开[{{portal:pv.nav_asistente}}](portal:asistente_cuenta)。

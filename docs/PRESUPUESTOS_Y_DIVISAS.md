@@ -41,6 +41,14 @@ cambian.
 - Lista, resumen y cuadro van a la caché del panel (`PANEL_CACHE_TTL_S`). Se rehacen al confirmar un cambio en
   presupuestos, gastos, facturas, licencias, contratos o tipos de cambio; las horas y el uso de IA, al caducar.
 
+### Editar (PENDIENTE 88, 17-12-2026)
+
+La cabecera de un presupuesto se edita en borrador o rechazado. Una campaña se corrige y se amplía su plazo. Cada
+plantilla se abre con sus partidas, que se añaden y se quitan; los presupuestos ya creados no cambian. En el seguimiento,
+cada apunte abre su gasto o su pedido; las imputaciones quedan en texto. Un tipo de cambio se corrige en su fila, con su
+fecha. Uno propio de la empresa se borra (`DELETE /currency/rates/{id}`, `divisas.administrar`, auditado); los comunes (BCE, OpenExchangeRates), no (403). La lista
+dice cuáles son propios (`own`).
+
 ## 2. Tipos de cambio del BCE
 
 Reutiliza `exchange_rate_service`, `currency_sync` y el trabajo `actualizar-tipos-de-cambio` del worker.

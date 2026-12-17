@@ -55,19 +55,25 @@ def listar(db: Session, sub_id: str, contrato_id: Optional[str] = None) -> list:
     return [ser.consumo(u) for u in q.order_by(U.period_start.desc()).all()]
 
 
-def registrar(db: Session, sub, datos: dict, actor) -> dict:
-    from app.models.proveedores import SupplierContract, SupplierPricingLine, SupplierUsageRecord
+def _validar(db: Session, sub_id: str, datos: dict) -> dict:
+    from app.models.proveedores import SupplierContract, SupplierPricingLine
     if datos["period_end"] < datos["period_start"]:
         raise error(422, "proveedor_fechas_no_validas")
     if datos.get("contract_id") and not db.query(SupplierContract.id).filter(
-            SupplierContract.id == datos["contract_id"], SupplierContract.subcontractor_id == sub.id).first():
+            SupplierContract.id == datos["contract_id"], SupplierContract.subcontractor_id == sub_id).first():
         raise error(404, "no_encontrado", detail="Contrato no encontrado", que="contrato")
     if datos.get("pricing_line_id"):
         x = db.get(SupplierPricingLine, datos["pricing_line_id"])
-        if x is None or x.contract.subcontractor_id != sub.id:
+        if x is None or x.contract.subcontractor_id != sub_id:
             raise error(404, "no_encontrado", detail="Línea de precio no encontrada", que="linea_de_precio")
         datos["contract_id"] = datos.get("contract_id") or x.contract_id
         datos["unit"] = datos.get("unit") or x.unit
+    return datos
+
+
+def registrar(db: Session, sub, datos: dict, actor) -> dict:
+    from app.models.proveedores import SupplierUsageRecord
+    datos = _validar(db, sub.id, datos)
     u = SupplierUsageRecord(subcontractor_id=sub.id, created_by=actor.id, **datos)
     db.add(u)
     db.flush()
@@ -79,13 +85,36 @@ def registrar(db: Session, sub, datos: dict, actor) -> dict:
     return ser.consumo(u)
 
 
-def borrar(db: Session, uso_id: str, actor) -> dict:
+def _abierto(db: Session, uso_id: str):
+    """El consumo, si aún no está en un estado de cuenta cerrado."""
     from app.models.proveedores import SupplierUsageRecord
     u = db.query(SupplierUsageRecord).filter(SupplierUsageRecord.id == uso_id).first()
     if u is None:
         raise error(404, "no_encontrado", detail="Consumo no encontrado", que="consumo")
     if u.statement_id:
         raise error(409, "proveedor_consumo_en_estado_de_cuenta")
+    return u
+
+
+def editar(db: Session, uso_id: str, datos: dict, actor) -> dict:
+    """Corrige un consumo registrado a mano o importado; los medidos (CMDB, API) los corrige su fuente."""
+    u = _abierto(db, uso_id)
+    if u.source not in ("manual", "import"):
+        raise error(409, "campo_no_editable")
+    datos.pop("source", None)
+    datos = _validar(db, u.subcontractor_id, datos)
+    antes = {k: None if getattr(u, k) is None else str(getattr(u, k)) for k in datos}
+    for k, v in datos.items():
+        setattr(u, k, v)
+    audit_log(db, actor, "UPDATE", "supplier_usage_records", u.id, None, old_values=antes,
+              new_values={k: None if v is None else str(v) for k, v in datos.items()})
+    db.commit()
+    db.refresh(u)
+    return ser.consumo(u)
+
+
+def borrar(db: Session, uso_id: str, actor) -> dict:
+    u = _abierto(db, uso_id)
     audit_log(db, actor, "DELETE", "supplier_usage_records", u.id, None,
               old_values={"unit": u.unit, "quantity": u.quantity, "amount": u.amount})
     db.delete(u)

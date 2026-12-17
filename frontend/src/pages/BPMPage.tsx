@@ -4,13 +4,15 @@ import { cargarTextosCatalogo, construirCatalogo } from './bpm/catalogo'
 import { textoErrorDeInstancia } from './bpm/textos'
 import type { ProcesoCatalogo } from './bpm/catalogo'
 import { useState, useEffect, useRef, useMemo, useId } from 'react'
+import { useFichaEnUrl } from '../hooks/useFichaEnUrl'
 import type { CSSProperties, RefObject } from 'react'
 import type BaseViewer from 'bpmn-js/lib/BaseViewer'
 import type { BaseViewerOptions } from 'bpmn-js/lib/BaseViewer'
 import type Canvas from 'diagram-js/lib/core/Canvas'
 import { Buscador, Button, Chip, Page, Tabs, EmptyState, IconButton, Pulsable, Select, Input } from '../components/ui'
-import { Network, Plus, X, ChevronLeft, ChevronRight, Edit3, Download, Upload, Play, History, Trash2, Archive, User, Timer, ListOrdered, LayoutGrid, Activity, Workflow, SearchX, Save, Braces, FlaskConical } from 'lucide-react'
+import { Network, Plus, X, ChevronLeft, ChevronRight, Edit3, Download, Upload, Play, History, Trash2, Archive, User, Timer, ListOrdered, LayoutGrid, Activity, Workflow, SearchX, Save, Copy, Pencil, Braces, FlaskConical } from 'lucide-react'
 import BpmRunPanel from './bpm/BpmRunPanel'
+import DatosDelProceso from './bpm/DatosDelProceso'
 import BpmVersionsModal, { BpmProblemsModal } from './bpm/BpmVersionsModal'
 import BpmPropiedades from './bpm/BpmPropiedades'
 import BpmOrigenFlujo from './bpm/BpmOrigenFlujo'
@@ -239,7 +241,7 @@ export default function BPMPage(): JSX.Element {
   const idCampo = useId()
   const { t: traducir, lang } = useAppLang()
   const { puede } = useAuth()
-  const { confirmar } = useConfirm()
+  const { confirmar, pedirTexto } = useConfirm()
   // La API exige admin o PM para crear, guardar, publicar, iniciar y borrar.
   const puedeEditar = puede('bpm.editar')
   // Catálogo del sistema en el idioma activo: la estructura es fija y los
@@ -281,6 +283,7 @@ export default function BPMPage(): JSX.Element {
   const [avisos, setAvisos]                   = useState<ProblemaBpmn[]>([])
   const [verVariables, setVerVariables]       = useState(false)
   const [probando, setProbando]               = useState(false)
+  const [editandoDatos, setEditandoDatos]     = useState(false)
   const ficheroRef                            = useRef<HTMLInputElement>(null)
   // Auditoría 2026-11: además del catálogo, la ejecución (bandeja e instancias).
   const [view, setView]                       = useState<'catalog' | 'run'>('catalog')
@@ -345,6 +348,15 @@ export default function BPMPage(): JSX.Element {
       }))
     return [...overriddenCatalog, ...customs]
   }, [catalogo, PROCESS_CATALOG, backendProcesses, versionXmlByKey, traducir, lang])
+
+  // `?proceso=<clave>` abre un proceso concreto (lo enlaza el escalado de auditorías); se gasta al abrirlo.
+  const [pedido, , gastarPedido] = useFichaEnUrl('proceso')
+  useEffect(() => {
+    const proceso = pedido ? allProcesses.find(p => p.id === pedido) : undefined
+    if (!proceso) return
+    setSelectedProcess(proceso)
+    gastarPedido()
+  }, [pedido, allProcesses, gastarPedido])
 
   // Keep selectedProcess fresh when data reloads.
   // Solo queremos reaccionar cuando se recarga la lista del backend
@@ -524,6 +536,20 @@ export default function BPMPage(): JSX.Element {
     }
   }
 
+  async function handleDuplicate() {
+    if (!selectedProcess?._backendId) return
+    const nombre = (await pedirTexto({ message: traducir('bpm.nombre_de_la_copia'), required: true, defaultValue: traducir('bpm.copia_de', { nombre: selectedProcess.name }) }))?.trim()
+    if (!nombre) return
+    try {
+      const { data: copia } = await bpmnProcessesApi.duplicate(selectedProcess._backendId, nombre)
+      toast.success(traducir('bpm.proceso_duplicado'))
+      setSelectedProcess({ ...selectedProcess, id: copia.key, name: copia.name, isCustom: true, _origen: null, _esqueleto: false, _backendId: copia.id, _published: null, _version: 1, _status: copia.status })
+      await reloadBackend()
+    } catch (e) {
+      toast.error(apiErrorMsg(e, traducir('common.error')))
+    }
+  }
+
   async function handleArchive() {
     if (!selectedProcess?._backendId) return
     const archivar = selectedProcess._status !== 'archived'
@@ -689,6 +715,12 @@ export default function BPMPage(): JSX.Element {
                     {traducir('bpm.probar')}
                   </Button>
                 )}
+                {!editMode && puedeEditar && selectedProcess.isCustom && selectedProcess._backendId && (
+                  <Button variant="ghost" size="sm" icon={<Pencil />} onClick={() => setEditandoDatos(true)}>{traducir('bpm.editar_datos')}</Button>
+                )}
+                {!editMode && puede('bpm.gestionar') && selectedProcess._backendId && !selectedProcess._esqueleto && (
+                  <Button variant="ghost" size="sm" icon={<Copy />} onClick={handleDuplicate}>{traducir('bpm.duplicar')}</Button>
+                )}
                 {!editMode && puedeEditar && selectedProcess._backendId && !selectedProcess._origen && (
                   <Button variant="ghost" size="sm" icon={<Archive />} onClick={handleArchive}>
                     {traducir(selectedProcess._status === 'archived' ? 'bpm.reactivar' : 'bpm.archivar')}
@@ -785,6 +817,11 @@ export default function BPMPage(): JSX.Element {
                 <div ref={containerRef} className="bpmp-diagram" />
               </div>
               {editMode && <BpmPropiedades modelador={modelador} />}
+              {editandoDatos && selectedProcess._backendId && (
+                <DatosDelProceso id={selectedProcess._backendId} onHecho={reloadBackend} onClose={() => setEditandoDatos(false)}
+                  categorias={CATEGORIES.filter(c => c.id !== 'all').map(c => ({ value: c.id, label: traducir(c.labelKey) }))}
+                  datos={{ name: selectedProcess.name, category: selectedProcess.category, description: selectedProcess.description, owner: selectedProcess.owner ?? '', sla: selectedProcess.sla ?? '' }} />
+              )}
             </div>
           ) : (
             /* ── CATALOG GRID ── */

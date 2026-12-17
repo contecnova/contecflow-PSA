@@ -1023,3 +1023,31 @@ Ningún proceso cambia de responsables. Lo que se nota en cada uno:
 Ningún proceso cambia de pasos, responsables ni avisos. Las alertas de presupuesto (`budget_*`) se calculan con el mismo
 criterio, ahora por lotes. Quien aprueba o sigue un presupuesto ve sus cambios en el acto; las horas recién imputadas
 pueden tardar hasta un minuto en la lista y están siempre al día en la ficha.
+
+## 32. Todo se abre, se edita y se enlaza (17-12-2026, PENDIENTE 88)
+
+Ningún proceso cambia de responsables. Cambia lo que se puede corregir y hasta cuándo:
+
+| Proceso | Qué cambia |
+|---|---|
+| Facturación por hito | El hito se edita y se borra en su pantalla. Su importe queda fijo al pedir la aprobación: para cambiarlo, se rechaza antes |
+| Contrato y órdenes de trabajo | Cliente, tipo e inicio, solo en borrador. Con órdenes de trabajo no se elimina. Cada orden se edita entera |
+| `timesheet_approval` | Quien revisa abre el parte línea a línea y, además de aprobar o rechazar, puede **devolverlo** con una explicación |
+| Presupuesto | Datos y partidas se editan en borrador o rechazado. Una campaña abierta admite ampliar el plazo |
+| Factura de subcontrata | recibida → aprobada → pagada, ahora con pagos parciales; se puede rechazar y reabrir |
+| Informe del proveedor | Quien lo envía lo corrige o lo retira hasta que se revisa |
+| Pruebas con el cliente (UAT) | La sesión se edita hasta que el cliente la firma. Una incidencia cerrada se puede reabrir |
+| Petición del cliente | La respuesta se corrige mientras el cliente no decida |
+| `portal_client_approval` | El cliente lee la solicitud entera antes de firmar y ve después quién firmó |
+| Cambio (CAB) | La ficha se lee antes de votar. Las ventanas se crean, editan y borran; con cambios programados, no se borran |
+| Evaluación del desempeño | El ciclo se edita hasta cerrarlo. La evaluación 360 se cierra en pantalla |
+| Reconocimiento de ingresos | Una obligación se marca como cumplida, con fecha. Cada cierre enseña quién lo hizo y sus notas |
+| Auditorías y certificaciones | La auditoría se edita mientras está planificada; hallazgos y acciones, hasta cerrarse o verificarse |
+| Cartera | La propuesta se edita en su ficha. Al convertirla se eligen el nombre y el responsable del proyecto |
+| Aprobaciones | Nueva pestaña **Historial** con las solicitudes ya resueltas |
+| Incidente mayor | activo → resuelto (con explicación obligatoria) → cerrado; se puede reabrir. Lo mueve la administración |
+| Problema | Se desvinculan incidentes. Pasarlo a error conocido exige solución temporal y lo publica a la vez; lo que se corrige después pasa también al error conocido. Lo ve toda la empresa |
+| Cambio del Service Desk | Se cancela con confirmación; no se borra |
+| Tiempo en tickets | Lo corrige su autor o la administración hasta que pasa a los partes |
+| Duplicados de la CMDB | Administración los fusiona; el duplicado queda retirado. No se deshace |
+| Formación de clientes | El plazo de una asignación obligatoria se cambia, también para quien no la ha terminado |

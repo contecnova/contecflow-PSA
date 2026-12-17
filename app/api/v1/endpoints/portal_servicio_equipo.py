@@ -200,6 +200,12 @@ def asignar(payload: s.AsignacionIn, db: Session = Depends(get_db), user: User =
     return APIResponse.ok(data=formacion_asignar.asignar(db, user, payload.model_dump()))
 
 
+@router_formacion.patch("/asignaciones/{clave}", summary="Cambiar el plazo (también a quien no la ha terminado)")
+def cambiar_plazo(clave: str, payload: s.PlazoDeAsignacionIn, db: Session = Depends(get_db),
+                  user: User = Depends(_FORMACION)):
+    return APIResponse.ok(data=formacion_asignar.cambiar_plazo(db, user, clave, payload.plazo_dias, payload.plazo))
+
+
 @router_formacion.delete("/asignaciones/{clave}", summary="Quitar una asignación (se conserva el avance)")
 def quitar(clave: str, db: Session = Depends(get_db), user: User = Depends(_FORMACION)):
     return APIResponse.ok(data=formacion_asignar.quitar(db, user, clave))

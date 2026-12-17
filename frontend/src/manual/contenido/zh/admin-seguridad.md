@@ -40,6 +40,8 @@ Ana 多次输错了密码。
 
 在 {{seguridad_cuentas.p_sesiones}} 中可以看到谁在线、使用什么设备，并可以注销其会话。
 
+批准他人的更改之前，请查看原来的值和申请的值：两者会并排显示。
+
 ## {{ajustes.s_recertificacion}}
 
 建议每年两次复核谁拥有什么访问权限。
@@ -83,6 +85,8 @@ Ana 多次输错了密码。
 | {{grc.acceso_pestana}} | 某人为什么能或不能做某件事：选择该人员，按名称查找操作并点击 {{grc.acceso_explicar}} |
 | {{grc.informe_pestana}} | 为审核员提供 {{grc.informe_regenerar}} 和 {{grc.informe_descargar}} |
 | {{grc.evidencias_pestana}} | 每项控制的证据：{{grc.evidencias_registrar}} |
+
+在 {{pagina_grc.audit_log}} 中，{{grc.ver_detalle}} 会显示更改前后的内容。对于冲突，{{grc.ver_regla}} 会带您查看被违反的规则。
 
 ## {{ajustes.s_certificaciones}}
 
@@ -142,6 +146,8 @@ Marta 在这段时间内拥有该权限，之后自动失去。如果提前完�
 | {{chat_admin.tab_integrations}} 和 {{chat_admin.tab_webhooks}} | 把聊天与其他工具连接。供技术人员使用 |
 | {{chat_admin.tab_audit}} | 在聊天管理中做过什么。{{chat_admin.verify_chain}} 会确认没有人改动过 |
 | {{chat_admin.tab_ediscovery}} | 为法律事务，按关键词和日期提取某些人员的消息：{{chat_admin.export_json}} |
+
+删除规则可以只适用于某个团队或频道：请按名称选择。规则也可以编辑、关闭和删除。法律保留不能修改：请另建一个，然后解除原来的保留。
 
 ## 遇到问题时
 

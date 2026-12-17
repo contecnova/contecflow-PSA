@@ -23,18 +23,20 @@ from app.services.portal_servicio import comun
 
 def adopcion(db, org: str, client_id: str) -> dict:
     """% de usuarios del portal del cliente que han entrado en los últimos `PORTAL_ADOPCION_DIAS` días."""
+    return adopciones(db, org, [client_id])[client_id]
+
+
+def adopciones(db, org: str, client_ids: list[str]) -> dict:
+    """{cliente: su adopción} de muchos clientes, en una consulta (PENDIENTE 89)."""
     dias = int(comun.ajustes(db, org).PORTAL_ADOPCION_DIAS or 30)
-    usuarios = comun.usuarios_del_cliente(db, org, client_id)
     desde = comun.ahora() - timedelta(days=dias)
-    activos = 0
-    for u in usuarios:
-        ultimo = u.last_login
-        if ultimo is not None and ultimo.tzinfo is None:
-            from datetime import timezone
-            ultimo = ultimo.replace(tzinfo=timezone.utc)
-        activos += 1 if ultimo and ultimo >= desde else 0
-    return {"usuarios": len(usuarios), "activos": activos, "dias": dias,
-            "pct": round(100 * activos / len(usuarios)) if usuarios else None}
+    entradas = comun.ultima_entrada_por_cliente(db, org, client_ids)
+    salida = {}
+    for c in client_ids:
+        ultimas = entradas.get(c, {}).values()
+        n, activos = len(ultimas), sum(1 for u in ultimas if u is not None and u >= desde)
+        salida[c] = {"usuarios": n, "activos": activos, "dias": dias, "pct": round(100 * activos / n) if n else None}
+    return salida
 
 
 def por_curso(db, org: str, client_id: str) -> list[dict]:
@@ -82,13 +84,14 @@ def resumen(db, org: str) -> list[dict]:
         CourseEnrollment.plazo < hoy).group_by(CourseEnrollment.client_id).all())
     refs = comun.refs_clientes(db, org, [f[0] for f in filas])
     certs = _certificados(db, org)
+    adopcion_de = adopciones(db, org, [f[0] for f in filas])
     salida = []
     for client_id, n, h, m in filas:
         salida.append({"clave": client_id, "cliente": refs.get(client_id), "asignadas": n, "completadas": h,
                        "pct": round(100 * h / n) if n else None, "vencidas": vencidas.get(client_id, 0),
                        "nota_media": round(float(m), 1) if m is not None else None,
                        "certificados": certs.get(client_id, {"emitidos": 0, "caducados": 0, "vigentes": 0}),
-                       "adopcion": adopcion(db, org, client_id)})
+                       "adopcion": adopcion_de[client_id]})
     return sorted(salida, key=lambda r: (r["cliente"] or {}).get("nombre") or "")
 
 

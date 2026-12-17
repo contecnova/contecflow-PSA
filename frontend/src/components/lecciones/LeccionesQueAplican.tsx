@@ -6,15 +6,16 @@
  */
 import { type CSSProperties, useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Lightbulb, ThumbsUp, Check, X } from 'lucide-react'
+import { Lightbulb } from 'lucide-react'
 import { leccionesApi } from '../../services/api'
-import type { Recomendacion } from '../../services/api'
-import { Button, Spinner, Pulsable, EmptyState } from '../ui'
+import type { Recomendacion, ValorDeUso } from '../../services/api'
+import { Spinner, Pulsable, EmptyState } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { extractErr } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import FichaDeLeccion from './FichaDeLeccion'
+import VotosDeLeccion from './VotosDeLeccion'
 import { LIVE_VALIDATION_DEBOUNCE_MS, STALE_SHORT_MS } from '../../constants/timings'
 import './LeccionesQueAplican.css'
 
@@ -39,7 +40,7 @@ export default function LeccionesQueAplican({ contexto, id, campos }: {
     queryFn: () => contexto === 'nuevo_proyecto' ? leccionesApi.recomendacionesNuevo(camposQuietos ?? {}) : leccionesApi.recomendaciones(contexto, id!),
     enabled: contexto === 'nuevo_proyecto' ? Object.values(camposQuietos ?? {}).some(Boolean) : !!id,
   })
-  const valorar = async (r: Recomendacion, valor: string) => {
+  const valorar = async (r: Recomendacion, valor: ValorDeUso) => {
     try {
       await leccionesApi.valorar(r.id, { contexto_tipo: contexto, contexto_id: id ?? null, valor })
       qc.invalidateQueries({ queryKey: clave })
@@ -64,14 +65,7 @@ export default function LeccionesQueAplican({ contexto, id, campos }: {
             <div className="lequap-row-1">
               <span className="lequap-chip2">{r.codigo}</span>
               {r.motivos.map(m => <span key={m.clave} className="lequap-chip">{t(`lec.motivo_${m.clave}`)}{m.detalle?.length ? `: ${m.detalle.join(', ')}` : ''}</span>)}
-              <span className="lequap-row-2">
-                {([['util', ThumbsUp], ['aplicada', Check], ['no_aplica', X]] as const).map(([v, Icono]) => (
-                  <Button key={v} size="sm" variant={r.mi_valoracion === v ? 'primary' : 'secondary'} icon={<Icono size={12} />}
-                    title={t(`lec.uso_${v}`)} onClick={() => valorar(r, v)}>
-                    {t(`lec.uso_${v}`)}
-                  </Button>
-                ))}
-              </span>
+              <span className="lequap-row-2"><VotosDeLeccion mio={r.mi_valoracion} onVotar={v => valorar(r, v)} /></span>
             </div>
           </article>
         ))}

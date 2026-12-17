@@ -71,7 +71,24 @@ def listar(db: Session, org, estado: Optional[str] = None, finding_id: Optional[
         q = q.filter(CompensatingControl.status == estado)
     if finding_id:
         q = q.filter(CompensatingControl.finding_id == finding_id)
-    return [serializar(db, c) for c in q.order_by(CompensatingControl.created_at.desc()).limit(1000)]
+    filas = q.order_by(CompensatingControl.created_at.desc()).limit(1000).all()
+    _guardadas = _fichas_de(db, filas)   # noqa: F841 - mientras vivan, `serializar` las lee de la sesión
+    return [serializar(db, c) for c in filas]
+
+
+def _fichas_de(db: Session, filas: list) -> list:
+    """Hallazgos, vulnerabilidades, productos, máquinas y autores de los controles, de una vez (PENDIENTE 89)."""
+    from app.db.precarga import precargar
+    from app.models.cmdb_software import SoftwareInstance, SoftwareProduct, Vulnerability, VulnerabilityFinding
+    from app.models.service_desk.cmdb import ConfigurationItem
+    from app.models.user import User
+    hallazgos = precargar(db, VulnerabilityFinding, (c.finding_id for c in filas))
+    instancias = precargar(db, SoftwareInstance, (f.instance_id for f in hallazgos))
+    return [hallazgos, instancias,
+            precargar(db, Vulnerability, (f.vulnerability_id for f in hallazgos)),
+            precargar(db, SoftwareProduct, (f.product_id for f in hallazgos)),
+            precargar(db, ConfigurationItem, (i.ci_id for i in instancias)),
+            precargar(db, User, (c.created_by for c in filas))]
 
 
 def _fecha(v) -> Optional[date]:

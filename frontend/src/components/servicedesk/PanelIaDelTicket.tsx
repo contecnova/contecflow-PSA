@@ -18,6 +18,8 @@ import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import { Button, Spinner, StatusBadge, Section, EmptyState } from '../ui'
 import type { StatusBadgeKind } from '../ui/StatusBadge'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
+import EnlaceAFicha from '../fichas/EnlaceAFicha'
+import { ArticuloKb } from './EnlacesDeTicket'
 import { iaDelTicketApi } from '../../services/api/serviceDeskMercado'
 import type { AnalisisIa, ExplicacionIa, TriajeIa } from '../../services/api/serviceDeskMercado'
 import './sdMercado.css'
@@ -125,7 +127,7 @@ export default function PanelIaDelTicket({ ticketId, tieneGrupo, onCambio }: { t
               {dup.data.candidates.map(c => (
                 <li key={c.id} className="sdm-list__item">
                   <div className="u-flex1-min0">
-                    <div className="u-text1-sm-600 sdm-wrap"><span className="u-mono">{c.number}</span> {c.title}</div>
+                    <div className="u-text1-sm-600 sdm-wrap"><EnlaceAFicha tipo="ticket" id={c.id} codigo={c.number} nombre={c.title} /></div>
                     <div className="u-wrap-6 u-text3-xs">
                       <span>{t('sd_mercado.parecido', { p: pct(c.score) })}</span>
                       {c.reasons.map(r => <StatusBadge key={r} kind="info" caps={false}>{etiquetaCodigo(t, 'sd_mercado.motivo_dup', r)}</StatusBadge>)}
@@ -156,7 +158,7 @@ export default function PanelIaDelTicket({ ticketId, tieneGrupo, onCambio }: { t
               {analisis.analysis && <div className="u-text2-xs sdm-pre">{analisis.analysis}</div>}
               {analisis.suggestion && <div className="sdm-suggestion sdm-pre">{analisis.suggestion}</div>}
               {analisis.kb_sources?.length > 0 && (
-                <div className="u-wrap-6">{analisis.kb_sources.map(k => <StatusBadge key={k.id} kind="accent" caps={false}>{k.number ? `${k.number} · ` : ''}{k.title}</StatusBadge>)}</div>
+                <div className="u-wrap-6">{analisis.kb_sources.map(k => <ArticuloKb key={k.id} id={k.id} numero={k.number} titulo={k.title} />)}</div>
               )}
             </div>
           )}

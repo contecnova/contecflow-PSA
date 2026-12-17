@@ -11,12 +11,14 @@
 import { useId, useState } from 'react'
 import type { ChangeEvent } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { CalendarDays, GitPullRequest, List, Package, Pencil, Plus, Snowflake, Users, X } from 'lucide-react'
+import { Ban, CalendarDays, GitPullRequest, List, Package, Pencil, Plus, Snowflake, Users, X } from 'lucide-react'
 
 import { extractErr, fmtDateTime } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import { useToast } from '../../context/ToastContext'
 import { useAuth } from '../../context/AuthContext'
+import { confirmar } from '../../context/ConfirmContext'
+import { useFichaEnUrl } from '../../hooks/useFichaEnUrl'
 import { changesApi, cmdbApi, sdChangePlanningApi } from '../../services/api'
 import type { CambioItsm, CambioItsmDetalle, EstadoDeCambio } from '../../services/api/tipos-cambios'
 import { CalendarioCambios, Congelaciones, PanelCab, Versiones } from './CambiosPlanificacion'
@@ -81,7 +83,9 @@ const RISK_KIND: Record<string, StatusBadgeKind> = { low: 'success', medium: 'wa
 
 const RISKS = ['low', 'medium', 'high', 'critical'] as const
 const CHANGE_TYPES = ['standard', 'normal', 'emergency'] as const
-const ESTADOS_FILTRO = ['draft', 'submitted', 'cab_review', 'approved', 'scheduled', 'in_progress', 'implemented', 'post_review', 'closed_success', 'closed_failed']
+const ESTADOS_FILTRO = ['draft', 'submitted', 'cab_review', 'approved', 'scheduled', 'in_progress', 'implemented', 'post_review', 'closed_success', 'closed_failed', 'cancelled']
+/** Implantado o cerrado ya no se cancela: el servidor responde 409. */
+const CANCELABLES = ['draft', 'submitted', 'cab_review', 'approved', 'scheduled', 'in_progress']
 
 function EstadoBadge({ status }: { status?: string | null }) {
   return <StatusBadge kind={CHANGE_STATUS_KIND[status ?? ''] ?? 'neutral'} caps={false} className="chgm-nowrap">{etiquetaSd('chg_st', status)}</StatusBadge>
@@ -102,7 +106,7 @@ function ChangeDetailPanel({
 }: {
   change: ChangeItem
   onClose: () => void
-  onEdit: () => void
+  onEdit: (change: ChangeItem) => void
   onAction: (change: ChangeItem, action: StatusAction) => void
   statusActions: Record<string, StatusAction[]>
 }) {
@@ -123,7 +127,18 @@ function ChangeDetailPanel({
 
   const { puede } = useAuth()
   const gestiona = puede('sd.administrar')
-  const actions = gestiona ? statusActions[c.status || ''] || [] : []
+  // El comité ya se ve aquí mismo: su botón solo sirve en la lista.
+  const actions = gestiona ? (statusActions[c.status || ''] || []).filter(a => a.action !== 'open') : []
+  const qc = useQueryClient()
+  const toast = useToast()
+  const { mutate: cancelar, isPending: cancelando } = useMutation({
+    mutationFn: () => changesApi.delete(c.id),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['sd-changes'] }); qc.invalidateQueries({ queryKey: ['sd-change-detail', c.id] }); toast.success(t('soporte88.cambio_cancelado')); onClose() },
+    onError: (e: unknown) => toast.error(extractErr(e, t('changemanagement.error_actualizar'))),
+  })
+  const pedirCancelar = async () => {
+    if (await confirmar({ message: t('soporte88.cancelar_cambio_confirmar', { n: c.number ?? '' }), danger: true })) cancelar()
+  }
 
   // D-36 (duplicados, 30-11-2026): `Drawer` del kit (fondo, Esc, foco); antes un panel
   // fijo propio con `role="dialog"` sin trampa de foco ni Esc.
@@ -144,10 +159,13 @@ function ChangeDetailPanel({
           <IconButton ariaLabel={t('changemanagement.cerrar_detalle')} onClick={onClose} data-cierra-dialogo=""><X size={16} aria-hidden /></IconButton>
         </div>
         <div className="chgm-panel__actions">
-          {gestiona && <Button size="sm" variant="secondary" icon={<Pencil />} onClick={onEdit}>{t('changemanagement.editar')}</Button>}
+          {gestiona && <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => onEdit(c)}>{t('changemanagement.editar')}</Button>}
           {actions.map(a => (
             <Button size="sm" key={a.label} onClick={() => { onAction(c, a); onClose() }}>{a.label}</Button>
           ))}
+          {puede('sd.gestionar') && CANCELABLES.includes(c.status ?? '') && (
+            <Button size="sm" variant="ghost" icon={<Ban />} loading={cancelando} onClick={() => { void pedirCancelar() }}>{t('soporte88.cancelar_cambio')}</Button>
+          )}
         </div>
       </div>
 
@@ -336,14 +354,14 @@ export default function ChangeManagementTab() {
   const toast = useToast()
   const [showNew, setShowNew] = useState(false)
   const [editing, setEditing] = useState<ChangeItem | null>(null)
-  const [detail, setDetail] = useState<ChangeItem | null>(null)
+  // PENDIENTE 88: el cambio abierto vive en la dirección (`?cambio=`).
+  const [abierto, abrir, cerrarDetalle] = useFichaEnUrl('cambio')
   const [filterStatus, setFilterStatus] = useState('')
   const ts = useAppT()
   // Crear, editar y mover un cambio: la misma capacidad que exige el servidor (16-12-2026).
   const { puede } = useAuth()
   const gestiona = puede('sd.administrar')
   const [vista, setVista] = useState<'list' | 'calendar' | 'releases' | 'blackouts' | 'cab'>('list')
-  const abrir = (id: string) => setDetail({ id } as ChangeItem)
 
   const { data: changes = [], isLoading } = useQuery<ChangeItem[]>({
     queryKey: ['sd-changes', filterStatus],
@@ -370,7 +388,7 @@ export default function ChangeManagementTab() {
   }
 
   const handleAction = (c: ChangeItem, action: StatusAction) => {
-    if (action.action === 'open') { setDetail(c); return }
+    if (action.action === 'open') { abrir(String(c.id)); return }
     if (action.action === 'approve') { approve({ id: c.id, approved: true }); return }
     if (action.action === 'reject') { approve({ id: c.id, approved: false }); return }
     changesApi.update(c.id, { status: action.next })
@@ -419,7 +437,7 @@ export default function ChangeManagementTab() {
                 return (
                   <tr key={c.id} className="u-border-b">
                     <td className="chgm-td chgm-td--number">{c.number}</td>
-                    <td className="chgm-td chgm-td--title"><Pulsable onClick={() => setDetail(c)} className="chgm-title-btn" title={c.title}>{c.title}</Pulsable></td>
+                    <td className="chgm-td chgm-td--title"><Pulsable onClick={() => abrir(String(c.id))} className="chgm-title-btn" title={c.title}>{c.title}</Pulsable></td>
                     <td className="chgm-td chgm-td--muted-xs">{etiquetaSd('chg_type', c.change_type)}</td>
                     <td className="chgm-td"><RiesgoBadge risk={c.risk} /></td>
                     <td className="chgm-td"><EstadoBadge status={c.status} /></td>
@@ -439,7 +457,7 @@ export default function ChangeManagementTab() {
       </>}
       {showNew && <NewChangeModal onClose={() => setShowNew(false)} onSaved={() => { qc.invalidateQueries({ queryKey: ['sd-changes'] }); setShowNew(false); toast.success(t('changemanagement.cr_creado')) }} />}
       {editing && <ChangeEditModal change={editing} onClose={() => setEditing(null)} onSaved={() => { qc.invalidateQueries({ queryKey: ['sd-changes'] }); setEditing(null); toast.success(t('changemanagement.cr_actualizado')) }} />}
-      {detail && <ChangeDetailPanel change={detail} onClose={() => setDetail(null)} onEdit={() => { setEditing(detail); setDetail(null) }} onAction={handleAction} statusActions={STATUS_ACTIONS} />}
+      {abierto && <ChangeDetailPanel key={abierto} change={changes.find(c => String(c.id) === abierto) ?? { id: abierto } as ChangeItem} onClose={cerrarDetalle} onEdit={c => { setEditing(c); cerrarDetalle() }} onAction={handleAction} statusActions={STATUS_ACTIONS} />}
     </div>
   )
 }

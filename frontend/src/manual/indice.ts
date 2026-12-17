@@ -146,7 +146,7 @@ export const MANUAL: SeccionDelManual[] = [
     ] },
     { id: 'admin-finanzas', capacidad: 'tarifas.config', rutas: [
       '/settings/rates', '/settings/cierre-de-periodos', '/settings/divisas', '/settings/user-costs',
-      '/settings/proveedores', '/settings/clientes-internos',
+      '/settings/proveedores', '/settings/clientes-internos', '/settings/propuestas',
     ] },
     { id: 'admin-aprobaciones-y-politicas', capacidad: 'org.administrar', rutas: [
       '/settings/approval-workflows', '/settings/policies', '/settings/demanda',

@@ -177,14 +177,14 @@ export default function GanttPage({ projectId: proyectoFijo }: { projectId?: str
   const filas = useMemo(() => {
     if (projectId) return tasks
     const proyectoPorId = new Map(projects.map(p => [String(p.id), p]))
-    const out: Array<(typeof tasks)[number] | { id: string; title: string; is_group: true }> = []
+    const out: Array<(typeof tasks)[number] | { id: string; title: string; is_group: true; ficha?: { tipo: 'proyecto'; id: string } }> = []
     let actual = ''
     for (const tarea of tasks) {
       const grupo = `proyecto-${tarea.project_id}`
       if (grupo !== actual) {
         actual = grupo
         const p = proyectoPorId.get(tarea.project_id)
-        out.push({ id: grupo, title: p ? `${p.code} — ${p.name}` : '', is_group: true })
+        out.push({ id: grupo, title: p ? `${p.code} — ${p.name}` : '', is_group: true, ficha: p && { tipo: 'proyecto', id: p.id } })
       }
       out.push({ ...tarea, group_id: grupo } as (typeof tasks)[number])
     }
@@ -275,6 +275,7 @@ export default function GanttPage({ projectId: proyectoFijo }: { projectId?: str
       ) : (
         <div className="gantt-box-2">
           <GanttChart
+            abre="tarea"
             tasks={filas}
             projects={filasDeProyecto}
             mode="project"

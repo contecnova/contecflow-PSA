@@ -54,6 +54,8 @@ Want to take one? Ask your manager or HR.
 2. Choose the person, the course and, if you know it, the start date.
 3. Press {{training.inscribir}}. The person sees it in their list.
 
+Press a course to read all of it and see who is enrolled. To record a person's mark, status or dates, use {{common.edit}}. If they were enrolled by mistake, {{training.eliminar_inscripcion}}.
+
 ## Finding the right person
 
 **Done by HR and management.** You need someone who knows React for a project for Acme Industries.
@@ -75,6 +77,8 @@ The {{skills.tab_matriz}} tab shows the whole team at a glance: one row per pers
 - **Someone else's certifications:** press {{training.new_cert}} and choose whose it is.
 
 > [!ojo] Removing a skill from the catalog also removes it from the matrix.
+
+If the name or category of a skill is wrong, press {{common.edit}}: there is no need to delete it. When you open it you see who has it and at what level.
 
 ## If something goes wrong
 

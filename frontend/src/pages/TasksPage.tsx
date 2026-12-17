@@ -34,6 +34,8 @@ import { type BulkBody, type BulkResult, ESTADOS_ABIERTOS, ICONO_DE_VISTA, type 
 import { KanbanColumn } from './tareas/TarjetasKanban'
 import { CarrilDesplazable } from './tareas/CarrilDesplazable'
 import { TaskDetailModal } from './tareas/DetalleDeTarea'
+import { FichaDeTarea } from '../components/fichas/FichasGlobales'
+import { useFichaEnUrl } from '../hooks/useFichaEnUrl'
 import { CreateTaskModal } from './tareas/AltaDeTarea'
 import { BarraAccionesMasivas } from './tareas/BarraAccionesMasivas'
 import { ListaDeTareas } from './tareas/ListaDeTareas'
@@ -174,6 +176,8 @@ export default function TasksPage() {
     statusFilter === 'open' ? { key: 'open', label: t('tasks.filtro_estado_abiertas'), onClear: () => setTaskParam('status', '') } : null,
   ].filter(Boolean)
   const [selectedTask, setSelectedTask] = useState<Task | null>(null)
+  // PENDIENTE 88: `/tasks?id=…` (avisos, chat, Git, auditorías) abre esa tarea; antes nadie leía el parámetro.
+  const [fichaDeLaUrl, , cerrarFichaDeLaUrl] = useFichaEnUrl()
   // `?crear=1` (atajo «Nueva tarea» del inicio) abre ya la ficha de alta.
   const [showCreate, setShowCreate] = useState(() => searchParams.get('crear') === '1')
   const [smartScheduleOpen, setSmartScheduleOpen] = useState(false)
@@ -196,6 +200,7 @@ export default function TasksPage() {
 
   const { data: projects = [] } = useListaDeProyectos()
 
+  const esVistaDeTrabajo = (VISTAS_DE_TRABAJO as readonly string[]).includes(view)
   // Revisión 2026-11: tablero y lista enseñan LAS MISMAS tareas (la misma consulta
   // y los mismos filtros). Antes el tablero con proyecto usaba otro endpoint que
   // ignoraba persona, vencidas y «mías», y la lista se cortaba en 50 sin avisar.
@@ -227,6 +232,8 @@ export default function TasksPage() {
         return { items, total }
       })
     },
+    // Tabla, línea temporal, calendario y carga piden lo suyo (`VistasDeTrabajo`, por páginas).
+    enabled: !esVistaDeTrabajo,
     placeholderData: prev => prev,
   })
 
@@ -361,7 +368,6 @@ export default function TasksPage() {
   }
 
   // ── Barra de filtros única ───────────────────────────────────────────────
-  const esVistaDeTrabajo = (VISTAS_DE_TRABAJO as readonly string[]).includes(view)
   // La carga por persona solo depende del proyecto: el resto de filtros no se enseña.
   const soloProyecto = view === 'workload'
   const filtrosDeVistas: FiltrosDeVistas = {
@@ -511,7 +517,7 @@ export default function TasksPage() {
         />
       )}
 
-      {cortadas && (
+      {cortadas && !esVistaDeTrabajo && (
         <div role="status" className="tsk-truncated">
           {t('tasks.mostrando_de', { n: flatTasks.length, total: tasksData?.total ?? 0 })}
         </div>
@@ -571,6 +577,7 @@ export default function TasksPage() {
       )}
 
       <TaskDetailModal task={selectedTask} open={!!selectedTask} onClose={() => setSelectedTask(null)} />
+      {fichaDeLaUrl && <FichaDeTarea key={fichaDeLaUrl} id={fichaDeLaUrl} onClose={cerrarFichaDeLaUrl} />}
       <CreateTaskModal open={showCreate} onClose={() => { setShowCreate(false); setTaskParam('crear', '') }} projects={projects} />
       <SmartScheduleModal
         open={smartScheduleOpen}

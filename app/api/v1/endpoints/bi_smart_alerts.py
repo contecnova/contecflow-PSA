@@ -39,7 +39,7 @@ class AlertRulePatchIn(BaseModel):
     name: Optional[str] = Field(None, min_length=2, max_length=200)
     threshold: Optional[float] = None
     trend_periods: Optional[int] = Field(None, ge=2, le=24)
-    severity: Optional[TextoCodigo] = None
+    severity: Optional[TextoCodigo] = Field(None, pattern="^(info|warning|critical)$")
     cooldown_minutes: Optional[int] = Field(None, ge=5, le=10080)
     enabled: Optional[bool] = None
     correlated_metrics: Optional[list[TextoNombre]] = None
@@ -110,6 +110,25 @@ def create_custom_metric(
     # intentional: chained re-raise preserves context
     except ValueError as exc:
         raise desde_valor(422, exc) from exc
+    return APIResponse.ok(data=metric)
+
+
+@router.patch("/bi/alerts/custom-metrics/{key}", summary="Corregir métrica personalizada")
+def update_custom_metric(
+    key: str,
+    body: CustomMetricIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(requiere_capacidad("bi.usar")),
+):
+    enforce_abac(db, current_user, "bi_custom_metric", key, action="update")
+    try:
+        metric = svc.update_custom_metric(db, organization_id=getattr(current_user, "organization_id", None), key=key,
+                                          payload=body.model_dump(), current_user=current_user)
+    # intentional: chained re-raise preserves context
+    except ValueError as exc:
+        raise desde_valor(422, exc) from exc
+    if metric is None:
+        raise error_http(404, "no_encontrado", que="metrica")
     return APIResponse.ok(data=metric)
 
 

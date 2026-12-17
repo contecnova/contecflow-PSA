@@ -220,10 +220,7 @@ def create_epic_dependency(payload_dict: dict, created_by: str, db: Session) -> 
     ).first()
     if existing:
         raise ErrorConCodigo("dependencia_ya_existe")
-    try:
-        dep_type = EpicDepType(payload_dict.get("dep_type", "finish_to_start"))
-    except ValueError:
-        raise ErrorConCodigo("tipo_no_valido_valor", detail=f"Tipo inválido: {payload_dict.get('dep_type')}", tipo=payload_dict.get('dep_type'))
+    dep_type = _tipo_de_dependencia(payload_dict.get("dep_type", "finish_to_start"))
     d = EpicDependencyMeta(
         epic_id=epic_id, depends_on_id=depends_on_id,
         dep_type=dep_type,
@@ -232,6 +229,32 @@ def create_epic_dependency(payload_dict: dict, created_by: str, db: Session) -> 
     )
     db.add(d); db.commit(); db.refresh(d)
     return serialize_epic_dep(d, db)
+
+
+def _tipo_de_dependencia(valor: str) -> EpicDepType:
+    try:
+        return EpicDepType(valor)
+    except ValueError:
+        raise ErrorConCodigo("tipo_no_valido_valor", detail=f"Tipo inválido: {valor}", tipo=valor)
+
+
+def update_epic_dependency(dep_id: str, cambios: dict, user, db: Session) -> dict:
+    """Cambia el tipo y el desfase; las dos épicas no cambian (sería otra dependencia)."""
+    from app.services.audit import audit_log
+    d = db.query(EpicDependencyMeta).filter(EpicDependencyMeta.id == dep_id).first()
+    if not d:
+        raise ErrorConCodigo("no_encontrado", detail="404:Dependencia no encontrada", que="dependencia")
+    antes = serialize_epic_dep(d, db)
+    if cambios.get("dep_type"):
+        d.dep_type = _tipo_de_dependencia(cambios["dep_type"])
+    if cambios.get("lag_days") is not None:
+        d.lag_days = cambios["lag_days"]
+    db.flush()
+    despues = serialize_epic_dep(d, db)
+    audit_log(db, user, "UPDATE", "epic_dependency", d.id, f"{antes['depends_on_title']} → {antes['epic_title']}",
+              old_values=antes, new_values=despues)
+    db.commit()
+    return despues
 
 
 def delete_epic_dependency(dep_id: str, db: Session) -> dict:

@@ -5,15 +5,16 @@
  */
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Plus, Trash2 } from 'lucide-react'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { confirmar } from '../../context/ConfirmContext'
 import { extractErr } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
-import { Button, Modal, Spinner, StatusBadge, Input } from '../ui'
+import { Button, Modal, Pulsable, Spinner, StatusBadge, Input } from '../ui'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
-import { problemasApi } from '../../services/api/serviceDeskMercado'
+import { problemasApi, type PlantillaRca } from '../../services/api/serviceDeskMercado'
+import '../fichas/EnlaceAFicha.css'
 import './sdMercado.css'
 
 interface PasoRca { label: string; prompt: string }
@@ -28,12 +29,23 @@ export default function PlantillasRca({ onClose }: { onClose: () => void }) {
   const [descripcion, setDescripcion] = useState('')
   const [pasos, setPasos] = useState<PasoRca[]>([{ label: '', prompt: '' }])
   const refrescar = () => qc.invalidateQueries({ queryKey: ['sd-rca-templates'] })
-  const crear = useMutation({
-    mutationFn: () => problemasApi.crearPlantilla({
-      name: nombre.trim(), template_type: 'custom', description: descripcion.trim() || undefined,
-      steps_json: JSON.stringify(pasos.filter(p => p.label.trim()).map((p, i) => ({ step: i + 1, label: p.label.trim(), prompt: p.prompt.trim() }))),
-    }),
-    onSuccess: () => { setNombre(''); setDescripcion(''); setPasos([{ label: '', prompt: '' }]); refrescar(); toast.success(t('sd_mercado.guardado')) },
+  const [abierta, setAbierta] = useState<string | null>(null)
+  const [editando, setEditando] = useState<string | null>(null)
+  const rellenar = (p: PlantillaRca | null) => {
+    setEditando(p ? p.uuid || p.id : null)
+    setNombre(p?.name ?? '')
+    setDescripcion(p?.description ?? '')
+    setPasos(p?.steps?.length ? p.steps.map(s => ({ label: s.label, prompt: s.prompt })) : [{ label: '', prompt: '' }])
+  }
+  const guardar = useMutation({
+    mutationFn: (): Promise<unknown> => {
+      const datos = {
+        name: nombre.trim(), description: descripcion.trim(),
+        steps_json: JSON.stringify(pasos.filter(p => p.label.trim()).map((p, i) => ({ step: i + 1, label: p.label.trim(), prompt: p.prompt.trim() }))),
+      }
+      return editando ? problemasApi.editarPlantilla(editando, datos) : problemasApi.crearPlantilla({ ...datos, template_type: 'custom' })
+    },
+    onSuccess: () => { rellenar(null); refrescar(); toast.success(t('sd_mercado.guardado')) },
     onError: err,
   })
   const borrar = useMutation({ mutationFn: problemasApi.borrarPlantilla, onSuccess: refrescar, onError: err })
@@ -47,13 +59,20 @@ export default function PlantillasRca({ onClose }: { onClose: () => void }) {
             {data.map(p => (
               <li key={p.id} className="sdm-list__item">
                 <div className="u-flex1-min0">
-                  <div className="u-text1-sm-600">{p.is_system ? etiquetaCodigo(t, 'sd_mercado.rca_tipo', p.template_type, p.name) : p.name}</div>
+                  <Pulsable className="u-text1-sm-600 ficha-enlace" aria-expanded={abierta === p.id} onClick={() => setAbierta(a => (a === p.id ? null : p.id))}>
+                    {p.is_system ? etiquetaCodigo(t, 'sd_mercado.rca_tipo', p.template_type, p.name) : p.name}
+                  </Pulsable>
                   <div className="u-wrap-6 u-text3-xs">
                     <StatusBadge caps={false} kind={p.is_system ? 'neutral' : 'accent'}>{t(p.is_system ? 'sd_mercado.de_serie' : 'sd_mercado.propio')}</StatusBadge>
                     {!p.is_active && <StatusBadge caps={false}>{t('sd_mercado.apagado')}</StatusBadge>}
                     <span>{t('sd_mercado.n_pasos', { n: p.total_steps })}</span>
                   </div>
+                  {abierta === p.id && <>
+                    {p.description && <p className="u-text2-sm">{p.description}</p>}
+                    <ol className="sdm-steps">{(p.steps ?? []).map(s => <li key={s.step} className="u-text2-xs sdm-wrap"><strong>{s.label}</strong>{s.prompt ? ` — ${s.prompt}` : ''}</li>)}</ol>
+                  </>}
                 </div>
+                {!p.is_system && <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => rellenar(p)}>{t('common.edit')}</Button>}
                 {!p.is_system && p.is_active && (
                   <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={async () => {
                     if (await confirmar({ message: t('sd_mercado.plantilla_desactivar', { n: p.name }), danger: true })) borrar.mutate(p.uuid || p.id)
@@ -64,7 +83,7 @@ export default function PlantillasRca({ onClose }: { onClose: () => void }) {
           </ul>
         )}
         <div className="ds-card ds-card--compacto sdm-card">
-          <div className="sdm-card__head">{t('sd_mercado.plantilla_nueva')}</div>
+          <div className="sdm-card__head">{editando ? t('soporte88.editar_plantilla') : t('sd_mercado.plantilla_nueva')}</div>
           <div className="ui-rejilla-campos">
             <Input label={t('sd_mercado.nombre')} value={nombre} onChange={e => setNombre(e.target.value)} />
             <Input label={t('sd_mercado.descripcion')} value={descripcion} onChange={e => setDescripcion(e.target.value)} />
@@ -80,7 +99,10 @@ export default function PlantillasRca({ onClose }: { onClose: () => void }) {
           </div>
           <div className="u-row-between">
             <Button size="sm" variant="secondary" icon={<Plus />} onClick={() => setPasos([...pasos, { label: '', prompt: '' }])}>{t('sd_mercado.anadir_paso')}</Button>
-            <Button size="sm" onClick={() => crear.mutate()} loading={crear.isPending} disabled={!validos}>{t('sd_mercado.crear_plantilla')}</Button>
+            <div className="u-wrap-8">
+              {editando && <Button size="sm" variant="ghost" onClick={() => rellenar(null)}>{t('common.cancel')}</Button>}
+              <Button size="sm" onClick={() => guardar.mutate()} loading={guardar.isPending} disabled={!validos}>{editando ? t('common.save') : t('sd_mercado.crear_plantilla')}</Button>
+            </div>
           </div>
         </div>
       </div>

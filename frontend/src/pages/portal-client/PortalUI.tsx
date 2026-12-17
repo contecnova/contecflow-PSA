@@ -160,6 +160,8 @@ interface PortalKpiProps {
   trend?: number | null
   footer?: ReactNode
   big?: boolean
+  /** Adónde lleva la cifra; sin él, no parece pulsable. */
+  onClick?: () => void
 }
 
 /**
@@ -168,7 +170,7 @@ interface PortalKpiProps {
  * y apagado. Se queda aquí solo porque el portal necesita `footer` (barra de
  * progreso), que KpiCard no tiene; `big` se acepta y se ignora.
  */
-export function PortalKpi({ icon: Icon, label, value, sub, tone = 'default', trend, footer }: PortalKpiProps) {
+export function PortalKpi({ icon: Icon, label, value, sub, tone = 'default', trend, footer, onClick }: PortalKpiProps) {
   const toneColor = ({
     default: 'var(--text-1)',
     accent:  'var(--accent)',
@@ -179,8 +181,7 @@ export function PortalKpi({ icon: Icon, label, value, sub, tone = 'default', tre
   } as Record<string, string>)[tone] || 'var(--text-1)'
   const trendColor = (trend ?? 0) > 0 ? 'var(--success)' : (trend ?? 0) < 0 ? 'var(--danger)' : 'var(--text-3)'
   const hayTrend = trend !== undefined && trend !== null
-  return (
-    <div className="ds-card ui-kpi portal-ui-kpi">
+  const contenido = <>
       <div className="ui-kpi__fila">
         <div className="ui-kpi__valor portal-ui-e16" style={{ '--portal-ui-color': toneColor } as CSSProperties}>{value}</div>
         {(Icon || hayTrend) && (
@@ -197,8 +198,10 @@ export function PortalKpi({ icon: Icon, label, value, sub, tone = 'default', tre
       <div className="ds-eyebrow">{label}</div>
       {sub && <div className="ui-kpi__sub">{sub}</div>}
       {footer && <div className="portui-sp-2">{footer}</div>}
-    </div>
-  )
+  </>
+  return onClick
+    ? <PortalCard className="ui-kpi portal-ui-kpi" onClick={onClick}>{contenido}</PortalCard>
+    : <div className="ds-card ui-kpi portal-ui-kpi">{contenido}</div>
 }
 
 // ── Section heading ──────────────────────────────────────────────────────────

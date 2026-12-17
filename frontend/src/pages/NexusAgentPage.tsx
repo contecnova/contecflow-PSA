@@ -25,10 +25,12 @@
  * del directo) en un solo mapa por `n`.
  */
 import React, { useState, useRef, useCallback, useMemo } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { extractErr, fmtDateTime } from '../utils/helpers'
 import { useToast } from '../context/ToastContext'
+import { useAuth } from '../context/AuthContext'
+import { puedeAbrir } from '../permisos/navegacion'
 import { useQuery, useMutation } from '@tanstack/react-query'
 import { confirmar } from '../context/ConfirmContext'
 import { aiProvidersApi, nexusAgentApi, apiStream } from '../services/api'
@@ -127,6 +129,7 @@ function StepBadge({ step, ejecucionId, onDecidido }: { step: PasoDeAgente; ejec
   const aprobar = async () => {
     if (await confirmar({ title: t('nexusagent.aprobacion_aprobar'), message: t('nexusagent.aprobacion_confirmar') })) decidir.mutate(true)
   }
+  const salida = typeof step.output === 'string' ? step.output : JSON.stringify(step.output ?? '', null, 2)
   if (pendiente) {
     return (
       <div className="nexus-paso nexus-paso--pendiente">
@@ -161,14 +164,22 @@ function StepBadge({ step, ejecucionId, onDecidido }: { step: PasoDeAgente; ejec
           )}
         </div>
         {step.output != null && step.output !== '' && (
-          <div className="nexus-paso__salida">
-            {typeof step.output === 'string' ? step.output.slice(0, 120) : JSON.stringify(step.output).slice(0, 120)}
-          </div>
+          salida.length > CORTE_DE_SALIDA
+            ? (
+              <details className="nexus-paso__salida">
+                <summary>{salida.slice(0, CORTE_DE_SALIDA)}…</summary>
+                <pre className="nexus-paso__datos u-mono">{salida}</pre>
+              </details>
+            )
+            : <div className="nexus-paso__salida">{salida}</div>
         )}
       </div>
     </div>
   )
 }
+
+/** Con más texto, la salida de un paso se pliega y se abre entera. */
+const CORTE_DE_SALIDA = 120
 
 type CitaDeNexus = Partial<Cita> & { n: number }
 const HERRAMIENTAS_DE_DOCUMENTOS = new Set(['buscar_documentos', 'preguntar_documentos'])
@@ -227,6 +238,7 @@ function FilaDeHistorial({ ejecucion: e, seleccionada, onAbrir }: { ejecucion: E
 
 export default function ContecflowAgentPage() {
   const t = useAppT()
+  const { puede } = useAuth()
   const navegar = useNavigate()
   const isNarrow = useMediaQuery('(max-width: 900px)')
   const toast = useToast()
@@ -406,7 +418,7 @@ export default function ContecflowAgentPage() {
               {defaultProvider.default_model && <> — {defaultProvider.default_model}</>}
               {proveedorDelServidor && <> ({t('nexusagent.config_servidor')})</>}
             </span>
-            <span className="nexus-proveedor__pista">· {t('nexusagent.configura_proveedores')}</span>
+            <span className="nexus-proveedor__pista">· {puedeAbrir('/ai-hub', puede) ? <Link to="/ai-hub" className="u-accent">{t('nexusagent.configura_proveedores')}</Link> : t('nexusagent.configura_proveedores')}</span>
           </div>
         )}
 

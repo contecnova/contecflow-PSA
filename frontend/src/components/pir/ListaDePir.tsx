@@ -5,6 +5,7 @@
  * avisa arriba de cuántas hay.
  */
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, ClipboardCheck } from 'lucide-react'
 import { Buscador, Checkbox, FiltrosDeLista, Segmentado, SelectRico, Tabla } from '../ui'
@@ -25,15 +26,19 @@ export interface ListaDePirProps {
 
 export default function ListaDePir({ origenTipo, origenId, soloMias, onAbrir }: ListaDePirProps) {
   const t = useAppT()
+  // En `/pir` los filtros pueden venir en la dirección (indicadores del CAB y de los informes).
+  const [params] = useSearchParams()
   const [q, setQ] = useState('')
-  const [ambito, setAmbito] = useState<string>(origenTipo ?? 'todos')
-  const [estado, setEstado] = useState('')
+  const [ambito, setAmbito] = useState<string>(origenTipo ?? params.get('ambito') ?? 'todos')
+  const [estado, setEstado] = useState(origenId ? '' : params.get('estado') ?? '')
   const [resultado, setResultado] = useState('')
-  const [obligatorias, setObligatorias] = useState(false)
+  const [obligatorias, setObligatorias] = useState(!origenId && params.get('obligatorias') === '1')
+  const pedidoDesde = origenId ? null : params.get('cerrado_desde')
+  const [cerradoDesde, setCerradoDesde] = useState(pedidoDesde)
   const filtros: FiltrosPir = {
     q: q || undefined, origen_tipo: origenTipo ?? (ambito === 'todos' ? undefined : ambito as OrigenPir),
     origen_id: origenId, estado: estado || undefined, resultado: resultado || undefined,
-    solo_mias: soloMias || undefined, solo_obligatorias: obligatorias || undefined, page_size: 200,
+    solo_mias: soloMias || undefined, solo_obligatorias: obligatorias || undefined, cerrado_desde: cerradoDesde || undefined, page_size: 200,
   }
   const { data, isLoading } = useQuery({ queryKey: CLAVES_PIR.lista(filtros), queryFn: () => pirApi.listar(filtros) })
   const filas = data?.items ?? []
@@ -63,6 +68,7 @@ export default function ListaDePir({ origenTipo, origenId, soloMias, onAbrir }: 
         ]} />
       </FiltrosDeLista>
       <Checkbox checked={obligatorias} onChange={v => setObligatorias(v)} label={t('pir.solo_obligatorias')} />
+      {pedidoDesde && <Checkbox checked={!!cerradoDesde} onChange={v => setCerradoDesde(v ? pedidoDesde : null)} label={t('pir.cerrado_desde', { fecha: fmtDate(pedidoDesde) })} />}
       {vencidas > 0 && (
         <div role="status" className="pir-aviso pir-aviso--peligro">
           <AlertTriangle size={14} aria-hidden />{t('pir.aviso_vencidas', { n: vencidas })}

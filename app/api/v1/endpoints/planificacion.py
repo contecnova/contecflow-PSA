@@ -39,7 +39,9 @@ router = APIRouter(route_class=RutaConRgpdSoloMarcadas)
 
 # ── Gantt ────────────────────────────────────────────────────────────────────
 
-@router.get("/gantt", summary="Tareas del Gantt: de un proyecto o las que vencen entre dos fechas")
+# Con `response_model`, FastAPI convierte la respuesta a JSON en Rust: son miles de tareas y recorrerlas en Python
+# tardaba más que calcularlas (PENDIENTE 88).
+@router.get("/gantt", response_model=APIResponse[dict], summary="Tareas del Gantt: de un proyecto o las que vencen entre dos fechas")
 def get_gantt(project_id: Optional[TextoId] = None, due_date_from: Optional[date] = None,
               due_date_to: Optional[date] = None, db: Session = Depends(get_db),
               current_user: User = Depends(get_current_user)):
@@ -108,9 +110,7 @@ def get_evm(project_id: str, db: Session = Depends(get_db),
             current_user: User = Depends(get_current_user)):
     _exigir_finanzas(db, current_user)
     proyecto = proyecto_visible(db, current_user, project_id)
-    d = evm_service.evm_de_proyecto(db, proyecto)
-    d.pop("_partidas", None)
-    return APIResponse.ok(data=d)
+    return APIResponse.ok(data=evm_service.evm_de_proyecto(db, proyecto))
 
 
 @router.get("/projects/{project_id}/evm/curve", summary="Curva S: histórico diario y PV previsto")

@@ -448,6 +448,7 @@ def get_alerts_query(db: Session, resolved: bool, severity, current_user: User):
         selectinload(Alert.user).selectinload(User.organizations),
         selectinload(Alert.user).selectinload(User.organization_memberships),
         selectinload(Alert.project),
+        selectinload(Alert.task).lazyload("*"),
     )
 
     if current_user.role in (UserRole.employee, UserRole.subcontractor):

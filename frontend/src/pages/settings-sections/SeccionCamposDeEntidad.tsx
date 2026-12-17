@@ -7,7 +7,7 @@ import { openConfirmGlobal } from '../../context/ConfirmContext'
 import { useToast } from '../../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { advancedConfigApi } from '../../services/api/settings'
-import { Button, Checkbox, Input, Select, Spinner, EmptyState, IconButton } from '../../components/ui'
+import { Button, Checkbox, Input, Select, Spinner, EmptyState, IconButton, Textarea } from '../../components/ui'
 import { Layers, Pencil, Trash2, Check, X, Hash, Puzzle, Type, Calendar, List, CheckSquare, Link2 } from 'lucide-react'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { extractErr } from '../../utils/helpers'
@@ -44,6 +44,13 @@ const FIELD_TYPE_KEYS: Record<string, string> = {
   url: 'settings_sections.tipo_url',
 }
 
+/** Lo que viaja al servidor: las opciones como lista, sin líneas vacías ni repetidas, y solo en un selector. */
+const opcionesDe = (texto: string) => [...new Set(texto.split('\n').map(x => x.trim()).filter(Boolean))]
+const paraGuardar = ({ opciones, ...resto }: CustomFieldEdit, tipo: string) => ({
+  ...resto, default_value: resto.default_value || null, ...(tipo === 'select' ? { options: opcionesDe(opciones) } : {}),
+})
+const paraCrear = ({ opciones, ...resto }: CustomFieldForm) => ({ ...resto, ...(resto.field_type === 'select' ? { options: opcionesDe(opciones) } : {}) })
+
 // ── Custom fields section ─────────────────────────────────────────────────────
 export function CustomFieldsSection() {
   const idCampo = React.useId()
@@ -52,12 +59,12 @@ export function CustomFieldsSection() {
   const qc = useQueryClient()
   const { data: fields = [], isLoading } = useQuery<CustomField[]>({ queryKey: ['custom-fields'], queryFn: () => advancedConfigApi.getCustomFields(undefined).then(r => r.data) })
   const { mutate: createField } = useMutation({ mutationFn: advancedConfigApi.createCustomField, onSuccess: () => qc.invalidateQueries({ queryKey: ['custom-fields'] }), onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) })
-  const { mutate: updateField } = useMutation({ mutationFn: ({ id, data }: { id: string; data: CustomFieldEdit }) => advancedConfigApi.updateCustomField(id, data), onSuccess: () => { qc.invalidateQueries({ queryKey: ['custom-fields'] }); setEditingFieldId(null) }, onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) })
+  const { mutate: updateField } = useMutation({ mutationFn: ({ id, data }: { id: string; data: Record<string, unknown> }) => advancedConfigApi.updateCustomField(id, data), onSuccess: () => { qc.invalidateQueries({ queryKey: ['custom-fields'] }); setEditingFieldId(null) }, onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) })
   const { mutate: deleteField } = useMutation({ mutationFn: advancedConfigApi.deleteCustomField, onSuccess: () => qc.invalidateQueries({ queryKey: ['custom-fields'] }), onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) })
   const [ui, setUi] = useState<{ editingFieldId: string | null; editFieldForm: CustomFieldEdit; form: CustomFieldForm }>({
     editingFieldId: null,
-    editFieldForm: { name: '', is_required: false, placeholder: '' },
-    form: { entity: 'project', name: '', field_key: '', field_type: 'text', is_required: false, placeholder: '' },
+    editFieldForm: { name: '', is_required: false, placeholder: '', opciones: '', default_value: '' },
+    form: { entity: 'project', name: '', field_key: '', field_type: 'text', is_required: false, placeholder: '', opciones: '' },
   })
   const { editingFieldId, editFieldForm, form } = ui
   const setEditingFieldId = (v: SetStateAction<string | null>) => setUi(s => ({ ...s, editingFieldId: typeof v === 'function' ? v(s.editingFieldId) : v }))
@@ -85,10 +92,11 @@ export function CustomFieldsSection() {
                       <div className="u-flex1">
                         <span className="u-base-600">{f.name}</span>
                         <span className="ds-codigo set-key">{f.field_key}</span>
+                        {f.field_type === 'select' && <div className="u-text2-xs">{(f.options ?? []).join(' · ') || t('settings_sections.sin_opciones')}</div>}
                         {f.is_required && <span className="set-required">*{t('settings_sections.obligatorio_min')}</span>}
                       </div>
                       <span className="u-text2-xs">{typeLabel(f.field_type)}</span>
-                      <IconButton variante="caja" onClick={() => { setEditingFieldId(f.id); setEditFieldForm({ name: f.name, is_required: f.is_required, placeholder: f.placeholder||'' }) }} ariaLabel={t('settings_sections.editar_x', { nombre: f.name })} title={t('common.edit')}><Pencil aria-hidden /></IconButton>
+                      <IconButton variante="caja" onClick={() => { setEditingFieldId(f.id); setEditFieldForm({ name: f.name, is_required: f.is_required, placeholder: f.placeholder || '', opciones: (f.options ?? []).join('\n'), default_value: f.default_value || '' }) }} ariaLabel={t('settings_sections.editar_x', { nombre: f.name })} title={t('common.edit')}><Pencil aria-hidden /></IconButton>
                       <IconButton variante="caja" tono="peligro" onClick={() => openConfirmGlobal({ title: t('settings_sections.eliminar_x', { nombre: f.name }), message: t('settings_sections.confirmar_eliminar_x', { nombre: f.name }), danger: true, onConfirm: () => deleteField(f.id) })} ariaLabel={t('settings_sections.eliminar_x', { nombre: f.name })} title={t('common.delete')}><Trash2 aria-hidden /></IconButton>
                     </div>
                     {editingFieldId === f.id && (
@@ -97,9 +105,13 @@ export function CustomFieldsSection() {
                           className="set-input--f2" inputClassName="set-input" placeholder={t('settings.nombre_del_campo')} aria-label={t('settings.nombre_del_campo')} autoFocus />
                         <Input value={editFieldForm.placeholder} onChange={e=>setEditFieldForm(f=>({...f,placeholder:e.target.value}))}
                           className="set-input--f2" inputClassName="set-input" placeholder={t('settings.placeholder_del_campo')} aria-label={t('settings.placeholder_del_campo')} />
+                        <Input value={editFieldForm.default_value} onChange={e=>setEditFieldForm(f=>({...f,default_value:e.target.value}))}
+                          className="set-input--f2" inputClassName="set-input" placeholder={t('settings_sections.valor_por_defecto')} aria-label={t('settings_sections.valor_por_defecto')} />
+                        {f.field_type === 'select' && <Textarea className="set-input--f2" rows={4} label={t('settings_sections.opciones_del_selector')} hint={t('settings_sections.una_por_linea')}
+                          value={editFieldForm.opciones} onChange={e=>setEditFieldForm(f=>({...f,opciones:e.target.value}))} />}
                         <Checkbox className="set-check-nowrap" label={t('settings_sections.obligatorio')} checked={editFieldForm.is_required}
                           onChange={m=>setEditFieldForm(f=>({...f,is_required:m}))} />
-                        <Button size="sm" icon={<Check aria-hidden />} onClick={() => updateField({ id: f.id, data: editFieldForm })} disabled={!editFieldForm.name}>{t('common.save')}</Button>
+                        <Button size="sm" icon={<Check aria-hidden />} onClick={() => updateField({ id: f.id, data: paraGuardar(editFieldForm, f.field_type) })} disabled={!editFieldForm.name || (f.field_type === 'select' && !editFieldForm.opciones.trim())}>{t('common.save')}</Button>
                         <IconButton variante="caja" onClick={() => setEditingFieldId(null)} ariaLabel={t('common.cancel')} title={t('common.cancel')}><X aria-hidden /></IconButton>
                       </div>
                     )}
@@ -118,9 +130,10 @@ export function CustomFieldsSection() {
           <Input label={t('common.name')} aria-label={t('common.name')} id={`${idCampo}-c1150`} value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value, field_key: e.target.value.toLowerCase().replace(/\s+/g, '_').replace(/[^a-z0-9_]/g, '') }))} placeholder={t('settings.nombre_del_campo')} />
           <Input label={t('settings_sections.clave')} aria-label={t('settings_sections.clave')} id={`${idCampo}-c1151`} value={form.field_key} onChange={e => setForm(f => ({ ...f, field_key: e.target.value }))} placeholder={t('settings_sections.clave_interna')} />
           <Select label={t('settings_sections.tipo')} placeholder={false} id={`${idCampo}-2`} value={form.field_type} onChange={e => setForm(f => ({ ...f, field_type: e.target.value }))}>{Object.keys(FIELD_TYPE_KEYS).map(ty => <option key={ty} value={ty}>{typeLabel(ty)}</option>)}</Select>
+          {form.field_type === 'select' && <Textarea label={t('settings_sections.opciones_del_selector')} hint={t('settings_sections.una_por_linea')} rows={4} value={form.opciones} onChange={e => setForm(f => ({ ...f, opciones: e.target.value }))} />}
         </div>
         <div>
-          <Button onClick={() => { createField(form, { onSuccess: () => setForm({ entity: form.entity, name: '', field_key: '', field_type: 'text', is_required: false, placeholder: '' }) }) }} disabled={!form.name || !form.field_key}>{t('settings.anadir')}</Button>
+          <Button onClick={() => { createField(paraCrear(form), { onSuccess: () => setForm({ entity: form.entity, name: '', field_key: '', field_type: 'text', is_required: false, placeholder: '', opciones: '' }) }) }} disabled={!form.name || !form.field_key || (form.field_type === 'select' && !form.opciones.trim())}>{t('settings.anadir')}</Button>
         </div>
       </div>
     </SeccionDeAjustes>

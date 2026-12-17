@@ -60,13 +60,14 @@ def _instante(d: date) -> datetime:
     return datetime.combine(d, time.min, tzinfo=timezone.utc)
 
 
-def _agrupar(filas: Iterable, clave: str) -> dict:
-    """{valor de `clave`: [filas]}, sin las que no lo tienen."""
+def _agrupar(filas: Iterable, clave: str, anio=None) -> dict:
+    """{valor de `clave`: [filas]}, sin las que no lo tienen. Con `anio` (fila → año), {(valor, año): [filas]}: un
+    presupuesto recorre solo sus ejercicios y no los diez años de su gente."""
     salida: dict = defaultdict(list)
     for f in filas:
         k = getattr(f, clave)
         if k:
-            salida[k].append(f)
+            salida[(k, anio(f)) if anio else k].append(f)
     return salida
 
 
@@ -82,8 +83,8 @@ class RealEnLote:
         self.hasta = max((primer_dia_tras(b.periodo_hasta) for b in con_periodo), default=None)
         self.proyectos = sorted({b.project_id for b in con_periodo if b.ambito in DE_PROYECTO and b.project_id})
         self.origenes = sorted({_origen(b) for b in self.presupuestos if _origen(b)})
-        self.monedas = {self.moneda(b) for b in con_periodo}
-        self.tipos_de_cambio = TablaDeTipos(db, self.desde)
+        self.tipos_de_cambio = TablaDeTipos(db, self.desde and self.desde.replace(day=1))   # ALM convierte al día 1
+        self._con_tipos = False
         self._fx: dict = {}
         self._sin_proyecto: dict[str, dict] = {}
 
@@ -181,19 +182,21 @@ class RealEnLote:
                     if b.periodo_desde and b.periodo_hasta and b.periodo_desde.day != 1}
         return or_(false(), *(and_(dia >= d, dia < primer_dia_tras(d)) for d in sorted(primeros)))
 
-    def _inicios(self, filas: Iterable[tuple]):
-        """Las `filas` (texto, fecha) como tabla para unirse a ella, en cualquier base."""
-        return union_all(*(select(literal(c, String).label("clave"), literal(d, Date).label("desde"))
-                           for c, d in sorted(filas))).cte("inicios")
+    @staticmethod
+    def _tabla(nombre: str, columnas: dict, filas: Iterable[tuple]):
+        """Las `filas` como tabla para unirse a ella, en cualquier base."""
+        return union_all(*(select(*(literal(v, t).label(c) for v, (c, t) in zip(fila, columnas.items(), strict=True)))
+                           for fila in sorted(filas))).cte(nombre)
 
-    def _horas_y_coste(self, claves: tuple, dia_aparte):
+    def _horas_y_coste(self, claves: tuple, dia_aparte, divisa):
         """Consulta de horas y coste de las imputaciones del periodo por `claves`, persona, mes y, solo donde hace
-        falta (`dia_aparte`, o la persona cobra en otra moneda y cuenta el tipo del día), por día."""
+        falta (`dia_aparte`, o la persona no cobra en `divisa` y cuenta el tipo del día), por día. `divisa`: la de
+        los presupuestos, o None si tienen varias."""
         from app.models.imputation import Imputation as I
         from app.models.user import User
         tarifa = func.coalesce(func.nullif(I.hourly_rate_snapshot, 0), User.hourly_rate, 0)
-        propia = func.upper(func.coalesce(func.nullif(User.currency, ""), next(iter(self.monedas), ""))).in_(self.monedas)
-        dia = I.date if len(self.monedas) > 1 else case((propia & ~dia_aparte, None), else_=I.date)
+        propia = func.upper(func.coalesce(func.nullif(User.currency, ""), divisa)) == divisa
+        dia = I.date if divisa is None else case((propia & ~dia_aparte, None), else_=I.date)
         grupo = (*claves, I.user_id, User.currency, func.extract("year", I.date), func.extract("month", I.date), dia)
         return self.db.query(
             *claves, I.user_id.label("persona"), User.currency.label("moneda"), grupo[-3].label("anio"),
@@ -205,17 +208,21 @@ class RealEnLote:
 
     @cached_property
     def _imputaciones_de_proyecto(self) -> dict:
-        """{(proyecto, desde): horas y coste por persona y mes}, contando desde el día en que empieza el presupuesto."""
+        """{(proyecto, desde, moneda): horas y coste por persona y mes}, desde el día en que empieza el presupuesto."""
         from app.models.imputation import Imputation as I
-        inicios = {(b.project_id, b.periodo_desde) for b in self.presupuestos
-                   if b.ambito in DE_PROYECTO and b.project_id and b.periodo_desde and b.periodo_hasta}
-        if not inicios:
+        periodos: dict = {}      # {(proyecto, desde, moneda): el fin más tardío}
+        for b in self.presupuestos:
+            if b.ambito in DE_PROYECTO and b.project_id and b.periodo_desde and b.periodo_hasta:
+                clave = (b.project_id, b.periodo_desde, self.moneda(b))
+                periodos[clave] = max(primer_dia_tras(b.periodo_hasta), periodos.get(clave, date.min))
+        if not periodos:
             return {}
-        t = self._inicios(inicios)
+        t = self._tabla("inicios", {"clave": String, "desde": Date, "divisa": String, "hasta": Date},
+                        ((*clave, hasta) for clave, hasta in periodos.items()))
         salida: dict = defaultdict(list)
-        for f in self._horas_y_coste((t.c.clave, t.c.desde), false()).join(
-                t, (t.c.clave == I.project_id) & (I.date >= t.c.desde)).all():
-            salida[(f.clave, f.desde)].append(f)
+        for f in self._horas_y_coste((t.c.clave, t.c.desde, t.c.divisa), false(), t.c.divisa).join(
+                t, (t.c.clave == I.project_id) & (I.date >= t.c.desde) & (I.date < t.c.hasta)).all():
+            salida[(f.clave, f.desde, f.divisa)].append(f)
         return salida
 
     @cached_property
@@ -224,12 +231,14 @@ class RealEnLote:
         if not self._todas_las_personas:
             return {}
         de_personas = [b for b in self.presupuestos if b.ambito not in DE_PROYECTO]
-        return _agrupar(self._horas_y_coste((), self._en_mes_partido(I.date, de_personas)).filter(
-            I.user_id.in_(self._todas_las_personas)).all(), "persona")
+        monedas = {self.moneda(b) for b in de_personas}
+        divisa = monedas.pop() if len(monedas) == 1 else None
+        return _agrupar(self._horas_y_coste((), self._en_mes_partido(I.date, de_personas), divisa).filter(
+            I.user_id.in_(self._todas_las_personas)).all(), "persona", lambda f: int(f.anio))
 
     @cached_property
     def _gastos(self) -> tuple[dict, dict]:
-        """({proyecto: [(gasto, su parte)]}, {persona: [(gasto, importe)]}) de los gastos con coste."""
+        """({proyecto: [(gasto, su parte)]}, {(persona, año): [(gasto, importe)]}) de los gastos con coste."""
         from app.models.expenses import Expense, ExpenseAllocation
         from app.services.gastos_avanzados import COSTE, importe_por_proyectos
         por_reparto = self.db.query(ExpenseAllocation.expense_id).filter(
@@ -244,7 +253,7 @@ class RealEnLote:
                 de_proyecto[pid].append((g, importe))
         de_persona: dict = defaultdict(list)
         for g in gastos:
-            de_persona[g.user_id].append((g, float(g.amount)))
+            de_persona[(g.user_id, g.expense_date.year)].append((g, float(g.amount)))
         return de_proyecto, de_persona
 
     @cached_property
@@ -261,7 +270,7 @@ class RealEnLote:
 
     @cached_property
     def _usos_de_ia(self) -> tuple[dict, dict, dict]:
-        """(por proyecto, por persona, sin proyecto por persona): coste en dólares por día."""
+        """(por proyecto, por persona y año, sin proyecto por persona): coste en dólares por día."""
         from app.models.ai_providers import AIUsageLog as A
         dia = func.date(A.created_at)
         ambito = self._del_ambito(A.project_id, A.user_id)
@@ -271,7 +280,7 @@ class RealEnLote:
                               func.sum(A.cost_usd, type_=Float).label("coste")).filter(
             A.created_at >= _instante(self.desde), A.created_at < _instante(self.hasta), A.cost_usd != 0,
             ambito).group_by(A.project_id, A.user_id, dia).all()
-        return (_agrupar(filas, "proyecto"), _agrupar(filas, "persona"),
+        return (_agrupar(filas, "proyecto"), _agrupar(filas, "persona", lambda f: _dia(f.dia).year),
                 _agrupar((f for f in filas if not f.proyecto), "persona"))
 
     def usos_sin_proyecto(self, moneda: str) -> dict:
@@ -295,15 +304,25 @@ class RealEnLote:
         salida = {(uid, date(int(a), int(m), 1)): float(h or 0) for uid, a, m, h in self.db.query(
             I.user_id, anio, mes, func.sum(I.hours)).filter(
             gente, I.date >= self.desde, I.date < self.hasta, I.is_active.is_(True)).group_by(I.user_id, anio, mes).all()}
-        partidos = {(primer_dia_tras(d).isoformat(), d) for d in (b.periodo_desde for b in self.presupuestos
-                    if b.ambito in DE_PROYECTO and b.periodo_desde and b.periodo_hasta) if d.day != 1}
+        partidos = {(desde, primer_dia_tras(desde)) for _, desde, _ in self._imputaciones_de_proyecto if desde.day != 1}
         if partidos:
-            t = union_all(*(select(literal(d, Date).label("desde"), literal(primer_dia_tras(d), Date).label("hasta"))
-                            for _, d in sorted(partidos))).cte("meses_partidos")
-            salida.update({(uid, d): float(h or 0) for uid, d, h in self.db.query(
-                I.user_id, t.c.desde, func.sum(I.hours)).join(t, (I.date >= t.c.desde) & (I.date < t.c.hasta)).filter(
+            t = self._tabla("meses_partidos", {"desde": Date, "hasta": Date}, partidos)
+            salida.update({(uid, _dia(d)): float(h or 0) for uid, d, h in self.db.query(
+                I.user_id, t.c.desde, func.sum(I.hours)).join(
+                t, (I.date >= t.c.desde) & (I.date < t.c.hasta)).filter(
                 gente, I.is_active.is_(True)).group_by(I.user_id, t.c.desde).all()})
         return salida
+
+    def _precargar_tipos(self) -> None:
+        """Los tipos de cambio de las monedas que salen en lo leído, en una consulta y no en una por moneda."""
+        if self._con_tipos:
+            return
+        self._con_tipos = True
+        filas = [f for grupo in (self._imputaciones_de_proyecto, self._imputaciones_de_persona, self._subcontrata)
+                 for fs in grupo.values() for f in fs]
+        gastos = [g for grupo in self._gastos for gs in grupo.values() for g, _ in gs]
+        self.tipos_de_cambio.precargar({*(self.moneda(b) for b in self.presupuestos), *(f.moneda for f in filas),
+                                        *(g.currency for g in gastos), *(["USD"] if any(self._usos_de_ia) else [])})
 
     @cached_property
     def _facturas(self) -> dict:
@@ -376,6 +395,7 @@ class RealEnLote:
         if not (b.periodo_desde and b.periodo_hasta) or (b.ambito in DE_PROYECTO and not b.project_id):
             return {}       # un proyecto previsto sin vincular no tiene real todavía
         with self.tipos_de_cambio:
+            self._precargar_tipos()
             suma = _Suma(self, b)
             suma.personal()
             suma.gastos()
@@ -419,10 +439,11 @@ class _Suma:
         return self.lote.convertir(importe, de, self.moneda, fecha)
 
     def _mias(self, de_proyecto: dict, de_persona: dict) -> list:
-        """Las filas del proyecto o, en un departamento o área, las de sus personas."""
+        """Las filas del proyecto o, en un departamento o área, las de sus personas en los años del presupuesto."""
         if self.proyecto:
             return de_proyecto.get(self.proyecto, [])
-        return [f for u in self.personas for f in de_persona.get(u, ())]
+        anios = range(self.desde.year, self.hasta.year + 1)
+        return [f for u in self.personas for a in anios for f in de_persona.get((u, a), ())]
 
     def _dentro(self, dia: date) -> bool:
         return self.desde <= dia < self.hasta
@@ -431,9 +452,9 @@ class _Suma:
     def _imputaciones(self) -> list[tuple]:
         """[(fila, día o None, mes)] de las imputaciones del ámbito dentro del periodo."""
         if self.proyecto:
-            filas = self.lote._imputaciones_de_proyecto.get((self.proyecto, self.desde), ())
+            filas = self.lote._imputaciones_de_proyecto.get((self.proyecto, self.desde, self.moneda), ())
         else:
-            filas = [f for u in self.personas for f in self.lote._imputaciones_de_persona.get(u, ())]
+            filas = self._mias({}, self.lote._imputaciones_de_persona)
         salida = []
         for f in filas:
             dia, anio, mes = _dia(f.dia), int(f.anio), int(f.mes)
@@ -512,10 +533,10 @@ class _Suma:
 
 
 def por_lotes(db: Session, presupuestos: Iterable[Budget]) -> Iterable[tuple[Budget, RealEnLote]]:
-    """Cada presupuesto con su lote, uno por empresa y ejercicio: lo leído no crece con los años de historia."""
+    """Cada presupuesto con su lote, uno por empresa: las lecturas no crecen con los presupuestos ni con los años."""
     grupos: dict = defaultdict(list)
     for b in presupuestos:
-        grupos[(b.organization_id, b.year)].append(b)
+        grupos[b.organization_id].append(b)
     for grupo in grupos.values():
         lote = RealEnLote(db, grupo)
         for b in grupo:

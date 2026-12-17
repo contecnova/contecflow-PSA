@@ -71,6 +71,7 @@ export interface ProjectDetail {
   contract_amount: number | null
   start_date: string | null
   end_date_planned: string | null
+  end_date_real?: string | null
   tags: string | null
   jira_project_key: string | null
   pm_id: string | null
@@ -188,6 +189,9 @@ export interface MemberAddPayload {
   user_id: string
   role: string
   allocation_pct?: number
+  start_date?: string | null
+  end_date?: string | null
+  notes?: string | null
 }
 
 export interface ChangelogEntry {
@@ -230,6 +234,16 @@ export const projectsApi = {
 
   addMember: (id: string, data: MemberAddPayload): Promise<AxiosResponse<unknown>> =>
     api.post(`/projects/${id}/members`, data),
+
+  /** Papel, dedicación, periodo y notas. */
+  updateMember: (id: string, memberId: string, data: Partial<Omit<MemberAddPayload, 'user_id'>>): Promise<AxiosResponse<unknown>> =>
+    api.patch(`/projects/${id}/members/${memberId}`, data),
+
+  addPhase: (id: string, data: ProjectPhaseCreatePayload): Promise<AxiosResponse<ProjectPhase>> =>
+    api.post(`/projects/${id}/phases`, data),
+
+  updatePhase: (id: string, phaseId: string, data: Partial<ProjectPhaseCreatePayload>): Promise<AxiosResponse<ProjectPhase>> =>
+    api.patch(`/projects/${id}/phases/${phaseId}`, data),
 
   removeMember: (id: string, memberId: string): Promise<AxiosResponse<{ ok: boolean }>> =>
     api.delete(`/projects/${id}/members/${memberId}`),

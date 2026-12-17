@@ -13,6 +13,7 @@ import RellenarFormulario, { useEvaluacion } from '../../components/formularios/
 import type { Respuesta } from '../../lib/formularios/evaluar'
 import { answersDeDesempeno, definicionDeDesempeno, respuestasDeDesempeno } from '../../lib/formularios/modulos'
 import { UserPlus, Save, Send, AlertCircle } from 'lucide-react'
+import EnlaceAFicha from '../../components/fichas/EnlaceAFicha'
 import { useToast } from '../../context/ToastContext'
 import { extractErr } from '../../utils/helpers'
 import { SELECTOR_LIST_SIZE } from '../../constants/pagination'
@@ -29,7 +30,8 @@ import {
 } from './compartido'
 
 // ── ReviewForm: rellenar una evaluación dinámica según preguntas del ciclo ─
-export function ReviewForm({ review, onClose }: { review: Review; onClose: () => void }) {
+/** `soloLectura`: la evaluación ya enviada o de otro evaluador; se lee entera y no se toca. */
+export function ReviewForm({ review, soloLectura, onClose }: { review: Review; soloLectura?: boolean; onClose: () => void }) {
   const { t, lang } = useAppLang()
   const traducir = useAppT()
   const toast = useToast()
@@ -94,13 +96,18 @@ export function ReviewForm({ review, onClose }: { review: Review; onClose: () =>
   return (
     <Modal open onClose={onClose}
       title={<span className="performance-reviews-page-e7">
-        <TypeIcon size={16} />{' '}{t('pagina_perf.evaluar_a')}{' '}{review.reviewee_name}
+        <TypeIcon size={16} />{' '}{t(soloLectura ? 'pagina_perf.evaluacion_de' : 'pagina_perf.evaluar_a')}{' '}{review.reviewee_name}
       </span>}
       subtitle={t('pagina_perf.de_puntuaciones_rellenas', { label: t(typeCfg.label), filledRatings, v3: ratingQs.length || '—' })}>
       {loadingQs ? <Spinner /> : (
         <div className="ds-stack perf-box-2">
           {/* F7 (docs/AUDITORIAS.md §16): el cuestionario con el ejecutor común y la evaluación común. */}
-          <RellenarFormulario definicion={definicion} respuestas={respuestas} idioma={lang}
+          {soloLectura && (
+            <p className="u-text2-sm">
+              {review.reviewer_name ? <>{traducir('performancereviews.por')} <EnlaceAFicha tipo="persona" id={review.reviewer_id} nombre={review.reviewer_name} /></> : t('pagina_perf.evaluacion_anonima_detalle')}
+            </p>
+          )}
+          <RellenarFormulario definicion={definicion} respuestas={respuestas} idioma={lang} disabled={soloLectura}
             onChange={(clave, c) => setAnswers(s => ({ ...s, ...(answersDeDesempeno(questions,
               { [clave]: { ...((respuestas[clave] as Respuesta | undefined) ?? {}), ...c } }) as AnswerMap) }))} />
 
@@ -110,13 +117,13 @@ export function ReviewForm({ review, onClose }: { review: Review; onClose: () =>
             </div>
           )}
 
-          {missingRequired.length > 0 && (
+          {!soloLectura && missingRequired.length > 0 && (
             <div className="performance-reviews-page-e11">
               <AlertCircle size={12} />{' '}{t('pagina_perf.faltan_respuestas', { n: missingRequired.length })}
             </div>
           )}
 
-          <div className="performance-reviews-page-e12">
+          {!soloLectura && <div className="performance-reviews-page-e12">
             <Button variant="secondary" onClick={() => save()} disabled={saving || submitting} loading={saving}>
               <Save />{' '}{t('pagina_perf.guardar_borrador')}
             </Button>
@@ -125,7 +132,7 @@ export function ReviewForm({ review, onClose }: { review: Review; onClose: () =>
               loading={submitting}>
               <Send /> {traducir('performancereviews.enviar_evaluacion')}
             </Button>
-          </div>
+          </div>}
         </div>
       )}
     </Modal>

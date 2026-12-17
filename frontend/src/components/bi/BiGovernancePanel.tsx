@@ -20,6 +20,7 @@ import { CON_HORA, codigoDeErrorDePeriodo } from '../../utils/periodo'
 import { useToast } from '../../context/ToastContext'
 import { extractErr, fmtDateTime } from '../../utils/helpers'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
+import RefrescoDelPanel from './gobierno/RefrescoDelPanel'
 import './BiGovernancePanel.css'
 import { chipColor } from '../../utils/estilos'
 
@@ -52,14 +53,13 @@ function OverviewSection({ icon: Icon, iconColor, title, children, badge }: Over
 interface MetricRowProps {
   label: string
   value: React.ReactNode
-  mono?: boolean
 }
 
-function MetricRow({ label, value, mono }: MetricRowProps) {
+function MetricRow({ label, value }: MetricRowProps) {
   return (
     <div className="bigopa-row-2">
       <span className="u-text3">{label}</span>
-      <span className={`bigopa-box-10 ${mono ? 'ds-codigo bi-governance-panel-m1' : 'bi-governance-panel-m2'}`}>{value}</span>
+      <span className="bigopa-box-10 bi-governance-panel-m2">{value}</span>
     </div>
   )
 }
@@ -114,9 +114,6 @@ function OverviewView({ data }: { data?: OverviewData | null }) {
                   {olapStaleness < 1 ? `${Math.round(olapStaleness * 60)}min` : `${olapStaleness}h`}
                 </span>}
           />
-          {olap.path && (
-            <MetricRow label={t('bigovernance.ruta')} value={olap.path} mono />
-          )}
         </OverviewSection>
 
         {/* Scheduled reports */}
@@ -156,6 +153,7 @@ function OverviewView({ data }: { data?: OverviewData | null }) {
           <MetricRow label={t('bigovernance.ttl_por_defecto')} value={`${cache.default_ttl_seconds ?? '—'}s`} />
           <MetricRow label={t('bigovernance.ttl_minimo')} value={`${cache.min_ttl_seconds ?? '—'}s`} />
           <MetricRow label={t('bigovernance.ttl_maximo')} value={`${cache.max_ttl_seconds ?? '—'}s`} />
+          <RefrescoDelPanel />
         </OverviewSection>
       </div>
     </div>

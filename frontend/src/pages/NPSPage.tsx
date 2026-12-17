@@ -22,17 +22,20 @@ import {
   XAxis, YAxis, Tooltip, CartesianGrid, ReferenceLine,
 } from 'recharts'
 import { npsApi, clientsApi } from '../services/api'
-import type { FotoDeSalud, ResumenNps } from '../services/api/tipos-personas'
+import type { FotoDeSalud, RespuestaNps, ResumenNps } from '../services/api/tipos-personas'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { Activity, Calculator, LineChart as IconoLinea, MousePointerClick, Send, ThumbsUp, Users } from 'lucide-react'
-import { Button, Card, EmptyState, FormField, Input, Pulsable, Section, SelectorDePeriodo, Textarea } from '../components/ui'
+import { Button, Card, EmptyState, EstadoDeError, FormField, Input, Pulsable, Section, SelectorDePeriodo, Spinner, StatusBadge, Textarea } from '../components/ui'
 import { usePeriodo } from '../hooks/usePeriodo'
 import { CON_HORA, codigoDeErrorDePeriodo, formatearTramo, type Granularidad } from '../utils/periodo'
 import { useAppT } from '../i18n/AppLangContext'
 import useMediaQuery from '../hooks/useMediaQuery'
 import type { CSSProperties } from 'react'
-import { formateadorDeFecha } from '../utils/helpers'
+import { extractErr, fmtDateTime, formateadorDeFecha } from '../utils/helpers'
+import { useToast } from '../context/ToastContext'
+import { useFichaEnUrl } from '../hooks/useFichaEnUrl'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
 import { useTono } from '../hooks/useOrgSettings'
 import { POLL_DEFAULT_MS } from '../constants/timings'
 import './NPSPage.css'
@@ -133,11 +136,44 @@ function NPSGauge({ nps }: { nps?: number | null }) {
   )
 }
 
+const CATEGORIA = { promoters: 'promoter', passives: 'passive', detractors: 'detractor' } as const
+const TONO_DE_CATEGORIA = { promoter: 'success', passive: 'warning', detractor: 'danger' } as const
+
+/** Lo que ha contestado el cliente, una a una y con su comentario. */
+function Respuestas({ clienteId, categoria, onCategoria }: {
+  clienteId: string; categoria: RespuestaNps['category'] | null; onCategoria: (c: RespuestaNps['category'] | null) => void
+}) {
+  const t = useAppT()
+  const q = useQuery({ queryKey: ['nps-respuestas', clienteId], queryFn: () => npsApi.responses(clienteId).then(r => r.data) })
+  const visibles = (q.data ?? []).filter(r => !categoria || r.category === categoria)
+  return (
+    <Section title={t('nps88.respuestas')} actions={categoria && <Button size="sm" variant="ghost" onClick={() => onCategoria(null)}>{t('nps88.todas')}</Button>}>
+      {q.isLoading ? <Spinner /> : q.isError ? <EstadoDeError error={q.error} onReintentar={() => void q.refetch()} />
+        : visibles.length === 0 ? <EmptyState compacto title={t('nps88.sin_respuestas')} /> : (
+          <div className="u-stack-8">
+            {visibles.map(r => (
+              <div key={r.id} className="ds-card ds-card--compacto">
+                <div className="u-row-center-8">
+                  <StatusBadge kind={TONO_DE_CATEGORIA[r.category]} caps={false}>{r.score}</StatusBadge>
+                  <span className="u-sm">{r.respondent || t('nps88.anonimo')}</span>
+                  <span className="u-text3-xs">{fmtDateTime(r.created_at)}</span>
+                </div>
+                <p className="u-text2-sm u-prewrap">{r.comment || t('nps88.sin_comentario')}</p>
+              </div>
+            ))}
+          </div>
+        )}
+    </Section>
+  )
+}
+
 export default function NPSPage() {
   const t = useAppT()
   const colorDeSalud = useColorDeSalud()
   const narrow = useMediaQuery('(max-width: 900px)')
-  const [clientId,    setClientId]    = useState<string | number | null>(null)
+  const [clientId, setClientId] = useFichaEnUrl()
+  const toast = useToast()
+  const [categoria, setCategoria] = useState<RespuestaNps['category'] | null>(null)
   // Periodo libre (16-11-2026): antes 30/60/90/180/365 días propios y tendencia mensual fija.
   const periodo = usePeriodo({ defecto: '90d', granularidades: CON_HORA })
   const [scoreInput,  setScoreInput]  = useState(9)
@@ -188,6 +224,9 @@ export default function NPSPage() {
       })
       setComment(''); setRespondent(''); setScoreInput(9)
       qc.invalidateQueries({ queryKey: ['nps-summary', clientId] })
+      qc.invalidateQueries({ queryKey: ['nps-respuestas', clientId] })
+    } catch (e) {
+      toast.error(extractErr(e, t('nps88.error')))
     } finally {
       setSubmitting(false)
     }
@@ -195,7 +234,7 @@ export default function NPSPage() {
 
   const conSalud = new Set(leaderboard.map(l => String(l.client_id)))
   const sinSalud = clients.filter(c => !conSalud.has(String(c.id)))
-  const selectedClient = clients.find((c) => c.id === clientId)
+  const selectedClient = clients.find((c) => String(c.id) === clientId)
   const latestHealth = health[0]?.health_score
   const tramo = (n: number) => (n >= 9 ? 'promotor' : n >= 7 ? 'pasivo' : 'detractor')
 
@@ -220,7 +259,7 @@ export default function NPSPage() {
                     Ahora: primero el ranking y, debajo, el resto de clientes con «—». */}
                 {leaderboard.map((l, i) => (
                   <li key={l.client_id}>
-                    <Pulsable onClick={() => setClientId(l.client_id)} aria-pressed={clientId === l.client_id}
+                    <Pulsable onClick={() => setClientId(String(l.client_id))} aria-pressed={clientId === l.client_id}
                       className={`nps-fila${clientId === l.client_id ? ' nps-fila--activa' : ''}`}>
                       <span className="nps-fila__pos">{i + 1}</span>
                       <span className="nps-fila__nombre">{l.client_name}</span>
@@ -230,8 +269,8 @@ export default function NPSPage() {
                 ))}
                 {sinSalud.map(c => (
                   <li key={c.id}>
-                    <Pulsable onClick={() => setClientId(c.id)} aria-pressed={clientId === c.id}
-                      className={`nps-fila${clientId === c.id ? ' nps-fila--activa' : ''}`}>
+                    <Pulsable onClick={() => setClientId(String(c.id))} aria-pressed={clientId === String(c.id)}
+                      className={`nps-fila${clientId === String(c.id) ? ' nps-fila--activa' : ''}`}>
                       <span className="nps-fila__nombre">{c.name}</span>
                       <span className="nps-fila__vacio">—</span>
                     </Pulsable>
@@ -253,7 +292,7 @@ export default function NPSPage() {
             <Card>
               <div className="nps-cliente">
                 <div className="u-flex1-min0">
-                  <div className="nps-cliente__nombre">{selectedClient?.name || clientId}</div>
+                  <div className="nps-cliente__nombre"><EnlaceAFicha tipo="cliente" id={clientId} nombre={selectedClient?.name ?? t('legible.elemento_no_disponible')} /></div>
                   {selectedClient?.email
                     ? <div className="nps-cliente__email" title={t('clicontactos.email_empresa')}>{selectedClient.email}</div>
                     : selectedClient?.contact_email && <div className="nps-cliente__email">{t('clicontactos.email_del_contacto_principal', { email: selectedClient.contact_email })}</div>}
@@ -304,7 +343,7 @@ export default function NPSPage() {
                       ] as Array<{ label: string; key: 'promoters' | 'passives' | 'detractors'; color: string }>)
                         .map(({ label, key, color }) => (
                           <div key={key} className="nps-reparto__fila">
-                            <dt>{label}</dt>
+                            <dt>{summary?.[key] ? <Pulsable className="ficha-enlace" onClick={() => setCategoria(CATEGORIA[key])}>{label}</Pulsable> : label}</dt>
                             <dd style={{ '--nps-color': color } as CSSProperties}>{summary?.[key] ?? 0}</dd>
                           </div>
                         ))}
@@ -314,6 +353,10 @@ export default function NPSPage() {
                     error={errorDePeriodo ? t(`periodo_err.${errorDePeriodo.motivo}`, errorDePeriodo.params) : null} />
                 </div>
               </Section>
+            </Card>
+
+            <Card>
+              <Respuestas clienteId={clientId} categoria={categoria} onCategoria={setCategoria} />
             </Card>
 
             {/* Tendencia de salud */}

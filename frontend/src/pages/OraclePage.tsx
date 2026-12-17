@@ -19,6 +19,8 @@ import type { AnalisisDelOraculo, PrediccionDelOraculo } from '../services/api/t
 import { Button, Card, EmptyState, IconButton, KpiCard, Section, Spinner, Tabs } from '../components/ui'
 import StatusBadge from '../components/ui/StatusBadge'
 import type { StatusBadgeKind } from '../components/ui/StatusBadge'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
+import type { TipoDeFicha } from '../components/fichas/rutas'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import {
@@ -55,6 +57,8 @@ const ENTIDADES: Record<string, string> = {
   ticket: 'pagina_orcl.entidad_ticket',
   user: 'pagina_orcl.entidad_persona',
 }
+/** Qué ficha abre cada tipo de entidad. */
+const FICHA_DE: Record<string, TipoDeFicha> = { project: 'proyecto', ticket: 'ticket', user: 'persona', task: 'tarea' }
 /** Métodos de análisis que manda el backend → etiqueta traducida. */
 const METODOS: Record<string, string> = {
   rules_based: 'pagina_orcl.metodo_reglas',
@@ -94,7 +98,9 @@ export default function OraclePage() {
   const etiquetaEntidad = (e?: string | null) => (e && ENTIDADES[e] ? t(ENTIDADES[e]) : (e ?? ''))
   const cuenta = (sev: string) => preds.filter(p => p.severity === sev).length
 
-  const filtered = filter === 'all' ? preds : preds.filter(p => p.severity === filter)
+  const reconocidas = preds.filter(p => p.is_acknowledged)
+  const filtered = filter === 'all' ? preds : filter === 'ack' ? reconocidas : preds.filter(p => p.severity === filter)
+  const filtrar = (f: string) => setFilter(x => (x === f ? 'all' : f))
   const byType = preds.reduce<Record<string, number>>((acc, p) => {
     const tipo = p.type ?? 'desconocido'
     acc[tipo] = (acc[tipo] || 0) + 1
@@ -132,10 +138,9 @@ export default function OraclePage() {
                 </div>
                 {(analysis.alerts || []).length > 0 && (
                   <ul className="orcl-aviso__lista">
-                    {(analysis.alerts ?? []).slice(0, 5).map((a, i) => (
+                    {(analysis.alerts ?? []).map((a, i) => (
                       <li key={i}>{etiquetaTipo(a.type)}: {a.entity} ({Math.round((a.probability || 0) * 100)}%)</li>
                     ))}
-                    {(analysis.alerts?.length ?? 0) > 5 && <li className="orcl-aviso__mas">… {(analysis.alerts?.length ?? 0) - 5} {t('oracle.mas')}</li>}
                   </ul>
                 )}
               </div>
@@ -146,11 +151,11 @@ export default function OraclePage() {
 
         {/* KPIs */}
         <div className="ds-grid-stats">
-          <KpiCard icon={<Layers />} label={t('pagina_orcl.total')} value={preds.length} />
-          <KpiCard icon={<AlertOctagon />} label={t('pagina_orcl.critico')} value={cuenta('critical')} danger={cuenta('critical') > 0} />
-          <KpiCard icon={<AlertTriangle />} label={t('pagina_orcl.alto')} value={cuenta('high')} warning={cuenta('high') > 0} />
-          <KpiCard icon={<Gauge />} label={t('pagina_orcl.medio')} value={cuenta('medium')} />
-          <KpiCard icon={<ShieldCheck />} label={t('pagina_orcl.reconocidas')} value={preds.filter(p => p.is_acknowledged).length} />
+          <KpiCard icon={<Layers />} label={t('pagina_orcl.total')} value={preds.length} ariaLabel={t('pagina_orcl.todas')} onClick={() => setFilter('all')} />
+          <KpiCard icon={<AlertOctagon />} label={t('pagina_orcl.critico')} value={cuenta('critical')} danger={cuenta('critical') > 0} ariaLabel={t('pagina_orcl.critico')} onClick={() => filtrar('critical')} />
+          <KpiCard icon={<AlertTriangle />} label={t('pagina_orcl.alto')} value={cuenta('high')} warning={cuenta('high') > 0} ariaLabel={t('pagina_orcl.alto')} onClick={() => filtrar('high')} />
+          <KpiCard icon={<Gauge />} label={t('pagina_orcl.medio')} value={cuenta('medium')} ariaLabel={t('pagina_orcl.medio')} onClick={() => filtrar('medium')} />
+          <KpiCard icon={<ShieldCheck />} label={t('pagina_orcl.reconocidas')} value={reconocidas.length} ariaLabel={t('pagina_orcl.reconocidas')} onClick={() => filtrar('ack')} />
         </div>
 
         {/* Gráficos */}
@@ -192,6 +197,7 @@ export default function OraclePage() {
           items={[
             { id: 'all', label: t('pagina_orcl.todas'), count: preds.length },
             ...(['critical', 'high', 'medium', 'low'] as const).map(s => ({ id: s, label: t(SEV[s].label), count: cuenta(s) })),
+            { id: 'ack', label: t('pagina_orcl.reconocidas'), count: reconocidas.length },
           ]}
         />
 
@@ -217,7 +223,7 @@ export default function OraclePage() {
                         <div className="orcl-pred__meta">
                           {etiquetaTipo(p.type)}
                           {p.entity_type && <> · {etiquetaEntidad(p.entity_type)}</>}
-                          {p.entity_name && <> — {p.entity_name}</>}
+                          {p.entity_name && <> — {p.entity_type && FICHA_DE[p.entity_type] ? <EnlaceAFicha tipo={FICHA_DE[p.entity_type]} id={p.entity_id} nombre={p.entity_name} /> : p.entity_name}</>}
                         </div>
                       </div>
                     </div>

@@ -28,9 +28,9 @@ The lesson gets a code and becomes {{lec.estado_en_revision}}. When a manager pr
 
 1. Before starting a job, search [Lessons](app:/lessons) by topic.
 2. Open one and read the recommendation.
-3. When it is suggested to you and it helps, press {{lec.uso_util}} or {{lec.uso_aplicada}}. That way the good ones come up sooner.
+3. Say whether it helped: {{lec.uso_util}}, {{lec.uso_aplicada}} or {{lec.uso_no_aplica}}. You can do it in the lesson itself or wherever it is suggested, and change your mind later. That shows which ones really help.
 
-{{lec.tab_acciones}} has what needs to be done to improve. Tick {{lec.solo_mias}} to see your pending tasks.
+{{lec.tab_acciones}} has what needs to be done to improve. Tick {{lec.solo_mias}} to see your pending tasks. Open the lesson and press an action to change its owner, date or outcome.
 
 ## Filling in a PIR
 
@@ -62,6 +62,8 @@ You can also record before-and-after indicators, link the tickets it caused or c
 > [!importante] If you did or led the work, your company may require someone else to approve it.
 
 Managers also have the {{pir.informes}} tab: it shows how many reviews are done on time and how many changes go well.
+
+To see which closed changes are still waiting for their review, open {{service_desk.tab_changes}} in [{{nav.service_desk}}](app:/service-desk) and press the {{pir.cab_con_pir_pendiente}} figure. The list opens already filtered by date; clear the date checkbox to see earlier ones too.
 
 ## If something goes wrong
 

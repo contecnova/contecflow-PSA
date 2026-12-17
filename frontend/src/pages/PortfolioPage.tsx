@@ -30,6 +30,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import DateInput from '../components/ui/DateInput'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
 
 import { useFormatoMoneda } from '../hooks/useFormatoMoneda'
 import { useTono } from '../hooks/useOrgSettings'
@@ -208,6 +209,7 @@ function PortfolioDashboard({ portfolioId, onClose }: { portfolioId: string | nu
     refetchInterval: POLL_DEFAULT_MS,
   });
 
+  const [rag, setRag] = useState<'red' | 'green' | null>(null)
   const { mutate: removeProject } = useMutation({
     mutationFn: (pid: string | number) => portfolioApi.removeProject(portfolioId, pid),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['portfolio-dashboard', portfolioId] }),
@@ -225,6 +227,8 @@ function PortfolioDashboard({ portfolioId, onClose }: { portfolioId: string | nu
       </> : undefined}>
         {isLoading && <Cargando texto={t('portfolio_ui.cargando_panel')} />}
         {dash && <div className="pf-cuerpo">
+          {dash.description && <p className="u-text2-sm">{dash.description}</p>}
+          {(dash.start_date || dash.end_date) && <p className="u-text2-sm">{fmtDate(dash.start_date)} – {fmtDate(dash.end_date)}</p>}
           {/* Acciones */}
           <div className="pf-panel-cabecera">
             <div className="u-row-center-8">
@@ -243,10 +247,11 @@ function PortfolioDashboard({ portfolioId, onClose }: { portfolioId: string | nu
               sub={tono('presupuesto', dash.budget_pct) === 'success' ? t('portfolio_ui.dentro_presupuesto') : t('portfolio_ui.cerca_limite')}
               danger={tono('presupuesto', dash.budget_pct) === 'danger'} warning={tono('presupuesto', dash.budget_pct) === 'warning'} />
             <KpiCard icon={<AlertTriangle />} label={t('portfolio_ui.rag_red')} value={dash.health_counts.red || 0}
-              sub={t('portfolio_ui.n_en_atencion', { n: dash.health_counts.yellow || 0 })} danger={(dash.health_counts.red || 0) > 0} />
+              sub={t('portfolio_ui.n_en_atencion', { n: dash.health_counts.yellow || 0 })} danger={(dash.health_counts.red || 0) > 0} onClick={() => setRag(r => (r === 'red' ? null : 'red'))} />
             <KpiCard icon={<CheckCircle />} label={t('portfolio_ui.rag_green')} value={dash.health_counts.green || 0}
-              sub={t('portfolio_ui.n_total', { n: dash.project_count })} />
+              sub={t('portfolio_ui.n_total', { n: dash.project_count })} onClick={() => setRag(r => (r === 'green' ? null : 'green'))} />
           </div>
+          {rag && <div><Button size="sm" variant="ghost" icon={<X />} onClick={() => setRag(null)}>{t('portfolio_ui.quitar_filtro', { estado: t(RAG[rag].label) })}</Button></div>}
 
           {/* Projects table */}
           {dash.projects.length === 0 ? (
@@ -264,7 +269,7 @@ function PortfolioDashboard({ portfolioId, onClose }: { portfolioId: string | nu
                 </tr>
               </thead>
               <tbody>
-                {dash.projects.map(p => {
+                {dash.projects.filter(p => !rag || p.rag === rag).map(p => {
                   const nextMs = p.milestones?.[0];
                   const isExpanded = expandedId === p.project_id;
                   return (
@@ -275,6 +280,7 @@ function PortfolioDashboard({ portfolioId, onClose }: { portfolioId: string | nu
                         tabIndex={0}
                         aria-expanded={isExpanded}
                         onKeyDown={(e) => {
+                          if (e.target !== e.currentTarget) return;
                           if (e.key === 'Enter' || e.key === ' ') {
                             e.preventDefault();
                             setExpandedId(isExpanded ? null : p.project_id);
@@ -284,7 +290,7 @@ function PortfolioDashboard({ portfolioId, onClose }: { portfolioId: string | nu
                         <td className="pf-td pf-td--nombre">
                           <span className="u-row-center-6">
                             {isExpanded ? <ChevronDown size={12} aria-hidden /> : <ChevronRight size={12} aria-hidden />}
-                            {p.project_name}
+                            <EnlaceAFicha tipo="proyecto" id={p.project_id} codigo={p.project_code} nombre={p.project_name} />
                           </span>
                         </td>
                         <td className="pf-td" aria-label={`${p.pct_complete}%`}>

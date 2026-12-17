@@ -18,6 +18,9 @@ import { extractErr, fmtDate } from '../utils/helpers'
 import { sanitizeUrl } from '../utils/security'
 import StatusBadge from '../components/ui/StatusBadge'
 import type { StatusBadgeKind } from '../components/ui/StatusBadge'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
+import { DatosDeFicha } from '../components/ui/FichaLateral'
+import { useToast } from '../context/ToastContext'
 import './ESignPage.css'
 
 type EnvelopeStatus = 'draft' | 'sent' | 'delivered' | 'completed' | 'declined' | 'voided' | 'error'
@@ -39,6 +42,10 @@ type Signer = {
 
 type Envelope = {
   id: string
+  document_id?: string
+  document_title?: string | null
+  completed_at?: string | null
+  created_at?: string | null
   subject?: string
   message?: string
   provider: 'manual' | 'docusign' | 'adobe_sign' | string
@@ -204,6 +211,9 @@ export default function ESignPage(): JSX.Element {
   const administra = useAuth().puede('firma.administrar')
   const [detail, setDetail]       = useState<Envelope | null>(null)
   const qc = useQueryClient()
+  const toast = useToast()
+  const [filtro, setFiltro] = useState<'' | 'completed' | 'pending' | 'declined'>('')
+  const filtrar = (f: typeof filtro) => setFiltro(x => (x === f ? '' : f))
 
   const { data: stats } = useQuery<ESignStats>({
     queryKey: ['esign-stats'],
@@ -211,8 +221,8 @@ export default function ESignPage(): JSX.Element {
   })
 
   const { data: envelopes = [], isLoading, isError, error, refetch } = useQuery<Envelope[]>({
-    queryKey: ['esign-envelopes'],
-    queryFn: () => solicitudesDeFirmaApi.listar<Envelope[] | { items?: Envelope[] }>().then(r => (Array.isArray(r.data) ? r.data : r.data?.items) ?? []),
+    queryKey: ['esign-envelopes', filtro],
+    queryFn: () => solicitudesDeFirmaApi.listar<Envelope[] | { items?: Envelope[] }>(filtro ? { status: filtro } : undefined).then(r => (Array.isArray(r.data) ? r.data : r.data?.items) ?? []),
   })
 
   const { mutate: voidEnv } = useMutation({
@@ -221,11 +231,17 @@ export default function ESignPage(): JSX.Element {
       qc.invalidateQueries({ queryKey: ['esign-envelopes'] })
       qc.invalidateQueries({ queryKey: ['esign-stats'] })
     },
+    onError: e => toast.error(extractErr(e)),
   })
 
   const { mutate: markSigned } = useMutation({
     mutationFn: ({ envelopeId, signerId }: { envelopeId: string; signerId: string }) => solicitudesDeFirmaApi.marcarFirmado(envelopeId, signerId),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['esign-envelopes'] }); setDetail(null) },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['esign-envelopes'] })
+      qc.invalidateQueries({ queryKey: ['esign-stats'] })
+      setDetail(null)
+    },
+    onError: e => toast.error(extractErr(e)),
   })
 
   const docusignOk = stats?.providers?.docusign_configured
@@ -253,14 +269,17 @@ export default function ESignPage(): JSX.Element {
       {/* KPI row */}
       {stats && (
         <div className="ds-grid-stats esign-kpis">
-          <KpiCard icon={<FileSignature />} label={t('pagina_esign.total')} value={stats.total} />
-          <KpiCard icon={<CheckCircle2 />} label={t('pagina_esign.completadas')} value={stats.completed} />
-          <KpiCard icon={<Clock />} label={t('pagina_esign.pendientes')} value={stats.pending} warning={stats.pending > 0} />
-          <KpiCard icon={<XCircle />} label={t('pagina_esign.rechazadas')} value={stats.declined} danger={stats.declined > 0} />
+          <KpiCard icon={<FileSignature />} label={t('pagina_esign.total')} value={stats.total} onClick={() => setFiltro('')} />
+          <KpiCard icon={<CheckCircle2 />} label={t('pagina_esign.completadas')} value={stats.completed} accent={filtro === 'completed'} onClick={() => filtrar('completed')} />
+          <KpiCard icon={<Clock />} label={t('pagina_esign.pendientes')} value={stats.pending} warning={stats.pending > 0} onClick={() => filtrar('pending')} />
+          <KpiCard icon={<XCircle />} label={t('pagina_esign.rechazadas')} value={stats.declined} danger={stats.declined > 0} onClick={() => filtrar('declined')} />
         </div>
       )}
 
-      {isLoading ? <Spinner /> : isError ? <EstadoDeError error={error} onReintentar={() => refetch()} /> : envelopes.length === 0 ? (
+      {isLoading ? <Spinner /> : isError ? <EstadoDeError error={error} onReintentar={() => refetch()} /> : envelopes.length === 0 && filtro ? (
+        <EmptyState icon={<PenLine />} title={t('esign.nada_con_filtro')}
+          action={<Button variant="secondary" onClick={() => setFiltro('')}>{t('esign.ver_todas')}</Button>} />
+      ) : envelopes.length === 0 ? (
         <EmptyState icon={<PenLine />} title={t('esign.empty_title')}
           description={t('esign.empty_desc')}
           action={administra ? <Button icon={<Plus />} onClick={() => setCreating(true)}>{t('esign.nueva_solicitud')}</Button> : undefined} />
@@ -282,6 +301,7 @@ export default function ESignPage(): JSX.Element {
                       className="esign-btn-3">
                       {env.subject || t('pagina_esign.sin_asunto')}
                     </Pulsable>
+                    {env.document_title && <div className="u-text2-sm"><EnlaceAFicha tipo="documento" id={env.document_id} nombre={env.document_title} /></div>}
                   </td>
                   <td className="esign-page-e13">
                     <span className="u-text2-sm">
@@ -334,6 +354,12 @@ export default function ESignPage(): JSX.Element {
                 {detail.provider === 'docusign' ? t('pagina_esign.docusign') : detail.provider === 'adobe_sign' ? t('pagina_esign.adobe_sign') : t('pagina_esign.manual')}
               </span>
             </div>
+            <DatosDeFicha datos={[
+              { clave: 'documento', etiqueta: t('esign.document'), valor: <EnlaceAFicha tipo="documento" id={detail.document_id} nombre={detail.document_title} /> },
+              { clave: 'enviado', etiqueta: t('pagina_esign.enviado'), valor: fmtDate(detail.sent_at) },
+              { clave: 'vence', etiqueta: t('pagina_esign.vence'), valor: fmtDate(detail.expires_at) },
+              ...(detail.completed_at ? [{ clave: 'completado', etiqueta: t('esign.completado_el'), valor: fmtDate(detail.completed_at) }] : []),
+            ]} />
             {detail.message && <p className="esign-text">{detail.message}</p>}
 
             <div>

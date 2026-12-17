@@ -38,6 +38,11 @@ Pipeline: KPIs de valor abierto, ponderado, abiertas, tasa de éxito (con ayuda)
 «Sin decisión (canceladas)»; filtro de estado Todas / Abiertas / Ganadas /
 Perdidas / Canceladas (filtra tablero y lista; los KPIs no dependen de él).
 
+Ficha (17-12-2026, PENDIENTE 88), también desde la tarjeta del tablero: actividades (nota, llamada, correo, reunión),
+cliente y proyecto enlazados. Una oportunidad convertida no se edita: sus datos se cambian en el proyecto. La propuesta se
+genera con la plantilla elegida; las propias se gestionan en **Configuración › Finanzas › Plantillas de propuesta**
+(`/settings/propuestas`, `comercial.gestionar`). Las etapas son fijas.
+
 Pruebas: `tests/test_pipeline_canceladas_2026_11_23.py`,
 `frontend/src/constants/__tests__/pipelineStages.test.ts`.
 

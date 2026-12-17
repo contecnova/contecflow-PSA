@@ -195,7 +195,8 @@ export function GaugeDelCatalogo({ label, metrica, respaldo, color, sub, suffix 
 
 /* ── Bar row ───────────────────────────────────────────────────────────────── */
 interface BarRowProps {
-  label: string
+  /** Texto, o un enlace a lo que mide la barra. */
+  label: React.ReactNode
   count: number
   total: number
   color: string
@@ -208,7 +209,7 @@ export function BarRow({ label, count, total, color, displayValue }: BarRowProps
     <div className="u-mb-14">
       <div className="dashkit-row-2">
         <span className="dashkit-txt-3">
-          {String(label).replace(/_/g, ' ')}
+          {typeof label === 'string' ? label.replace(/_/g, ' ') : label}
         </span>
         <div className="u-row-center-8">
           <span className="dashkit-box-4">{displayValue ?? count}</span>

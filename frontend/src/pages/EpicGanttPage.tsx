@@ -13,9 +13,10 @@ import { Button, Spinner, EmptyState, Modal, IconButton, Pulsable, Select, useEr
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import GanttChart from '../components/GanttChart'
-import { ArrowRight, BarChart2, CalendarRange, FolderKanban, GitMerge, Plus, Target, Trash2 } from 'lucide-react'
+import { ArrowRight, BarChart2, CalendarRange, FolderKanban, GitMerge, Pencil, Plus, Target, Trash2 } from 'lucide-react'
 import { useAppT } from '../i18n/AppLangContext'
 import { alpha } from '../constants/theme'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
 import './EpicGanttPage.css'
 
 /** epics_service.get_roadmap_data. */
@@ -52,15 +53,16 @@ function GanttWithDeps({ epics, deps }: { epics: EpicItem[]; deps: EpicDependenc
     successor_id: d.epic_id,
     dependency_type: DEP_TYPES.find((x) => x.value === d.dep_type)?.symbol,
   }))
-  return <GanttChart tasks={filas} dependencies={dependencias} mode="project" />
+  return <GanttChart abre="epica" tasks={filas} dependencies={dependencias} mode="project" />
 }
 
-function EpicDepForm({ projectId, epics, onClose }: { projectId: string; epics: EpicItem[]; onClose: () => void }) {
+/** Crear una dependencia o, con `dep`, cambiar su tipo y su desfase (las épicas son las suyas). */
+function EpicDepForm({ projectId, epics, dep, onClose }: { projectId: string; epics: EpicItem[]; dep: EpicDependency | null; onClose: () => void }) {
   const idCampo = useId()
   const t = useAppT()
   const qc = useQueryClient()
   const toast = useToast()
-  const [form, setForm] = useState({ epic_id:'', depends_on_id:'', dep_type:'finish_to_start', lag_days:0 })
+  const [form, setForm] = useState({ epic_id: dep?.epic_id ?? '', depends_on_id: dep?.depends_on_id ?? '', dep_type: dep?.dep_type as string ?? 'finish_to_start', lag_days: dep?.lag_days ?? 0 })
   const set = (k: 'epic_id' | 'depends_on_id' | 'dep_type' | 'lag_days') => (v: string | number) => { campos.limpiar(k); setForm((f) => ({...f, [k]: v})) }
   const _selType = DEP_TYPES.find(d => d.value === form.dep_type)
 
@@ -68,22 +70,24 @@ function EpicDepForm({ projectId, epics, onClose }: { projectId: string; epics: 
   const msg = (k: string) => campos.de(k) ? <div className="u-field-error">{campos.de(k)}</div> : null
   const { mutate, isPending } = useMutation({
     onMutate: () => campos.limpiar(),
-    mutationFn: () => epicDependenciesApi.create(form).then(r => r.data),
+    mutationFn: () => (dep
+      ? epicDependenciesApi.update(dep.id, { dep_type: form.dep_type, lag_days: form.lag_days })
+      : epicDependenciesApi.create(form)).then(r => r.data),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['epic-deps', projectId] }); qc.invalidateQueries({ queryKey: ['epic-gantt', projectId] }); onClose() },
     onError: (e: unknown) => { if (!campos.recoger(e)) toast.error(extractErr(e, t('pagina_egantt.error_al_crear_dependencia'))) },
   })
 
   return (
-    <Modal open onClose={onClose} title={t('epicgantt.nueva_dependencia_entre_epicas')}>
+    <Modal open onClose={onClose} title={t(dep ? 'epicgantt.editar_dependencia' : 'epicgantt.nueva_dependencia_entre_epicas')}>
       <div className="u-stack-14">
         <div className="ui-rejilla-campos">
           {/* 15-12-2026: A es la predecesora (`depends_on_id`) y B la que espera (`epic_id`), como las pinta el Gantt.
               Antes se guardaban al revés de lo que decía la etiqueta. */}
-          <Select error={campos.de('depends_on_id')} label={t('epicgantt.epica_a')} placeholder={false} id={`${idCampo}-1`} value={form.depends_on_id} onChange={e => set('depends_on_id')(e.target.value)}>
+          <Select error={campos.de('depends_on_id')} label={t('epicgantt.epica_a')} placeholder={false} id={`${idCampo}-1`} disabled={!!dep} value={form.depends_on_id} onChange={e => set('depends_on_id')(e.target.value)}>
             <option value="">{t('epicgantt.selecciona_epica')}</option>
             {epics.map(e => <option key={e.id} value={e.id}>{e.title}</option>)}
           </Select>
-          <Select error={campos.de('epic_id')} label={t('epicgantt.epica_b_depende_de_a')} placeholder={false} id={`${idCampo}-2`} value={form.epic_id} onChange={e => set('epic_id')(e.target.value)}>
+          <Select error={campos.de('epic_id')} label={t('epicgantt.epica_b_depende_de_a')} placeholder={false} id={`${idCampo}-2`} disabled={!!dep} value={form.epic_id} onChange={e => set('epic_id')(e.target.value)}>
             <option value="">{t('epicgantt.selecciona_epica')}</option>
             {epics.filter(e => e.id !== form.depends_on_id).map(e => (
               <option key={e.id} value={e.id}>{e.title}</option>
@@ -114,7 +118,7 @@ function EpicDepForm({ projectId, epics, onClose }: { projectId: string; epics: 
         <div className="egantt-row-5">
           <Button variant="secondary" onClick={onClose}>{t('pagina_egantt.cancelar')}</Button>
           <Button onClick={() => mutate()} disabled={isPending || !form.epic_id || !form.depends_on_id} loading={isPending}>
-            {isPending ? t('pagina_egantt.creando') : t('pagina_egantt.crear_dependencia')}
+            {dep ? t('common.save') : isPending ? t('pagina_egantt.creando') : t('pagina_egantt.crear_dependencia')}
           </Button>
         </div>
       </div>
@@ -129,6 +133,7 @@ export default function EpicGanttPage(): JSX.Element {
   const qc = useQueryClient()
   const [project,  setProject]  = useState('')
   const [showForm, setShowForm] = useState(false)
+  const [editando, setEditando] = useState<EpicDependency | null>(null)
   // 15-12-2026: lo que la API reserva no se ofrece (antes el botón salía para todos y acababa en 403).
   const dirige = useAuth().puede('proyectos.dirigir')
 
@@ -210,12 +215,13 @@ export default function EpicGanttPage(): JSX.Element {
                         {dt?.symbol}
                       </span>
                       <div className="u-flex1">
-                        <span className="egantt-label-4">{dep.depends_on_title}</span>
+                        <span className="egantt-label-4"><EnlaceAFicha tipo="epica" id={dep.depends_on_id} nombre={dep.depends_on_title} /></span>
                         <span className="egantt-label-5" aria-hidden><ArrowRight size={12} /></span>
-                        <span className="egantt-label-6">{dep.epic_title}</span>
+                        <span className="egantt-label-6"><EnlaceAFicha tipo="epica" id={dep.epic_id} nombre={dep.epic_title} /></span>
                         <span className="egantt-label-7">{dt && t(dt.label)}</span>
                         {dep.lag_days > 0 && <span className="egantt-label-8">+{dep.lag_days}d</span>}
                       </div>
+                      {dirige && <IconButton variante="caja" ariaLabel={t('epicgantt.editar_dependencia')} onClick={() => setEditando(dep)}><Pencil aria-hidden /></IconButton>}
                       {dirige && <IconButton variante="caja" tono="peligro" ariaLabel={t('pagina_egantt.eliminar_dependencia')}
                         onClick={() => { openConfirmGlobal({ message: t('pagina_egantt.eliminar_dependencia'), onConfirm: () => deleteDep(dep.id), danger: true }) }}><Trash2 aria-hidden /></IconButton>}
                     </div>
@@ -237,9 +243,9 @@ export default function EpicGanttPage(): JSX.Element {
         </div>
       )}
 
-      {showForm && (
-        <EpicDepForm projectId={project} epics={epics}
-          onClose={() => setShowForm(false)} />
+      {(showForm || editando) && (
+        <EpicDepForm projectId={project} epics={epics} dep={editando}
+          onClose={() => { setShowForm(false); setEditando(null) }} />
       )}
     </PageShell>
   )

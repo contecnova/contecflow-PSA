@@ -1015,8 +1015,7 @@ def list_client_contracts(cid: str, db: Session) -> list:
             linked_ids.add(con.id)
             result.append({
                 "link_id": cl.id, "contract_id": con.id,
-                "title": getattr(con, 'title', None) or con.client_name,
-                "reference": getattr(con, 'reference', None),
+                "title": con.name, "reference": con.code,
                 "status": con.status, "total_amount": con.total_amount, "currency": con.currency,
                 "start_date": str(con.start_date) if con.start_date else None,
                 "end_date": str(con.end_date) if con.end_date else None,
@@ -1029,8 +1028,7 @@ def list_client_contracts(cid: str, db: Session) -> list:
     for con in direct:
         result.append({
             "link_id": None, "contract_id": con.id,
-            "title": getattr(con, 'title', None) or con.client_name,
-            "reference": getattr(con, 'reference', None),
+            "title": con.name, "reference": con.code,
             "status": con.status, "total_amount": con.total_amount, "currency": con.currency,
             "start_date": str(con.start_date) if con.start_date else None,
             "end_date": str(con.end_date) if con.end_date else None,

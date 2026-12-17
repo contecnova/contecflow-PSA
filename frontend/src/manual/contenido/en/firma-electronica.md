@@ -52,6 +52,8 @@ The request appears first in the list, with how many people have signed and when
 
 ![The signature requests](captura:firma-electronica-lista)
 
+Press one of the figures at the top to keep only the requests in that status, and {{esign.ver_todas}} to go back. From the request you can also open the document being signed.
+
 ## Recording a signature made on paper
 
 **Manual signing only.**

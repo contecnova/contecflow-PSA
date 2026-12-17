@@ -18,6 +18,8 @@ resumen: 创建、处理并解决事件和请求，不超出时限。
 
 时限会告诉您从哪张开始：{{sd_cfg.sla_ok}}、{{sd_cfg.sla_at_risk}} 或 {{sd_cfg.sla_breached}}。
 
+工单中显示的人员、客户、项目和受影响的设备，点击即可打开。如果复制页面地址，打开它的人会看到同一工单和相同的筛选条件。
+
 ## 创建工单
 
 示例：Acme Industries 打来电话，说有一份报告加载不出来。
@@ -52,6 +54,10 @@ resumen: 创建、处理并解决事件和请求，不超出时限。
 | 等待供应商 | 将状态设为 {{service_desk.status_pending_third}}。对方答复后，点击 {{sd_cfg.uc_vendor_responded}} |
 | 可以继续了 | 点击 {{service_desk.qa_back_to_previous}} |
 
+### 更正时间
+
+在您自己的每条记录上，可以点击 {{soporte88.tiempo_editar}} 或 {{soporte88.tiempo_quitar}}。如果显示 {{soporte88.tiempo_en_partes}}，请在[您的工时](manual:registrar-horas)中更正。
+
 ## 解决并关闭
 
 1. 点击 {{sd_cfg.qa_resolve}}。
@@ -59,11 +65,14 @@ resumen: 创建、处理并解决事件和请求，不超出时限。
 3. 再次点击 {{sd_cfg.qa_resolve}}。工单变为 {{service_desk.status_resolved}}。
 4. 客户确认无误后，点击 {{ticketdetail.cerrar}}。
 
+如果解决方案对他人也有帮助，请点击 {{soporte88.convertir_en_articulo}}。系统会创建一份草稿，包含问题和您的解决方法。
+
 ## 合并或拆分工单
 
 - **两张工单是同一个问题：** 打开您想保留的那张，在 {{sd_cfg.m_title}} 中填写另一张的编号，然后点击 {{sd_cfg.m_do}}。无法撤销。
 - **一张工单包含两个问题：** 点击 {{service_desk.qa_split}}，填写新工单的标题，然后点击 {{service_desk.split_create_btn}}。
 - **您关心别人负责的某张工单：** 点击 {{sd_cfg.w_follow}}，您就会收到它的通知。
+- **两个工单有关联，但并不相同：** 点击 {{soporte88.vincular}}，说明二者的关系并搜索另一个工单。它们会相互链接。
 
 ## 批准请求
 
@@ -72,6 +81,8 @@ resumen: 创建、处理并解决事件和请求，不超出时限。
 ## 查看支持工作的进展
 
 [{{nav.support_dashboard}}](app:/support-dashboard)汇总了未解决和已解决的工单、平均时间和超时情况，也可按人员查看。在服务台的 {{sd_mercado.tab_mi_panel}} 中，您可以通过 {{sd_mercado.personalizar}} 搭建自己的概览。
+
+点击某个数字、条形或人员，可以查看对应的工单。
 
 ## 遇到问题时
 

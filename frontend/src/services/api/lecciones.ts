@@ -15,20 +15,25 @@ export interface Leccion {
   autor_id?: string | null; validada_por?: string | null; validada_en?: string | null; created_at?: string | null
   usos: { util: number; aplicada: number; no_aplica: number }
   hechos?: Hecho[]; acciones?: Accion[]
-  historial_usos?: { valor: string; contexto_tipo: string; contexto_id?: string | null; nota?: string | null; created_at?: string | null }[]
+  historial_usos?: { valor: string; contexto_tipo: string; contexto_id?: string | null; nota?: string | null; user_id?: string | null; user_nombre?: string | null; created_at?: string | null }[]
   puedo_editar?: boolean; puedo_validar?: boolean
+  /** Solo en la ficha: los nombres de lo que referencia y mi voto desde ella. */
+  proyecto_codigo?: string | null; proyecto_nombre?: string | null; cliente_nombre?: string | null
+  autor_nombre?: string | null; validada_por_nombre?: string | null; mi_valoracion?: ValorDeUso | null
 }
+export type ValorDeUso = 'util' | 'aplicada' | 'no_aplica'
 export interface Accion {
   id: string; leccion_id: string; descripcion: string; responsable_id?: string | null; fecha_limite?: string | null
   estado: 'abierta' | 'en_curso' | 'hecha' | 'descartada'; resultado?: string | null; cerrada_en?: string | null; vencida: boolean
   leccion_codigo?: string; leccion_titulo?: string
+  responsable_nombre?: string | null; puedo_editar?: boolean
 }
 export interface Borrador {
   origen_tipo: OrigenLeccion; origen_id: string; origen_ref: string; hechos: Hecho[]
   propuesta: Partial<Leccion> & { etiquetas?: string }; ia: boolean; aviso: string | null
 }
 export interface Recomendacion extends Leccion {
-  puntuacion: number; frase: string; mi_valoracion?: string | null
+  puntuacion: number; frase: string
   motivos: { clave: string; peso: number; detalle?: string[] }[]
 }
 export interface Pendiente { origen_tipo: OrigenLeccion; origen_id: string; ref: string; titulo: string; cerrado: string | null }
@@ -55,7 +60,7 @@ export const leccionesApi = {
     D<{ items: Recomendacion[]; evaluadas: number }>(api.get(`/lessons/recomendaciones/${tipo}/${id}`)),
   recomendacionesNuevo: (campos: Record<string, unknown>) =>
     D<{ items: Recomendacion[]; evaluadas: number }>(api.post('/lessons/recomendaciones/nuevo-proyecto', campos)),
-  valorar: (id: string, body: { contexto_tipo: string; contexto_id?: string | null; valor: string }) =>
+  valorar: (id: string, body: { contexto_tipo: string; contexto_id?: string | null; valor: ValorDeUso }) =>
     D<Leccion>(api.post(`/lessons/${id}/valoracion`, body)),
   acciones: (params: { solo_mias?: boolean; solo_abiertas?: boolean }) => D<{ items: Accion[] }>(api.get('/lessons/acciones', { params })),
   crearAccion: (id: string, body: { descripcion: string; responsable_id?: string | null; fecha_limite?: string | null }) =>

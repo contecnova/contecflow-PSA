@@ -171,6 +171,8 @@ def main(argv: list[str] | None = None) -> int:
         _ejecutar(["-m", "alembic", "upgrade", "head"], env)
         _ejecutar(["-m", "app.db.rls"], env)
         _ejecutar(["-m", "app.db.seed", *([] if a.historia else ["--sin-historia"])], env)
+        if a.historia:      # como `setup` tras la demo: sin el resumen, los paneles suman 10 años en vivo
+            _ejecutar(["-m", "app.services.resumen_de_imputaciones", "reconstruir"], env)
 
         env_api = _entorno(url_app, carpeta, clave, DATABASE_MIGRATIONS_URL=url_dueno,
                            ALLOWED_ORIGINS=f'["http://127.0.0.1:{puerto_web}","http://localhost:{puerto_web}"]',

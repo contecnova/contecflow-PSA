@@ -25,6 +25,7 @@ class ProjectTypeIn(BaseModel):
 
 class ProjectTypeOut(ProjectTypeIn):
     id: str
+    organization_id: Optional[str] = Field(None, description="Empresa del valor; vacío, del sistema")
     is_active: bool = Field(..., description="Indica si el tipo está activo")
     model_config = {"from_attributes": True}
 
@@ -39,6 +40,7 @@ class ProjectStatusIn(BaseModel):
 
 class ProjectStatusOut(ProjectStatusIn):
     id: str
+    organization_id: Optional[str] = Field(None, description="Empresa del valor; vacío, del sistema")
     is_active: bool = Field(..., description="Indica si el estado está activo")
     model_config = {"from_attributes": True}
 
@@ -53,6 +55,7 @@ class TaskStatusIn(BaseModel):
 
 class TaskStatusOut(TaskStatusIn):
     id: str
+    organization_id: Optional[str] = Field(None, description="Empresa del valor; vacío, del sistema")
     is_active: bool = Field(..., description="Indica si el estado está activo")
     model_config = {"from_attributes": True}
 

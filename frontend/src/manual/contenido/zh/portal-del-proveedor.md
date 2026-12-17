@@ -43,6 +43,10 @@ resumen: 提交报告和证据，查看委托给您的工作，并确认您将�
 | {{proveedores.informe_tipo_service_log}} | 详细列出您做了什么：服务、变更、值班 |
 | {{proveedores.informe_tipo_sla_evidence}} | 证明您已满足时限 |
 
+### 更正已提交的报告
+
+在有人审阅之前，点击 {{prov88.corregir}} 进行修改，或点击 {{prov88.retirar}} 撤回。审阅之后就不能再改：请另外提交一份。
+
 ## 查看委托给您的工作
 
 在 {{proveedores.tab_paquetes}} 中，每项工作都显示其状态和 {{proveedores.criterios_aceptacion}}。交付之前请先阅读：这就是对方要检查的内容。

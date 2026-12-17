@@ -7,7 +7,7 @@ from typing import Optional
 from datetime import date, datetime, timezone
 from app.schemas.enterprise import (
     PermissionCreate, PermissionUpdate, WebhookCreate, WebhookUpdate, SSOCreate, SSOUpdate,
-    SubCreate, SubUpdate, RateCreate, AssignmentCreate, AssignmentEnd, WorkerCreate, WorkerUpdate, WorkerSkillCreate, ForecastUpdate
+    SubCreate, SubUpdate, RateCreate, AssignmentCreate, AssignmentEnd, AssignmentUpdate, ParteDeHorasEdicionIn, WorkerCreate, WorkerUpdate, WorkerSkillCreate, ForecastUpdate
 )
 
 from app.db.session import get_db
@@ -414,6 +414,14 @@ def create_assignment(
         raise error_http(404, "no_encontrado", que="asignacion")
 
 
+@router.patch("/subcontractors/assignments/{assignment_id}", summary="Corregir una asignación viva")
+def update_assignment(
+    assignment_id: str, payload: AssignmentUpdate,
+    db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("empresa.gestionar")),
+):
+    return APIResponse.ok(data=_svc.update_subcontractor_assignment(assignment_id, payload, current_user, db))
+
+
 @router.post("/subcontractors/assignments/{assignment_id}/end", summary="Terminar asignación (deja de ser miembro)")
 def end_assignment(
     assignment_id: str, payload: AssignmentEnd = Body(default=AssignmentEnd()),
@@ -521,6 +529,17 @@ def create_timelog(
         return APIResponse.ok(data=_svc.create_timelog(sub_id, payload, db))
     except ValueError:
         raise error_http(404, "no_encontrado", que="trabajador")
+
+
+@router.patch("/subcontractors/{sub_id}/timelogs/{log_id}", summary="Corregir un parte manual sin facturar")
+def update_timelog(
+    sub_id: str, log_id: str, payload: ParteDeHorasEdicionIn,
+    db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("empresa.gestionar")),
+):
+    try:
+        return APIResponse.ok(data=_svc.update_timelog(sub_id, log_id, payload, current_user, db))
+    except ValueError as e:
+        raise desde_valor(400 if "invoiced" in str(e) else 404, e)
 
 
 @router.delete("/subcontractors/{sub_id}/timelogs/{log_id}", summary="Eliminar registro de horas")

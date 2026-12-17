@@ -8,6 +8,7 @@ import type { ReactNode } from 'react'
 import { describe, it, expect, vi, beforeAll } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
 import { AppLangProvider } from '../i18n/AppLangContext'
 import {
   InformeCandidatos, InformeDeriva, InformeEjecuciones, InformeRadioDeImpacto, InformeRetirada, InformeSaludReconciliacion,
@@ -19,7 +20,9 @@ import {
 import { codigo, listaDe } from '../components/servicedesk/InformesComunes'
 
 // `useTono` lee los umbrales de /settings/org-defaults: sin servidor, los de serie.
-vi.mock('../services/api', () => ({ default: { get: () => Promise.resolve({ data: {} }) } }))
+vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u' }, puede: () => true }) }))
+vi.mock('../context/ToastContext', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }))
+vi.mock('../services/api', () => ({ cmdbApi: {}, default: { get: () => Promise.resolve({ data: {} }) } }))
 
 beforeAll(() => {
   if (!('ResizeObserver' in globalThis)) {
@@ -32,7 +35,7 @@ const UUID_2 = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d'
 
 function montar(nodo: ReactNode) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  return render(<QueryClientProvider client={qc}><AppLangProvider>{nodo}</AppLangProvider></QueryClientProvider>)
+  return render(<QueryClientProvider client={qc}><AppLangProvider><MemoryRouter>{nodo}</MemoryRouter></AppLangProvider></QueryClientProvider>)
 }
 const sinUuid = (c: HTMLElement) => expect(c.textContent ?? '').not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/i)
 const cabeceras = (c: HTMLElement) => Array.from(c.querySelectorAll('thead th')).map(th => th.textContent?.trim())

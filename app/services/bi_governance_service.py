@@ -249,6 +249,19 @@ def list_field_sensitivity(
     return rows
 
 
+def delete_field_sensitivity(db: Session, *, organization_id: Optional[str], sensitivity_id: str, current_user: User) -> bool:
+    """Quita la clasificación hecha a mano. La de un campo del catálogo vive en la capa semántica y no se quita aquí."""
+    rows = _get_json(db, FIELD_SENSITIVITY_KEY, organization_id, default=[])
+    fila = next((r for r in rows if r.get("id") == sensitivity_id), None)
+    if fila is None:
+        return False
+    from app.services.audit import audit_log
+    audit_log(db, current_user, "DELETE", "bi_field_sensitivity", sensitivity_id, f"{fila.get('dataset_id')}.{fila.get('field_name')}",
+              old_values={"sensitivity_level": fila.get("sensitivity_level"), "pii_fields": fila.get("pii_fields")})
+    _set_json(db, FIELD_SENSITIVITY_KEY, organization_id, [r for r in rows if r is not fila], description="BI governance field sensitivity")
+    return True
+
+
 def upsert_field_sensitivity(
     db: Session,
     *,

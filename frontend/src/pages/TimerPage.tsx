@@ -22,6 +22,8 @@ import { useAppT } from '../i18n/AppLangContext'
 import { useOnlineStatus } from '../hooks/useOnlineStatus'
 import { useListaDeProyectos } from '../hooks/useListas'
 import { DEFAULT_PAGE_SIZE, LARGE_PAGE_SIZE, NOTIFICATIONS_POLL_MS, STALE_5_MIN_MS, POLL_DEFAULT_MS, CLOCK_TICK_MS } from '../constants/timings'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
+import AccionesDeImputacion from '../components/partes/AccionesDeImputacion'
 import { fmtDate, formateadorDeFecha, extractErr } from '../utils/helpers'
 import './TimerPage.css'
 
@@ -347,7 +349,10 @@ export default function TimerPage() {
                 columns={[
                   { key: 'project', label: t('timer.col_proyecto'), render: (_v, s) => (
                     <span className="tm-cell-strong">
-                      {s.project?.name || s.project?.code || t('legible.proyecto_no_disponible')}
+                      {s.project
+                        ? <EnlaceAFicha tipo="proyecto" id={s.project.id} codigo={s.project.code} nombre={s.project.name} />
+                        : t('legible.proyecto_no_disponible')}
+                      {s.task && <div><EnlaceAFicha tipo="tarea" id={s.task.id} codigo={s.task.code} nombre={s.task.title} /></div>}
                     </span>
                   ) },
                   { key: 'description', label: t('timer.col_descripcion'), render: (_v, s) => (
@@ -368,6 +373,7 @@ export default function TimerPage() {
                   { key: 'created_at', label: t('timer.col_fecha'), render: (_v, s) => (
                     <span className="tm-meta">{fmtDate(s.created_at)}</span>
                   ) },
+                  { key: 'acciones', label: '', render: (_v, s) => <AccionesDeImputacion imputacion={s} /> },
                 ]}
               />
             )}

@@ -39,6 +39,7 @@ from typing import Optional
 from app.db.session import get_db
 from app.core.deps import get_current_user, requiere_capacidad
 from app.models.user import User
+from app.schemas.revenue import ContratoDeIngresosEdicionIn
 from app.core.abac_enforce import enforce_abac
 from app.core.paginacion import Pagina, Paginacion, lista_paginada, paginacion
 from app.core.responses import APIListResponse, APIResponse
@@ -84,11 +85,11 @@ def get_contract(
 @router.patch("/contracts/{contract_id}", summary="Actualizar contrato ASC 606")
 def update_contract(
     contract_id: str,
-    payload: dict = Body(...),
+    payload: ContratoDeIngresosEdicionIn,
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("finanzas.responsables")),
 ):
-    c = svc.update_contract(db, contract_id, payload)
+    c = svc.update_contract(db, contract_id, payload.model_dump(exclude_unset=True), current_user)
     return APIResponse.ok(data=svc._serialize_contract(c))
 
 
@@ -133,7 +134,7 @@ def update_obligation(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("finanzas.responsables")),
 ):
-    ob = svc.update_obligation(db, obligation_id, payload)
+    ob = svc.update_obligation(db, obligation_id, payload, current_user)
     return APIResponse.ok(data=svc._serialize_obligation(ob))
 
 
@@ -183,7 +184,7 @@ def list_period_closes(
     current_user: User = Depends(get_current_user),
 ):
     closes = svc.list_period_closes(db)
-    return APIListResponse.ok(items=[svc._serialize_period_close(pc) for pc in closes])
+    return APIListResponse.ok(items=svc.serialize_period_closes(db, closes))
 
 
 @router.post("/period-closes", summary="Cerrar período contable")

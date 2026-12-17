@@ -28,6 +28,8 @@ Example: Luis's hours this month for Acme Industries.
 
 > [!importante] The {{invoices.send}} button marks the invoice as issued, but it does not send any email.
 
+On an invoice already sent, {{facturas88.enlace_de_pago}} copies the address where the client can pay it by card. Your company needs to have the payment service connected.
+
 ## Recording a payment
 
 1. Open the invoice and scroll down to {{cobros.titulo}}.
@@ -52,6 +54,8 @@ It is for projects that are paid in parts: on signing, on delivery, on closing.
 ![Pending billing milestones](captura:facturas-y-cobros-hitos)
 
 In {{pagina_mbill.dashboard_pendientes}} you have the milestones of all projects that are waiting for something from someone.
+
+Press the name of a milestone to open and correct it. The amount is fixed from the moment approval is requested. Once it is invoiced, you can open its invoice from there.
 
 ## Undoing an invoice
 

@@ -62,6 +62,12 @@ def get_risk(db: Session, risk_id: str, project_id: str) -> Optional[Risk]:
     )
 
 
+def get_risk_by_id(db: Session, risk_id: str) -> Optional[Risk]:
+    """Un riesgo sin saber su proyecto (los enlaces `/risks?id=`). La RLS limita la empresa."""
+    return (db.query(Risk).options(joinedload(Risk.owner), joinedload(Risk.project))
+            .filter(Risk.id == risk_id, Risk.is_active == True).first())  # noqa: E712
+
+
 def update_risk(db: Session, risk: Risk, updates: dict) -> Risk:
     allowed_fields = {
         "title", "description", "category", "probability", "impact", "status", "mitigation_plan",

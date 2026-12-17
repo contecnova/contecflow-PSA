@@ -25,6 +25,14 @@ resumen: 从首次接触开始跟进一笔销售，将其转为项目，并把�
 
 如果丢单，请把它移到 {{pipeline.stage_lost}}，而不是删除：这样 {{pagina_pipe.win_rate}} 才真实。
 
+### 记录沟通情况
+
+1. 点击卡片打开详情，进入 {{oportunidad88.actividades}}。
+2. 选择是备注、电话、邮件还是会议。
+3. 填写 {{oportunidad88.que_ha_pasado}}，然后点击 {{oportunidad88.apuntar}}。
+
+这样，后续跟进销售的人就知道进展到了哪里。在 {{oportunidad88.plantilla}} 中选择用哪份文本生成方案；这些文本在[{{ajustes.s_propuestas}}](app:/settings/propuestas)中准备。
+
 ## 转为项目
 
 1. 在商机详情中，点击 {{pagina_pipe.convertir_a_proyecto}} 并确认。
@@ -57,6 +65,12 @@ resumen: 从首次接触开始跟进一笔销售，将其转为项目，并把�
 1. 打开合同，点击 {{contracts.nueva_ot}}。
 2. 填写 {{contracts.nombre_de_la_orden}}、金额、工时和日期。
 3. 点击 {{contractspage.crear_ot}}。随着进展更改其状态。
+
+### 修改或删除合同
+
+打开合同并点击 {{common.edit}}。客户、类型和开始日期只能在草稿状态下修改；之后请取消该合同并新建一份。工作订单也以同样方式在合同中更正。
+
+删除合同由管理层负责，并且只有在没有工作订单时才能删除。
 
 ## 用 AI 审阅合同
 

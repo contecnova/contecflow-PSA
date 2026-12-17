@@ -10,7 +10,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { oauthIntegrationsApi, integrationsHubApi } from '../services/api'
 import { Button, IconButton, CampoFecha, Pulsable, Input } from '../components/ui'
 import { INTEGRATION_CATALOG } from '../constants/api'
-import { CheckCircle2, RefreshCw, Trash2, X, XCircle } from 'lucide-react'
+import { CheckCircle2, Pencil, RefreshCw, Trash2, X, XCircle } from 'lucide-react'
 import { type IntegrationCatalogEntry, type IntegrationForm, JIRA_ID, type OAuthIntegration, iconoIntegracion } from './EnterpriseComun'
 
 export function IntegrationsTab() {
@@ -107,6 +107,16 @@ export function IntegrationsTab() {
   // El catálogo viene de la configuración de negocio sin tipar (`unknown`).
   const CATALOG = INTEGRATION_CATALOG as IntegrationCatalogEntry[]
 
+  /** Abre el formulario con lo guardado: hay una conexión por tipo, y guardar la cambia. */
+  const configurar = (cat: IntegrationCatalogEntry, guardada?: OAuthIntegration) => {
+    // Jira: el token no viaja al navegador; vacío conserva el actual.
+    const previa = cat.type === 'jira' && jira?.configured
+      ? { base_url: jira.base_url || '', email: jira.email || '', project_key: jira.project_key || '' }
+      : guardada?.config ?? {}
+    setForm({ name: guardada?.name || (cat.type === 'jira' && jira?.configured && jira.name) || cat.label, integration_type: cat.type, config: previa })
+    setConfiguring(cat)
+  }
+
   return (
     <div>
       <div className="ent-box-6">{t('pagina_ent.integraciones_nativas')}</div>
@@ -117,7 +127,7 @@ export function IntegrationsTab() {
         <div className="u-mb-20">
           <div className="ent-box-8">{t('pagina_ent.configuradas')}</div>
           {integrations.map(integ => {
-            const cat = CATALOG.find((c) => c.type === integ.integration_type) || { label: integ.integration_type }
+            const cat = CATALOG.find((c) => c.type === integ.integration_type) || { type: '', label: integ.integration_type, icon: '' }
             const Icono = iconoIntegracion(integ.integration_type)
             return (
               <div key={integ.id} className="ds-card ds-card--compacto ent-row-6">
@@ -129,9 +139,11 @@ export function IntegrationsTab() {
                       {integ.is_active ? t('pagina_ent.activa') : t('pagina_ent.inactiva')}
                       {integ.last_sync_at && t('pagina_ent.ultimo_sync', { v1: fmtDate(integ.last_sync_at) })}
                     </div>
+                    {integ.last_error && <div className="u-danger">{t('pagina_ent.ultimo_error', { error: integ.last_error })}</div>}
                   </div>
                 </div>
                 <div className="u-row-6">
+                  {cat.type && <IconButton variante="caja" ariaLabel={t('settings_sections.editar_x', { nombre: integ.name || cat.label })} onClick={() => configurar(cat, integ)}><Pencil aria-hidden /></IconButton>}
                   <Button size="sm" variant="secondary" onClick={() => testIntegration(integ)} loading={testing === integ.id}>
                     {t('pagina_ent.probar')}
                   </Button>
@@ -161,13 +173,7 @@ export function IntegrationsTab() {
       </div>
       <div className="ent-grid-4">
         {CATALOG.map((cat) => { const Icono = iconoIntegracion(cat.type); return (
-          <Pulsable key={cat.type} aria-pressed={configuring?.type === cat.type} onClick={() => {
-            setConfiguring(cat)
-            // Jira: se precarga la conexión guardada; el token vacío conserva el actual.
-            const previa = cat.type === 'jira' && jira?.configured
-              ? { base_url: jira.base_url || '', email: jira.email || '', project_key: jira.project_key || '' } : {}
-            setForm({ name: (cat.type === 'jira' && jira?.configured && jira.name) || cat.label, integration_type: cat.type, config: previa })
-          }}
+          <Pulsable key={cat.type} aria-pressed={configuring?.type === cat.type} onClick={() => configurar(cat, integrations.find(i => i.integration_type === cat.type))}
             type="button"
             className="ent-btn-8 enterpri-sx8 ent-catalogo"
           >

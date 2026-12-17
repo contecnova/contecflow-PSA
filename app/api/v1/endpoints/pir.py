@@ -137,12 +137,14 @@ class TraducirPlantillaIn(BaseModel):
 def listar(origen_tipo: Optional[str] = Query(None, pattern="^(change|project)$"),
            origen_id: Optional[str] = Query(None, max_length=36), estado: Optional[str] = Query(None, max_length=20),
            resultado: Optional[str] = Query(None, max_length=20), solo_mias: bool = False,
-           solo_obligatorias: bool = False, q: Optional[str] = Query(None, max_length=200),
+           solo_obligatorias: bool = False, cerrado_desde: Optional[date] = None,
+           q: Optional[str] = Query(None, max_length=200),
            page: int = Query(1, ge=1), page_size: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
            db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("pir.ver"))):
     return APIResponse.ok(data=servicio.listar(db, current_user, origen_tipo=origen_tipo, origen_id=origen_id,
                                                estado=estado, resultado=resultado, solo_mias=solo_mias,
-                                               solo_obligatorias=solo_obligatorias, q=q, page=page,
+                                               solo_obligatorias=solo_obligatorias, cerrado_desde=cerrado_desde,
+                                               q=q, page=page,
                                                page_size=page_size))
 
 

@@ -3,6 +3,7 @@ from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.models.project import ProjectMemberRole
 from app.schemas.common_enums import ProjectRisk, ProjectStatus, ProjectType
 from app.schemas.users import UserPublic
 from app.core.topes_de_texto import TextoLargo, largo_de_columna
@@ -22,6 +23,26 @@ class ProjectPhaseBase(BaseModel):
 
 class ProjectPhaseCreate(ProjectPhaseBase):
     pass
+
+
+class ProjectPhaseUpdate(BaseModel):
+    """PENDIENTE 88: corregir una fase desde la ficha del proyecto."""
+    name: Optional[str] = Field(default=None, min_length=1, description="Nombre de la fase del proyecto", max_length=largo_de_columna("project_phases.name"))
+    description: Optional[TextoLargo] = Field(default=None, description="Descripción de la fase")
+    order: Optional[int] = Field(default=None, ge=0, le=1000, description="Orden de la fase dentro del proyecto")
+    budget_hours: Optional[float] = Field(default=None, ge=0, description="Horas presupuestadas para la fase")
+    start_date: FechaOpcional = Field(default=None, description="Fecha de inicio planificada")
+    end_date: FechaOpcional = Field(default=None, description="Fecha de fin planificada")
+    status: Optional[ProjectStatus] = Field(default=None, description="Estado actual de la fase")
+
+
+class ProjectMemberUpdate(BaseModel):
+    """Papel, dedicación, periodo y notas de un miembro (PENDIENTE 88: antes un `dict` sin comprobar)."""
+    role: Optional[ProjectMemberRole] = Field(default=None, description="Papel en el proyecto")
+    allocation_pct: Optional[int] = Field(default=None, ge=1, le=100, description="Dedicación en %")
+    start_date: FechaOpcional = Field(default=None, description="Desde cuándo")
+    end_date: FechaOpcional = Field(default=None, description="Hasta cuándo")
+    notes: Optional[str] = Field(default=None, description="Notas", max_length=largo_de_columna("project_members.notes"))
 
 
 class ProjectPhaseOut(ProjectPhaseBase):
@@ -128,6 +149,7 @@ class ProjectOut(ProjectBase):
     billing_type: Optional[str] = Field(default=None, description="Modo de facturacion")
     retainer_amount: Optional[Dinero] = Field(default=None, description="Importe mensual del retainer recurrente")
     retainer_day: Optional[int] = Field(default=None, description="Dia del mes en que se factura el retainer")
+    end_date_real: FechaOpcional = Field(default=None, description="Fecha de fin real")
     phases: List[ProjectPhaseOut] = Field(default=[], description="Lista de fases del proyecto")
     created_at: datetime = Field(..., description="Fecha de creación del proyecto")
     total_hours_spent: Optional[float] = Field(default=None, description="Total de horas imputadas")

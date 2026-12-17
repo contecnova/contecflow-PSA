@@ -29,6 +29,19 @@ Cuando la semana está completa, envíala para que tu responsable la apruebe.
 
 ![La semana, ya enviada](captura:horas-semana)
 
+Pulsa un día de la semana para ver lo que apuntaste en él. Lo que todavía no está aprobado se puede editar o borrar. Si pone {{imputa_page.aprobada}} o {{imputa_page.facturada}}, ya no se cambia.
+
+## Revisar las semanas de tu equipo
+
+**Lo hacen quienes aprueban las horas.** Ana revisa la semana de Luis.
+
+1. En la pestaña {{time_page.tab_week}}, abre los pendientes y pulsa {{timesheets.revisar}} en la fila de Luis.
+2. Lee las horas una a una: el día, el proyecto y lo que ha contado.
+3. Si está bien, pulsa {{timesheets.approve}}.
+4. Si falta algo, explica qué hay que cambiar y pulsa {{timesheets.devolver}}. Luis lo corrige y vuelve a enviarla.
+
+Las semanas ya resueltas también se abren, para ver quién las revisó y cuándo.
+
 ## Si algo no sale
 
 | Qué ves | Qué hacer |

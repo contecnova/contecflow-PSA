@@ -134,7 +134,7 @@ No se usan ajustes en vivo (`RUNTIME_FLAG_GROUPS`) ni variables de entorno: todo
 ## 6. API (`/api/v1/pir`)
 
 `GET ""` (filtros `origen_tipo`, `origen_id`, `estado` —también `vencido` y `pendiente`—, `resultado`, `solo_mias`,
-`solo_obligatorias`, `q`), `GET /mias`, `GET /cab`, `GET /informes/exito`, `GET /informes/cumplimiento`,
+`solo_obligatorias`, `cerrado_desde`, `q`), `GET /mias`, `GET /cab`, `GET /informes/exito`, `GET /informes/cumplimiento`,
 `GET|PUT /config`, `GET|POST /plantillas`, `GET /plantillas/fabrica`, `PUT|DELETE /plantillas/{id}`, `POST ""`
 (programar), `GET|PATCH|DELETE /{id}`, `POST /{id}/enviar|aprobar|devolver|cerrar|reabrir|descartar`,
 `POST /{id}/acciones`, `PATCH /{id}/acciones/{accion}`, `POST /{id}/lecciones`. Errores con código en
@@ -157,6 +157,13 @@ reciente; ya no se escriben con el PATCH del cambio.
   del catálogo cuentan como antes), pero las pantallas de PIR y los hitos (`is_go_live`) necesitan la migración.
 
 ## 8. Frontend
+
+Desde el 17-12-2026 (PENDIENTE 88), en la ficha de la PIR cada acción cambia de responsable y de fecha, se reabre o se
+descarta.
+
+El indicador «Cerrados con PIR pendiente» del CAB abre `/pir` con `cerrado_desde`: solo las PIR de cambios cerrados desde ese
+día, con la misma condición que la cifra (`cambio_cerrado_desde`). La fecha es la de la **última actualización** del cambio
+cerrado, porque el cambio no guarda otra. La casilla para quitar el filtro solo sale al llegar con él.
 
 `frontend/src/components/pir/`: `ListaDePir` (con `FiltrosDeLista`), `FichaDePir` (formulario guiado), `SeccionPir`
 (panel del cambio y pestaña *PIR* del proyecto), `PirDelCab`, `BandejaPir`, `InformesPir`, `ConfigPir`;

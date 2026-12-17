@@ -2,8 +2,9 @@
 Resource analytics service — calculations for availability, load scoring, skill matching, etc.
 """
 from datetime import datetime, timedelta, date
+from collections import defaultdict
 from typing import List, Dict, Optional, Tuple
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload, lazyload
 from sqlalchemy import and_, func
 import logging
 
@@ -398,9 +399,11 @@ def get_utilization_history_records(
     cutoff = timeutil.today() - timedelta(weeks=weeks_back)
     cutoff_iso = f"{cutoff.isocalendar()[0]}-W{cutoff.isocalendar()[1]:02d}"
 
-    q = db.query(ResourceUtilizationSnapshot).filter(
-        ResourceUtilizationSnapshot.week_iso >= cutoff_iso
-    )
+    # PENDIENTE 88: la persona de cada semana en la misma consulta (antes, una por persona: 203 consultas).
+    q = db.query(ResourceUtilizationSnapshot).options(
+        joinedload(ResourceUtilizationSnapshot.user).load_only(User.id, User.full_name).lazyload("*"),
+        lazyload("*"),
+    ).filter(ResourceUtilizationSnapshot.week_iso >= cutoff_iso)
     if user_id:
         q = q.filter(ResourceUtilizationSnapshot.user_id == user_id)
 
@@ -505,37 +508,63 @@ def precargar_horas_semanas(db: Session, user_ids, weeks) -> None:
         return
     ini, fin = semanas[0], semanas[-1] + timedelta(days=6)
     por_persona = hor.horarios(db, ids, ini, fin)
-    reservas = db.query(ResourceBooking).filter(
+    # Como filas y no como objetos: el reparto lee cada una varias veces (PENDIENTE 89).
+    reservas = db.query(
+        ResourceBooking.user_id, ResourceBooking.organization_id, ResourceBooking.project_id,
+        ResourceBooking.start_date, ResourceBooking.end_date, ResourceBooking.hours_per_day,
+        ResourceBooking.booking_type).filter(
         ResourceBooking.user_id.in_(ids),
         ResourceBooking.start_date <= fin,
         ResourceBooking.end_date >= ini,
         ResourceBooking.is_active.isnot(False),
     ).all()
-    planes = db.query(CapacityPlan).filter(
+    planes = db.query(CapacityPlan.user_id, CapacityPlan.week_start, CapacityPlan.project_id,
+                      CapacityPlan.planned_hours).filter(
         CapacityPlan.user_id.in_(ids),
         CapacityPlan.week_start.in_(semanas),
         CapacityPlan.is_active.isnot(False),
     ).all()
+    reservas_de, planes_de = defaultdict(list), defaultdict(list)
+    for b in reservas:
+        reservas_de[str(b.user_id)].append(b)
+    for c in planes:
+        planes_de[(str(c.user_id), c.week_start)].append(c)
     cache = db.info.setdefault(_CLAVE_PRECARGA, {})
+    vistos: dict = {}
     for uid in ids:
         dias = por_persona.get(uid, {})
         for w in semanas:
             we = w + timedelta(days=6)
             cache[(uid, w)] = _horas_de_la_semana(
-                db, w, {d: x for d, x in dias.items() if w <= d <= we},
-                [b for b in reservas if str(b.user_id) == uid and b.start_date <= we and b.end_date >= w],
-                [c for c in planes if str(c.user_id) == uid and c.week_start == w])
+                db, w, {d: dias[d] for d in (w + timedelta(days=i) for i in range(7)) if d in dias},
+                [b for b in reservas_de[uid] if b.start_date <= we and b.end_date >= w], planes_de[(uid, w)], vistos)
 
 
-def _horas_de_la_semana(db: Session, week_start: date, dias_semana: dict, bookings, cp) -> dict:
-    """El cálculo de `get_user_week_hours` con los datos ya cargados."""
+def _desglose_del_dia(x, vistos: dict) -> dict:
+    """`DiaEfectivo.desglose`, calculado una vez por horario distinto: la plantilla comparte pocas jornadas y con 200
+    personas y medio año son 34.000 días casi todos iguales (PENDIENTE 89). Un día con ausencias, siempre aparte."""
+    if x.ausencias:
+        return x.desglose()
+    clave = (x.tramos, x.pausa_minutos, x.fuera_de_contrato, x.es_festivo_no_trabajado)
+    if clave not in vistos:
+        vistos[clave] = x.desglose()
+    return vistos[clave]
+
+
+def _horas_de_la_semana(db: Session, week_start: date, dias_semana: dict, bookings, cp,
+                        vistos: Optional[dict] = None) -> dict:
+    """El cálculo de `get_user_week_hours` con los datos ya cargados. `vistos`: los desgloses ya calculados."""
+    vistos = {} if vistos is None else vistos
     week_end = week_start + timedelta(days=6)
     desglose = {"teoricas": 0.0, "festivo": 0.0, "fuera_de_contrato": 0.0, "ausencia": 0.0, "disponibles": 0.0}
-    for x in dias_semana.values():
-        for k, v in x.desglose().items():
-            desglose[k] += v
     # Días en que la reserva cuenta: los de su horario (laborables, no festivos ni fuera de contrato).
-    trabaja = {d for d, x in dias_semana.items() if x.laborable}
+    trabaja = set()
+    for d, x in dias_semana.items():
+        del_dia = _desglose_del_dia(x, vistos)
+        for k, v in del_dia.items():
+            desglose[k] += v
+        if del_dia["teoricas"] > 0 and not del_dia["festivo"] and not del_dia["fuera_de_contrato"]:
+            trabaja.add(d)
 
     booking_hours = 0.0
     tentative_hours = 0.0
@@ -555,10 +584,12 @@ def _horas_de_la_semana(db: Session, week_start: date, dias_semana: dict, bookin
         pid = str(b.project_id) if b.project_id else "unassigned"
         booking_projects[pid] = booking_projects.get(pid, 0) + h
 
-    capacity_hours = sum(c.planned_hours for c in cp)
+    capacity_hours = 0
     for c in cp:
-        pid = str(c.project_id) if c.project_id else "unassigned"
-        booking_projects[pid] = booking_projects.get(pid, 0) + c.planned_hours
+        horas = c.planned_hours
+        capacity_hours += horas
+        pid = str(c.project_id or "unassigned")
+        booking_projects[pid] = booking_projects.get(pid, 0) + horas
 
     total = booking_hours + capacity_hours
     out_of_contract_hours = desglose["fuera_de_contrato"]

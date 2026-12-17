@@ -732,6 +732,8 @@ export type RiesgoDeLaCartera = {
   total_projects: number
   risk_counts: Record<'critical' | 'high' | 'medium' | 'low', number>
   without_data: number
+  /** Todos los proyectos con predicción; `at_risk_projects` son solo los de riesgo alto o crítico. */
+  projects?: RiesgoDeLaCartera['at_risk_projects']
   at_risk_projects: Array<{
     project_id: string
     project_name: string
@@ -806,6 +808,8 @@ export type InstantaneasDeAgotamiento = { week_start: string; processed: number;
 export type ResultadoDeBusqueda = {
   id: string
   type: 'project' | 'task' | 'ticket' | 'user' | 'invoice' | 'opportunity' | 'note'
+  /** El de las tareas y los tickets. */
+  code?: string | null
   title: string
   subtitle: string
   status?: string
@@ -939,6 +943,9 @@ export type RagDeCartera = 'red' | 'yellow' | 'green' | 'grey'
 export type PanelDeCartera = {
   portfolio_id: string
   portfolio_name: string
+  description: string | null
+  start_date: string | null
+  end_date: string | null
   status: string
   budget_envelope: number
   budget_spent: number
@@ -948,6 +955,7 @@ export type PanelDeCartera = {
   projects: Array<{
     project_id: string
     project_name: string
+    project_code: string | null
     status: string | null
     rag: RagDeCartera
     display_order: number | null

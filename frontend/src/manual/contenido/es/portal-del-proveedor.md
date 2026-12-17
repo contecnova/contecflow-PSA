@@ -43,6 +43,10 @@ Cuando lo lean, pasará a {{proveedores.informe_estado_reviewed}}. Si te dejan u
 | {{proveedores.informe_tipo_service_log}} | Detallas lo que has hecho: intervenciones, cambios, guardias |
 | {{proveedores.informe_tipo_sla_evidence}} | Demuestras que has cumplido los plazos |
 
+### Corregir un informe ya enviado
+
+Mientras nadie lo haya revisado, pulsa {{prov88.corregir}} para cambiarlo o {{prov88.retirar}} para quitarlo. Después ya no se puede: envía otro.
+
 ## Ver qué tienes encargado
 
 En {{proveedores.tab_paquetes}}, cada trabajo muestra su estado y sus {{proveedores.criterios_aceptacion}}. Léelos antes de entregar: es lo que van a comprobar.

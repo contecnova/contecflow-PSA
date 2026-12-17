@@ -62,9 +62,11 @@ def listar_presupuestos(fecha: Optional[date] = None, db: Session = Depends(get_
                         current_user: User = Depends(requiere_capacidad("horas_extra.gestionar"))):
     f = fecha or timeutil.today()
     nombres = config.nombres_de_proyectos(db)
-    return APIResponse.ok(data=[config.presupuesto_dict(p, calculo.consumo_de(db, p, f),
+    presupuestos = config.presupuestos(db)
+    consumos = calculo.consumos_de(db, presupuestos, f)
+    return APIResponse.ok(data=[config.presupuesto_dict(p, consumos[p.id],
                                                         nombres.get(p.valor) if p.ambito == "proyecto" else None)
-                                for p in config.presupuestos(db)])
+                                for p in presupuestos])
 
 
 @router.post("/budgets", summary="Crear un presupuesto de horas extra")

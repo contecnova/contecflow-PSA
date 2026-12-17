@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import time
+from functools import lru_cache
 from typing import Iterable, Optional, Sequence
 from app.core.codigos_de_error import ErrorConCodigo
 
@@ -92,6 +93,11 @@ def interseccion(a: Sequence[Tramo], b: Sequence[Tramo]) -> tuple[Tramo, ...]:
 
 def restar(a: Sequence[Tramo], b: Sequence[Tramo]) -> tuple[Tramo, ...]:
     """Lo de `a` que no está en `b`."""
+    return _restar(tuple(a), tuple(b))
+
+
+@lru_cache(maxsize=8192)
+def _restar(a: tuple[Tramo, ...], b: tuple[Tramo, ...]) -> tuple[Tramo, ...]:
     resto = list(normalizar(a))
     for y in normalizar(b):
         nuevo = []

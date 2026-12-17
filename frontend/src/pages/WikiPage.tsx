@@ -18,7 +18,9 @@ import { useDocCollab } from '../hooks/useDocCollab'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { nexusAgentApi, wikiApi } from '../services/api'
 import type { VisibilidadDeWiki, WikiBloque, WikiEspacio, WikiEtiqueta, WikiPagina, WikiPaginaEnArbol, WikiResultadoDeBusqueda } from '../services/api/tipos-alm'
-import { Buscador, Button, Spinner, EmptyState, Etiqueta, IconButton, Modal, PieDeModal, StatusBadge, Tabs, useDialogo, Select, Pulsable, Segmentado, Checkbox, useErroresDeCampo, Input, Textarea, Cargando } from '../components/ui'
+import { Buscador, Button, Spinner, EmptyState, Etiqueta, IconButton, Modal, PieDeModal, Tabs, useDialogo, Select, Pulsable, Segmentado, Checkbox, useErroresDeCampo, Input, Textarea, Cargando } from '../components/ui'
+import ComentariosDePagina from '../components/wiki/ComentariosDePagina'
+import HistorialDePagina from '../components/wiki/HistorialDePagina'
 import { useListaDeProyectos } from '../hooks/useListas'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
@@ -476,6 +478,8 @@ function WikiTagsInline() {
 }
 
 
+const ESPACIO_VACIO = {name:'',slug:'',description:'',project_id:'',is_public:false}
+
 export default function WikiPage() {
   const idCampo = useId()
   const traducir = useAppT() as Traducir
@@ -497,23 +501,38 @@ export default function WikiPage() {
   const [spaceModal, setSpaceModal]= useState(false)
   const [searchQ,    setSearchQ]   = useState('')
   const [searchRes,  setSearchRes] = useState<WikiResultadoDeBusqueda[] | null>(null)
-  const [spaceForm,  setSpaceForm] = useState({name:'',slug:'',description:'',project_id:'',is_public:false})
+  const [spaceForm,  setSpaceForm] = useState(ESPACIO_VACIO)
+  const [editSpace,  setEditSpace] = useState<WikiEspacio | null>(null)
   const [showHistory, setShowHistory] = useState(false)
 
   // 23-11-2026 (A8/A9 del 04): lista compartida; un fallo ya no se guarda como «sin proyectos».
   const { data:projects=[] } = useListaDeProyectos()
-  const { data:versions=[], isLoading:lVer } = useQuery({
-    queryKey:['wiki-versions', page?.id],
-    queryFn:()=>wikiApi.versions(page!.id).then(r=>r.data),
-    enabled:!!page?.id && showHistory,
-  })
 
     const { data:spaces=[],isLoading:lSpaces } = useQuery<WikiEspacio[]>({queryKey:['wiki-spaces'],queryFn:()=>wikiApi.spaces().then(r=>r.data)})
   const { data:pages=[],isLoading:lPages }   = useQuery<WikiPaginaEnArbol[]>({queryKey:['wiki-pages',space?.id],queryFn:()=>wikiApi.pages(space!.id).then(r=>r.data),enabled:!!space})
 
-  const { mutate:createSpace,isPending:cSpace } = useMutation({
-    mutationFn: (d: Record<string, unknown>)=>wikiApi.createSpace(d).then(r=>r.data),
-    onSuccess: ()=>{qc.invalidateQueries({ queryKey: ['wiki-spaces'] });setSpaceModal(false);setSpaceForm({name:'',slug:'',description:'',project_id:'',is_public:false})},
+  const abrirEspacio = (e: WikiEspacio | null) => {
+    setEditSpace(e)
+    setSpaceForm(e ? {name:e.name,slug:e.slug,description:e.description??'',project_id:e.project_id??'',is_public:e.is_public} : ESPACIO_VACIO)
+    setSpaceModal(true)
+  }
+  const { mutate:guardarEspacio,isPending:cSpace } = useMutation({
+    mutationFn: async (d: typeof ESPACIO_VACIO)=>{
+      const datos = {...d, project_id: d.project_id || null}
+      if (editSpace) await wikiApi.updateSpace(editSpace.id, datos)
+      else await wikiApi.createSpace(datos)
+      return datos
+    },
+    onSuccess: datos=>{
+      qc.invalidateQueries({ queryKey: ['wiki-spaces'] })
+      if (editSpace) setSpace(s=>s?.id===editSpace.id ? {...s, ...datos} : s)
+      setSpaceModal(false)
+    },
+    onError: (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
+  })
+  const { mutate:borrarEspacio } = useMutation({
+    mutationFn: (id: string)=>wikiApi.deleteSpace(id),
+    onSuccess: ()=>{qc.invalidateQueries({ queryKey: ['wiki-spaces'] });setSpace(null);setPage(null)},
     onError: (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
   // 15-12-2026: la casilla se guarda al marcarla (en pantalla al instante; si falla, vuelve a como estaba y se avisa).
@@ -581,10 +600,18 @@ export default function WikiPage() {
 
   const autoSlug = (t: string) => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')
 
+  // Con páginas el servidor no deja borrar el espacio: el botón lo dice en vez de fallar.
+  const accionesDeEspacio = (e: WikiEspacio) => dirige && <>
+    <Button variant="secondary" icon={<Pencil />} onClick={()=>abrirEspacio(e)}>{traducir('wiki.editar_espacio')}</Button>
+    <IconButton variante="caja" tono="peligro" disabled={pages.length>0} title={pages.length>0 ? traducir('wiki.espacio_con_paginas') : undefined}
+      ariaLabel={pages.length>0 ? traducir('wiki.espacio_con_paginas') : traducir('wiki.eliminar_espacio')}
+      onClick={()=>openConfirmGlobal({ message: traducir('wiki.confirmar_eliminar_espacio', { nombre: e.name }), onConfirm: () => borrarEspacio(e.id), danger: true })}><Trash2 /></IconButton>
+  </>
+
   return (
     <PageShell>
       <PageHeader icon={<BookOpen />} title={t('nav.wiki')} subtitle={t('wiki.subtitle')}
-        actions={wikiMode==='wiki' && dirige ? <Button icon={<Plus />} onClick={()=>setSpaceModal(true)}>{traducir('wiki.nuevo_espacio')}</Button> : undefined}
+        actions={wikiMode==='wiki' && dirige ? <Button icon={<Plus />} onClick={()=>abrirEspacio(null)}>{traducir('wiki.nuevo_espacio')}</Button> : undefined}
         showListExport={false}/>
 
       <div className="ds-page">
@@ -665,6 +692,7 @@ export default function WikiPage() {
                   <div className="wk-page-head">
                     <h2 className="wk-page-title">{space.name}</h2>
                     <div className="wk-page-actions">
+                      {accionesDeEspacio(space)}
                       {dirige && <Button icon={<Plus />} onClick={()=>{setParentId(null);setEditPage(null);setPageModal(true)}}>{traducir('wiki.nueva_pagina')}</Button>}
                     </div>
                   </div>
@@ -674,7 +702,7 @@ export default function WikiPage() {
             : !page
               ? <EmptyState icon={<FileText />} title={space.name}
                   description={space.description||traducir('wiki.sin_descripcion')}
-                  action={dirige ? <Button icon={<Plus />} onClick={()=>{setParentId(null);setEditPage(null);setPageModal(true)}}>{traducir('wiki.primera_pagina')}</Button> : undefined} />
+                  action={dirige ? <div className="wk-page-actions">{accionesDeEspacio(space)}<Button icon={<Plus />} onClick={()=>{setParentId(null);setEditPage(null);setPageModal(true)}}>{traducir('wiki.primera_pagina')}</Button></div> : undefined} />
               : <div>
                   <div className="wk-page-head">
                     <h2 className="wk-page-title">{page.title}</h2>
@@ -695,6 +723,7 @@ export default function WikiPage() {
                   <div className="wk-page-meta">
                     {traducir('wiki.ultima_actualizacion')} {fmtDateTime(page.updated_at)}
                   </div>
+                  <ComentariosDePagina key={page.id} paginaId={page.id} />
                 </div>
           }
         </div>
@@ -702,9 +731,9 @@ export default function WikiPage() {
       </div>
 
       {spaceModal&&(
-        <Modal open onClose={()=>setSpaceModal(false)} title={traducir('wiki.nuevo_espacio_wiki')}>
+        <Modal open onClose={()=>setSpaceModal(false)} title={traducir(editSpace ? 'wiki.editar_espacio' : 'wiki.nuevo_espacio_wiki')}>
           <div className="u-stack-14">
-            <Input label={traducir('wiki.nombre')} id={`${idCampo}-1`} value={spaceForm.name} onChange={e=>setSpaceForm(f=>({...f,name:e.target.value,slug:autoSlug(e.target.value)}))} />
+            <Input label={traducir('wiki.nombre')} id={`${idCampo}-1`} value={spaceForm.name} onChange={e=>setSpaceForm(f=>({...f,name:e.target.value,slug:editSpace ? f.slug : autoSlug(e.target.value)}))} />
             <Input label={traducir('wiki.slug')} id={`${idCampo}-2`} value={spaceForm.slug} onChange={e=>setSpaceForm(f=>({...f,slug:e.target.value}))} inputClassName="ds-campo-codigo" />
             <Input label={traducir('wiki.descripcion')} id={`${idCampo}-desc`} value={spaceForm.description} onChange={e=>setSpaceForm(f=>({...f,description:e.target.value}))} placeholder={traducir('wiki.describe_el_objetivo_del_espacio')} />
             <Select label={traducir('wiki.proyecto_opcional')} placeholder={false} id={`${idCampo}-3`} value={spaceForm.project_id} onChange={e=>setSpaceForm(f=>({...f,project_id:e.target.value}))}>
@@ -713,8 +742,8 @@ export default function WikiPage() {
               </Select>
             <PieDeModal>
               <Button variant="secondary" onClick={()=>setSpaceModal(false)}>{traducir('wiki.cancelar')}</Button>
-              <Button onClick={()=>createSpace(spaceForm)} disabled={cSpace||!spaceForm.name||!spaceForm.slug} loading={cSpace}>
-                {cSpace?traducir('wiki.creando'):traducir('wiki.crear_espacio')}
+              <Button onClick={()=>guardarEspacio(spaceForm)} disabled={cSpace||!spaceForm.name||!spaceForm.slug} loading={cSpace}>
+                {editSpace?traducir('common.save'):cSpace?traducir('wiki.creando'):traducir('wiki.crear_espacio')}
               </Button>
             </PieDeModal>
           </div>
@@ -722,40 +751,8 @@ export default function WikiPage() {
       )}
 
       {showHistory && page && (
-        <Modal open onClose={()=>setShowHistory(false)} title={traducir('wiki.historial_de', { titulo: page.title })}>
-          <div className="wk-history">
-            <div className="wk-history-intro">
-              {traducir('wiki.cada_vez_que_guardas_una_pagina_se')}
-            </div>
-            {lVer && <Cargando compacto />}
-            {!lVer && versions.length===0 && (
-              <EmptyState icon={<History />} title={traducir('wiki.sin_versiones_registradas')} description={traducir('wiki.sin_versiones_desc')} />
-            )}
-            {!lVer && versions.map((v,i)=>(
-              <div key={v.id} className="wk-version">
-                <div className={`wk-version-badge${i===0 ? ' wk-version-badge--current' : ''}`}>
-                  v{v.version_num}
-                </div>
-                <div className="u-flex1">
-                  <div className="wk-version-title">{v.title}</div>
-                  <div className="u-text2-xs-mt2">
-                    {v.change_note||traducir('wiki.actualizacion')} · {fmtDateTime(v.created_at)}
-                  </div>
-                </div>
-                {i===0
-                  ? <StatusBadge kind="accent" caps={false}>{traducir('wiki.actual')}</StatusBadge>
-                  : dirige && <Button size="sm" variant="secondary" icon={<RotateCcw />} loading={restoring}
-                      onClick={()=>{ openConfirmGlobal({ message: traducir('wiki.confirmar_restaurar', { version: v.version_num }), onConfirm: () => restoreVersion(v.version_num), danger: true }) }}>
-                      {traducir('wiki.restaurar')}
-                    </Button>
-                }
-              </div>
-            ))}
-            <div className="wk-history-foot">
-              <Button variant="secondary" onClick={()=>setShowHistory(false)}>{traducir('wiki.cerrar')}</Button>
-            </div>
-          </div>
-        </Modal>
+        <HistorialDePagina pagina={page} puedeRestaurar={dirige} restaurando={restoring} onRestaurar={restoreVersion}
+          onClose={()=>setShowHistory(false)} pintar={bloques=>renderBlocks(bloques, traducir)} />
       )}
 
             {pageModal&&(

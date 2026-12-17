@@ -9,7 +9,7 @@
  * (TextoTraducido, VistaPreviaDeSalida) queda igual.
  */
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAppLang, useAppT } from '../../i18n/AppLangContext'
 import TextoTraducido from '../../components/traduccion/TextoTraducido'
@@ -20,8 +20,7 @@ import { extractErr } from '../../utils/helpers'
 import { useListaDeUsuarios } from '../../hooks/useListas'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import { ArrowUpCircle, CheckCircle2, ChevronDown, ChevronRight, Pause, Pencil, Play, Scissors, Sparkles, Undo2, X, Zap } from 'lucide-react'
-import { Button, Spinner, Modal, PieDeModal, Pulsable, Select, Checkbox, Input, Textarea, IconButton, Cargando } from '../../components/ui'
-import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
+import { Button, Spinner, Modal, PieDeModal, Pulsable, Select, Checkbox, Textarea, IconButton, Cargando } from '../../components/ui'
 import { DocumentosDeFicha } from '../../components/documentos/ExploradorDeDocumentos'
 import LeccionesDeOrigen from '../../components/lecciones/LeccionesDeOrigen'
 import PanelIaDelTicket from '../../components/servicedesk/PanelIaDelTicket'
@@ -31,6 +30,11 @@ import EstadoDeCicloDeVida from '../../components/servicedesk/EstadoDeCicloDeVid
 import AvisoDeColision from '../../components/servicedesk/AvisoDeColision'
 import ContextoDelCliente from '../../components/servicedesk/ContextoDelCliente'
 import AdjuntosPorCanalDelTicket from '../../components/servicedesk/AdjuntosPorCanalDelTicket'
+import EnlaceAFicha from '../../components/fichas/EnlaceAFicha'
+import { rutaDeFicha } from '../../components/fichas/rutas'
+import ResolucionDelTicket from '../../components/servicedesk/ResolucionDelTicket'
+import TiempoDelTicket from '../../components/servicedesk/TiempoDelTicket'
+import VinculosDelTicket from '../../components/servicedesk/VinculosDelTicket'
 import { RecursoDelTicket } from '../../components/alm/EnlaceTicketRecurso'
 import SelectorDeClasificacion from '../../components/clasificacion/SelectorDeClasificacion'
 import { COLOR } from '../../constants/theme'
@@ -39,7 +43,7 @@ import { useAuth } from '../../context/AuthContext'
 import { PBadge, SBadge, fmtDate, fmtMinutes } from './sdUtils'
 import { POLL_FREQUENT_MS } from '../../constants/timings'
 import './TicketDetail.css'
-import { type Sugerencia, type TicketComment, type TicketHistoryEntry, type TicketLink, type UcContract, colorVar, lineaDeHistorial } from './TicketDetailComun'
+import { type Sugerencia, type TicketComment, type TicketHistoryEntry, type UcContract, colorVar, lineaDeHistorial } from './TicketDetailComun'
 import { CannedResponsePicker, SplitTicketModal, TicketEditModal } from './TicketDetailModales'
 import { ApoyoDeLaSugerencia, AprobacionDelTicket, SeguirYFusionar } from './TicketDetailPaneles'
 import { ESTADO_TICKET, ESTADOS_TICKET_RESUELTOS, ESTADOS_TICKET_TERMINADOS } from '../../constants/estadosDeTicket'
@@ -56,9 +60,6 @@ export default function TicketDetail({ ticketId, onClose, embedded = false }: { 
   // Nota interna: no la ve el solicitante ni se le envia por correo.
   const [notaInterna, setNotaInterna] = useState(false)
   const [showCanned, setShowCanned] = useState(false)
-  const [timeMin, setTimeMin] = useState('')
-  const [timeUnit, setTimeUnit] = useState('minutes')
-  const [facturable, setFacturable] = useState(false)
   const [editAssign, setEditAssign] = useState(false)
   const [showEdit, setShowEdit] = useState(false)
   const [showSplit, setShowSplit] = useState(false)
@@ -72,6 +73,9 @@ export default function TicketDetail({ ticketId, onClose, embedded = false }: { 
   // Traducción en tiempo real (16-11-2026): lo que recibirá el cliente (vista previa revisada).
   const [salida, setSalida] = useState<SalidaAlCliente | null>(null)
   const [salidaDesfasada, setSalidaDesfasada] = useState(false)
+  const [verHistorial, setVerHistorial] = useState(false)
+  const navigate = useNavigate()
+  const abrirTicket = (id: string) => navigate(rutaDeFicha('ticket', id))
   const { lang } = useAppLang()
 
   const { data: ticket, isLoading } = useQuery({
@@ -105,11 +109,6 @@ export default function TicketDetail({ ticketId, onClose, embedded = false }: { 
     return { traduccion: tr, cargando: !tr && traduciendo && pedidos.has(`${type}:${id}`) }
   }
   const { data: users = [] } = useListaDeUsuarios()
-  const { data: links = [] } = useQuery<TicketLink[]>({
-    queryKey: ['sd-ticket-links', ticketId],
-    queryFn: () => ticketsApi.links(ticketId).then(r => r.data),
-    enabled: !!ticketId,
-  })
 
   const invalidate = () => {
     qc.invalidateQueries({ queryKey: ['sd-ticket', ticketId] })
@@ -156,19 +155,6 @@ export default function TicketDetail({ ticketId, onClose, embedded = false }: { 
       setCommentText(prev => prev ? `${prev}\n\n${draft}` : draft)
     },
     onError: e => toast.error(extractErr(e, t('ticketdetail.error_sugerir'))),
-  })
-  const { mutate: logTime, isPending: loggingTime } = useMutation({
-    mutationFn: () => ticketsApi.timelog(ticketId, { minutes: Number(timeMin), unit: timeUnit, billable: facturable }),
-    onSuccess: res => {
-      invalidate(); setTimeMin('')
-      // Dice si el tiempo llegó a los partes o por qué no: sin eso, el agente
-      // daba por imputado lo que se había quedado en el ticket.
-      const r = res.data
-      if (r?.timesheet === 'created') toast.success(t('sd_cfg.time_to_timesheet', { h: r.hours ?? 0 }))
-      else if (r?.timesheet === 'skipped') toast.info(t('sd_cfg.time_not_to_timesheet', { reason: r.reason ?? '' }))
-      else toast.success(t('ticketdetail.n_min', { n: timeMin }))
-    },
-    onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
   const { mutate: restorePending, isPending: restoringPending } = useMutation({
     mutationFn: () => ticketsApi.restorePending(ticketId),
@@ -343,15 +329,16 @@ export default function TicketDetail({ ticketId, onClose, embedded = false }: { 
           {/* Info grid */}
           <div className="tkd-facts">
             {[
-              [t('service_desk.detail_requester'), ticket.requester_name || '—'],
-              [t('common.assigned_to'), ticket.assigned_to_name || t('service_desk.unassigned')],
-              [t('service_desk.detail_group'), ticket.assigned_group_name || '—'],
-              [t('service_desk.detail_project'), ticket.project_name || '—'],
-              [t('service_desk.detail_ci'), ticket.ci_name || '—'],
-              [t('service_desk.detail_time_spent'), fmtMinutes(ticket.time_spent_minutes)],
-              [t('service_desk.detail_created'), fmtDate(ticket.created_at)],
-              [t('service_desk.detail_updated'), fmtDate(ticket.updated_at)],
-            ].map(([label, val]) => (
+              { label: t('service_desk.detail_requester'), val: <EnlaceAFicha tipo="persona" id={ticket.requester_user_id} nombre={ticket.requester_name} /> },
+              { label: t('common.assigned_to'), val: <EnlaceAFicha tipo="persona" id={ticket.assigned_to_id} nombre={ticket.assigned_to_name || t('service_desk.unassigned')} /> },
+              { label: t('service_desk.detail_group'), val: ticket.assigned_group_name || '—' },
+              { label: t('service_desk.detail_project'), val: <EnlaceAFicha tipo="proyecto" id={ticket.project_id} codigo={ticket.project_code} nombre={ticket.project_name} /> },
+              { label: t('service_desk.detail_ci'), val: <EnlaceAFicha tipo="ci" id={ticket.ci_id} nombre={ticket.ci_name} /> },
+              ...(ticket.client_name ? [{ label: t('sd_mercado.cliente'), val: <EnlaceAFicha tipo="cliente" id={ticket.client_id} nombre={ticket.client_name} /> }] : []),
+              { label: t('service_desk.detail_time_spent'), val: fmtMinutes(ticket.time_spent_minutes) },
+              { label: t('service_desk.detail_created'), val: fmtDate(ticket.created_at) },
+              { label: t('service_desk.detail_updated'), val: fmtDate(ticket.updated_at) },
+            ].map(({ label, val }) => (
               <div key={label} className="tkd-fact">
                 <div className="tkd-eyebrow">{label}</div>
                 <div className="tkd-fact__value">{val}</div>
@@ -403,33 +390,14 @@ export default function TicketDetail({ ticketId, onClose, embedded = false }: { 
           )}
 
           {ticket.resolution && (
-            <div className="u-mb-20">
-              <div className="tkd-section-title tkd-section-title--ok">{t('service_desk.edit_resolution')}</div>
-              <div className="tkd-resolution">
-                {ticket.resolution}
-              </div>
-            </div>
+            <ResolucionDelTicket ticket={ticket} onCambio={invalidate} />
           )}
 
-          {links.length > 0 && (
-            <div className="u-mb-20">
-              <div className="tkd-section-title">
-                {t('service_desk.detail_linked')} ({links.length})
-              </div>
-              {links.map(lk => (
-                <div key={lk.link_id} className="tkd-link-row">
-                  <span className="tkd-link-row__type">{etiquetaCodigo(t, 'ticketdetail.enlace', lk.link_type)}</span>
-                  <span className="tkd-link-row__number">{lk.ticket_number}</span>
-                  <span className="tkd-link-row__title">{lk.ticket_title}</span>
-                  <SBadge v={lk.ticket_status} />
-                </div>
-              ))}
-            </div>
-          )}
+          <VinculosDelTicket ticketId={ticket.id} />
 
           <AvisoDeColision ticketId={ticket.id} escribiendo={commentText.trim().length > 0} />
           <EstadoDeCicloDeVida ticketId={ticket.id} onCambio={invalidate} />
-          <ContextoDelCliente ticketId={ticket.id} />
+          <ContextoDelCliente ticketId={ticket.id} onAbrir={abrirTicket} />
           <PanelIaDelTicket ticketId={ticket.id} tieneGrupo={!!ticket.assigned_group_id} onCambio={invalidate} />
           {/* «Del ticket al PR» (migración 203): agente de código que propone el arreglo como PR. */}
           {puedeVerTicketAPr && <PanelTicketAPr tipo="ticket" id={ticket.id} />}
@@ -437,20 +405,7 @@ export default function TicketDetail({ ticketId, onClose, embedded = false }: { 
           {/* Licencias y hardware, fase 4: el equipo o la licencia del ticket. */}
           <RecursoDelTicket ticketId={ticket.id} />
 
-          {/* Time logging */}
-          <div className="u-mb-20">
-            <div className="tkd-section-title">{t('service_desk.detail_log_time')}</div>
-            <div className="u-row-8">
-              <Input type="number" aria-label={t('service_desk.detail_time_spent')} placeholder={t('service_desk.detail_time_spent')} value={timeMin} onChange={e => setTimeMin(e.target.value)} className="tkd-input--flex1" />
-              <Select suelto placeholder={false} aria-label={t('ticketdetail.unidad')} value={timeUnit} onChange={e => setTimeUnit(e.target.value)} className="tkd-input--unit">
-                <option value="minutes">{t('ticketdetail.unidad_min')}</option>
-                <option value="hours">{t('ticketdetail.unidad_h')}</option>
-                <option value="days">{t('ticketdetail.unidad_d')}</option>
-              </Select>
-              <Checkbox className="tkd-check tkd-check--nowrap" checked={facturable} onChange={setFacturable} aria-label={t('sd_cfg.time_billable')} label={t('sd_cfg.time_billable')} />
-              <Button onClick={() => logTime()} disabled={loggingTime || !timeMin} loading={loggingTime}>{t('service_desk.detail_add_btn')}</Button>
-            </div>
-          </div>
+          <TiempoDelTicket ticketId={ticket.id} onCambio={invalidate} />
 
           {/* Comments */}
           <div className="u-mb-20">
@@ -516,13 +471,18 @@ export default function TicketDetail({ ticketId, onClose, embedded = false }: { 
             <div>
               <div className="tkd-section-title tkd-section-title--10">{t('service_desk.detail_history')}</div>
               <div className="u-stack-6">
-                {ticket.history.slice(-8).reverse().map((h: TicketHistoryEntry, i: number) => (
+                {(verHistorial ? ticket.history : ticket.history.slice(-8)).slice().reverse().map((h: TicketHistoryEntry, i: number) => (
                   <div key={i} className="tkd-hist">
                     <span className="tkd-hist__text">{lineaDeHistorial(t, h)}</span>
                     <span className="tkd-hist__date">{fmtDate(h.changed_at)}</span>
                   </div>
                 ))}
               </div>
+              {ticket.history.length > 8 && (
+                <Button size="sm" variant="ghost" onClick={() => setVerHistorial(v => !v)}>
+                  {verHistorial ? t('soporte88.ver_menos') : t('soporte88.ver_historial_entero', { n: ticket.history.length })}
+                </Button>
+              )}
             </div>
           )}
         </>}

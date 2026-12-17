@@ -1,14 +1,14 @@
-import { useState, useId } from 'react'
+import { useState } from 'react'
 import { openConfirmGlobal } from '../context/ConfirmContext'
 import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import { timesheetsApi, imputationsApi } from '../services/api'
 import type { FiltroDeTimesheets, FiltroDeTimesheetsDelEquipo } from '../services/api'
 import type { EstadoDeTimesheet, LineaDeTimesheet, Timesheet } from '../services/api/tipos-personas'
-import { Buscador, Button, IconButton, Modal, PieDeModal, Spinner, EmptyState, Tabs, SortableTH, ariaSort, Select, TablaSimple, Textarea, Input, Aviso } from '../components/ui'
+import { Buscador, Button, IconButton, Modal, Spinner, EmptyState, Tabs, SortableTH, ariaSort, Select, TablaSimple, Input, Aviso } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
-import { Clock, Hourglass, ClipboardList, Search, CircleCheck, Users, Pencil, Trash2, Check, X, MessageSquare } from 'lucide-react'
+import { Clock, Hourglass, ClipboardList, Search, CircleCheck, Users, Pencil, Trash2, Check, MessageSquare } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { fmtHours, fmtCurrency, fmtDate, extractErr } from '../utils/helpers'
 import { useFormatoMoneda } from '../hooks/useFormatoMoneda'
@@ -21,6 +21,8 @@ import DateInput from '../components/ui/DateInput'
 import Pagination from '../components/ui/Pagination'
 import { DEFAULT_PAGE_SIZE } from '../constants/pagination'
 import { useValorConRetardo } from '../hooks/useValorConRetardo'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
+import RevisionDeParte from '../components/partes/RevisionDeParte'
 import './TimesheetsPage.css'
 
 type TimesheetStatus = EstadoDeTimesheet
@@ -127,7 +129,7 @@ function WeekLines({ weekStart, onClose }: { weekStart: string; onClose: () => v
                     <div className="ts-line-view">
                       <span className="ts-line-hours">{fmtHours(l.hours)}</span>
                       <div className="u-flex1-min0">
-                        <div className="u-base-600">{l.project_name}</div>
+                        <div className="u-base-600"><EnlaceAFicha tipo="proyecto" id={l.project_id} nombre={l.project_name} /></div>
                         {l.description && <div className="ts-line-desc">{l.description}</div>}
                       </div>
                       <div className="ts-line-actions">
@@ -158,45 +160,6 @@ function WeekLines({ weekStart, onClose }: { weekStart: string; onClose: () => v
           </div>
         </div>
       )}
-    </Modal>
-  )
-}
-
-function ReviewModal({ timesheet, onClose }: { timesheet: TimesheetItem; onClose: () => void }) {
-  const t = useAppT() as T
-  // El coste de las imputaciones se guarda ya en la moneda de la empresa (`cost_service.cost_amount`).
-  const monedaEmpresa = useFormatoMoneda().moneda
-  const idCampo = useId()
-  const qc = useQueryClient()
-  const toast = useToast()
-  const [notes, setNotes] = useState('')
-  const { mutate: review, isPending } = useMutation({
-    mutationFn: ({ approved }: { approved: boolean }) => timesheetsApi.review(timesheet.id, { approved, notes }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['timesheets-pending'] }); qc.invalidateQueries({ queryKey: ['timesheets-team'] }); qc.invalidateQueries({ queryKey: ['timesheets-mine'] }); onClose() },
-    onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
-  })
-  return (
-    <Modal open title={t('timesheets.modal_revisar', { persona: timesheet.user_name ?? '', semana: fmtDate(timesheet.week_start) })} onClose={onClose} size="sm">
-      <div className="u-mb-16">
-        <div className="ts-review-kpis">
-          {[
-            { label: t('timesheets.horas_totales'), value: fmtHours(timesheet.total_hours) },
-            { label: t('timesheets.horas_facturables_corto'), value: fmtHours(timesheet.billable_hours) },
-            { label: t('timesheets.coste'), value: fmtCurrency(timesheet.total_cost, monedaEmpresa) },
-          ].map(({ label, value }) => (
-            <div key={label} className="ts-review-kpi">
-              <div className="u-text2-xs-mb4">{label}</div>
-              <div className="ts-review-kpi-value">{value}</div>
-            </div>
-          ))}
-        </div>
-        <Textarea label={t('timesheets.notas_opcional')} id={`${idCampo}-notas`} value={notes} onChange={e => setNotes(e.target.value)} rows={3} placeholder={t('timesheets.notas_de_revision')} />
-      </div>
-      <PieDeModal>
-        <Button variant="secondary" onClick={onClose}>{t('timesheets.cancelar')}</Button>
-        <Button variant="danger" onClick={() => review({ approved: false })} icon={<X />} loading={isPending} disabled={isPending}>{t('timesheets.rechazar')}</Button>
-        <Button onClick={() => review({ approved: true })} icon={<Check />} loading={isPending} disabled={isPending}>{t('timesheets.approve')}</Button>
-      </PieDeModal>
     </Modal>
   )
 }
@@ -412,7 +375,7 @@ export default function TimesheetsPage() {
                     <tbody>
                       {pending.map(ts => (
                         <tr key={ts.id}>
-                          <td className="ts-strong">{ts.user_name}</td>
+                          <td className="ts-strong"><EnlaceAFicha tipo="persona" id={ts.user_id} nombre={ts.user_name} /></td>
                           <td>{fmtDate(ts.week_start)}</td>
                           <td className="ts-num">{fmtHours(ts.total_hours)}</td>
                           <td className="ts-num">{fmtHours(ts.billable_hours)}</td>
@@ -469,14 +432,14 @@ export default function TimesheetsPage() {
                     <tbody>
                       {teamSheets.map(ts => (
                         <tr key={ts.id}>
-                          <td className="ts-strong">{ts.user_name}</td>
+                          <td className="ts-strong"><EnlaceAFicha tipo="persona" id={ts.user_id} nombre={ts.user_name} /></td>
                           <td>{fmtDate(ts.week_start)}</td>
                           <td className="ts-num">{fmtHours(ts.total_hours)}</td>
                           <td className="ts-num">{fmtHours(ts.billable_hours)}</td>
                           <td className="ts-num">{fmtCurrency(ts.total_cost, monedaEmpresa)}</td>
                           <td><StatusBadge status={ts.status} /></td>
                           <td className="ts-td-action">
-                            {ts.status === 'submitted' && <Button size="sm" onClick={() => setReviewing(ts)}>{t('timesheets.revisar')}</Button>}
+                            <Button size="sm" variant={ts.status === 'submitted' ? 'primary' : 'secondary'} onClick={() => setReviewing(ts)}>{t(ts.status === 'submitted' ? 'timesheets.revisar' : 'timesheets.ver_lineas')}</Button>
                           </td>
                         </tr>
                       ))}
@@ -492,7 +455,7 @@ export default function TimesheetsPage() {
       )}
 
       {viewLines && <WeekLines weekStart={viewLines} onClose={() => setViewLines(null)} />}
-      {reviewing && <ReviewModal timesheet={reviewing} onClose={() => setReviewing(null)} />}
+      {reviewing && <RevisionDeParte timesheet={reviewing} onClose={() => setReviewing(null)} />}
     </PageShell>
   )
 }

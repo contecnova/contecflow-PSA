@@ -17,6 +17,7 @@ import { useAuth } from '../../context/AuthContext'
 import { usePeriodo } from '../../hooks/usePeriodo'
 import { SIN_HORA } from '../../utils/periodo'
 import { descargarCsv } from '../../utils/csv'
+import EnlaceAFicha from '../fichas/EnlaceAFicha'
 import { aCsv } from './logica'
 import { AvisoDeError, EstadoHeBadge, fecha, fechaHora, franja, horas, useTh } from './comun'
 
@@ -33,7 +34,7 @@ export default function GestionHorasExtra({ onAbrir }: { onAbrir: (id: string) =
           { valor: 'nomina', etiqueta: th('vista_nomina'), icon: <Wallet size={14} /> },
         ]} />
       )}
-      {vista === 'nomina' && nomina ? <ParaNomina /> : <Peticiones onAbrir={onAbrir} />}
+      {vista === 'nomina' && nomina ? <ParaNomina onAbrir={onAbrir} /> : <Peticiones onAbrir={onAbrir} />}
     </div>
   )
 }
@@ -52,12 +53,12 @@ function Peticiones({ onAbrir }: { onAbrir: (id: string) => void }) {
   })
   const t = q.data?.totales
   const columnas: Array<ColumnaTabla<PeticionHe>> = [
-    { key: 'persona', label: th('persona'), cabeceraDeFila: true, valorOrden: p => p.persona, pie: t ? th('total_peticiones', { n: t.peticiones }) : undefined },
+    { key: 'persona', label: th('persona'), cabeceraDeFila: true, render: (_, p) => <EnlaceAFicha tipo="persona" id={p.user_id} nombre={p.persona} />, valorOrden: p => p.persona, pie: t ? th('total_peticiones', { n: t.peticiones }) : undefined },
     { key: 'fecha', label: th('fecha'), render: (_, p) => fecha(p.fecha), valorOrden: p => p.fecha },
     { key: 'tipo', label: th('tipo'), render: (_, p) => th(`tipo_${p.tipo}`) },
     { key: 'origen', label: th('origen'), render: (_, p) => th(`origen_${p.origen}`) },
     { key: 'franja', label: th('franja'), render: (_, p) => franja(p), sortable: false },
-    { key: 'proyecto', label: th('proyecto'), render: (_, p) => p.proyecto ?? '—' },
+    { key: 'proyecto', label: th('proyecto'), render: (_, p) => <EnlaceAFicha tipo="proyecto" id={p.project_id} nombre={p.proyecto} /> },
     { key: 'horas', label: th('horas'), alinear: 'derecha', render: (_, p) => horas(p.horas), pie: t ? horas(t.horas) : undefined },
     { key: 'horas_autorizadas', label: th('autorizadas'), alinear: 'derecha', render: (_, p) => horas(p.horas_autorizadas), pie: t ? horas(t.autorizadas) : undefined },
     { key: 'horas_reales', label: th('reales'), alinear: 'derecha', render: (_, p) => horas(p.horas_reales) },
@@ -93,7 +94,7 @@ function Peticiones({ onAbrir }: { onAbrir: (id: string) => void }) {
   )
 }
 
-function ParaNomina() {
+function ParaNomina({ onAbrir }: { onAbrir: (id: string) => void }) {
   const { th } = useTh()
   const periodo = usePeriodo({ defecto: 'mes', granularidades: SIN_HORA, prefijo: 'hen_' })
   const [liquidadas, setLiquidadas] = useState('')
@@ -104,7 +105,7 @@ function ParaNomina() {
   const filas = q.data ?? []
   const totalPonderadas = filas.reduce((s, l) => s + l.horas_ponderadas, 0)
   const columnas: Array<ColumnaTabla<LineaDeNomina>> = [
-    { key: 'persona', label: th('persona'), cabeceraDeFila: true, valorOrden: l => l.persona },
+    { key: 'persona', label: th('persona'), cabeceraDeFila: true, render: (_, l) => <EnlaceAFicha tipo="persona" id={l.user_id} nombre={l.persona} />, valorOrden: l => l.persona },
     { key: 'fecha', label: th('fecha'), render: (_, l) => fecha(l.fecha), valorOrden: l => l.fecha },
     { key: 'tipo', label: th('tipo'), render: (_, l) => th(`tipo_${l.tipo}`) },
     { key: 'horas_autorizadas', label: th('autorizadas'), alinear: 'derecha', render: (_, l) => horas(l.horas_autorizadas) },
@@ -130,7 +131,7 @@ function ParaNomina() {
       </BarraDeFiltros>
       <p className="hext-ayuda">{th('nomina_ayuda')}</p>
       {q.isError && <AvisoDeError error={q.error} />}
-      <Tabla etiqueta={th('vista_nomina')} filas={filas} columnas={columnas} claveDeFila={l => l.id} ordenable
+      <Tabla etiqueta={th('vista_nomina')} filas={filas} columnas={columnas} claveDeFila={l => l.id} onFila={l => onAbrir(l.id)} ordenable
         ordenInicial={{ col: 'fecha', dir: 'asc' }} cargando={q.isLoading}
         vacio={{ icono: <Wallet />, titulo: th('nomina_vacia') }} />
     </>

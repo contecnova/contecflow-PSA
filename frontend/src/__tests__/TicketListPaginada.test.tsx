@@ -3,6 +3,7 @@
 import { vi, describe, it, expect, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
 
 const tickets = vi.fn()
 const queue = vi.fn()
@@ -25,7 +26,7 @@ const pagina = (n: number) => Array.from({ length: 50 }, (_, i) => ({
 
 const pintar = (queueOnly = false) => render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-    <TicketList queueOnly={queueOnly} onSelect={() => {}} />
+    <MemoryRouter><TicketList queueOnly={queueOnly} onSelect={() => {}} /></MemoryRouter>
   </QueryClientProvider>,
 )
 

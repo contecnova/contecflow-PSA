@@ -47,6 +47,10 @@ Si tu empresa lo tiene activado, el correo de aviso lleva un enlace para decidir
 
 Cada solicitud sigue un circuito que define dirección. Un paso puede venir también de una norma de la empresa: por ejemplo, un importe alto que necesita una segunda firma. La ficha lo indica en el propio paso.
 
+### Ver lo que ya se decidió
+
+En la pestaña {{approvals.tab_historial}} están las solicitudes anteriores, con su estado y sus fechas. Con {{approvals.historial_de_quien}} eliges las tuyas o las de todos. Pulsa una para ver quién decidió y qué escribió.
+
 ## Si algo no sale
 
 | Qué ves | Qué hacer |

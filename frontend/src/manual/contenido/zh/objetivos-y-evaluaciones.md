@@ -45,6 +45,8 @@ resumen: 谁向谁汇报，团队想要达成什么，以及如何评估每个�
 
 只有该关键结果或目标的负责人、管理层和项目经理可以操作。
 
+如果目标值设置有误，请点击 {{pagina_okr.editar_kr}} 进行更正：无需删除该结果。
+
 ## 填写分配给您的评估
 
 1. 打开[{{nav.performance_reviews}}](app:/performance-reviews)，进入 {{pagina_perf.mis_evaluaciones}} 选项卡。
@@ -83,11 +85,15 @@ resumen: 谁向谁汇报，团队想要达成什么，以及如何评估每个�
 
 如果某一组的回复数少于 {{performancereviews.umbral_de_anonimizacion}}，则不显示其评论，以免有人被认出。
 
+使用 {{pagina_perf.editar_ciclo}} 可以修改名称和日期。360° 评估通过 {{pagina_perf.cerrar_campana}} 结束：此后不再接受新的答复。
+
 ## 制定您的发展计划
 
 1. 在 {{pagina_perf.mi_plan}} 中，点击 {{performancereviews.nuevo_plan}}。
 2. 填写标题、{{pagina_perf.fecha_objetivo}} 和最初的几项目标，然后点击 {{pagina_perf.crear_plan}}。
 3. 有进展时打开该计划，并更改每项目标的状态。
+
+如果您的计划有变化，请点击 {{pagina_perf.editar_plan}}。每个目标的文字也可以更正。
 
 ## 遇到问题时
 

@@ -22,6 +22,8 @@ import { Button, Card, KpiCard, Modal, Section, Spinner, EmptyState, Tabs, IconB
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { Award, BookOpen, Code2, Grid3x3, HeartHandshake, History, Languages, Layers, Lightbulb, Pencil, Plus, Ruler, Search, Sparkles, Tags, UserRound, Users, Wrench, X } from 'lucide-react'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
+import { EditarSkill, QuienTieneLaSkill } from '../components/skills/ModalesDeSkill'
 import { useAuth } from '../context/AuthContext'
 import { useAppT } from '../i18n/AppLangContext'
 import './SkillsPage.css'
@@ -81,7 +83,7 @@ function LevelBadge({ level }: { level?: string }) {
   )
 }
 
-function SkillsMatrix({ users, skills }: { users: MatrixUser[]; skills: SkillsMatrixData['skills'] }) {
+function SkillsMatrix({ users, skills, onPersona }: { users: MatrixUser[]; skills: SkillsMatrixData['skills']; onPersona: (u: DomainUser) => void }) {
   const t = useAppT()
   const levelColor = (level?: string) => LEVEL_CFG[level || '']?.color || 'transparent'
 
@@ -118,7 +120,7 @@ function SkillsMatrix({ users, skills }: { users: MatrixUser[]; skills: SkillsMa
           {users.map(u => (
             <tr key={u.user_id}>
               <th scope="row" className="skl-matrix__user">
-                <div className="skl-matrix__name">{u.user_name}</div>
+                <Pulsable type="button" className="skl-matrix__name ficha-enlace" onClick={() => onPersona({ id: u.user_id, full_name: u.user_name ?? undefined })}>{u.user_name}</Pulsable>
                 {u.department && <div className="u-text2-2xs">{u.department}</div>}
               </th>
               {cats.map(cat => (
@@ -183,6 +185,7 @@ function UserSkillModal({ user, onClose }: { user: DomainUser; onClose: () => vo
   })
 
   const byCategory = userSkills.reduce<Record<string, UserSkill[]>>((a, s) => { const c = s.category || ''; if (!a[c]) a[c] = []; a[c]!.push(s); return a }, {})
+  const yaLaTiene = userSkills.some(s => s.skill_id === form.skill_id)
   const nivelDe = (l?: string) => (l && LEVEL_CFG[l] ? t(LEVEL_CFG[l].label) : l)
 
   return (
@@ -237,7 +240,8 @@ function UserSkillModal({ user, onClose }: { user: DomainUser; onClose: () => vo
             <div className="u-wrap-8">
               {skills.map(s => (
                 <div key={s.id} className="skl-chip">
-                  <span className="u-base-600">{s.skill_name}</span>
+                  <Pulsable type="button" className="u-base-600 ficha-enlace" aria-label={t('skills.cambiar_nivel', { name: s.skill_name || '' })} title={t('skills.cambiar_nivel', { name: s.skill_name || '' })}
+                    onClick={() => setForm({ skill_id: s.skill_id, level: s.level || 'basic', years_experience: s.years_experience ? String(s.years_experience) : '', certified: !!s.certified, cert_name: s.cert_name ?? '', notes: s.notes ?? '' })}>{s.skill_name}</Pulsable>
                   <LevelBadge level={s.level} />
                   {s.years_experience && <span className="u-text2-xs">{t('skills.anos_abrev', { n: s.years_experience })}</span>}
                   {s.certified && <StatusBadge kind="success" caps={false}>{t('skills.cert_abrev')}</StatusBadge>}
@@ -252,7 +256,7 @@ function UserSkillModal({ user, onClose }: { user: DomainUser; onClose: () => vo
 
       {/* Add skill */}
       <div className="ds-card skl-add">
-        <div className="skl-add__title">{t('skills.anadir_nuevo_skill')}</div>
+        <div className="skl-add__title">{t(yaLaTiene ? 'skills.cambiar_una_habilidad' : 'skills.anadir_nuevo_skill')}</div>
         <div className="ui-rejilla-campos">
           <Select error={campos.de('skill_id')} label={t('skills.skill_req')} placeholder={false} id={`${idCampo}-1`} value={form.skill_id} onChange={e => { campos.limpiar('skill_id'); setForm(f => ({ ...f, skill_id: e.target.value })) }}>
             <option value="">{t('skills.selecciona_un_skill')}</option>
@@ -279,7 +283,7 @@ function UserSkillModal({ user, onClose }: { user: DomainUser; onClose: () => vo
           icon={<Plus />}
           onClick={() => form.skill_id && addSkill(form)}
           disabled={!form.skill_id}>
-          {form.skill_id ? t('skills.anadir_al_perfil', { name: catalog.find(s => s.id === form.skill_id)?.name || '' }) : t('skills.selecciona_para_anadir')}
+          {yaLaTiene ? t('common.save') : form.skill_id ? t('skills.anadir_al_perfil', { name: catalog.find(s => s.id === form.skill_id)?.name || '' }) : t('skills.selecciona_para_anadir')}
         </Button>
       </div>
       </div>
@@ -344,7 +348,7 @@ function StaffingSearch() {
                 <div key={u.user_id} className="ds-card ds-card--compacto">
                   <div className="skl-match__head">
                     <div>
-                      <div className="u-base-700">{u.user_name}</div>
+                      <div className="u-base-700"><EnlaceAFicha tipo="persona" id={u.user_id} nombre={u.user_name} /></div>
                       <div className="u-text2-xs">{u.department} · {u.role}</div>
                     </div>
                     <span className="skl-match__count">{t('skills.n_skills', { n: u.skill_count })}</span>
@@ -430,6 +434,9 @@ export default function SkillsPage() {
     onError: (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
 
+  const [editando, setEditando] = useState<CatalogSkill | null>(null)
+  const [deQuien, setDeQuien] = useState<CatalogSkill | null>(null)
+
   const [newSkill, setNewSkill] = useState({ name: '', category: 'technical', description: '' })
 
   const tabs = [
@@ -473,7 +480,7 @@ export default function SkillsPage() {
                 </div>
               ))}
             </div>
-            <SkillsMatrix users={matrix.users} skills={matrix.skills} />
+            <SkillsMatrix users={matrix.users} skills={matrix.skills} onPersona={setEditingUser} />
           </Card>
         )
       )}
@@ -535,7 +542,8 @@ export default function SkillsPage() {
                     {catalog.filter(s => s.category === cat).map(s => (
                       <div key={s.id} className="skl-chip skl-chip--catalog">
                         <span className="skl-base">{s.name}</span>
-                        <span className="u-text2-xs">{t('skills.n_usuarios', { n: s.user_count ?? 0 })}</span>
+                        <Pulsable type="button" className="u-text2-xs ficha-enlace" onClick={() => setDeQuien(s)}>{t('skills.n_usuarios', { n: s.user_count ?? 0 })}</Pulsable>
+                        <IconButton type="button" onClick={() => setEditando(s)} className="skl-x" ariaLabel={t('skills.editar_skill_n', { name: s.name })} title={t('skills.editar_skill_n', { name: s.name })}><Pencil size={14} aria-hidden /></IconButton>
                         <IconButton type="button" onClick={() => { openConfirmGlobal({ message: t('skills.confirm_quitar_catalogo'), onConfirm: () => deleteSkill(s.id), danger: true }) }} className="skl-x"
                           ariaLabel={t('skills.quitar_skill', { name: s.name })} title={t('skills.quitar_skill', { name: s.name })}><X size={14} aria-hidden /></IconButton>
                       </div>
@@ -550,6 +558,8 @@ export default function SkillsPage() {
 
       </div>
 
+      {editando && <EditarSkill skill={editando} categorias={CATEGORIES.map(id => ({ id, nombre: catLabel(id) }))} onClose={() => setEditando(null)} />}
+      {deQuien && <QuienTieneLaSkill skill={deQuien} nivel={l => (LEVEL_CFG[l] ? t(LEVEL_CFG[l].label) : l)} onClose={() => setDeQuien(null)} />}
       {editingUser && <UserSkillModal user={editingUser} onClose={() => setEditingUser(null)} />}
     </PageShell>
   )

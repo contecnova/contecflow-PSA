@@ -22,6 +22,7 @@ import { AlertCircle, AlertOctagon, AlertTriangle, Brain, CheckCircle2, Lightbul
 import { RadarChart, Radar, PolarGrid, PolarAngleAxis, ResponsiveContainer, Tooltip } from 'recharts'
 import { useAppT } from '../i18n/AppLangContext'
 import { PREDICTION_LOGS_LIMIT } from '../constants/pagination'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
 import './RiskScoresPage.css'
 
 type RiskLevel = 'low' | 'medium' | 'high' | 'critical'
@@ -104,6 +105,7 @@ function ScoreBar({ value, label }: { value: number; label: string }) {
 }
 
 function MLPredictionsTab() {
+  const [filtro, setFiltro] = useState<'todos' | 'alto' | 'medium' | 'low'>('todos')
   const t = useAppT()
   const toast = useToast()
   const qc = useQueryClient()
@@ -139,7 +141,9 @@ function MLPredictionsTab() {
 
   // Backend devuelve {total_projects, risk_counts:{critical,high,medium,low}, at_risk_projects}
   // Antes la UI buscaba portfolio.projects / portfolio.summary que NO existen → 0 en todos los KPIs.
-  const projects: MlPortfolioRiskProject[] = portfolio?.at_risk_projects || []
+  const todos: MlPortfolioRiskProject[] = portfolio?.projects ?? portfolio?.at_risk_projects ?? []
+  const projects = todos.filter(p => filtro === 'todos' || (filtro === 'alto' ? ['high', 'critical'].includes(p.risk_level) : p.risk_level === filtro))
+  const filtrar = (f: typeof filtro) => ({ accent: filtro === f && f !== 'todos', onClick: () => setFiltro(v => (v === f ? 'todos' : f)) })
   const summary  = {
     total: portfolio?.total_projects || 0,
     critical: portfolio?.risk_counts?.critical || 0,
@@ -152,10 +156,10 @@ function MLPredictionsTab() {
     <div>
       {/* Portfolio KPIs */}
       <div className="ds-grid-stats rsc-kpis">
-        <KpiCard icon={<Search />} label={t('risk_scores_page.kpi_analizados')} value={summary.total || 0} />
-        <KpiCard icon={<AlertTriangle />} label={t('risk_scores_page.kpi_alto_critico')} value={(summary.high || 0) + (summary.critical || 0)} danger={(summary.high || 0) + (summary.critical || 0) > 0} />
-        <KpiCard icon={<AlertCircle />} label={t('risk_scores_page.kpi_moderado')} value={summary.medium || 0} warning={(summary.medium || 0) > 0} />
-        <KpiCard icon={<CheckCircle2 />} label={t('risk_scores_page.kpi_bajo')} value={summary.low || 0} />
+        <KpiCard icon={<Search />} label={t('risk_scores_page.kpi_analizados')} value={summary.total || 0} {...filtrar('todos')} />
+        <KpiCard icon={<AlertTriangle />} label={t('risk_scores_page.kpi_alto_critico')} value={(summary.high || 0) + (summary.critical || 0)} danger={(summary.high || 0) + (summary.critical || 0) > 0} {...filtrar('alto')} />
+        <KpiCard icon={<AlertCircle />} label={t('risk_scores_page.kpi_moderado')} value={summary.medium || 0} warning={(summary.medium || 0) > 0} {...filtrar('medium')} />
+        <KpiCard icon={<CheckCircle2 />} label={t('risk_scores_page.kpi_bajo')} value={summary.low || 0} {...filtrar('low')} />
       </div>
 
       {(portfolio?.without_data || 0) > 0 && (
@@ -169,6 +173,7 @@ function MLPredictionsTab() {
         <div className="ds-card ds-card--plano">
           <div className="rsc-card-head">
             {t('riskscores.cartera_de_proyectos_ml')}
+            {filtro !== 'todos' && ` · ${t(filtro === 'alto' ? 'risk_scores_page.kpi_alto_critico' : filtro === 'medium' ? 'risk_scores_page.kpi_moderado' : 'risk_scores_page.kpi_bajo')}`}
           </div>
           {lPortfolio ? <Cargando compacto /> : projects.length === 0 ? (
             <EmptyState icon={<Brain />} title={t('riskscores.sin_predicciones_ml')} description={t('risk_scores_page.sin_predicciones_desc')} />
@@ -180,7 +185,7 @@ function MLPredictionsTab() {
                   <div key={p.project_id} className={`rsc-ml-row rsc-lvl--${level}`}>
                     <span className="rsc-dot" aria-hidden="true" />
                     <div className="u-flex1-min0">
-                      <div className="rsc-ml-row__name rsc-ellipsis">{p.project_name}</div>
+                      <div className="rsc-ml-row__name rsc-ellipsis"><EnlaceAFicha tipo="proyecto" id={String(p.project_id)} codigo={p.project_code} nombre={p.project_name} /></div>
                       {p.recommendation && (
                         <div className="u-text3-xs-mt2 rsc-reco-ml"><Lightbulb size={12} aria-hidden /> {p.recommendation}</div>
                       )}
@@ -244,7 +249,7 @@ function MLPredictionsTab() {
                 return (
                   <div key={l.id || i} className={`rsc-mini-row rsc-mini-row--xs rsc-lvl--${level}`}>
                     <div className="u-row-between">
-                      <span className="rsc-log-name rsc-ellipsis">{l.project_name || t('legible.proyecto_no_disponible')}</span>
+                      <span className="rsc-log-name rsc-ellipsis"><EnlaceAFicha tipo="proyecto" id={l.project_name ? String(l.project_id) : null} nombre={l.project_name || t('legible.proyecto_no_disponible')} /></span>
                       <span className="rsc-log-level">{nivelMl(level)}</span>
                     </div>
                     <div className="rsc-sub">{l.predicted_at ? fmtDateTime(l.predicted_at) : ''}</div>
@@ -338,7 +343,8 @@ export default function RiskScoresPage() {
         {NIVELES.map((level) => (
           <KpiCard key={level} icon={LEVEL_ICON[level]} label={t(`risk_scores_page.riesgo_${level}`)} value={summary[level] || 0}
             danger={(level === 'critical' || level === 'high') && (summary[level] || 0) > 0}
-            warning={level === 'medium' && (summary[level] || 0) > 0} />
+            warning={level === 'medium' && (summary[level] || 0) > 0}
+            onClick={() => setFilterLevel(f => (f === level ? 'all' : level))} />
         ))}
       </div>
 
@@ -426,7 +432,7 @@ export default function RiskScoresPage() {
         {selected && detail && (
           <aside className="ds-card rsc-detail" aria-label={detail.project_name}>
             <div className="u-row-between-mb16">
-              <div className="rsc-detail__title">{detail.project_name}</div>
+              <div className="rsc-detail__title"><EnlaceAFicha tipo="proyecto" id={String(selected)} nombre={detail.project_name} /></div>
               <IconButton type="button" onClick={() => setSelected(null)} className="rsc-close"
                 ariaLabel={t('risk_scores_page.cerrar_detalle')} title={t('risk_scores_page.cerrar_detalle')}>
                 <X size={16} aria-hidden />

@@ -77,6 +77,7 @@ export const proveedoresApi = {
   // ── Consumo, previsión y estados de cuenta ─────────────────────────────────
   consumos: (id: string): R<ConsumoDeProveedor[]> => api.get(`${B}/${id}/usage`),
   crearConsumo: (id: string, d: ConsumoIn): R<ConsumoDeProveedor> => api.post(`${B}/${id}/usage`, d),
+  editarConsumo: (uid: string, d: ConsumoIn): R<ConsumoDeProveedor> => api.patch(`${B}/usage/${uid}`, d),
   borrarConsumo: (uid: string): R<unknown> => api.delete(`${B}/usage/${uid}`),
   prevision: (cid: string, p: Periodo = {}): R<PrevisionDeContrato> => api.get(`${B}/contracts/${cid}/forecast`, { params: p }),
   cerrarPeriodo: (cid: string, periodStart: string, periodEnd: string): R<EstadoDeCuenta> =>
@@ -131,6 +132,8 @@ export const portalProveedorApi = {
   sla: (sid: string, p: Periodo = {}): R<SlaDeServicio> => api.get(`${P}/services/${sid}/sla`, { params: p }),
   informes: (): R<InformeDeProveedor[]> => api.get(`${P}/reports`),
   crearInforme: (d: InformeIn): R<InformeDeProveedor> => api.post(`${P}/reports`, d),
+  editarInforme: (rid: string, d: Partial<InformeIn>): R<InformeDeProveedor> => api.patch(`${P}/reports/${rid}`, d),
+  retirarInforme: (rid: string): R<unknown> => api.delete(`${P}/reports/${rid}`),
   adjuntar: (rid: string, fichero: File): R<InformeDeProveedor> => {
     const datos = new FormData()
     datos.append('file', fichero)

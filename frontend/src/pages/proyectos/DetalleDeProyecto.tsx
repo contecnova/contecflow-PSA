@@ -2,29 +2,27 @@
  * Ficha de proyecto en modal: resumen, miembros, fases, solicitudes y documentos.
  * Troceado de ProjectsPage.tsx sin cambio de comportamiento (23-11-2026).
  */
-import { useState, useMemo, useId } from 'react'
+import { useState, useId } from 'react'
 import type { CSSProperties } from 'react'
-import { openConfirmGlobal } from '../../context/ConfirmContext'
 import { useToast } from '../../context/ToastContext'
 import { useAuth } from '../../context/AuthContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { projectsApi, usersApi, portalApi } from '../../services/api'
-import type { MemberAddPayload } from '../../services/api'
+import { portalApi } from '../../services/api'
 import {
-  Badge, Button, Modal, Spinner, EmptyState, MarcaExterno, etiquetaDePersona, Pulsable, Select, Input, Textarea,
+  Badge, Button, EnlaceBoton, Modal, Spinner, EmptyState, Pulsable, Select, Input, Textarea,
 } from '../../components/ui'
-import { Plus, Pencil, Users, Lightbulb, Coins, Clock, CalendarDays, MessageSquare, Layers, X } from 'lucide-react'
+import { FolderOpen, Pencil, Lightbulb, Coins, Clock, CalendarDays, MessageSquare } from 'lucide-react'
 import { DocumentosDeFicha } from '../../components/documentos/ExploradorDeDocumentos'
 import { fmtDate, fmtCurrency, extractErr } from '../../utils/helpers'
-import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import { useAppT } from '../../i18n/AppLangContext'
-import { z } from 'zod'
-import { useFormValidation } from '../../hooks/useFormValidation'
 import { alpha } from '../../constants/theme'
 import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
-import { makeProjectMemberSchema, MEMBER_ROLES } from './compartido'
-import type { CambioDeCampo, ProjectSummary, ProjectDetail, ProjectMember, FeatureRequest, RespondForm, RespondBody } from './compartido'
+import type { ProjectSummary, ProjectDetail, FeatureRequest, RespondForm, RespondBody } from './compartido'
 import { etiquetaDeCodigo } from '../../lib/legible'
+import EnlaceAFicha from '../../components/fichas/EnlaceAFicha'
+import FasesDeProyecto from './FasesDeProyecto'
+import MiembrosDeProyecto from './MiembrosDeProyecto'
+import { usePuedeEditarProyecto } from './permisos'
 import { EtiquetaDeCatalogo } from '../../components/catalogos/Catalogo'
 
 export function ProjectDetailModal({ project, detail, open, onClose, onEdit }: { project: ProjectSummary | null; detail: ProjectDetail | undefined; open: boolean; onClose: () => void; onEdit: (p: ProjectSummary) => void }) {
@@ -35,26 +33,10 @@ export function ProjectDetailModal({ project, detail, open, onClose, onEdit }: {
   // PENDIENTE 23 (06-12-2026): los documentos piden `documentos.ver` (los externos no la tienen).
   const { puede } = useAuth()
   const puedeVerDocumentos = puede('documentos.ver')
+  const puedeEditar = usePuedeEditarProyecto()
   const toast = useToast()
   const qc = useQueryClient()
   const [tab, setTab] = useState('info')
-  const [addForm, setAddForm] = useState({ user_id: '', role: 'developer', allocation_pct: 100, notes: '' })
-  const projectMemberSchema = useMemo(() => makeProjectMemberSchema(t), [t])
-  const addValidation = useFormValidation(projectMemberSchema)
-  const [showAdd, setShowAdd] = useState(false)
-
-  const { data: members = [], isLoading: loadingMembers } = useQuery({
-    queryKey: ['project-members', project?.id],
-    queryFn: () => projectsApi.members(project.id).then(r => r.data as ProjectMember[]),
-    enabled: !!project?.id && tab === 'team',
-  })
-  // Selector de personas: `/users/directory` (ficha mínima) sirve a cualquier rol; `/users` da 403 al subcontratado.
-  const { data: allUsers = [] } = useQuery({
-    queryKey: ['users', 'directory'],
-    queryFn: () => usersApi.directory().then(r => r.data),
-    enabled: !!project?.id && tab === 'team',
-  })
-
   // ── Feature Requests (tab 'requests') ─────────────────────────
   const [respondingFr, setRespondingFr] = useState<string | null>(null)
   const [respondForm, setRespondForm] = useState<RespondForm>({ pm_response: '', estimated_hours: '', estimated_cost: '', estimated_delivery_weeks: '', status: 'estimated' })
@@ -71,45 +53,15 @@ export function ProjectDetailModal({ project, detail, open, onClose, onEdit }: {
     onError: e => toast.error(extractErr(e, traducir('proyectos_ui.error_responder'))),
   })
 
-  const { mutate: addMember, isPending: adding } = useMutation({
-    // Sin strictNullChecks, zod marca opcionales todas las claves del tipo inferido;
-    // `user_id` y `role` ya los ha exigido el esquema al validar.
-    mutationFn: (d: z.infer<ReturnType<typeof makeProjectMemberSchema>>) => projectsApi.addMember(project.id, d as MemberAddPayload),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['project-members', project.id] }); qc.invalidateQueries({ queryKey: ['capacity-board'] }); qc.invalidateQueries({ queryKey: ['forecast-heatmap'] }); qc.invalidateQueries({ queryKey: ['forecast-summary'] }); setShowAdd(false); setAddForm({ user_id: '', role: 'developer', allocation_pct: 100, notes: '' }); addValidation.setErrors({}) },
-    onError: e => toast.error(extractErr(e, traducir('proyectos_ui.error_anadir_miembro'))),
-  })
-  const { mutate: removeMember } = useMutation({
-    mutationFn: (memberId: string) => projectsApi.removeMember(project.id, memberId),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['project-members', project.id] }); qc.invalidateQueries({ queryKey: ['capacity-board'] }); qc.invalidateQueries({ queryKey: ['forecast-heatmap'] }); qc.invalidateQueries({ queryKey: ['forecast-summary'] }); },
-    onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
-  })
-
   if (!project || !detail) return null
 
   const TABS = [
     { id: 'info',     label: traducir('proyectos_ui.tab_info') },
-    { id: 'team',     label: members.length > 0 ? traducir('proyectos_ui.tab_equipo_n', { n: members.length }) : traducir('proyectos_ui.tab_equipo') },
+    { id: 'team',     label: traducir('proyectos_ui.tab_equipo') },
     { id: 'phases',   label: traducir('proyectos_ui.tab_fases') },
     ...(puedeVerDocumentos ? [{ id: 'docs', label: traducir('proyectos_ui.tab_documentos') }] : []),
     { id: 'requests', label: featureRequests.length > 0 ? traducir('proyectos_ui.tab_solicitudes_n', { n: featureRequests.length }) : traducir('proyectos_ui.tab_solicitudes') },
   ]
-
-  const memberUserIds = new Set(members.map(m => m.user_id))
-  const availableUsers = allUsers.filter(u => !memberUserIds.has(u.id))
-
-  const setAddField = (key: keyof typeof addForm) => (e: CambioDeCampo) => {
-    const value = key === 'allocation_pct' ? Number(e.target.value) : e.target.value
-    setAddForm(current => ({ ...current, [key]: value }))
-    addValidation.clearFieldError(key)
-  }
-
-  const submitAddMember = () => {
-    const result = addValidation.validateForm(addForm)
-    if (!result.success) {
-      return
-    }
-    addMember(result.data)
-  }
 
   return (
     <Modal open={open} onClose={onClose} title={detail.name} size="lg">
@@ -135,8 +87,8 @@ export function ProjectDetailModal({ project, detail, open, onClose, onEdit }: {
           <div className="prj-grid">
             {[
               { label: traducir('proyectos_ui.codigo'),        value: detail.code },
-              { label: traducir('proyectos_ui.col_pm'),            value: detail.project_manager?.full_name || '—' },
-              { label: traducir('proyectos_ui.cliente'),       value: detail.client_name || '—' },
+              { label: traducir('proyectos_ui.col_pm'),            value: <EnlaceAFicha tipo="persona" id={detail.pm_id} nombre={detail.project_manager?.full_name} /> },
+              { label: traducir('proyectos_ui.cliente'),       value: <EnlaceAFicha tipo="cliente" id={detail.client_id} nombre={detail.client_name} /> },
               { label: traducir('proyectos_ui.departamento'),  value: detail.department || '—' },
               { label: traducir('proyectos_ui.inicio'),        value: fmtDate(detail.start_date) },
               { label: traducir('proyectos_ui.fin_planificado'),   value: fmtDate(detail.end_date_planned) },
@@ -155,98 +107,8 @@ export function ProjectDetailModal({ project, detail, open, onClose, onEdit }: {
         </>
       )}
 
-      {/* TEAM TAB */}
-      {tab === 'team' && (
-        <div>
-          <div className="u-row-between-mb16">
-            <p className="prj-text-muted-base">
-              {traducir('projects.personas_asignadas_explicitamente_a_este_proyecto')}
-            </p>
-            <Button variant={showAdd ? 'secondary' : 'primary'} icon={showAdd ? <X /> : <Plus />} onClick={() => setShowAdd(s => !s)}>
-              {showAdd ? traducir('proyectos_ui.cancelar_x') : traducir('proyectos_ui.anadir_miembro')}
-            </Button>
-          </div>
-
-          {/* Formulario añadir */}
-          {showAdd && (
-            <div className="ds-card prj-card-4">
-              <div className="ui-rejilla-campos">
-                <Select label={traducir('proyectos_ui.persona_req')} placeholder={false} id={`${idCampo}-1`} value={addForm.user_id} onChange={setAddField('user_id')} error={addValidation.errors.user_id}>
-                  <option value="">{traducir('proyectos_ui.seleccionar_persona')}</option>
-                  {availableUsers.map(u => <option key={u.id} value={u.id}>{etiquetaDePersona(traducir, u)}{u.job_title ? ` (${u.job_title})` : ''}</option>)}
-                </Select>
-                <Select label={traducir('proyectos_ui.rol')} placeholder={false} id={`${idCampo}-2`} value={addForm.role} onChange={setAddField('role')}>
-                    {Object.entries(MEMBER_ROLES).map(([k, v]) => <option key={k} value={k}>{traducir(v)}</option>)}
-                  </Select>
-                <Input label={traducir('proyectos_ui.dedicacion')} id={`${idCampo}-3`} type="number" min="1" max="100" value={addForm.allocation_pct}
-                  onChange={setAddField('allocation_pct')} error={addValidation.errors.allocation_pct} />
-
-              </div>
-              <div className="u-row-end">
-                <Button
-                  onClick={submitAddMember}
-                  disabled={adding}
-                >
-                  {adding ? traducir('proyectos_ui.anadiendo') : traducir('proyectos_ui.confirmar_asignacion')}
-                </Button>
-              </div>
-            </div>
-          )}
-
-          {/* Lista de miembros */}
-          {loadingMembers ? <Spinner /> : members.length === 0 ? (
-            <EmptyState icon={<Users />} title={traducir('projects.todavia_no_hay_miembros_asignados')}
-              description={traducir('projects.usa_el_boton_anadir_miembro_para_asignar')} />
-          ) : (
-            <div className="u-stack-8">
-              {members.map(m => (
-                <div className="ds-card ds-card--compacto prj-row-6" key={m.id}>
-                  <div className="prj-row-accent">
-                    {m.avatar_initials}
-                  </div>
-                  <div className="u-flex1">
-                    {/* `role` aquí es el papel en el proyecto: la marca sale de `external_company`. */}
-                    <div className="u-md-600">{m.full_name} <MarcaExterno persona={{ external_company: m.external_company }} /></div>
-                    {m.email && <div className="u-text2-sm">{m.email}</div>}
-                  </div>
-                  <span className="prj-card-accent">
-                    {MEMBER_ROLES[m.role] ? traducir(MEMBER_ROLES[m.role]) : m.role}
-                  </span>
-                  {typeof m.allocation_pct === 'number' && (
-                  <span className="prj-box-4" style={{ '--prj-box-4-color': m.allocation_pct >= 100 ? 'var(--success)' : m.allocation_pct >= 50 ? 'var(--warning)' : 'var(--text-2)' } as CSSProperties}>
-                    {m.allocation_pct}%
-                  </span>
-                  )}
-                  <Pulsable className="prj-btn-danger-lg" aria-label={traducir('proyectos_ui.quitar_miembro')} title={traducir('proyectos_ui.quitar_miembro')} onClick={() => { openConfirmGlobal({ message: traducir('proyectos_ui.quitar_miembro_confirm', { nombre: m.full_name }), onConfirm: () => removeMember(m.id), danger: true }) }}>×</Pulsable>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* PHASES TAB */}
-      {tab === 'phases' && (
-        detail.phases?.length > 0 ? (
-          <div>
-            {detail.phases.map(ph => (
-              <div className="ds-card ds-card--compacto prj-row-7" key={ph.id}>
-                <div>
-                  <div className="u-600">{ph.name}</div>
-                  {(ph.start_date || ph.end_date) && (
-                    <div className="u-text2-xs-mt2">
-                      {fmtDate(ph.start_date)} → {fmtDate(ph.end_date)}
-                    </div>
-                  )}
-                </div>
-                <Badge label={ph.status} display={undefined} _color={undefined} />
-              </div>
-            ))}
-          </div>
-        ) : (
-          <EmptyState icon={<Layers />} title={traducir('projects.no_phases')} />
-        )
-      )}
+      {tab === 'team' && <MiembrosDeProyecto projectId={project.id} />}
+      {tab === 'phases' && <FasesDeProyecto projectId={project.id} fases={detail.phases ?? []} />}
 
       {/* DOCS TAB */}
       {tab === 'docs' && puedeVerDocumentos && (
@@ -336,7 +198,8 @@ export function ProjectDetailModal({ project, detail, open, onClose, onEdit }: {
 
       <div className="prj-row-11">
         <Button variant="secondary" onClick={onClose}>{traducir('common.close')}</Button>
-        {puede('proyectos.gestionar') && <Button onClick={() => { onClose(); onEdit(detail) }} icon={<Pencil />}>{traducir('proyectos_ui.editar_proyecto')}</Button>}
+        <EnlaceBoton to={`/projects/${project.id}`} icon={<FolderOpen />} variant="secondary">{traducir('proyectos_ui.abrir_ficha')}</EnlaceBoton>
+        {puedeEditar(detail) && <Button onClick={() => { onClose(); onEdit(detail) }} icon={<Pencil />}>{traducir('proyectos_ui.editar_proyecto')}</Button>}
       </div>
     </Modal>
   )

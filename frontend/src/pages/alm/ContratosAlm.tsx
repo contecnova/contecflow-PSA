@@ -28,6 +28,8 @@ import {
 import { fmtCurrency, fmtDate, extractErr, fmtSumaPorMoneda } from '../../utils/helpers'
 import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
 import { useAppT } from '../../i18n/AppLangContext'
+import EnlaceAFicha from '../../components/fichas/EnlaceAFicha'
+import EnlaceAlm from '../../components/alm/EnlaceAlm'
 import { useFormValidation } from '../../hooks/useFormValidation'
 import { useOrgSettings } from '../../hooks/useOrgSettings'
 import DateInput from '../../components/ui/DateInput'
@@ -189,6 +191,14 @@ function ContractModal({ contract, vendors, users, costCenters, onClose }: { con
   )
 }
 
+/** El formulario del alta, abierto desde la ficha. */
+export function EditarContrato({ contract, onClose }: { contract: Partial<AlmContract>; onClose: () => void }) {
+  const { data: vendors = [] } = useQuery<Vendor[]>({ queryKey: ['alm-vendors'], queryFn: () => vendorsApi.list(undefined).then(r => r.data) })
+  const { data: users = [] } = useListaDeUsuarios()
+  const { data: costCenters = [] } = useQuery<CostCenter[]>({ queryKey: ['alm-cost-centers'], queryFn: () => almExtApi.costCenters().then(r => r.data) })
+  return <ContractModal contract={contract} vendors={vendors} users={users} costCenters={costCenters} onClose={onClose} />
+}
+
 export function ContractsTab() {
   const t = useAppT()
   const monedaEmpresa = useFormatoMoneda().moneda
@@ -264,21 +274,21 @@ export function ContractsTab() {
                 <div className="alm-row-item__icon" aria-hidden="true">{CONTRACT_TYPES[c.type]?.icon ?? <FileText size={16} />}</div>
                 <div className="u-flex1-min0">
                   <div className="alm-row-item__title">
-                    <span className="u-md-700">{c.title}</span>
+                    <span className="u-md-700"><EnlaceAlm tipo="contrato" id={c.id} nombre={c.title} /></span>
                     <StatusBadge status={c.status} cfg={CONTRACT_STATUS} prefijo="contract_status" />
                     {c.renewal_urgent && <span className="alm-flag alm-meta-ico"><AlertTriangle size={12} aria-hidden="true" />{t('alm.contracts_renews_in', { n: c.days_to_renewal })}</span>}
                   </div>
                   <div className="alm-row-item__meta">
-                    {c.vendor_name && <span className="alm-meta-ico"><Building2 size={14} aria-hidden="true" />{c.vendor_name}</span>}
+                    {c.vendor_name && <span className="alm-meta-ico"><Building2 size={14} aria-hidden="true" /><EnlaceAlm tipo="proveedor" id={c.vendor_id} nombre={c.vendor_name} /></span>}
                     {c.annual_value && <span className="alm-meta-ico"><Coins size={14} aria-hidden="true" />{fmtCurrency(c.annual_value, c.currency || monedaEmpresa)}{t('alm.ano')}</span>}
                     {c.renewal_date && <span className="alm-meta-ico"><RefreshCw size={14} aria-hidden="true" />{t('alm.contracts_renew_on', { date: fmtDate(c.renewal_date) })}</span>}
                     {c.auto_renew && <span>{t('alm.auto_renew')}</span>}
-                    {c.owner_name && <span className="alm-meta-ico"><User size={14} aria-hidden="true" />{c.owner_name}</span>}
+                    {c.owner_name && <span className="alm-meta-ico"><User size={14} aria-hidden="true" /><EnlaceAFicha tipo="persona" id={c.owner_id} nombre={c.owner_name} /></span>}
                     {c.linked_clients?.map(cl => (
-                      <span key={cl.id} className="alm-client-chip alm-meta-ico"><Briefcase size={12} aria-hidden="true" />{cl.name}</span>
+                      <span key={cl.id} className="alm-client-chip alm-meta-ico"><Briefcase size={12} aria-hidden="true" /><EnlaceAFicha tipo="cliente" id={cl.id} nombre={cl.name} /></span>
                     ))}
                     <span>{etiquetaDe(t, 'contract_type', CONTRACT_TYPES, c.type)}</span>
-                    <span>{t('alm.licenses_count', { n: c.licenses_count })}</span>
+                    <EnlaceAlm tipo="contrato" id={c.id}>{t('alm.licenses_count', { n: c.licenses_count })}</EnlaceAlm>
                   </div>
                 </div>
                 <AccionesDeFila>

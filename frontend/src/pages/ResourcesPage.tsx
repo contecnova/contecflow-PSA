@@ -1,5 +1,6 @@
 import { useState, useId } from 'react'
 import type { CSSProperties, ChangeEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useToast } from '../context/ToastContext'
 import ResourceHeatmap from '../components/ResourceHeatmap'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -14,11 +15,14 @@ import { settingsApi } from '../services/api/settings'
  * con .ds-input; vacío de SmartMatch con
  * EmptyState; "skills" y "burnout" en castellano.
  */
-import { Buscador, Avatar, LoadBar, Button, Card, KpiCard, Modal, PieDeModal, Input, Select, Spinner, EmptyState, useSort, SortableTH, ViewToggle, Tabs, MarcaExterno, Pulsable, useErroresDeCampo, Cargando } from '../components/ui'
+import { Buscador, IconButton, Avatar, LoadBar, Button, Card, KpiCard, Modal, PieDeModal, Input, Select, Spinner, EmptyState, useSort, SortableTH, ViewToggle, Tabs, MarcaExterno, Pulsable, useErroresDeCampo, Cargando } from '../components/ui'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
+import FichaDePersona from '../components/fichas/FichaDePersona'
+import { useFichaEnUrl } from '../hooks/useFichaEnUrl'
 import AltaDeExternoModal from '../components/externos/AltaDeExternoModal'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
-import { AlertTriangle, BatteryWarning, Check, ClipboardList, Clock, Gauge, Grid3x3, HardHat, Plus, RefreshCw, Search, ShieldCheck, Sparkles, Target, UserCheck, UserX, Users, Wallet, X } from 'lucide-react'
+import { AlertTriangle, BatteryWarning, Check, ClipboardList, Clock, Gauge, Grid3x3, HardHat, Pencil, Plus, RefreshCw, Search, ShieldCheck, Sparkles, Target, UserCheck, UserX, Users, Wallet, X } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { extractErr } from '../utils/helpers'
 import { useAppT } from '../i18n/AppLangContext'
@@ -55,7 +59,7 @@ function BurnoutRiskCard({ member }: { member: BurnoutMember }) {
       <div className="u-flex1-min0">
         <div className="res-bo-card__head">
           <div>
-            <div className="res-bo-card__name">{member.full_name}</div>
+            <div className="res-bo-card__name"><EnlaceAFicha tipo="persona" id={member.user_id} nombre={member.full_name} /></div>
             <div className="u-text3-xs">{member.job_title || member.department}</div>
           </div>
           <span className="res-bo-badge">{t(`resources_page.riesgo_${nivel}`)}</span>
@@ -140,10 +144,10 @@ function BurnoutMonitorTab() {
       {/* Summary pills */}
       <div className="res-bo-summary">
         {RISK_LEVELS.map(k => (
-          <div key={k} className={`res-bo-pill res-risk--${k}`}>
+          <Pulsable key={k} type="button" disabled={k === 'green'} aria-pressed={filter === k} onClick={() => setFilter(filter === k ? 'all' : k)} className={`res-bo-pill res-risk--${k}`}>
             <span className="res-bo-pill__n">{summary[k] ?? 0}</span>
             <span className="u-text3-xs">{t(`resources_page.riesgo_${k}`)}</span>
-          </div>
+          </Pulsable>
         ))}
       </div>
 
@@ -178,7 +182,7 @@ function ResourceCard({ resource, onEdit, showRates, canEdit }: { resource: Reso
         <div className="res-card__who">
           <Avatar name={nombre} size={40} url={undefined} />
           <div>
-            <div className="res-card__name">{nombre}</div>
+            <div className="res-card__name"><EnlaceAFicha tipo="persona" id={resource.user?.id} nombre={nombre} /></div>
             <MarcaExterno persona={resource.user} />
             <div className="res-card__sub">
               {resource.user?.job_title || resource.job_title}
@@ -406,7 +410,7 @@ function SmartMatchTab() {
                   <div className="u-row-center-12">
                     <div className="res-rank" aria-label={t('resources_page.puesto', { n: i + 1 })}>{i + 1}</div>
                     <div>
-                      <div className="res-cand__name">{c.user_name}</div>
+                      <div className="res-cand__name"><EnlaceAFicha tipo="persona" id={c.user_id} nombre={c.user_name} /></div>
                       <div className="u-text2-sm">{c.job_title || nombreDeRol(t, c.role)} · {c.department || '—'}</div>
                     </div>
                   </div>
@@ -451,12 +455,15 @@ export default function ResourcesPage() {
   const tonoDe = useTono()
   const [resTab, setResTab] = useState('team')
   const { puede } = useAuth()
-  const [deptFilter, setDeptFilter] = useState('')
+  const [params] = useSearchParams()
+  const [deptFilter, setDeptFilter] = useState(params.get('dept') ?? '')
   const [search, setSearch] = useState('')
   const [resSortBy] = useState('user.full_name')
   const [editTarget, setEditTarget] = useState<Resource | null>(null)
   const [view, setView] = useState('grid')
   const [altaExterno, setAltaExterno] = useState(false)
+  const [estado, setEstado] = useState<'' | 'disponible' | 'sobrecargado'>('')
+  const [persona, , cerrarPersona] = useFichaEnUrl()
   // Alta de externos: quien gestiona proveedores (Subcontratistas: admin y pm).
   const puedeAltaExterno = puede('externos.alta')
 
@@ -465,18 +472,22 @@ export default function ResourcesPage() {
     queryFn: () => usersApi.load().then(unwrapList) as Promise<Resource[]>,
   })
 
+  const estaEn = (r: Resource, e: 'disponible' | 'sobrecargado') => e === 'sobrecargado'
+    ? tonoDe('carga', r.current_load_pct ?? 0) === 'danger' : estadoDeCarga(r.current_load_pct ?? 0, umbrales) === 'disponible'
+  const filtrarPor = (e: typeof estado) => { setResTab('team'); setEstado(x => (x === e ? '' : e)) }
+
   // El buscador anuncia nombre, cargo o departamento: antes solo miraba el nombre.
   const q = search.trim().toLowerCase()
   const filtered = loadData.filter(r => {
     const dept = r.user?.department || ''
     const texto = [r.user?.full_name, r.user?.job_title, r.user?.department, r.user?.external_company].filter(Boolean).join(' ').toLowerCase()
-    return (!q || texto.includes(q)) && (!deptFilter || dept === deptFilter)
+    return (!q || texto.includes(q)) && (!deptFilter || dept === deptFilter) && (!estado || estaEn(r, estado))
   })
   const { sort: resSort, setSort: setResSort, sortedData: sortedResources } = useSort<Resource>(filtered, resSortBy)
 
   const departments = [...new Set<string>(loadData.map(r => r.user?.department).filter((v): v is string => Boolean(v)))]
-  const overloaded  = loadData.filter(r => tonoDe('carga', r.current_load_pct ?? 0) === 'danger').length
-  const available   = loadData.filter(r => estadoDeCarga(r.current_load_pct ?? 0, umbrales) === 'disponible').length
+  const overloaded  = loadData.filter(r => estaEn(r, 'sobrecargado')).length
+  const available   = loadData.filter(r => estaEn(r, 'disponible')).length
   const avgLoad     = loadData.length ? (loadData.reduce((s, r) => s + (r.current_load_pct ?? 0), 0) / loadData.length).toFixed(0) : 0
   const conTarifas  = puede('costes.ver')
 
@@ -491,13 +502,14 @@ export default function ResourcesPage() {
     <PageShell>
       <PageHeader icon={<Users />} title={t('resources.title')} subtitle={t('resources.subtitle')}
         actions={puedeAltaExterno ? <Button variant="secondary" icon={<HardHat />} onClick={() => setAltaExterno(true)}>{t('externos.nuevo_externo')}</Button> : undefined} />
+      {persona && <FichaDePersona key={persona} id={persona} onClose={cerrarPersona} />}
       {altaExterno && <AltaDeExternoModal onClose={() => setAltaExterno(false)} />}
 
       {/* KPI bar */}
       <div className="ds-grid-stats res-kpis">
-        <KpiCard icon={<Users />} label={t('resources_page.kpi_total')} value={loadData.length} />
-        <KpiCard icon={<UserCheck />} label={t('resources_page.kpi_disponibles')} value={available} />
-        <KpiCard icon={<UserX />} label={t('resources_page.kpi_sobrecargados')} value={overloaded} danger={overloaded > 0} />
+        <KpiCard icon={<Users />} label={t('resources_page.kpi_total')} value={loadData.length} onClick={() => filtrarPor('')} />
+        <KpiCard icon={<UserCheck />} label={t('resources_page.kpi_disponibles')} value={available} accent={estado === 'disponible'} onClick={() => filtrarPor('disponible')} />
+        <KpiCard icon={<UserX />} label={t('resources_page.kpi_sobrecargados')} value={overloaded} danger={overloaded > 0} accent={estado === 'sobrecargado'} onClick={() => filtrarPor('sobrecargado')} />
         <KpiCard icon={<Gauge />} label={t('resources_page.kpi_carga_media')} value={`${avgLoad}%`} warning={tonoDe('carga', Number(avgLoad)) !== 'success'} />
       </div>
 
@@ -549,7 +561,10 @@ export default function ResourcesPage() {
                         {r.user?.full_name?.charAt(0) || '?'}
                       </div>
                       <div>
-                        <div className="u-base-600">{r.user?.full_name} <MarcaExterno persona={r.user} /></div>
+                        <div className="u-base-600">
+                          <EnlaceAFicha tipo="persona" id={r.user?.id} nombre={r.user?.full_name} /> <MarcaExterno persona={r.user} />
+                          {puede('org.administrar') && <IconButton variante="caja" tamano="xs" ariaLabel={t('resources_page.editar_recurso', { nombre: r.user?.full_name ?? '' })} onClick={() => setEditTarget(r)}><Pencil /></IconButton>}
+                        </div>
                         <div className="u-text2-xs">{r.user?.job_title}</div>
                       </div>
                     </div>

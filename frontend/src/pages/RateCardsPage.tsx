@@ -18,11 +18,11 @@ import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
 import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { rateCardsApi } from '../services/api'
-import type { TablaDeTarifas, TarifaAplicaA, TarifaEntrada } from '../services/api/tipos-finanzas'
+import type { TablaDeTarifas, TarifaEntrada } from '../services/api/tipos-finanzas'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { Tag, Plus, ArrowLeft, Copy, Pencil, Trash2, Check, Coins, Table2 } from 'lucide-react'
-import { AccionesDeFila, Button, Card, EmptyState, Input, Modal, PieDeModal, Select, Checkbox, TablaSimple, useErroresDeCampo, IconButton, Cargando, Aviso } from '../components/ui'
+import { AccionesDeFila, Button, Card, EmptyState, Input, Modal, PieDeModal, TablaSimple, useErroresDeCampo, IconButton, Cargando, Aviso } from '../components/ui'
 import StatusBadge from '../components/ui/StatusBadge'
 import { useAppT } from '../i18n/AppLangContext'
 import { z } from 'zod'
@@ -30,8 +30,9 @@ import { useFormValidation } from '../hooks/useFormValidation'
 import DateInput from '../components/ui/DateInput'
 
 import { useFormatoMoneda } from '../hooks/useFormatoMoneda'
+import FormularioDeTabla from '../components/tarifas/FormularioDeTabla'
+import Excepciones from '../components/tarifas/Excepciones'
 import './RateCardsPage.css'
-type AppliesTo = TarifaAplicaA
 type RateEntry = TarifaEntrada
 type RateTable = TablaDeTarifas
 
@@ -44,14 +45,6 @@ type EntryFormState = {
   valid_to: string
   notes: string
 }
-
-type RateTableCreateForm = {
-  name: string
-  description: string
-  applies_to: AppliesTo
-  is_default: boolean
-}
-
 
 type Traductor = ReturnType<typeof useAppT>
 
@@ -72,13 +65,6 @@ return z.object({
   return d.valid_from <= d.valid_to
 }, { message: t('tarifas_ui.fin_posterior'), path: ['valid_to'] })
 }
-
-const makeRateTableSchema = (t: Traductor) => z.object({
-  name: z.string().trim().min(1, t('tarifas_ui.nombre_obligatorio')).max(120, t('tarifas_ui.maximo_n', { n: 120 })),
-  description: z.string().max(500, t('tarifas_ui.maximo_n', { n: 500 })).optional(),
-  applies_to: z.enum(['role', 'department', 'client']),
-  is_default: z.boolean().optional(),
-})
 
 function etiquetaAmbito(t: Traductor, a: string) {
   return a === 'role' ? t('ratecards.por_rol_perfil') : a === 'department' ? t('ratecards.por_departamento') : a === 'client' ? t('ratecards.por_cliente') : a
@@ -171,6 +157,7 @@ function RateTableDetail({ tableId, onBack }: { tableId: string | number; onBack
   const [showEntry, setShowEntry]   = useState(false)
   const [editEntry, setEditEntry]   = useState<RateEntry | null>(null)
   const [showDupe, setShowDupe]     = useState(false)
+  const [editandoTabla, setEditandoTabla] = useState(false)
   const [dupeEsc, setDupeEsc]       = useState(3)
 
   const { data: table, isLoading } = useQuery<RateTable>({
@@ -225,6 +212,7 @@ function RateTableDetail({ tableId, onBack }: { tableId: string | number; onBack
         actions={
           <div className="u-wrap-8">
             {volver}
+            <Button variant="secondary" icon={<Pencil />} onClick={() => setEditandoTabla(true)}>{t('tarifas_ui.editar_tabla')}</Button>
             <Button variant="secondary" icon={<Copy />} onClick={() => setShowDupe(true)}>{t('ratecards.duplicar_con_escalado')}</Button>
             <Button icon={<Plus />} onClick={() => setShowEntry(true)}>{t('ratecards.nueva_tarifa')}</Button>
           </div>
@@ -290,8 +278,10 @@ function RateTableDetail({ tableId, onBack }: { tableId: string | number; onBack
             </div>
           </Card>
         )}
+        <Excepciones tablaId={table.id} filas={table.overrides ?? []} />
       </div>
 
+      {editandoTabla && <FormularioDeTabla tabla={table} onClose={() => setEditandoTabla(false)} onHecho={() => setEditandoTabla(false)} />}
       {(showEntry || editEntry) && (
         <EntryForm tableId={tableId} entry={editEntry} onClose={() => { setShowEntry(false); setEditEntry(null) }} />
       )}
@@ -319,38 +309,10 @@ export default function RateCardsPage() {
   const qc = useQueryClient()
   const [selected, setSelected]   = useState<string | number | null>(null)
   const [showCreate, setShowCreate] = useState(false)
-  const [form, setForm]           = useState<RateTableCreateForm>({ name: '', description: '', applies_to: 'role', is_default: false })
-
-  // Auditoría 2026-08 (P1-6): `rateTableSchema` estaba definido con sus reglas
-  // (trim, máx. 120 / 500 caracteres) y NO se usaba en ninguna parte — lo delató
-  // ESLint al poder leer TypeScript por primera vez. El formulario enviaba
-  // `create(form)` directo con `disabled={!form.name}` como única comprobación,
-  // así que aceptaba nombres sin recortar y descripciones de cualquier longitud.
-  // Se conecta con el mismo patrón que ya usa EntryForm con rateEntrySchema.
-  const tableValidation = useFormValidation(useMemo(() => makeRateTableSchema(t), [t]))
-
   const { data: tables = [], isLoading } = useQuery<RateTable[]>({
     queryKey: ['rate-cards'],
     queryFn: () => rateCardsApi.list().then(r => r.data),
   })
-
-  const { mutate: create, isPending } = useMutation({
-    mutationFn: rateCardsApi.create,
-    onSuccess: (res) => {
-      qc.invalidateQueries({ queryKey: ['rate-cards'] })
-      setShowCreate(false)
-      setForm({ name: '', description: '', applies_to: 'role', is_default: false })
-      if (res?.data?.id != null) setSelected(res.data.id)
-      toast.success(t('tarifas_ui.tabla_creada'))
-    },
-    onError: (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
-  })
-
-  const createTable = () => {
-    const result = tableValidation.validateForm(form)
-    if (!result.success || !result.data) return
-    create(result.data)
-  }
 
   const { mutate: del } = useMutation({
     mutationFn: rateCardsApi.delete,
@@ -406,24 +368,7 @@ export default function RateCardsPage() {
         </div>
       )}
 
-      {showCreate && (
-        <Modal open title={t('ratecards.nueva_tabla_de_tarifas_2')} onClose={() => setShowCreate(false)} size="sm">
-          <div className="u-stack-14">
-            <Input label={t('tarifas_ui.nombre_req')} value={form.name} onChange={e => setForm(f=>({...f,name:e.target.value}))} placeholder={t('ratecards.nombre_de_la_tabla')} />
-            <Input label={t('ratecards.descripcion')} value={form.description} onChange={e => setForm(f=>({...f,description:e.target.value}))} placeholder={t('tarifas_ui.descripcion_opcional')} />
-            <Select label={t('tarifas_ui.aplicar_a')} value={form.applies_to} onChange={e => setForm(f=>({...f,applies_to:e.target.value as AppliesTo}))} options={[
-              { value: 'role', label: t('ratecards.por_rol_perfil') },
-              { value: 'department', label: t('ratecards.por_departamento') },
-              { value: 'client', label: t('ratecards.por_cliente') },
-            ]} />
-            <Checkbox className="rc-check" checked={!!form.is_default} onChange={v => setForm(f=>({...f,is_default:v}))} label={t('ratecards.tabla_por_defecto_se_usa_cuando_no')} />
-            <PieDeModal>
-              <Button variant="secondary" onClick={() => setShowCreate(false)}>{t('common.cancel')}</Button>
-              <Button icon={<Plus />} onClick={createTable} loading={isPending} disabled={!form.name}>{t('tarifas_ui.crear_tabla')}</Button>
-            </PieDeModal>
-          </div>
-        </Modal>
-      )}
+      {showCreate && <FormularioDeTabla onClose={() => setShowCreate(false)} onHecho={id => { setShowCreate(false); setSelected(id) }} />}
     </PageShell>
   )
 }

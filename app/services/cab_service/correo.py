@@ -13,7 +13,9 @@ from app.models.cab import EmailTemplate
 from app.models.cab import EmailLog
 
 from app.services.cab_service._comun import logger
+from app.core.codigos_de_error import error
 from app.core.constantes import NOMBRE_DEL_PRODUCTO
+from app.services.audit import audit_log
 from app.services.textos_de_salida import texto as _texto_de_salida
 
 
@@ -138,12 +140,42 @@ def list_email_templates(db: Session) -> dict:
         "system": plantillas_de_serie(_idioma_de_la_sesion(db)),
         "custom": [{
             "id": t.id, "name": t.name, "subject": t.subject,
-            "category": t.category,
+            "category": t.category, "body_html": t.body_html, "body_text": t.body_text,
             "variables": json.loads(t.variables) if t.variables else [],
             "is_system": False,
             "created_by": t.creator.full_name if t.creator else None,
         } for t in custom],
     }
+
+
+def _plantilla_propia(db: Session, template_id: str) -> EmailTemplate:
+    t = db.query(EmailTemplate).filter(EmailTemplate.id == template_id).first()
+    if not t:
+        raise error(404, "no_encontrado", que="plantilla")
+    return t
+
+
+def update_email_template(db: Session, template_id: str, cambios: dict, user) -> dict:
+    """Cambia una plantilla propia (PENDIENTE 88). Las de serie no están en la base y no se tocan."""
+    t = _plantilla_propia(db, template_id)
+    if "variables" in cambios:
+        cambios["variables"] = json.dumps(cambios["variables"]) if cambios["variables"] else None
+    antes = {k: getattr(t, k) for k in cambios}
+    for campo, valor in cambios.items():
+        setattr(t, campo, valor)
+    audit_log(db, user, "UPDATE", "email_templates", t.id, t.name, old_values=antes, new_values=cambios)
+    db.commit()
+    return {"ok": True, "id": t.id}
+
+
+def delete_email_template(db: Session, template_id: str, user) -> dict:
+    t = _plantilla_propia(db, template_id)
+    # El historial de envíos se queda: solo deja de apuntar a la plantilla.
+    db.query(EmailLog).filter(EmailLog.template_id == t.id).update({"template_id": None}, synchronize_session=False)
+    audit_log(db, user, "DELETE", "email_templates", t.id, t.name, old_values={"subject": t.subject, "category": t.category})
+    db.delete(t)
+    db.commit()
+    return {"ok": True}
 
 
 def create_email_template(payload, current_user_id: str, db: Session) -> dict:
@@ -218,7 +250,8 @@ def get_email_logs(limit: int, status: Optional[str], db: Session) -> list:
         q = q.filter(EmailLog.status == status)
     logs = q.limit(limit).all()
     return [{
-        "id": l.id, "to": l.to_address, "subject": l.subject[:80],
+        "id": l.id, "to": l.to_address, "subject": l.subject,
+        "cc": json.loads(l.cc_addresses) if l.cc_addresses else [], "body_preview": l.body_preview,
         "status": l.status, "source": l.source,
         "sent_at": str(l.sent_at)[:16] if l.sent_at else None,
         "created_at": str(l.created_at)[:16] if l.created_at else None,

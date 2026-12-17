@@ -17,7 +17,7 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { performanceApi } from '../services/api'
-import { Button, Spinner, EmptyState, Page, Tabs } from '../components/ui'
+import { Button, Chip, Spinner, EmptyState, Page, Tabs } from '../components/ui'
 import { Star, Plus, Clock, CheckCircle2, ListChecks, TrendingUp, Activity, Map as MapIcon } from 'lucide-react'
 import { useToast } from '../context/ToastContext'
 import { extractErr } from '../utils/helpers'
@@ -47,6 +47,8 @@ export default function PerformanceReviewsPage() {
   const [modals, setModals] = useState<{
     showNewCycle: boolean
     editingReview: Review | null
+    soloLectura: boolean
+    editandoCiclo: Cycle | null
     assigningCycle: Cycle | null
     campaigningCycle: Cycle | null
     openDashboardId: string | null
@@ -54,6 +56,8 @@ export default function PerformanceReviewsPage() {
   }>({
     showNewCycle:     false,
     editingReview:    null,
+    soloLectura:      false,
+    editandoCiclo:    null,
     assigningCycle:   null,
     campaigningCycle: null,
     openDashboardId:  null,
@@ -61,13 +65,14 @@ export default function PerformanceReviewsPage() {
   })
   const setModal = (key: string, value: unknown) => setModals(m => ({ ...m, [key]: value }))
   const setShowNewCycle     = (v: boolean) => setModal('showNewCycle', v)
-  const setEditingReview    = (v: Review | null) => setModal('editingReview', v)
+  const setEditingReview    = (v: Review | null, soloLectura = false) => setModals(m => ({ ...m, editingReview: v, soloLectura }))
+  const setEditandoCiclo    = (v: Cycle | null) => setModal('editandoCiclo', v)
   const setAssigningCycle   = (v: Cycle | null) => setModal('assigningCycle', v)
   const setCampaigningCycle = (v: Cycle | null) => setModal('campaigningCycle', v)
   const setOpenDashboardId  = (v: string | null) => setModal('openDashboardId', v)
   const setHistorySubject   = (v: { id?: string; name?: string } | null) => setModal('historySubject', v)
   const {
-    showNewCycle, editingReview, assigningCycle,
+    showNewCycle, editingReview, soloLectura, editandoCiclo, assigningCycle,
     campaigningCycle, openDashboardId, historySubject,
   } = modals
 
@@ -79,6 +84,11 @@ export default function PerformanceReviewsPage() {
     queryKey: ['perf-my-reviews'],
     queryFn: () => performanceApi.myReviews().then(r => r.data),
   })
+
+  // Desde el panel de RR. HH.: los ciclos de un estado, o uno desplegado.
+  const [filtro, setFiltro] = useState<{ estado?: string; id?: string }>({})
+  const irACiclos = (f: typeof filtro) => { setFiltro(f); setTab('cycles') }
+  const vistos = cycles.filter(c => (!filtro.estado || c.status === filtro.estado) && (!filtro.id || c.id === filtro.id))
 
   const { mutate: activate } = useMutation({
     mutationFn: (id: string) => performanceApi.activateCycle(id),
@@ -120,7 +130,7 @@ export default function PerformanceReviewsPage() {
       />
 
       {/* Panel KPIs (solo admin/HR) */}
-      {tab === 'kpis' && isManager && <KPIDashboardTab cycles={cycles} />}
+      {tab === 'kpis' && isManager && <KPIDashboardTab cycles={cycles} onVerCiclos={estado => irACiclos({ estado })} onVerCiclo={id => irACiclos({ id })} />}
 
       {/* Plan de desarrollo (todos los usuarios ven el suyo) */}
       {tab === 'plans' && user && (
@@ -137,8 +147,14 @@ export default function PerformanceReviewsPage() {
               : t('pagina_perf.cuando_rr_hh_inicie_un_ciclo')} />
         ) : (
           <div data-export-table="performance-cycles-list" className="ds-stack">
-            {cycles.map(c => (
-              <CycleCard key={c.id} cycle={c} isManager={isManager}
+            {(filtro.estado || filtro.id) && (
+              <div><Chip alternable={false} onClick={() => setFiltro({})}>{t('pagina_perf.ver_todos_los_ciclos')}</Chip></div>
+            )}
+            {vistos.length === 0 && <EmptyState compacto title={traducir('performancereviews.sin_ciclos_de_evaluacion')} />}
+            {vistos.map(c => (
+              <CycleCard key={`${c.id}-${filtro.id ?? ''}`} cycle={c} isManager={isManager} abierto={filtro.id === c.id}
+                onEditar={setEditandoCiclo}
+                onVerEvaluacion={setEditingReview}
                 onActivate={activate}
                 onCloseCycle={closeCycle}
                 onAssign={setAssigningCycle}
@@ -199,7 +215,8 @@ export default function PerformanceReviewsPage() {
       )}
 
       {showNewCycle && <NewCycleModal existingCycles={cycles} onClose={() => setShowNewCycle(false)} />}
-      {editingReview && <ReviewForm review={editingReview} onClose={() => setEditingReview(null)} />}
+      {editandoCiclo && <NewCycleModal existingCycles={cycles} cycle={editandoCiclo} onClose={() => setEditandoCiclo(null)} />}
+      {editingReview && <ReviewForm review={editingReview} soloLectura={soloLectura} onClose={() => setEditingReview(null)} />}
       {assigningCycle && <AssignReviewModal cycle={assigningCycle} onClose={() => setAssigningCycle(null)} />}
       {campaigningCycle && (
         <New360CampaignModal cycle={campaigningCycle}

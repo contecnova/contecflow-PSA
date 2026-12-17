@@ -72,7 +72,7 @@ class LeccionUso(Base):
     id = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
     leccion_id = Column(String(36), ForeignKey("lecciones.id", ondelete="CASCADE"), nullable=False, index=True)
-    contexto_tipo = Column(String(20), nullable=False)             # project | ticket | change | nuevo_proyecto
+    contexto_tipo = Column(String(20), nullable=False)             # project | ticket | change | nuevo_proyecto | leccion (desde su ficha)
     contexto_id = Column(String(64), nullable=True)
     valor = Column(String(12), nullable=False)                     # util | aplicada | no_aplica
     nota = Column(String(500), nullable=True)

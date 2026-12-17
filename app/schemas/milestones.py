@@ -16,6 +16,17 @@ class MilestoneIn(BaseModel):
     is_go_live: bool = Field(False, description="Puesta en marcha (go-live): al completarlo se programa la PIR")
 
 
+class MilestoneEdicionIn(BaseModel):
+    """Lo que se edita de un hito (PATCH /milestones/{id}): completar, aprobar y facturar van por su flujo."""
+    name: Optional[str] = Field(None, min_length=1, max_length=largo_de_columna("project_milestones.name"))
+    description: Optional[TextoLargo] = None
+    due_date: FechaOpcional = None
+    billing_amount: Optional[Dinero] = Field(None, ge=0)
+    billing_pct: Optional[float] = Field(None, ge=0, le=100)
+    sort_order: Optional[int] = None
+    is_go_live: Optional[bool] = None
+
+
 class MilestoneOut(MilestoneIn):
     id: str
     project_id: str = Field(..., description="ID del proyecto al que pertenece el hito")

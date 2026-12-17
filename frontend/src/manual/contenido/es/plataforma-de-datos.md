@@ -37,6 +37,8 @@ Sirve para saber qué ha cambiado entre dos cargas.
 
 Te dice cuántas filas se han añadido y cuántas se han quitado.
 
+En la lista de versiones, pulsa una fecha para ver cómo estaban los datos ese día.
+
 ## Ver el uso de Microsoft 365
 
 En {{bio365.titulo}} están {{bio365.tab_informes}} y {{bio365.tab_adopcion}}: cuánta gente usa cada programa y cuántas licencias hay de cada producto. Pulsa {{bio365.sincronizar}} para ponerlo al día. La conexión se configura en [Ajustes](app:/settings/m365-informes).
@@ -58,6 +60,8 @@ Para un registro más completo, con nombres, fechas y filtros, usa la [auditorí
 
 Aparece en la lista con su nivel. En {{datagovernance.linaje_de_datos}} puedes apuntar de qué tabla sale otra: ayuda a saber qué se estropea si cambias la primera.
 
+El nivel se puede cambiar en la misma lista. Las vistas guardadas se abren y se renombran con {{datagovernance.renombrar}}. Un marcador lo ven los demás si enciendes {{datagovernance.compartir_con_todos}}.
+
 ## Atender una petición de protección de datos
 
 Una persona escribe pidiendo que le deis sus datos, o que los borréis. La ley da 30 días.
@@ -71,6 +75,8 @@ Una persona escribe pidiendo que le deis sus datos, o que los borréis. La ley d
 > [!ojo] El borrado de datos personales no se puede deshacer. Antes, comprueba que quien lo pide es quien dice ser y que no hay una obligación legal de conservarlos.
 
 En {{bigdpr.tab_consentimiento}} se apunta lo que cada persona acepta y lo que retira. {{bigdpr.tab_mascaras}} oculta un campo a quien no debe verlo entero. {{bigdpr.tab_estadisticas}} cuenta las solicitudes pendientes y las que están fuera de plazo.
+
+Al resolverla, escribe {{bigdpr.como_se_resolvio}}: es la prueba de que respondiste.
 
 ## Vigilar que todo sigue en orden
 

@@ -57,6 +57,8 @@ The request appears below, under {{hext.mis_peticiones}}. While it is pending yo
 
 ![The overtime form](captura:ausencias-y-horas-extra-horas)
 
+Press a request to see where it is and who has decided on it.
+
 ## Deciding for your team
 
 **Done by Ana, as manager.**

@@ -39,9 +39,10 @@ from typing import Optional
 
 import yaml
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, lazyload
 
 from app.core.codigos_de_error import error
+from app.db.precarga import precargar
 from app.models.auditorias import (
     DESTINOS_DE_ESCALADO, EVENTOS_DE_ESCALADO, FAMILIAS, ORIGEN_MODULO, AudAccion, AudAmbito, AudAuditoria,
     AudEscalado, AudHallazgo, AudNivelLpa, AudReglaEscalado, AudTipo,
@@ -298,8 +299,10 @@ def listar_escalados(db: Session, usuario, *, solo_abiertos: bool = False, event
     if evento:
         q = q.filter(AudEscalado.evento == evento)
     reglas = {r.id: r for r in db.query(AudReglaEscalado).filter(AudReglaEscalado.organization_id == org)}
-    return [ser_escalado(db, e, reglas) for e in q.order_by(AudEscalado.en.desc())
-            .limit(max(1, min(int(limite or 500), 2000))).all()]
+    filas = q.order_by(AudEscalado.en.desc()).limit(max(1, min(int(limite or 500), 2000))).all()
+    from app.models.user import User
+    _personas = precargar(db, User, (e.destinatario_id for e in filas), lazyload("*"))      # PENDIENTE 89
+    return [ser_escalado(db, e, reglas) for e in filas]
 
 
 def resolver_a_mano(db: Session, usuario, escalado_id: str) -> dict:

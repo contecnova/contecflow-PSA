@@ -51,6 +51,11 @@ class EpicDepIn(BaseModel):
     lag_days: int = 0
 
 
+class EpicDepPatch(BaseModel):
+    dep_type: Optional[TextoCodigo] = None
+    lag_days: Optional[int] = Field(None, ge=0, le=3650)
+
+
 class FTSIndexIn(BaseModel):
     entity_type: str = Field(max_length=largo_de_columna("fts_index.entity_type"))
     entity_id: str = Field(max_length=largo_de_columna("fts_index.entity_id"))
@@ -171,6 +176,24 @@ def create_epic_dependency(
 ):
     try:
         return APIResponse.ok(data=_svc.create_epic_dependency(p.model_dump(), cu.id, db))
+    except ValueError as e:
+        msg = str(e)
+        if msg.startswith("404:"):
+            raise error_http(404, getattr(e, "codigo", "no_encontrado_generico"), detail=msg[4:],
+                             **(getattr(e, "params", None) or {}))
+        raise desde_valor(400, e)
+
+
+@router.patch("/epic-dependencies/{dep_id}", summary="Cambiar el tipo o el desfase de una dependencia de épica")
+def update_epic_dependency(
+    dep_id: str,
+    p: EpicDepPatch,
+    db: Session = Depends(get_db),
+    cu: User = Depends(requiere_capacidad("proyectos.dirigir")),
+):
+    enforce_abac(db, cu, "epic_dependency", dep_id, action="update")
+    try:
+        return APIResponse.ok(data=_svc.update_epic_dependency(dep_id, p.model_dump(exclude_unset=True), cu, db))
     except ValueError as e:
         msg = str(e)
         if msg.startswith("404:"):

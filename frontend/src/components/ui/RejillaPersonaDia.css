@@ -81,6 +81,7 @@
   text-align: left;
 }
 button.rpd-fila-boton { cursor: pointer; }
+a.rpd-fila-boton:hover,
 button.rpd-fila-boton:hover { background: var(--surface-3); }
 .rpd-fila--activa .rpd-fila,
 .rpd-fila--activa .rpd-fila-boton { background: var(--accent-muted); }

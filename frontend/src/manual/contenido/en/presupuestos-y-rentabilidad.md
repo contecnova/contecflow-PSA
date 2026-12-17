@@ -25,6 +25,8 @@ Used by management and project managers. Costs come from logged hours and expens
 
 To find the least profitable client, choose {{rentabilidad_ui.evo_por_cliente}} in {{rentabilidad_ui.evo_desglose}}.
 
+The name of each project is a link to its details. In the [{{nav.finance_dashboard}}](app:/finance-dashboard), the bars take you to the client or to the opportunities.
+
 ## Drawing up a budget
 
 Example: the budget for a project for Acme Industries.
@@ -51,6 +53,10 @@ The approver opens the budget and presses {{pres.aprobar}}. To reject it, they m
 
 The {{pres.tab_cuadro}} brings them all together: in red, those that have already overspent or are on their way to doing so.
 
+### Correcting it
+
+While it is a draft or rejected, {{presup88.editar_cabecera}} changes its name, dates and notes. Budget templates and campaigns can be opened and edited too, without affecting budgets already created.
+
 ## Testing what would happen with another project
 
 1. Open [{{nav.scenarios}}](app:/scenarios) and press {{scenarios.nuevo_escenario}}.
@@ -59,6 +65,8 @@ The {{pres.tab_cuadro}} brings them all together: in red, those that have alread
 4. Press {{scenarios.crear_escenario}}, open it and press {{scenarios.calcular}}.
 
 It tells you whether it is {{scenarios.viable}} and which weeks become overloaded. It changes nothing in the real projects.
+
+To change the simulation, press {{common.edit}}: you can add or remove projects. Saving deletes the result, and you have to calculate it again.
 
 ## Spreading revenue across months
 
@@ -70,6 +78,8 @@ It is for whoever keeps the accounts: it recognises each item of revenue in the 
 4. When the month is right, press {{revenue.cerrar_periodo}}.
 
 > [!ojo] A closed month is not touched. To correct it you have to request reopening, and someone else approves it.
+
+Revenue contracts can be opened and corrected. When you deliver what you promised in one, mark {{ingresos88.obligacion_cumplida}}; if you do not enter a date, today's is used.
 
 ## If something goes wrong
 

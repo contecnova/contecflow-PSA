@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, Request, Query
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from sqlalchemy.orm import Session
 
+from app.core.abac_enforce import enforce_abac
 from app.core.deps import get_current_user, requiere_capacidad
 from app.core.ratelimit import limiter
 from app.db.session import get_db
@@ -11,7 +12,7 @@ from app.models.user import User
 from app.schemas.collaboration import (
     AuditEventOut, EDiscoveryRequest,
     LegalHoldIn, LegalHoldOut,
-    RetentionPolicyIn, RetentionPolicyOut,
+    RetentionPolicyIn, RetentionPolicyOut, RetentionPolicyUpdate,
 )
 from app.services.collaboration import audit_log
 from app.services.collaboration import compliance as svc
@@ -48,6 +49,25 @@ def create_policy(payload: RetentionPolicyIn, current_user: User = Depends(get_c
         retention_months=row.retention_months, apply_to=row.apply_to,
         is_active=row.is_active,
     ))
+
+
+@router.patch("/retention/{policy_id}", response_model=APIResponse[RetentionPolicyOut], summary="Cambiar política de retención")
+def update_policy(policy_id: str, payload: RetentionPolicyUpdate, db: Session = Depends(get_db),
+                  current_user: User = Depends(requiere_capacidad("colaboracion.administrar"))):
+    row = svc.update_policy(db, current_user, policy_id, payload.model_dump(exclude_unset=True))
+    return APIResponse.ok(data=RetentionPolicyOut(
+        id=row.id, name=row.name, scope=row.scope, target_id=row.target_id,
+        retention_months=row.retention_months, apply_to=row.apply_to,
+        is_active=row.is_active,
+    ))
+
+
+@router.delete("/retention/{policy_id}", summary="Eliminar política de retención")
+def delete_policy(policy_id: str, db: Session = Depends(get_db),
+                  current_user: User = Depends(requiere_capacidad("colaboracion.administrar"))):
+    enforce_abac(db, current_user, "collaboration_retention_policy", policy_id, action="delete")
+    svc.delete_policy(db, current_user, policy_id)
+    return APIResponse.ok(data={"ok": True})
 
 
 @router.post("/retention/run", summary="Ejecutar barrido de retención (manual)",

@@ -300,6 +300,28 @@ def get_cycle(db: Session, cycle_id: str):
     return db.query(ReviewCycle).filter(ReviewCycle.id == cycle_id).first()
 
 
+def update_cycle(db: Session, actor, cycle_id: str, cambios: dict) -> ReviewCycle:
+    """Corrige nombre, descripción y fechas mientras el ciclo no esté cerrado (PENDIENTE 88)."""
+    from app.services.audit import audit_log
+    c = get_cycle(db, cycle_id)
+    if not c:
+        raise error(404, "no_encontrado", detail="Ciclo no encontrado", que="ciclo")
+    if c.status == ReviewCycleStatus.closed:
+        raise error(400, "ciclo_evaluacion_cerrado")
+    if cambios.get("name") is None:
+        cambios.pop("name", None)
+    inicio, fin = cambios.get("start_date", c.start_date), cambios.get("end_date", c.end_date)
+    if inicio and fin and fin < inicio:
+        raise error(422, "fecha_fin_anterior_a_inicio")
+    antes = {k: str(getattr(c, k)) for k in cambios}
+    for k, v in cambios.items():
+        setattr(c, k, v)
+    audit_log(db, actor, "UPDATE", "review_cycle", c.id, c.name, old_values=antes,
+              new_values={k: str(v) for k, v in cambios.items()})
+    db.commit()
+    return c
+
+
 def activate_cycle(db: Session, c: ReviewCycle) -> ReviewCycle:
     c.status = ReviewCycleStatus.active
     motor.activar(db, c)   # F7: el cuestionario queda publicado y congelado

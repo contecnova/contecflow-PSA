@@ -22,6 +22,7 @@ hacer está en [`docs/auditoria/PENDIENTE.md`](auditoria/PENDIENTE.md). Las deci
 | 23-11-2026 | Cambios estándar del CAB: catálogo de modelos preaprobados. Fuentes de Google en local. Oportunidades canceladas como en el mercado (fuera del pipeline y de la tasa de éxito, mostradas aparte). | Estándar de mercado y sin dependencias externas en el navegador. |
 | 22-11-2026 | Operadores es/en/zh obligatorios; el portal de clientes con 8 idiomas (es, en, fr, de, pt, it, pl, zh). Orden del idioma: usuario, empresa, navegador, inglés. | Alcance de los clientes; ver [`I18N.md`](I18N.md). |
 | 02-12-2026 | Los lanzadores `setup.bat` y `setup.sh` son la entrada, iguales y siempre al día, con una sola cabeza de Alembic; Docker por defecto (= producción). | Que funcionen igual en cualquier máquina. |
+| 17-12-2026 | **Todo se abre, se edita y se enlaza.** Toda fila o tarjeta se abre; lo que el servidor deja editar se edita en su pantalla; nada que parezca pulsable está muerto; lo relacionado son enlaces con código y nombre; los indicadores filtran. Detalle en §13. | El usuario: «no puedo mirar en profundidad nada ni editar»; «revisa todo para que esto no pase en ninguna parte». |
 
 ## 2. Producto y arquitectura
 
@@ -240,3 +241,26 @@ Propuesta de la auditoría 55 [A1] §3 (el informe GRC verificaba la cadena HMAC
 
 - **Horas facturables:** encendidas por defecto en los proyectos de cliente. Regla: las horas siguen a `projects.is_billable`, y un proyecto nuevo con cliente externo nace facturable (`app/models/project.py`). Los existentes no se cambian solos.
 - **Manual:** aprobado el estilo de la muestra (tono, detalle y capturas) para todas las páginas; siguen las fases 2 y 3 (PENDIENTE 82).
+
+## 13. Todo se abre, se edita y se enlaza — **DECIDIDO por el usuario el 17-12-2026** (PENDIENTE 88)
+
+Regla para toda pantalla, nueva o existente:
+
+1. **Toda fila o tarjeta se abre** y enseña el registro entero, también en solo lectura para quien no puede editarlo.
+2. **Lo que el servidor deja editar se edita en su pantalla.** Si algo ya no se puede cambiar (firmado, facturado,
+   cerrado), la ficha lo dice y explica por qué.
+3. **Nada que parezca pulsable está muerto.** Una cifra sin destino no se pinta como botón.
+4. **Lo relacionado es un enlace** con código y nombre, nunca un identificador, y solo para quien puede abrirlo.
+5. **Los indicadores filtran** su lista o llevan a su pantalla.
+
+Cómo se construye: la ficha abierta va en la dirección (`useFichaEnUrl`, `?id=`), y los destinos se piden a `useIr`, que
+no da enlace si la persona no tiene permiso ([GUIA_DE_DISENO.md](GUIA_DE_DISENO.md) §1 y §8.6).
+
+Decisiones tomadas al aplicarla:
+
+- El **importe de un hito** queda fijo desde que se pide su aprobación. El **cliente, el tipo y el inicio de un contrato**
+  solo se cambian en borrador.
+- El portal del cliente enseña la **descripción de los entregables**, no la de los hitos, que puede ser texto interno.
+- Los **estados de proyecto y tarea** cambian de nombre, color y orden, pero no se crean: tableros y transiciones solo
+  aceptan los del sistema. Las **etapas del embudo** siguen fijas.
+- Vincular un análisis de contrato de la IA con un contrato real necesita una migración: no se ha hecho.

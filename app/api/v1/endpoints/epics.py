@@ -17,7 +17,7 @@ from app.services.epics_service import (
     list_wiki_spaces, create_wiki_space, update_wiki_space, delete_wiki_space,
     list_wiki_pages, create_wiki_page, get_wiki_page, update_wiki_page,
     cambiar_visibilidad_wiki_page, marcar_tarea_wiki,
-    delete_wiki_page, list_page_versions, restore_wiki_version, search_wiki_pages,
+    delete_wiki_page, get_page_version, list_page_versions, restore_wiki_version, search_wiki_pages,
     list_wiki_templates, create_wiki_template,
     list_wiki_page_comments, add_wiki_page_comment, resolve_wiki_page_comment, pagina_del_comentario_wiki,
     list_epics_records, create_epic_record, get_epic_record, update_epic_record,
@@ -122,6 +122,12 @@ def delete_page(page_id: str, db: Session = Depends(get_db),
 def page_versions(page_id: str, db: Session = Depends(get_db), cu: User = Depends(get_current_user)):
     exigir_pagina_visible(db, cu, page_id)
     return APIListResponse.ok(items=list_page_versions(page_id, db))
+
+
+@router.get("/wiki/pages/{page_id}/versions/{version_num}", summary="Leer una versión de la página")
+def page_version(page_id: str, version_num: int, db: Session = Depends(get_db), cu: User = Depends(get_current_user)):
+    exigir_pagina_visible(db, cu, page_id)
+    return APIResponse.ok(data=get_page_version(page_id, version_num, db))
 
 
 @router.post("/wiki/pages/{page_id}/restore/{version_num}", summary="Restaurar versión de página")

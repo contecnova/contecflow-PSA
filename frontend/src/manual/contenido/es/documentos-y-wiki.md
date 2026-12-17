@@ -68,6 +68,8 @@ La nueva queda como {{documentos.estado_vigente}}. Si ese tipo de documento se a
 
 Si una versión anterior era mejor, abre {{wiki.historial}} y pulsa {{wiki.restaurar}}. No se pierde la actual.
 
+Antes de recuperar una versión, léela con {{wiki.leer_version}}. Al final de cada página puedes escribir una duda y pulsar {{wiki.comentar}}. El nombre de un espacio se cambia con {{wiki.editar_espacio}}; para eliminarlo tiene que estar vacío.
+
 ## Buscar en toda la plataforma
 
 Abre la [Búsqueda](app:/search) y escribe dos letras o más. Salen proyectos, tareas, clientes y tickets, y desde tres letras también documentos. Con los botones de arriba te quedas con un solo tipo.

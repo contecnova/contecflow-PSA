@@ -122,6 +122,23 @@ def registrar_tipo_de_cambio(
     return rate_obj, created
 
 
+def borrar_tipo_de_cambio(db: Session, current_user, rate_id: str) -> None:
+    """Borra un tipo propio. Los comunes (BCE, OpenExchangeRates) los comparten todas las empresas: no se borran aquí."""
+    from app.core.codigos_de_error import error
+    from app.services.audit import audit_log
+    from app.services.exchange_rate_service import es_propio
+    tipo = db.query(ExchangeRate).filter(ExchangeRate.id == rate_id).first()
+    if tipo is None:
+        raise error(404, "no_encontrado", que="tipo_de_cambio")
+    if not es_propio(db, tipo):
+        raise error(403, "tipo_de_cambio_comun")
+    audit_log(db, current_user, "DELETE", "exchange_rates", tipo.id,
+              f"{tipo.from_currency}->{tipo.to_currency}@{tipo.effective_date}",
+              old_values={"rate": tipo.rate, "source": tipo.source, "effective_date": str(tipo.effective_date)})
+    db.delete(tipo)
+    db.commit()
+
+
 # ── Empresa de los tipos (PENDIENTE 20, 06-12-2026) ─────────────────────────
 #
 # Los tipos de cambio son de una empresa o globales (BCE, OpenExchangeRates). La consulta confiaba en el filtro de
@@ -263,6 +280,16 @@ class TablaDeTipos:
             # PENDIENTE 79: con ventana, la primera carga trae ya las monedas habituales (`SUPPORTED_CURRENCIES`):
             # son pocas filas por par y así el panel hace una consulta de tipos, no una por moneda que aparece.
             nuevas |= _monedas_habituales()
+        self._traer(nuevas)
+
+    def precargar(self, monedas) -> None:
+        """Trae de una vez los tipos de esas monedas y de ninguna más (quien ya sabe cuáles va a convertir). Con una
+        sola no hay nada que convertir y no consulta."""
+        pedidas = {m.upper() for m in monedas if m}
+        if len(pedidas) > 1 and pedidas - self._monedas:
+            self._traer(pedidas - self._monedas)
+
+    def _traer(self, nuevas: set) -> None:
         todas = self._monedas | nuevas | {MONEDA_PIVOTE}
         nuevas = todas - self._monedas
         self._monedas = set(todas)

@@ -69,6 +69,13 @@ def get_all_pending(db: Session) -> list[ChangeRequest]:
     )
 
 
+def get_one(db: Session, cr_id: str) -> Optional[ChangeRequest]:
+    """Una solicitud sin saber su proyecto (los enlaces `/changes?id=`). La RLS limita la empresa."""
+    return (db.query(ChangeRequest)
+            .options(joinedload(ChangeRequest.requester), joinedload(ChangeRequest.approver_user), joinedload(ChangeRequest.project))
+            .filter(ChangeRequest.id == cr_id, ChangeRequest.is_active == True).first())  # noqa: E712
+
+
 def list_by_project(
     db: Session,
     project_id: str,

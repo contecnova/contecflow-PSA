@@ -35,6 +35,8 @@ If you move a task that is already closed, you are asked for the {{tasks.motivo}
 
 The actual hours come by themselves from what you record in [Logging your hours](manual:registrar-horas).
 
+The details also say which project, epic and sprint the task belongs to. With {{common.edit}} you change the {{tasks.fase}} and the {{tasks.avance_pct}}. If you make a mistake in a comment, press {{tasks.editar_comentario}} on your message.
+
 ## Saying you are blocked
 
 1. In the details, press {{common.edit}}.
@@ -77,6 +79,8 @@ The task appears on the board with its code and Luis gets an alert.
 | {{planificador.vista_workload}} | Knowing who has spare capacity and who cannot keep up |
 
 On the last four you can save your filters with {{planificador.guardar_vista}} so you do not have to repeat them.
+
+In any of them, press a task to open it. You change the name of a view of yours with {{planificador.renombrar_vista}}. Management and project managers can mark it as {{planificador.compartir_vista}}.
 
 ## If something goes wrong
 

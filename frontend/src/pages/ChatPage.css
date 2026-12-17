@@ -610,3 +610,9 @@ h3.chat-section-btn { margin: 0; }
 .chat-notif--unread { background: var(--accent-muted); }
 .chat-notif__title { font-size: var(--text-sm); font-weight: 600; }
 /* 24-11-2026 (chat del portal): cita del mensaje al que se responde y enlaces del cuerpo. */
+/* PENDIENTE 88: filas que llevan a su mensaje, y el mensaje al que se ha saltado. */
+.chat-ctx__fila { display: flex; align-items: flex-start; gap: var(--space-1); }
+.chat-ctx__abrir { display: block; flex: 1; min-width: 0; width: 100%; text-align: left; color: inherit; cursor: pointer; border-radius: var(--radius-sm); }
+.chat-ctx__abrir:hover { color: var(--accent); }
+.chat-ancla { border-radius: var(--radius-sm); }
+.chat-ancla--resaltada { background: var(--accent-muted); }

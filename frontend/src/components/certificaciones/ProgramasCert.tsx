@@ -8,7 +8,7 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { FileDown, Gauge, Plus, ShieldCheck, Wand2 } from 'lucide-react'
-import { Button, Checkbox, DateInput, Input, Modal, PieDeModal, Segmentado, SelectRico, Switch, Tabla } from '../ui'
+import { Button, DateInput, Input, Modal, PieDeModal, Segmentado, SelectRico, Switch, Tabla } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
@@ -16,6 +16,8 @@ import { extractErr, fmtDate } from '../../utils/helpers'
 import { useListaDeUsuarios } from '../../hooks/useListas'
 import { CLAVES_CERT, certApi } from '../../services/api/certificaciones'
 import type { Plantilla, Programa } from '../../services/api/certificaciones'
+import FichaDePrograma, { FormularioDePrograma } from './ProgramaDeCert'
+import { useFichaEnUrl } from '../../hooks/useFichaEnUrl'
 import { Estado, descargarJson, etiquetaNivel, useNombreDeMarco } from './comun'
 
 const ESTADOS = ['borrador', 'en_curso', 'certificado', 'suspendido', 'cerrado']
@@ -30,6 +32,8 @@ export default function ProgramasCert({ onElegir }: { onElegir: (id: string) => 
   const auditar = puede('certificaciones.auditar')
   const { data: programas = [], isLoading } = useQuery({ queryKey: CLAVES_CERT.programas, queryFn: certApi.programas })
   const [nuevo, setNuevo] = useState<'manual' | 'plantilla' | null>(null)
+  const [idAbierto, abrir, cerrar] = useFichaEnUrl()
+  const abierto = programas.find(p => p.id === idAbierto)
   const refrescar = () => qc.invalidateQueries({ queryKey: CLAVES_CERT.todo })
   const medir = useMutation({
     mutationFn: (id: string) => certApi.medir(id),
@@ -67,7 +71,7 @@ export default function ProgramasCert({ onElegir }: { onElegir: (id: string) => 
         </div>
       )}
       <Tabla<Programa> etiqueta={t('cert.programas')} filas={programas} cargando={isLoading} ordenable
-        onFila={p => onElegir(p.id)}
+        onFila={p => abrir(p.id)}
         vacio={{ titulo: t('cert.sin_programas'), descripcion: t('cert.sin_programas_desc') }}
         columnas={[
           { key: 'codigo', label: t('cert.codigo'), cabeceraDeFila: true },
@@ -88,41 +92,13 @@ export default function ProgramasCert({ onElegir }: { onElegir: (id: string) => 
                 onClick={() => paquete.mutate(p)}>{t('cert.paquete')}</Button>}
             </div>) },
         ]} />
-      {nuevo === 'manual' && <NuevoPrograma onClose={() => setNuevo(null)} onHecho={id => { setNuevo(null); refrescar(); onElegir(id) }} />}
+      {nuevo === 'manual' && (
+        <Modal open title={t('cert.programa_nuevo')} onClose={() => setNuevo(null)} size="lg">
+          <FormularioDePrograma onHecho={id => { setNuevo(null); onElegir(id) }} onCancelar={() => setNuevo(null)} />
+        </Modal>)}
+      {abierto && <FichaDePrograma programa={abierto} onTrabajar={() => onElegir(abierto.id)} onClose={cerrar} />}
       {nuevo === 'plantilla' && <DesdePlantilla onClose={() => setNuevo(null)} onHecho={id => { setNuevo(null); refrescar(); onElegir(id) }} />}
     </div>
-  )
-}
-
-function NuevoPrograma({ onClose, onHecho }: { onClose: () => void; onHecho: (id: string) => void }) {
-  const t = useAppT()
-  const toast = useToast()
-  const { data: marcos = [] } = useQuery({ queryKey: CLAVES_CERT.marcos, queryFn: certApi.marcos })
-  const [nombre, setNombre] = useState('')
-  const [elegidos, setElegidos] = useState<string[]>([])
-  const crear = useMutation({
-    mutationFn: () => certApi.crearPrograma({ nombre, objetivos: elegidos.map(m => ({ marco: m })) }),
-    onSuccess: p => { toast.success(t('cert.programa_creado', { codigo: p.codigo })); onHecho(p.id) },
-    onError: e => toast.error(extractErr(e)),
-  })
-  return (
-    <Modal open title={t('cert.programa_nuevo')} onClose={onClose} size="md" cambiosSinGuardar={!!nombre}>
-      <div className="u-stack-12">
-        <Input label={t('cert.nombre')} value={nombre} onChange={e => setNombre(e.target.value)} required />
-        <fieldset className="ds-grupo-opciones u-stack-6">
-          <legend>{t('cert.marcos_objetivo')}</legend>
-          {marcos.filter(m => m.activo).map(m => (
-            <Checkbox key={m.clave} checked={elegidos.includes(m.clave)} label={`${m.nombre}${m.version ? ` (${m.version})` : ''}`}
-              onChange={v => setElegidos(x => (v ? [...x, m.clave] : x.filter(y => y !== m.clave)))} />
-          ))}
-        </fieldset>
-        <PieDeModal>
-          <Button disabled={!nombre.trim() || !elegidos.length} loading={crear.isPending} onClick={() => crear.mutate()}>
-            {t('cert.crear')}</Button>
-          <Button variant="secondary" onClick={onClose}>{t('cert.cancelar')}</Button>
-        </PieDeModal>
-      </div>
-    </Modal>
   )
 }
 

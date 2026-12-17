@@ -35,7 +35,9 @@ export type TarifaEntrada = {
 export type TarifaExcepcion = {
   id: string
   client_id: string | null
+  client_name?: string | null
   project_id: string | null
+  project_name?: string | null
   role_label: string
   billing_rate: number
   valid_from: string | null
@@ -234,6 +236,8 @@ export type CierreAsc606 = {
   period_year: number
   period_month: number
   closed_by: string | null
+  /** Solo en la lista. */
+  closed_by_name?: string | null
   closed_at: string | null
   notes: string | null
 }
@@ -458,6 +462,7 @@ export type RentabilidadCalculada = {
   project_id: string
   project_code: string
   project_name: string
+  client_id?: string | null
   client_name: string | null
   department: string | null
   status: string
@@ -541,6 +546,7 @@ export type OrdenDeTrabajo = {
   id: string
   code: string
   name: string
+  description: string | null
   amount: number | null
   hours: number | null
   status: string
@@ -554,6 +560,9 @@ export type ContratoDeServicio = {
   code: string
   name: string
   project_id: string
+  project_code: string | null
+  project_name: string | null
+  currency: string
   client_id: string | null
   client_name: string
   client_contact: string | null
@@ -611,8 +620,11 @@ export type ClausulaDeContratoIa = {
 /** get_ai_contract. */
 export type ContratoIaDetalle = {
   id: string
+  client_id: string | null
   client_name: string | null
   project_id: string | null
+  project_code: string | null
+  project_name: string | null
   filename: string | null
   status: EstadoDeContratoIa
   total_value: number | null
@@ -714,7 +726,7 @@ export type EscenarioDetalle = {
   base_date: string | null
   computed_at: string | null
   results: ResultadoDeEscenario | null
-  projects: { id: string; name: string; start_date: string | null; end_date: string | null; total_hours: number; is_existing: boolean }[]
+  projects: { id: string; name: string; start_date: string | null; end_date: string | null; total_hours: number; is_existing: boolean; project_id: string | null }[]
 }
 
 export type EscenarioCreado = { ok: boolean; id: string }
@@ -757,6 +769,8 @@ export type ResultadoSmartMatch = {
 // ── Tipos de cambio (currency_rates.py) ───────────────────────────────────
 
 export type TipoDeCambio = {
+  /** Es de la empresa (se puede borrar); los comunes del BCE, no. */
+  own?: boolean
   id: string
   from_currency: string
   to_currency: string

@@ -18,7 +18,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from sqlalchemy import and_, or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.models.service_desk import ChangeBlackout, ITSMChangeRequest, Release
 from app.services.sla_service import aware
@@ -154,20 +154,34 @@ def borrar_congelacion(db: Session, blackout_id: str) -> None:
 ESTADOS_DE_VERSION = ("planned", "in_progress", "released", "cancelled")
 
 
-def serializar_version(r: Release, db: Optional[Session] = None) -> dict:
+def _cambios_de(db: Session, release_ids: list[str]) -> dict:
+    """{versión: sus cambios} de muchas versiones, en una consulta y solo con lo que se enseña (PENDIENTE 89)."""
+    C = ITSMChangeRequest
+    salida: dict = {}
+    if release_ids:
+        for rid, cid, numero, titulo, estado in db.query(C.release_id, C.id, C.number, C.title, C.status).filter(
+                C.release_id.in_(release_ids)):
+            salida.setdefault(rid, []).append({"id": cid, "number": numero, "title": titulo, "status": _v(estado)})
+    return salida
+
+
+def serializar_version(r: Release, db: Optional[Session] = None, cambios: Optional[dict] = None) -> dict:
     datos = {"id": r.id, "name": r.name, "version": r.version, "status": r.status, "notes": r.notes,
              "planned_date": aware(r.planned_date).isoformat() if r.planned_date else None,
              "released_at": aware(r.released_at).isoformat() if r.released_at else None,
              "owner_id": r.owner_id, "owner_name": r.owner.full_name if r.owner else None}
-    if db is not None:
-        datos["changes"] = [{"id": c.id, "number": c.number, "title": c.title, "status": _v(c.status)}
-                            for c in db.query(ITSMChangeRequest).filter(ITSMChangeRequest.release_id == r.id).all()]
+    if cambios is None and db is not None:
+        cambios = _cambios_de(db, [r.id])
+    if cambios is not None:
+        datos["changes"] = cambios.get(r.id, [])
     return datos
 
 
 def listar_versiones(db: Session) -> list[dict]:
-    filas = db.query(Release).filter(Release.is_active == True).order_by(Release.planned_date.desc()).all()  # noqa: E712
-    return [serializar_version(r, db) for r in filas]
+    filas = (db.query(Release).options(joinedload(Release.owner)).filter(Release.is_active.is_(True))
+             .order_by(Release.planned_date.desc(), Release.id).all())
+    cambios = _cambios_de(db, [r.id for r in filas])
+    return [serializar_version(r, cambios=cambios) for r in filas]
 
 
 def guardar_version(db: Session, datos: dict, release_id: Optional[str] = None) -> Release:

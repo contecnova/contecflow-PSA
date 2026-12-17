@@ -63,7 +63,32 @@ export type TaskForm = {
   blocked_reason: string
   tags: string
   issue_type: string
+  phase_id: string
+  progress_pct: string | number
+  constraint_type: string
+  constraint_date: string
 }
+
+/** El formulario de una tarea ya creada: al abrirla y al cancelar la edición. */
+export const formularioDe = (task: Task): TaskForm => ({
+  title: task.title || '',
+  description: task.description || '',
+  status: task.status || 'todo',
+  priority: task.priority || 'medium',
+  assignee_id: task.assignee_id || task.assignee?.id || '',
+  supplier_id: task.supplier_id || '',
+  supplier_work_package_id: task.supplier_work_package_id || '',
+  estimated_hours: task.estimated_hours ?? '',
+  start_date: task.start_date?.split('T')[0] ?? '',
+  due_date: task.due_date?.split('T')[0] ?? '',
+  blocked_reason: task.blocked_reason || '',
+  tags: task.tags || '',
+  issue_type: task.issue_type || '',
+  phase_id: task.phase_id || '',
+  progress_pct: task.progress_pct ?? '',
+  constraint_type: task.constraint_type || '',
+  constraint_date: task.constraint_date?.split('T')[0] ?? '',
+})
 
 /** Formulario de alta. */
 export type NewTaskForm = {
@@ -116,7 +141,7 @@ export type DragStartHandler = (e: React.MouseEvent, task: Task, onStarted: () =
 export type TaskBody = Partial<Omit<TaskForm, 'issue_type'>> & { issue_type?: string | null; project_id?: string; move_reason?: string }
 
 /** Campos opcionales en los que '' significa «sin valor». */
-const CAMPOS_VACIABLES = ['estimated_hours', 'start_date', 'due_date', 'assignee_id', 'supplier_id', 'supplier_work_package_id'] as const
+const CAMPOS_VACIABLES = ['estimated_hours', 'start_date', 'due_date', 'assignee_id', 'supplier_id', 'supplier_work_package_id', 'phase_id', 'progress_pct', 'constraint_type', 'constraint_date'] as const
 
 function limpiarVacios(body: TaskBody, modo: 'omitir' | 'anular'): Record<string, unknown> {
   const limpio: Record<string, unknown> = { ...body }

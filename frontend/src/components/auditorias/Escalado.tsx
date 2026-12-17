@@ -5,7 +5,7 @@
  */
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { BellRing, CheckCircle2, Plus, Trash2 } from 'lucide-react'
 import {
   Aviso, BarraDeFiltros, Button, Card, GrupoDeOpciones, Input, Modal, PieDeModal, Segmentado, Select, SelectRico, StatusBadge,
@@ -20,6 +20,9 @@ import { CLAVES_AUD_PLAN, audPlanApi } from '../../services/api/auditoriasPlanif
 import type { EscaladoAud, ReglaEscalado } from '../../services/api/auditoriasPlanificacion'
 import { textoEn, useCatalogoAud, useOpcionesDePersonas } from './comun'
 import { ReglasDeLaEmpresa } from './ReglasDeLaEmpresa'
+import SoloLectura from '../fichas/SoloLectura'
+import { humanizar } from '../../lib/legible'
+import { puedeAbrir } from '../../permisos/navegacion'
 import { CLAVES_AUD_IA, audIaApi } from '../../services/api/auditoriasIa'
 
 const EVENTOS = ['auditoria_vencida', 'accion_vencida', 'nc_mayor', 'nota_roja']
@@ -67,6 +70,7 @@ export default function Escalado() {
               { tope: t(`aud.ia_nivel_${ia.tope_ia_externa}`) }) : undefined}
             onChange={v => interruptorIa.mutate(v)} />
         </div>
+        {!administra && <p className="frm-apagado">{t('aud.solo_administra')}</p>}
       </Card>
       {administra && config && <ReglasDeLaEmpresa config={config} />}
       <div className="u-stack-12">
@@ -75,13 +79,13 @@ export default function Escalado() {
           {administra && <Button icon={<Plus />} onClick={() => setAbierta('nueva')}>{t('aud.esc_nueva_regla')}</Button>}
         </div>
         <Tabla<ReglaEscalado> etiqueta={t('aud.esc_reglas')} filas={reglas} cargando={isLoading} claveDeFila={r => r.id}
-          onFila={administra ? r => setAbierta(r) : undefined} vacio={{ icono: <BellRing />, titulo: t('aud.esc_sin_reglas') }}
+          onFila={setAbierta} vacio={{ icono: <BellRing />, titulo: t('aud.esc_sin_reglas') }}
           columnas={[
             { key: 'clave', label: t('aud.pl_nombre'), cabeceraDeFila: true, render: (_v, r) => textoEn(r.nombres, lang) || r.clave },
             { key: 'evento', label: t('aud.esc_evento'), render: (_v, r) => t(`aud.esc_evento_${r.evento}`) },
             { key: 'tras_horas', label: t('aud.esc_tras_horas'), alinear: 'derecha' },
             { key: 'destino', label: t('aud.esc_destino'), render: (_v, r) => t(`aud.esc_destino_${r.destino}`) },
-            { key: 'proceso_bpm', label: t('aud.esc_proceso_bpm'), render: (_v, r) => r.proceso_bpm ? <code>{r.proceso_bpm}</code> : '—' },
+            { key: 'proceso_bpm', label: t('aud.esc_proceso_bpm'), render: (_v, r) => <ProcesoBpm clave={r.proceso_bpm} /> },
             { key: 'activo', label: t('aud.estado'), render: (_v, r) => (
               <StatusBadge kind={r.activo ? 'success' : 'neutral'} caps={false}>{t(r.activo ? 'aud.pl_activo' : 'aud.pl_inactivo')}</StatusBadge>) },
           ]} />
@@ -102,16 +106,24 @@ export default function Escalado() {
             { key: 'nivel', label: t('aud.esc_nivel'), alinear: 'derecha' },
             { key: 'destinatario', label: t('aud.esc_destinatario'), render: (_v, e) => e.destinatario || '—' },
             { key: 'bpm', label: t('aud.esc_proceso_bpm'), render: (_v, e) => e.bpm_instancia_id
-              ? <StatusBadge kind="info" caps={false}>{t('aud.esc_bpm_abierto')}</StatusBadge> : (e.proceso_bpm ? <code>{e.proceso_bpm}</code> : '—') },
+              ? <StatusBadge kind="info" caps={false}>{t('aud.esc_bpm_abierto')}</StatusBadge> : <ProcesoBpm clave={e.proceso_bpm} /> },
             { key: 'resuelto_en', label: t('aud.estado'), render: (_v, e) => e.resuelto_en
               ? <StatusBadge kind="success" caps={false}>{t('aud.esc_resuelto', { fecha: fmtDate(e.resuelto_en) })}</StatusBadge>
               : <div className="frm-fila"><StatusBadge kind="warning" caps={false}>{t('aud.esc_abierto')}</StatusBadge>
-                <Button variant="secondary" loading={resolver.isPending} onClick={() => resolver.mutate(e.id)}>{t('aud.esc_resolver')}</Button></div> },
+                {puede('auditorias.gestionar') && <Button variant="secondary" loading={resolver.isPending} onClick={() => resolver.mutate(e.id)}>{t('aud.esc_resolver')}</Button>}</div> },
           ]} />
       </div>
       {abierta && <ModalRegla regla={abierta === 'nueva' ? null : abierta} onClose={() => setAbierta(null)} />}
     </div>
   )
+}
+
+/** El proceso BPM que abre el escalado, con enlace a su diagrama para quien puede verlo. */
+function ProcesoBpm({ clave }: { clave?: string | null }) {
+  const { puede } = useAuth()
+  if (!clave) return <>—</>
+  const ruta = `/bpm?proceso=${encodeURIComponent(clave)}`
+  return puedeAbrir(ruta, puede) ? <Link to={ruta} onClick={e => e.stopPropagation()}>{humanizar(clave)}</Link> : <>{humanizar(clave)}</>
 }
 
 function ModalRegla({ regla, onClose }: { regla: ReglaEscalado | null; onClose: () => void }) {
@@ -120,6 +132,7 @@ function ModalRegla({ regla, onClose }: { regla: ReglaEscalado | null; onClose: 
   const toast = useToast()
   const qc = useQueryClient()
   const { confirmar } = useConfirm()
+  const editable = useAuth().puede('auditorias.administrar')
   const { data: catalogo } = useCatalogoAud()
   const personas = useOpcionesDePersonas('').filter(o => o.valor)
   const [d, setD] = useState({
@@ -154,8 +167,9 @@ function ModalRegla({ regla, onClose }: { regla: ReglaEscalado | null; onClose: 
   })
   const completo = !!(d.es.trim() && d.en.trim() && d.zh.trim() && (regla || /^[a-z][a-z0-9_]{0,59}$/.test(d.clave)))
   return (
-    <Modal open size="lg" title={regla ? textoEn(regla.nombres, lang) || regla.clave : t('aud.esc_nueva_regla')} onClose={onClose} cambiosSinGuardar={completo}>
+    <Modal open size="lg" title={regla ? textoEn(regla.nombres, lang) || regla.clave : t('aud.esc_nueva_regla')} onClose={onClose} cambiosSinGuardar={editable && completo}>
       <div className="u-stack-12">
+        <SoloLectura si={!editable} className="u-stack-12">
         <div className="ui-rejilla-campos">
           <Input label={t('aud.esc_clave')} value={d.clave} required disabled={!!regla} maxLength={60} hint={t('aud.esc_clave_ayuda')}
             onChange={e => set('clave', e.target.value.toLowerCase())} />
@@ -178,12 +192,13 @@ function ModalRegla({ regla, onClose }: { regla: ReglaEscalado | null; onClose: 
           opciones={(catalogo?.tipos ?? []).map(x => ({ valor: x.clave, titulo: textoEn(x.nombres, lang) || x.clave }))} />
         <Aviso tono="info">{t(`aud.esc_ayuda_${d.evento}`)}</Aviso>
         <Switch label={t('aud.pl_activo')} checked={!!d.activo} onChange={v => set('activo', v)} />
+        </SoloLectura>
         <PieDeModal>
-          <Button disabled={!completo} loading={guardar.isPending} onClick={() => guardar.mutate()}>{t('aud.pl_guardar')}</Button>
-          {regla && <Button variant="danger" icon={<Trash2 />} loading={borrar.isPending} onClick={async () => {
+          {editable && <Button disabled={!completo} loading={guardar.isPending} onClick={() => guardar.mutate()}>{t('aud.pl_guardar')}</Button>}
+          {editable && regla && <Button variant="danger" icon={<Trash2 />} loading={borrar.isPending} onClick={async () => {
             if (await confirmar({ title: t('aud.esc_borrar_regla'), message: t('aud.esc_borrar_regla_ayuda'), danger: true, confirmLabel: t('aud.pl_borrar') })) borrar.mutate()
           }}>{t('aud.pl_borrar')}</Button>}
-          <Button variant="secondary" onClick={onClose}>{t('aud.cancelar')}</Button>
+          <Button variant="secondary" onClick={onClose}>{t(editable ? 'aud.cancelar' : 'common.close')}</Button>
         </PieDeModal>
       </div>
     </Modal>

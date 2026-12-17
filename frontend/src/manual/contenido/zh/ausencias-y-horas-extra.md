@@ -57,6 +57,8 @@ Luis 想休一周假。
 
 ![加班表单](captura:ausencias-y-horas-extra-horas)
 
+点击某个申请，可以查看其进展以及由谁作出决定。
+
 ## 对团队的申请作出决定
 
 **由 Ana 以负责人身份操作。**

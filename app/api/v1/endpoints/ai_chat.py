@@ -16,7 +16,7 @@ governance       — AI Governance Dashboard
 from app.core.constantes import NOMBRE_DEL_PRODUCTO
 from app.services.formato_regional import instruccion_de_idioma_para
 from app.core.config import settings
-from fastapi import APIRouter, Depends, Query, Body
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 from typing import Optional
@@ -49,7 +49,7 @@ from app.services.ai_governance import (
     check_prompt_injection as _check_prompt_injection,
 )
 from app.schemas.ai_chat import (
-    ChatPayload, AgentPayload, PromptTemplatePayload,
+    ChatPayload, AgentPayload, PromptTemplatePayload, PromptTemplateUpdate,
 )
 from app.services.ai_chat.context_service import build_tenant_context as _build_tenant_context
 # D-30 (30-11-2026): sin la fachada `ai_chat_service`; cada función desde su módulo.
@@ -828,6 +828,12 @@ def list_prompts(
     return APIListResponse.ok(items=prompt_service.list_prompts(db, module=module))
 
 
+@router.get("/governance/prompts/de-serie", summary="Instrucciones de serie del asistente")
+def get_default_prompt(current_user: User = Depends(requiere_capacidad("ia.administrar"))):
+    """Las que usa el asistente sin ninguna versión activa: el punto de partida para escribir otra."""
+    return APIResponse.ok(data={"module": "contecflowassist", "content": NEXUSASSIST_SYSTEM})
+
+
 @router.get("/governance/prompts/{prompt_id}", summary="Detalle de plantilla de prompt")
 def get_prompt_detail(
     prompt_id: str,
@@ -846,18 +852,18 @@ def create_prompt(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("ia.administrar")),
 ):
-    return APIResponse.ok(data=prompt_service.create_prompt_template(db, payload, current_user.id))
+    return APIResponse.ok(data=prompt_service.create_prompt_template(db, payload, current_user))
 
 
 @router.patch("/governance/prompts/{prompt_id}", summary="Activar/desactivar plantilla de prompt")
 def toggle_prompt(
     prompt_id: str,
-    payload: dict = Body(...),
+    payload: PromptTemplateUpdate,
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("ia.administrar")),
 ):
     try:
-        return APIResponse.ok(data=prompt_service.toggle_prompt_template(db, prompt_id, payload))
+        return APIResponse.ok(data=prompt_service.toggle_prompt_template(db, prompt_id, payload.model_dump(exclude_unset=True), current_user))
     except ValueError:
         raise error_http(404, "no_encontrado", que="plantilla")
 
@@ -870,6 +876,6 @@ def delete_prompt(
 ):
     enforce_abac(db, current_user, "ai_prompt_template", prompt_id, action="delete")
     try:
-        return APIResponse.ok(data=prompt_service.delete_prompt_template(db, prompt_id))
+        return APIResponse.ok(data=prompt_service.delete_prompt_template(db, prompt_id, current_user))
     except ValueError:
         raise error_http(404, "no_encontrado", que="plantilla")

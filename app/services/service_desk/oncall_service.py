@@ -1,9 +1,10 @@
 from datetime import datetime, timezone
 from typing import Optional
 
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.models.service_desk import OnCallEntry, OnCallSchedule
+from app.models.user import User
 from app.schemas.service_desk import OnCallEntryIn, OnCallScheduleIn
 import logging
 from app.core.errores import ErrorDeDominio
@@ -15,7 +16,7 @@ logger = logging.getLogger(__name__)
 def list_oncall_schedules_query(db: Session, group_id: Optional[str] = None):
     q = db.query(OnCallSchedule).options(
         joinedload(OnCallSchedule.group),
-        joinedload(OnCallSchedule.entries).joinedload(OnCallEntry.user),
+        selectinload(OnCallSchedule.entries).selectinload(OnCallEntry.user).load_only(User.full_name),   # PENDIENTE 89
     )
     if group_id:
         q = q.filter(OnCallSchedule.group_id == group_id)

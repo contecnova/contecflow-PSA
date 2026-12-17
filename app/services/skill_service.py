@@ -1,9 +1,11 @@
 from typing import Optional, List
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.resources import Skill, UserSkill
 from app.models.user import User
+from app.core.codigos_de_error import error
 import logging
 
 logger = logging.getLogger(__name__)
@@ -16,6 +18,11 @@ def get_catalog(db: Session, category: Optional[str] = None) -> List[Skill]:
     if category:
         q = q.filter(Skill.category == category)
     return q.order_by(Skill.category, Skill.name).all()
+
+
+def personas_por_skill(db: Session) -> dict[str, int]:
+    """{skill_id: cuántas personas la tienen}, en una consulta (PENDIENTE 88: antes, una por competencia)."""
+    return dict(db.query(UserSkill.skill_id, func.count(UserSkill.id)).group_by(UserSkill.skill_id).all())
 
 
 def get_skill_by_id(db: Session, skill_id: str) -> Optional[Skill]:
@@ -35,6 +42,9 @@ def create_skill(db: Session, data: dict) -> Skill:
 
 
 def update_skill(db: Session, skill: Skill, data: dict) -> Skill:
+    otra = get_skill_by_name(db, data["name"]) if data.get("name") else None
+    if otra and otra.id != skill.id:
+        raise error(400, "skill_nombre_duplicado", detail="Ya existe un skill con ese nombre")
     for k, v in data.items():
         setattr(skill, k, v)
     db.commit()

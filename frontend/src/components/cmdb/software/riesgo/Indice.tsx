@@ -20,13 +20,18 @@ import { cmdbRiesgoApi } from '../../../../services/api/cmdbRiesgo'
 import type { Ambito, TipoDeAmbito } from '../../../../services/api/cmdbRiesgo'
 import { Button, EmptyState, KpiCard, Section, Segmentado, Spinner, TablaSimple } from '../../../ui'
 import { useErr } from '../comun'
+import type { FiltroInicial } from './Superficies'
 import { BarraPct, NivelBadge, redondeo, useEtiquetaSwr } from './comunRiesgo'
 
 type Comparacion = 'client' | 'unit' | 'service' | 'machine' | 'application'
 const COMPARACIONES: Comparacion[] = ['client', 'unit', 'service', 'machine', 'application']
 const DIAS = [30, 90, 180, 365]
 
-export default function Indice({ ambito, onElegirAmbito }: { ambito: Ambito; onElegirAmbito: (a: Ambito) => void }) {
+export default function Indice({ ambito, onElegirAmbito, onVer }: {
+  ambito: Ambito; onElegirAmbito: (a: Ambito) => void
+  /** Lleva a otra subpestaña con un filtro puesto. */
+  onVer: (sub: 'superficies' | 'controles', filtro?: FiltroInicial) => void
+}) {
   const t = useAppT()
   const e = useEtiquetaSwr()
   const toast = useToast()
@@ -49,6 +54,9 @@ export default function Indice({ ambito, onElegirAmbito }: { ambito: Ambito; onE
     onError: err,
   })
   const x = indice.data
+  // Superficies y controles son de toda la empresa: la cifra de un solo cliente o máquina no llevaría a lo mismo.
+  const ver = (sub: 'superficies' | 'controles', filtro?: FiltroInicial) =>
+    (puede('software.gestionar') && ambito.scope_type === 'org' ? () => onVer(sub, filtro) : undefined)
   const puntos = (historico.data ?? []).map(p => ({ dia: fmtDate(p.day), indice: Math.round(p.score * 10) / 10, aceptado: Math.round(p.accepted_score * 10) / 10 }))
   const filas = [...(comparacion.data ?? [])].sort((a, b) => b.score - a.score)
 
@@ -86,13 +94,13 @@ export default function Indice({ ambito, onElegirAmbito }: { ambito: Ambito; onE
         </div>
 
         <div className="ds-grid-stats">
-          <KpiCard label={t('swr.c_findings_live')} value={x.counts.findings_live} icon={<ShieldAlert />} danger={x.counts.findings_live > 0} sub={t('swr.c_aceptados', { n: x.counts.findings_accepted })} />
-          <KpiCard label={t('swr.c_kev')} value={x.counts.kev} danger={x.counts.kev > 0} sub={t('swr.c_explotados', { n: x.counts.exploited })} />
-          <KpiCard label={t('swr.c_internet')} value={x.counts.internet_assets} warning={x.counts.internet_assets > 0} />
+          <KpiCard label={t('swr.c_findings_live')} value={x.counts.findings_live} icon={<ShieldAlert />} danger={x.counts.findings_live > 0} onClick={ver('superficies')} sub={t('swr.c_aceptados', { n: x.counts.findings_accepted })} />
+          <KpiCard label={t('swr.c_kev')} value={x.counts.kev} danger={x.counts.kev > 0} onClick={ver('superficies', { kev: true })} sub={t('swr.c_explotados', { n: x.counts.exploited })} />
+          <KpiCard label={t('swr.c_internet')} value={x.counts.internet_assets} warning={x.counts.internet_assets > 0} onClick={ver('superficies', { superficie: 'internet' })} />
           <KpiCard label={t('swr.c_configuracion')} value={x.counts.drift + x.counts.violations} warning={x.counts.drift + x.counts.violations > 0} sub={t('swr.c_deriva', { deriva: x.counts.drift, incumplimientos: x.counts.violations })} />
           <KpiCard label={t('swr.c_eol')} value={x.counts.eol} warning={x.counts.eol > 0} />
-          <KpiCard label={t('swr.c_intentos')} value={x.counts.exploit_events} danger={x.counts.exploit_events > 0} />
-          <KpiCard label={t('swr.c_controles')} value={x.counts.controls_active} accent />
+          <KpiCard label={t('swr.c_intentos')} value={x.counts.exploit_events} danger={x.counts.exploit_events > 0} onClick={ver('controles')} />
+          <KpiCard label={t('swr.c_controles')} value={x.counts.controls_active} accent onClick={ver('controles')} />
         </div>
       </>}
 

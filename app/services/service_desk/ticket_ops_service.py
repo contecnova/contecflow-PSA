@@ -61,6 +61,59 @@ def add_ticket_time(
     return {"ok": True, "total_minutes": ticket.time_spent_minutes, "logged_minutes": minutes_norm, **partes}
 
 
+def list_ticket_time(db: Session, ticket: Ticket, current_user) -> list[dict]:
+    """Quién ha dedicado tiempo al ticket, cuándo y cuánto; `puede_corregir` dice si quien mira puede tocarlo."""
+    from sqlalchemy.orm import joinedload
+    from app.core.capacidades import tiene
+    admin = tiene(db, current_user, "sd.administrar")
+    filas = db.query(TicketTimeLog).options(joinedload(TicketTimeLog.user)).filter(
+        TicketTimeLog.ticket_id == ticket.id).order_by(TicketTimeLog.logged_at.desc()).limit(500).all()
+    return [{"id": f.id, "user_id": f.user_id, "user_name": f.user.full_name if f.user else None,
+             "minutes": f.minutes, "description": f.description, "billable": bool(f.billable),
+             "logged_at": f.logged_at.isoformat() if f.logged_at else None,
+             "en_partes": bool(f.imputation_id),
+             "puede_corregir": not f.imputation_id and (admin or f.user_id == current_user.id)} for f in filas]
+
+
+def _tiempo_corregible(db: Session, ticket: Ticket, log_id: str, usuario) -> TicketTimeLog:
+    """El apunte, si lo corrige su autor o quien administra el Service Desk y no está ya en los partes."""
+    from app.core.capacidades import tiene
+    from app.core.codigos_de_error import error
+    fila = db.query(TicketTimeLog).filter(TicketTimeLog.id == log_id, TicketTimeLog.ticket_id == ticket.id).first()
+    if not fila:
+        raise ErrorDeDominio(404)
+    if fila.imputation_id:
+        raise error(409, "tiempo_en_partes")
+    if fila.user_id != usuario.id and not tiene(db, usuario, "sd.administrar"):
+        raise error(403, "tiempo_de_otro")
+    return fila
+
+
+def update_ticket_time(db: Session, ticket: Ticket, log_id: str, usuario, cambios: dict) -> dict:
+    """Corrige un apunte de tiempo que no ha pasado a los partes y ajusta el total del ticket."""
+    from app.services.audit import audit_log
+    fila = _tiempo_corregible(db, ticket, log_id, usuario)
+    antes = {k: getattr(fila, k) for k, v in cambios.items() if getattr(fila, k) != v}
+    for k in antes:
+        setattr(fila, k, cambios[k])
+    diferencia = fila.minutes - antes.get("minutes", fila.minutes)
+    ticket.time_spent_minutes = max(0, (ticket.time_spent_minutes or 0) + diferencia)
+    if antes:
+        audit_log(db, usuario, "UPDATE", "sd_ticket_time_logs", fila.id, ticket.number,
+                  old_values=antes, new_values={k: cambios[k] for k in antes})
+    return {"ok": True, "total_minutes": ticket.time_spent_minutes}
+
+
+def delete_ticket_time(db: Session, ticket: Ticket, log_id: str, usuario) -> dict:
+    from app.services.audit import audit_log
+    fila = _tiempo_corregible(db, ticket, log_id, usuario)
+    ticket.time_spent_minutes = max(0, (ticket.time_spent_minutes or 0) - fila.minutes)
+    audit_log(db, usuario, "DELETE", "sd_ticket_time_logs", fila.id, ticket.number,
+              old_values={"minutes": fila.minutes, "description": fila.description, "user_id": fila.user_id})
+    db.delete(fila)
+    return {"ok": True, "total_minutes": ticket.time_spent_minutes}
+
+
 def _a_partes(db: Session, ticket: Ticket, user, minutos: int, descripcion: Optional[str],
               facturable: bool) -> dict:
     """Lleva el tiempo a los partes del agente si el ticket tiene proyecto.

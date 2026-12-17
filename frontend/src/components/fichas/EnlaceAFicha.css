@@ -1,0 +1,22 @@
+.ficha-enlace {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--surface-4);
+  text-underline-offset: 3px;
+}
+
+.ficha-enlace:hover {
+  color: var(--accent);
+  text-decoration-color: currentcolor;
+}
+
+.ficha-enlace__codigo {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ficha-persona__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

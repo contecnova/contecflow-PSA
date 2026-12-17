@@ -1,66 +1,34 @@
 import { useId, useMemo, useState } from 'react'
-import type { ChangeEvent, CSSProperties } from 'react'
-import { openConfirmGlobal, pedirTexto } from '../context/ConfirmContext'
+import type { CSSProperties } from 'react'
+import { openConfirmGlobal } from '../context/ConfirmContext'
 import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
-import { projectChangesApi, cabApi } from '../services/api'
+import { projectChangesApi } from '../services/api'
 import { useListaDeProyectos } from '../hooks/useListas'
-import type { CambioEnCab } from '../services/api/tipos-cambios'
 import type { SolicitudDeCambio } from '../services/api/tipos-proyectos'
-import { Button, Modal, PieDeModal, Spinner, EmptyState, Tabs, KpiCard, IconButton, Select, useErroresDeCampo, Textarea, Input, SelectorDeContexto } from '../components/ui'
+import { Button, Modal, PieDeModal, Spinner, EmptyState, Tabs, KpiCard, IconButton, Pulsable, Select, Textarea, SelectorDeContexto } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
-import { ArrowLeftRight, CalendarClock, Check, Coins, FolderOpen, Hourglass, ListChecks, MessageSquare, Pencil, Plus, ThumbsDown, ThumbsUp, Trash2, User, Users, Wrench, X, Zap } from 'lucide-react'
-import { fmtCurrency, fmtDateTime, extractErr } from '../utils/helpers'
-import { etiquetaCodigo } from '../i18n/etiquetaCodigo'
+import { ArrowLeftRight, CalendarClock, Check, Coins, FolderOpen, Hourglass, ListChecks, MessageSquare, Pencil, Plus, Trash2, User, Users, Wrench, X, Zap } from 'lucide-react'
+import { fmtCurrency, extractErr } from '../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
 import { useAuth } from '../context/AuthContext'
 import { useAppT } from '../i18n/AppLangContext'
 import { useFormValidation } from '../hooks/useFormValidation'
 import { alpha } from '../constants/theme'
-import DsBadge from '../components/ui/StatusBadge'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
+import { useFichaEnUrl } from '../hooks/useFichaEnUrl'
+import ComiteDeCambios from '../components/cambios/ComiteDeCambios'
+import FichaDeCambio from '../components/cambios/FichaDeCambio'
+import FormularioDeCambio from '../components/cambios/FormularioDeCambio'
+import { impactoDe, StatusBadge, STATUS_CFG, tone } from '../components/cambios/comun'
 
 import { useFormatoMoneda } from '../hooks/useFormatoMoneda'
 import './ChangesPage.css'
-type ChangeStatus = 'draft' | 'submitted' | 'under_review' | 'approved' | 'rejected' | 'implemented' | string
 type ChangesTab = 'project' | 'pending' | 'cab'
 
 type TFn = (key: string, params?: Record<string, unknown>) => string
-
-const IMPACT_CFG: Record<string, { labelKey: string; color: string }> = {
-  low:      { labelKey: 'changes.impact_low',      color: 'var(--success)' },
-  medium:   { labelKey: 'changes.impact_medium',   color: 'var(--accent)' },
-  high:     { labelKey: 'changes.impact_high',     color: 'var(--warning)' },
-  critical: { labelKey: 'changes.impact_critical', color: 'var(--danger)' },
-}
-const STATUS_CFG: Record<string, { labelKey: string; color: string }> = {
-  draft:        { labelKey: 'changes.status_draft',        color: 'var(--text-2)' },
-  submitted:    { labelKey: 'changes.status_submitted',    color: 'var(--accent)' },
-  under_review: { labelKey: 'changes.status_under_review', color: 'var(--warning)' },
-  approved:     { labelKey: 'changes.status_approved',     color: 'var(--success)' },
-  rejected:     { labelKey: 'changes.status_rejected',     color: 'var(--danger)' },
-  implemented:  { labelKey: 'changes.status_implemented',  color: 'var(--purple)' },
-}
-
-/** Color dinámico (impacto/estado) como propiedad CSS que consume `.chg-tone`. */
-const tone = (color: string): CSSProperties => ({ '--chg-tone': color } as CSSProperties)
-
-const crearCrSchema = (t: TFn) => z.object({
-  title: z.string().trim().min(1, t('changes.err_title_required')),
-  description: z.string().trim().min(1, t('changes.err_description_required')),
-  justification: z.string().optional(),
-  impact: z.enum(['low', 'medium', 'high', 'critical']),
-  cost_impact: z.preprocess(
-    (v) => (v === '' || v === null || typeof v === 'undefined' ? undefined : v),
-    z.coerce.number().min(0, t('changes.err_cost_negative')).optional(),
-  ),
-  schedule_impact_days: z.preprocess(
-    (v) => (v === '' || v === null || typeof v === 'undefined' ? undefined : v),
-    z.coerce.number().int(t('changes.err_integer')).min(0, t('changes.err_negative')).optional(),
-  ),
-  scope_impact: z.string().optional(),
-})
 
 const crearReviewSchema = (t: TFn) => z.object({
   approved: z.boolean(),
@@ -75,73 +43,6 @@ const crearReviewSchema = (t: TFn) => z.object({
   }
 })
 
-function StatusBadge({ status }: { status?: ChangeStatus }) {
-  const t = useAppT()
-  const cfg = (status && STATUS_CFG[status]) || STATUS_CFG.draft
-  return <DsBadge color={cfg.color}>{t(cfg.labelKey)}</DsBadge>
-}
-
-function CRFormModal({ cr, projectId, onClose }: { cr?: SolicitudDeCambio | null; projectId: string | number; onClose: () => void }) {
-  const fmtMoneda = useFormatoMoneda()
-  const t = useAppT()
-  const idPrefix = useId()
-  const qc = useQueryClient()
-  const toast = useToast()
-  const isEdit = !!cr?.id
-  const [form, setForm] = useState({
-    title: cr?.title || '',
-    description: cr?.description || '',
-    justification: cr?.justification || '',
-    impact: cr?.impact || 'medium',
-    cost_impact: cr?.cost_impact || '',
-    schedule_impact_days: cr?.schedule_impact_days || '',
-    scope_impact: cr?.scope_impact || '',
-  })
-  const crSchema = useMemo(() => crearCrSchema(t), [t])
-  const validation = useFormValidation(crSchema)
-  const set = (k: keyof typeof form) => (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-    setForm(f => ({ ...f, [k]: e.target.value }))
-    validation.clearFieldError(k)
-  }
-  const campos = useErroresDeCampo()
-  const { mutate, isPending } = useMutation({
-    onMutate: () => campos.limpiar(),
-    mutationFn: (data: Record<string, unknown>) => isEdit && cr
-      ? projectChangesApi.update(projectId, cr.id, data)
-      : projectChangesApi.create(projectId, data),
-    onSuccess: () => { validation.setErrors({}); qc.invalidateQueries({ queryKey: ['changes', projectId] }); qc.invalidateQueries({ queryKey: ['all-pending-crs'] }); onClose() },
-    onError: (e: unknown) => { if (!campos.recoger(e)) toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) },
-  })
-
-  const submit = () => {
-    const result = validation.validateForm(form)
-    if (!result.success) return
-    mutate(result.data)
-  }
-
-  return (
-    <Modal open title={isEdit ? t('changes.edit_cr_title', { code: cr.code }) : t('changes.new_cr_title')} onClose={onClose}>
-      <div className="ui-rejilla-campos">
-        <Input className="ui-rejilla-campos__ancho" error={campos.de('title') ?? validation.errors.title} label={t('changes.titulo')} id={`${idPrefix}-title`} value={form.title} onChange={set('title')} placeholder={t('changes.titulo_de_la_solicitud')} />
-        <Textarea className="ui-rejilla-campos__ancho" error={campos.de('description') ?? validation.errors.description} label={t('changes.descripcion')} id={`${idPrefix}-description`} value={form.description} onChange={set('description')} rows={3} placeholder={t('changes.describe_el_cambio_solicitado')} />
-        <Textarea className="ui-rejilla-campos__ancho" error={campos.de('justification') ?? validation.errors.justification} label={t('changes.justificacion')} id={`${idPrefix}-justification`} value={form.justification} onChange={set('justification')} rows={2} placeholder={t('changes.justificacion_del_cambio')} />
-        <Select error={campos.de('impact') ?? validation.errors.impact} label={t('changes.impact')} placeholder={false} id={`${idPrefix}-impact`} value={form.impact} onChange={set('impact')}>
-          {Object.entries(IMPACT_CFG).map(([v, c]) => <option key={v} value={v}>{t(c.labelKey)}</option>)}
-        </Select>
-        <Input error={campos.de('cost_impact') ?? validation.errors.cost_impact} label={t('changes.cost_impact_label', { symbol: fmtMoneda.simbolo })} id={`${idPrefix}-cost-impact`} type="number" value={form.cost_impact} onChange={set('cost_impact')} placeholder={t('changes.cost_impact_ph')} />
-        <Input error={campos.de('schedule_impact_days') ?? validation.errors.schedule_impact_days} label={t('changes.impacto_en_plazo_dias')} id={`${idPrefix}-schedule-impact`} type="number" value={form.schedule_impact_days} onChange={set('schedule_impact_days')} placeholder={t('changes.extra_days_ph')} />
-        <Input error={campos.de('scope_impact') ?? validation.errors.scope_impact} label={t('changes.scope_impact_label')} id={`${idPrefix}-scope-impact`} value={form.scope_impact} onChange={set('scope_impact')} placeholder={t('changes.impacto_en_el_alcance')} />
-      </div>
-      <PieDeModal>
-        <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-        <Button onClick={submit} disabled={isPending} loading={isPending}>
-          {isPending ? t('common.saving') : isEdit ? t('common.save') : t('changes.create_cr')}
-        </Button>
-      </PieDeModal>
-    </Modal>
-  )
-}
-
 function ReviewCRModal({ cr, projectId, onClose }: { cr: SolicitudDeCambio; projectId: string | number; onClose: () => void }) {
   const t = useAppT()
   // El impacto se da en la moneda de la empresa (el formulario lo pide con su símbolo).
@@ -154,10 +55,10 @@ function ReviewCRModal({ cr, projectId, onClose }: { cr: SolicitudDeCambio; proj
   const validation = useFormValidation(reviewSchema)
   const { mutate, isPending } = useMutation({
     mutationFn: ({ approved, resolution_notes }: { approved: boolean; resolution_notes?: string }) => projectChangesApi.review(projectId, cr.id, { approved, resolution_notes }),
-    onSuccess: () => { validation.setErrors({}); qc.invalidateQueries({ queryKey: ['changes', projectId] }); qc.invalidateQueries({ queryKey: ['all-pending-crs'] }); onClose() },
+    onSuccess: () => { validation.setErrors({}); qc.invalidateQueries({ queryKey: ['changes'] }); qc.invalidateQueries({ queryKey: ['all-pending-crs'] }); onClose() },
     onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
-  const impact = (cr.impact && IMPACT_CFG[cr.impact]) || IMPACT_CFG.medium
+  const impact = impactoDe(cr.impact)
   const notesErr = validation.errors.resolution_notes
 
   const submitReview = (approved: boolean) => {
@@ -198,126 +99,16 @@ function ReviewCRModal({ cr, projectId, onClose }: { cr: SolicitudDeCambio; proj
   )
 }
 
-// ── CAB Board Tab ─────────────────────────────────────────────────────────────
-function CABBoard() {
-  const fmtMoneda = useFormatoMoneda()
-  const t = useAppT()
-  const { puede } = useAuth()
-  // Cerrar es de admin en el servidor. Contra el recuento, o con empate, pide motivo (revisión 2026-11).
-  const cerrar = async (cr: CambioEnCab, decision: 'approved' | 'rejected') => {
-    const aFavor = cr.votes?.approve ?? 0, enContra = cr.votes?.reject ?? 0
-    const mayoria = aFavor > enContra ? 'approved' : enContra > aFavor ? 'rejected' : null
-    if (decision === mayoria) { close({ id: cr.id, decision }); return }
-    const reason = await pedirTexto({
-      title: t('changes.close_reason_title'),
-      message: t('changes.close_reason_msg', { approve: aFavor, reject: enContra }),
-      label: t('changes.close_reason_label'),
-      required: true,
-      multiline: true,
-    })
-    if (reason && reason.trim()) close({ id: cr.id, decision, reason })
-  }
-  const toast = useToast()
-  const qc = useQueryClient()
-  const { data: pendingCRs = [], isLoading } = useQuery({
-    queryKey: ['cab-pending'],
-    queryFn: () => cabApi.changes().then(r => r.data),
-  })
-  const { data: windows = [] } = useQuery({
-    queryKey: ['maintenance-windows'],
-    queryFn: () => cabApi.windows().then(r => r.data),
-  })
-  const { mutate: vote } = useMutation({
-    mutationFn: ({ id, vote, comment }: { id: string | number; vote: 'approve' | 'reject' | 'abstain'; comment?: string }) => cabApi.vote(id, { vote, comment }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['cab-pending'] }); qc.invalidateQueries({ queryKey: ['changes'] }); qc.invalidateQueries({ queryKey: ['all-pending-crs'] }); },
-    onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
-  })
-  const { mutate: close } = useMutation({
-    mutationFn: ({ id, decision, reason }: { id: string | number; decision: 'approved' | 'rejected'; reason?: string }) => cabApi.close(id, { decision, reason }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['cab-pending'] }); qc.invalidateQueries({ queryKey: ['changes'] }); qc.invalidateQueries({ queryKey: ['all-pending-crs'] }); },
-    onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
-  })
-
-  const VOTE_LABEL: Record<string, string> = {
-    approve: t('changes.vote_approve'),
-    reject: t('changes.vote_reject'),
-    abstain: t('changes.vote_abstain'),
-  }
-
-  return (
-    <div>
-      <div className="chg-cab-grid">
-        <div>
-          <div className="chg-section-title">{t('changes.cab_pending_title', { count: pendingCRs.length })}</div>
-          {isLoading ? <Spinner /> :
-            pendingCRs.length === 0 ? (
-              <EmptyState icon={<Users />} title={t('changes.sin_crs_pendientes_de_votacion')} />
-            ) : pendingCRs.map((cr) => {
-              const ic = (cr.impact && IMPACT_CFG[cr.impact]) || IMPACT_CFG.medium
-              return (
-                <div key={cr.id} className="ds-card chg-card--cr">
-                  <div className="chg-cab-head">
-                    <div className="u-min0">
-                      <div className="chg-meta">{cr.project_code} · {cr.code}</div>
-                      <div className="chg-cab-title">{cr.title}</div>
-                      <div className="chg-facts">
-                        <span className="chg-tone chg-tone--500" style={tone(ic.color)}>{t('changes.impact_suffix', { level: t(ic.labelKey) })}</span>
-                        {cr.cost_impact && <span className="u-danger">+{fmtMoneda(cr.cost_impact)}</span>}
-                        {cr.schedule_impact_days && <span className="u-warning">{t('changes.plus_days', { n: cr.schedule_impact_days })}</span>}
-                      </div>
-                    </div>
-                    <div className="chg-votes">
-                      <div className="chg-votes__count" aria-label={t('changes.votes_aria', { approve: cr.votes?.approve ?? 0, reject: cr.votes?.reject ?? 0 })}>
-                        <span className="chg-vote-n chg-vote-n--ok"><ThumbsUp size={14} aria-hidden="true" />{cr.votes?.approve ?? 0}</span>
-                        <span className="chg-vote-n chg-vote-n--ko"><ThumbsDown size={14} aria-hidden="true" />{cr.votes?.reject ?? 0}</span>
-                      </div>
-                      <div>{cr.requester}</div>
-                    </div>
-                  </div>
-                  <div className="chg-cab-actions">
-                    {cr.my_vote ? (
-                      <span className="chg-my-vote">{t('changes.you_voted', { vote: VOTE_LABEL[cr.my_vote] ?? cr.my_vote })}</span>
-                    ) : <>
-                      <Button size="sm" variant="secondary" icon={<Check />} onClick={() => vote({ id:cr.id, vote:'approve' })}>{t('changes.approve')}</Button>
-                      <Button size="sm" variant="secondary" icon={<X />} onClick={() => vote({ id:cr.id, vote:'reject' })}>{t('changes.reject')}</Button>
-                      <Button size="sm" variant="ghost" onClick={() => vote({ id:cr.id, vote:'abstain' })}>{t('changes.abstain')}</Button>
-                    </>}
-                    {puede('org.administrar') && ['submitted', 'under_review'].includes(cr.status ?? '') && (
-                      <div className="chg-admin-actions">
-                        <Button size="sm" onClick={() => cerrar(cr, 'approved')}>{t('changes.close_approved')}</Button>
-                        <Button size="sm" variant="secondary" onClick={() => cerrar(cr, 'rejected')}>{t('changes.close_rejected')}</Button>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )
-            })
-          }
-        </div>
-
-        <div>
-          <div className="chg-section-title">{t('changes.ventanas_de_mantenimiento')}</div>
-          {windows.length === 0 ? (
-            <EmptyState icon={<CalendarClock />} title={t('changes.sin_ventanas_programadas')} />
-          ) : windows.slice(0,5).map((w) => (
-            <div key={w.id} className="ds-card ds-card--compacto chg-card--window">
-              <div className="chg-window-name">{w.name}</div>
-              <div className="chg-meta">{fmtDateTime(w.start_dt)} → {fmtDateTime(w.end_dt)}</div>
-              {w.environment && <div className="chg-env">{etiquetaCodigo(t, 'changes.env', w.environment)}</div>}
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  )
-}
-
 export default function ChangesPage(): JSX.Element {
   const t = useAppT()
   const monedaEmpresa = useFormatoMoneda().moneda
   const toast = useToast()
 
   const { puede } = useAuth()
+  const gestiona = puede('cambios.responsables')
+  const [abierta, abrirCambio, cerrarCambio] = useFichaEnUrl()
+  const [filtro, setFiltro] = useState<string[]>([])
+  const filtrar = (estados: string[]) => setFiltro(f => (f[0] === estados[0] ? [] : estados))
   const qc = useQueryClient()
   const [selectedProject, setSelectedProject] = useState<string | number>('')
   const [showCreate, setShowCreate] = useState(false)
@@ -341,24 +132,42 @@ export default function ChangesPage(): JSX.Element {
 
   const { mutate: submit, isPending: saving } = useMutation({
     mutationFn: (cr: SolicitudDeCambio) => projectChangesApi.submit(cr.project_id, cr.id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['changes', selectedProject] }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['changes'] }),
     onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
   const { mutate: implement } = useMutation({
     mutationFn: (cr: SolicitudDeCambio) => projectChangesApi.implement(cr.project_id, cr.id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['changes', selectedProject] }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['changes'] }),
     onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
   const { mutate: del } = useMutation({
     mutationFn: (cr: SolicitudDeCambio) => projectChangesApi.delete(cr.project_id, cr.id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['changes', selectedProject] }),
+    onSuccess: () => { cerrarCambio(); qc.invalidateQueries({ queryKey: ['changes'], predicate: c => c.queryKey[1] !== 'ficha' }) },
     onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
 
-  const crs = changesData?.change_requests || []
+  const todas = changesData?.change_requests || []
+  const crs = filtro.length ? todas.filter(c => filtro.includes(c.status)) : todas
   const summary = changesData?.summary
-  const newCrButton = (
-    <Button icon={<Plus />} onClick={() => setShowCreate(true)} disabled={!selectedProject}>{t('changes.nueva_cr')}</Button>
+  const newCrButton = gestiona
+    ? <Button icon={<Plus />} onClick={() => setShowCreate(true)} disabled={!selectedProject}>{t('changes.nueva_cr')}</Button>
+    : undefined
+
+  const acciones = (cr: SolicitudDeCambio) => (
+    <>
+      {gestiona && ['draft', 'submitted'].includes(cr.status) && (
+        <IconButton variante="caja" onClick={() => setEditing(cr)} ariaLabel={t('changes.edit_aria', { code: cr.code ?? '' })}><Pencil /></IconButton>
+      )}
+      {gestiona && cr.status === 'draft' && <Button size="sm" onClick={() => submit(cr)} loading={saving}>{t('changes.send')}</Button>}
+      {['submitted', 'under_review'].includes(cr.status) && puede('cambios.gestionar') && (
+        <Button size="sm" onClick={() => setReviewing(cr)}>{t('changes.review')}</Button>
+      )}
+      {gestiona && cr.status === 'approved' && <Button size="sm" icon={<Wrench />} onClick={() => implement(cr)}>{t('changes.implement')}</Button>}
+      {gestiona && !['approved', 'implemented'].includes(cr.status) && (
+        <IconButton variante="caja" tono="peligro" onClick={() => openConfirmGlobal({ message: t('changes.delete_confirm'), onConfirm: () => del(cr), danger: true })}
+          ariaLabel={t('changes.delete_aria', { code: cr.code ?? '' })}><Trash2 /></IconButton>
+      )}
+    </>
   )
 
   return (
@@ -377,12 +186,12 @@ export default function ChangesPage(): JSX.Element {
         items={[
           { id: 'project', label: t('changes.tab_project'), icon: <FolderOpen size={14} /> },
           ...(puede('cambios.gestionar') ? [{ id: 'pending', label: t('changes.tab_pending'), count: allPending.length, icon: <Hourglass size={14} /> }] : []),
-          { id: 'cab', label: t('changes.tab_cab'), icon: <Users size={14} /> },
+          ...(puede('cab.gestionar') ? [{ id: 'cab', label: t('changes.tab_cab'), icon: <Users size={14} /> }] : []),
         ]}
         active={tab}
         onChange={(id: string) => setTab(id as ChangesTab)}
       />
-      {tab === 'cab' && <CABBoard />}
+      {tab === 'cab' && <ComiteDeCambios abrir={abrirCambio} />}
       {tab === 'project' && (
         <>
           <SelectorDeContexto>
@@ -394,9 +203,9 @@ export default function ChangesPage(): JSX.Element {
 
           {selectedProject && summary && (summary.total ?? 0) > 0 && (
             <div className="ds-grid-stats">
-              <KpiCard label={t('changes.stat_total')} value={summary.total ?? 0} icon={<ArrowLeftRight />} />
-              <KpiCard label={t('changes.stat_pending')} value={summary.pending ?? 0} warning={(summary.pending ?? 0) > 0} icon={<Hourglass />} />
-              <KpiCard label={t('changes.stat_approved')} value={summary.approved ?? 0} icon={<Check />} />
+              <KpiCard label={t('changes.stat_total')} value={summary.total ?? 0} onClick={() => setFiltro([])} icon={<ArrowLeftRight />} />
+              <KpiCard label={t('changes.stat_pending')} value={summary.pending ?? 0} warning={(summary.pending ?? 0) > 0} onClick={() => filtrar(['submitted', 'under_review'])} icon={<Hourglass />} />
+              <KpiCard label={t('changes.stat_approved')} value={summary.approved ?? 0} onClick={() => filtrar(['approved'])} icon={<Check />} />
               <KpiCard label={t('changes.extra_cost')} value={fmtCurrency(summary.total_cost_impact, monedaEmpresa)} danger={Number(summary.total_cost_impact ?? 0) > 0} icon={<Coins />} />
               <KpiCard label={t('changes.extra_days')} value={t('changes.plus_days', { n: summary.total_schedule_impact ?? 0 })} danger={Number(summary.total_schedule_impact ?? 0) > 0} icon={<CalendarClock />} />
             </div>
@@ -404,12 +213,14 @@ export default function ChangesPage(): JSX.Element {
 
           {!selectedProject ? (
             <EmptyState icon={<FolderOpen />} title={t('changes.selecciona_un_proyecto')} description={t('changes.select_project_desc')} />
-          ) : isLoading ? <Spinner /> : crs.length === 0 ? (
+          ) : isLoading ? <Spinner /> : crs.length === 0 && filtro.length > 0 ? (
+            <EmptyState icon={<ArrowLeftRight />} title={t('changes.nada_con_filtro')} action={<Button variant="secondary" onClick={() => setFiltro([])}>{t('changes.ver_todas')}</Button>} />
+          ) : crs.length === 0 ? (
             <EmptyState icon={<ArrowLeftRight />} title={t('changes.no_changes')} description={t('changes.no_crs_desc')} action={newCrButton} />
           ) : (
             <div data-export-table="changes-list" className="u-stack-10">
               {crs.map((cr) => {
-                const impact = (cr.impact && IMPACT_CFG[cr.impact]) || IMPACT_CFG.medium
+                const impact = impactoDe(cr.impact)
                 const borde = alpha((STATUS_CFG[cr.status ?? '']?.color ?? 'var(--surface-4)'), '30')
                 return (
                   <div key={cr.id} className="ds-card chg-cr" style={{ '--chg-border': borde } as CSSProperties}>
@@ -417,32 +228,20 @@ export default function ChangesPage(): JSX.Element {
                       <div className="u-flex1-min0">
                         <div className="chg-cr__head">
                           <span className="u-text2-mono-xs">{cr.code}</span>
-                          <span className="u-md-700">{cr.title}</span>
+                          <Pulsable className="u-md-700 ficha-enlace" onClick={() => abrirCambio(cr.id)}>{cr.title}</Pulsable>
                         </div>
                         <p className="chg-cr__desc">{cr.description}</p>
                         <div className="chg-facts chg-facts--wide">
                           <span className="chg-tone chg-fact" style={tone(impact.color)}><Zap size={14} aria-hidden="true" />{t(impact.labelKey)}</span>
                           {cr.cost_impact && <span className="u-danger chg-fact"><Coins size={14} aria-hidden="true" />+{fmtCurrency(cr.cost_impact, monedaEmpresa)}</span>}
                           {cr.schedule_impact_days && <span className="u-warning chg-fact"><CalendarClock size={14} aria-hidden="true" />{t('changes.plus_days', { n: cr.schedule_impact_days })}</span>}
-                          {cr.requester_name && <span className="u-text2 chg-fact"><User size={14} aria-hidden="true" />{cr.requester_name}</span>}
+                          {cr.requester_name && <span className="u-text2 chg-fact"><User size={14} aria-hidden="true" /><EnlaceAFicha tipo="persona" id={cr.requested_by} nombre={cr.requester_name} /></span>}
                         </div>
                         {cr.resolution_notes && <div className="chg-cr__notes chg-fact"><MessageSquare size={14} aria-hidden="true" />{cr.resolution_notes}</div>}
                       </div>
                       <div className="chg-cr__side">
                         <StatusBadge status={cr.status} />
-                        <div className="u-row-6">
-                          {cr.status === 'draft' && <>
-                            <IconButton variante="caja" onClick={() => setEditing(cr)} ariaLabel={t('changes.edit_aria', { code: cr.code ?? '' })}><Pencil /></IconButton>
-                            <Button size="sm" onClick={() => submit(cr)} loading={saving}>{t('changes.send')}</Button>
-                          </>}
-                          {['submitted', 'under_review'].includes(cr.status ?? '') && puede('cambios.gestionar') && (
-                            <Button size="sm" onClick={() => setReviewing(cr)}>{t('changes.review')}</Button>
-                          )}
-                          {cr.status === 'approved' && (
-                            <Button size="sm" icon={<Wrench />} onClick={() => implement(cr)}>{t('changes.implement')}</Button>
-                          )}
-                          <IconButton variante="caja" tono="peligro" onClick={() => { openConfirmGlobal({ message: t('changes.delete_confirm'), onConfirm: () => del(cr), danger: true }) }} ariaLabel={t('changes.delete_aria', { code: cr.code ?? '' })}><Trash2 /></IconButton>
-                        </div>
+                        <div className="u-row-6">{acciones(cr)}</div>
                       </div>
                     </div>
                   </div>
@@ -459,13 +258,13 @@ export default function ChangesPage(): JSX.Element {
         ) : (
           <div data-export-table="changes-list" className="u-stack-10">
             {allPending.map((cr) => {
-              const impact = (cr.impact && IMPACT_CFG[cr.impact]) || IMPACT_CFG.medium
+              const impact = impactoDe(cr.impact)
               return (
                 <div key={cr.id} className="ds-card chg-cr chg-cr--pending">
                   <div className="chg-cr__row">
                     <div className="u-flex1-min0">
-                      <div className="u-text2-xs-mb4">{cr.project_code} · {cr.project_name} · {cr.code}</div>
-                      <div className="chg-cr__title">{cr.title}</div>
+                      <div className="u-text2-xs-mb4"><EnlaceAFicha tipo="proyecto" id={cr.project_id} codigo={cr.project_code} nombre={cr.project_name} /> · {cr.code}</div>
+                      <Pulsable className="chg-cr__title ficha-enlace" onClick={() => abrirCambio(cr.id)}>{cr.title}</Pulsable>
                       <div className="chg-facts chg-facts--wide">
                         <span className="chg-tone" style={tone(impact.color)}>{t(impact.labelKey)}</span>
                         {cr.cost_impact && <span className="u-danger">+{fmtCurrency(cr.cost_impact, monedaEmpresa)}</span>}
@@ -481,8 +280,9 @@ export default function ChangesPage(): JSX.Element {
         )
       )}
 
-      {showCreate && selectedProject && <CRFormModal projectId={selectedProject} onClose={() => setShowCreate(false)} />}
-      {editing && <CRFormModal cr={editing} projectId={editing.project_id} onClose={() => setEditing(null)} />}
+      {abierta && !editing && !reviewing && <FichaDeCambio id={abierta} onClose={cerrarCambio} acciones={acciones} />}
+      {showCreate && selectedProject && <FormularioDeCambio projectId={selectedProject} onClose={() => setShowCreate(false)} />}
+      {editing && <FormularioDeCambio cr={editing} projectId={editing.project_id} onClose={() => setEditing(null)} />}
       {reviewing && <ReviewCRModal cr={reviewing} projectId={reviewing.project_id || selectedProject} onClose={() => setReviewing(null)} />}
       </div>
     </PageShell>

@@ -4,7 +4,7 @@ Service Desk – Pydantic input schemas.
 All request-body models are defined here so they can be tested independently
 of the FastAPI router and reused across endpoints.
 """
-from typing import Optional
+from typing import Literal, Optional
 from datetime import datetime
 from pydantic import BaseModel, Field, field_validator
 
@@ -87,6 +87,12 @@ class TimeLogIn(BaseModel):
     billable: bool = Field(False, description="Indica si el tiempo es facturable")
 
 
+class TimeLogUpdateIn(BaseModel):
+    minutes: Optional[int] = Field(None, ge=1, le=100_000, description="Minutos corregidos")
+    description: Optional[str] = Field(None, max_length=largo_de_columna("sd_ticket_time_logs.description"))
+    billable: Optional[bool] = None
+
+
 class CSATIn(BaseModel):
     score: int = Field(..., description="Puntuación de satisfacción del cliente (1-5)")
     comment: Optional[TextoLargo] = Field(None, description="Comentario libre del cliente")
@@ -118,10 +124,30 @@ class ProblemIn(BaseModel):
     ci_id: Optional[str] = Field(None, description="ID del configuration item afectado", max_length=largo_de_columna("sd_problems.ci_id"))
     project_id: Optional[str] = Field(None, description="ID del proyecto asociado", max_length=largo_de_columna("sd_problems.project_id"))
     owner_user_id: Optional[str] = Field(None, description="ID del propietario del problema", max_length=largo_de_columna("sd_problems.owner_user_id"))
+    status: Optional[Literal["open", "investigating", "known_error", "resolved", "closed"]] = Field(
+        None, description="Estado con el que nace (known_error: se publica en la base de errores conocidos)")
+    root_cause: Optional[TextoLargo] = Field(None, description="Causa raíz identificada")
+    workaround: Optional[TextoLargo] = Field(None, description="Solución temporal (obligatoria en un error conocido)")
+    fix_description: Optional[TextoLargo] = Field(None, description="Solución definitiva")
+
+
+class MajorIncidentUpdateIn(BaseModel):
+    title: Optional[str] = Field(None, min_length=1, max_length=largo_de_columna("sd_major_incidents.title"))
+    status: Optional[Literal["active", "resolved", "closed"]] = None
+    severity: Optional[Literal["P1", "P2"]] = None
+    impact_statement: Optional[TextoLargo] = None
+    resolution_summary: Optional[TextoLargo] = None
+    commander_id: Optional[TextoId] = None
+    comm_lead_id: Optional[TextoId] = None
+    timeline: Optional[TextoLargo] = Field(None, description="JSON: [{time, action, user}]")
+    notifications_sent: Optional[int] = Field(None, ge=0)
 
 
 class ProblemUpdateIn(BaseModel):
-    status: Optional[TextoCodigo] = Field(None, description="Nuevo estado del problema")
+    title: Optional[str] = Field(None, min_length=1, max_length=largo_de_columna("sd_problems.title"))
+    description: Optional[TextoLargo] = None
+    priority: Optional[TextoCodigo] = Field(None, description="Prioridad (p1_critical..p4_low)")
+    status: Optional[Literal["open", "investigating", "known_error", "resolved", "closed"]] = Field(None, description="Nuevo estado del problema")
     root_cause: Optional[TextoLargo] = Field(None, description="Causa raíz identificada")
     workaround: Optional[TextoLargo] = Field(None, description="Solución temporal disponible")
     fix_description: Optional[TextoLargo] = Field(None, description="Descripción de la solución definitiva")

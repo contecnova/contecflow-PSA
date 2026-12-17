@@ -35,6 +35,8 @@ Antes de poner la fecha, mira el {{sd_cfg.chg_calendar}} y las {{sd_cfg.chg_blac
 4. El día del cambio, pulsa {{changemanagement.act_iniciar}} y, al acabar, {{changemanagement.act_implementado}}.
 5. Comprueba que todo funciona y pulsa {{changemanagement.act_cerrar_exito}} o {{changemanagement.act_cerrar_fallo}}.
 
+Si al final no se hace, dirección abre el cambio y pulsa {{soporte88.cancelar_cambio}}. No se borra: queda escrito que se canceló.
+
 ## Declarar un incidente mayor
 
 Es para cuando se ha caído algo importante y hay que movilizar a gente ya.
@@ -42,6 +44,10 @@ Es para cuando se ha caído algo importante y hay que movilizar a gente ya.
 1. En {{service_desk.tab_mi}}, pulsa {{service_desk.mi_declare_btn}}.
 2. Escribe el {{service_desk.mi_title_lbl}}, la {{service_desk.mi_severity_lbl}} y la {{service_desk.mi_impact_lbl}}: a quién afecta y qué no puede hacer.
 3. Guárdalo. Se avisa a quien está de guardia y queda en marcha, con la persona que lo dirige.
+
+### Seguirlo hasta que se arregla
+
+Pulsa el incidente para ver su impacto, quién lo lleva y sus tickets. Dirección lo corrige y, al acabar, pulsa {{soporte88.mi_resolver}} y explica qué pasó. Si el fallo vuelve, {{soporte88.mi_reabrir}}.
 
 ## Investigar un problema
 
@@ -52,7 +58,11 @@ Un incidente es un fallo; un problema es la causa de varios. Si tres clientes se
 3. Pulsa {{itsmknowledge.rca}} y sigue el asistente, que te va preguntando hasta dar con el origen.
 4. Si conoces la causa, pero todavía no tienes el arreglo, escribe la solución temporal y pulsa {{itsmknowledge.promover_ke}}.
 
-El problema pasa a {{service_desk.tab_kedb}}: quien atienda otro ticket igual sabrá cómo salir del paso.
+El problema pasa a {{service_desk.tab_kedb}}: quien atienda otro ticket igual sabrá cómo salir del paso. Sin solución temporal no se puede pasar. Si después corriges el problema, se corrige también ahí.
+
+Toda la empresa ve los problemas, tengan o no responsable. No escribas contraseñas ni datos privados.
+
+Si enlazaste un ticket que no tenía que ver, pulsa {{soporte88.desvincular}}. El ticket sigue donde estaba.
 
 ## Escribir un artículo
 
@@ -68,6 +78,10 @@ Los artículos públicos se sugieren a los clientes cuando van a abrir un ticket
 ### Saber qué falta por escribir
 
 En {{itsmknowledge.vista_calidad}} están las {{itsmknowledge.sin_respuesta}}: lo que alguien buscó y no encontró. Pulsa {{itsmknowledge.responder}} si sabes contestarlas, o {{itsmknowledge.descartar}}.
+
+### Volver a una versión anterior
+
+Abre el artículo y pulsa {{soporte88.versiones}}. Lee la que buscas y pulsa {{soporte88.recuperar}}. La de ahora no se pierde: queda en la lista.
 
 ## Si algo no sale
 

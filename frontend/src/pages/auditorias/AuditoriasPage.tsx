@@ -18,7 +18,7 @@ import { useSearchParams } from 'react-router-dom'
 import {
   BarChart3, BellRing, CalendarClock, ClipboardCheck, ClipboardList, CloudOff, FileStack, Inbox, Layers, MapPinned, Plus, Users,
 } from 'lucide-react'
-import { BarraDeFiltros, Button, EnlaceBoton, Page, Segmentado, Tabs } from '../../components/ui'
+import { BarraDeFiltros, Button, EnlaceBoton, Page, Segmentado, Select, Tabs } from '../../components/ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useAuth } from '../../context/AuthContext'
 import { CLAVES_AUD, audApi } from '../../services/api/auditorias'
@@ -32,6 +32,7 @@ import Escalado from '../../components/auditorias/Escalado'
 import SinConexion from '../../components/auditorias/SinConexion'
 import Externos from '../../components/auditorias/Externos'
 import Ambitos from '../../components/auditorias/Ambitos'
+import { useCatalogoAud } from '../../components/auditorias/comun'
 
 type Pestana = 'bandeja' | 'lista' | 'hallazgos' | 'planificacion' | 'lpa' | 'ambitos' | 'sin_conexion' | 'externos' | 'escalado' | 'panel'
 
@@ -51,6 +52,8 @@ export default function AuditoriasPage(): JSX.Element {
     const sig = new URLSearchParams(params)
     if (id === 'bandeja') sig.delete('tab')
     else sig.set('tab', id)
+    // Al cambiar de pestaña a mano, los filtros con los que se llegó desde el panel ya no mandan.
+    for (const k of ['estado', 'semaforo', 'origen', 'clasificacion']) sig.delete(k)
     setParams(sig, { replace: true })
   }
   const acciones = (
@@ -89,7 +92,10 @@ export default function AuditoriasPage(): JSX.Element {
 function PestanaDeHallazgos() {
   const t = useAppT()
   const [abiertos, setAbiertos] = useState('si')
-  const [origen, setOrigen] = useState('')
+  const [params] = useSearchParams()
+  const [origen, setOrigen] = useState(params.get('origen') ?? '')
+  const [clasificacion, setClasificacion] = useState(params.get('clasificacion') ?? '')
+  const { data: catalogo } = useCatalogoAud()
   const filtros = { solo_abiertos: abiertos === 'si' || undefined, origen: origen || undefined }
   const { data = [] } = useQuery({ queryKey: CLAVES_AUD.hallazgos(filtros), queryFn: () => audApi.hallazgos(filtros) })
   return (
@@ -100,8 +106,11 @@ function PestanaDeHallazgos() {
         <Segmentado aria-label={t('aud.origen')} valor={origen} onChange={setOrigen} opciones={[
           { valor: '', etiqueta: t('aud.origen_todos') }, { valor: 'auditorias', etiqueta: t('aud.origen_auditorias') },
           { valor: 'certificacion', etiqueta: t('aud.origen_certificacion') }]} />
+        <Select suelto aria-label={t('aud.clasificacion')} value={clasificacion} placeholder={t('aud.todas_las_clasificaciones')}
+          onChange={e => setClasificacion(e.target.value)}
+          options={(catalogo?.clasificaciones ?? []).map(c => ({ value: c, label: t(`frm.clasif_${c}`) }))} />
       </BarraDeFiltros>
-      <HallazgosYAcciones hallazgos={data} conAuditoria />
+      <HallazgosYAcciones hallazgos={clasificacion ? data.filter(h => h.tipo === clasificacion) : data} conAuditoria />
     </div>
   )
 }

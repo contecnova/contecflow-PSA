@@ -17,6 +17,8 @@ Todo el mundo puede mirar. Para firmar, pedir cambios o ver el presupuesto hace 
 
 Las fechas de cada hito y de cada entrega están en [{{portal:nav_roadmap}}](portal:roadmap).
 
+Pulsa un hito o una entrega para leer en qué consiste y cuáles son sus fechas.
+
 ## Probar una entrega
 
 Antes de dar algo por terminado, te pedimos que lo pruebes. Ejemplo: Pedro García, de Acme Industries, comprueba el portal de ventas.
@@ -30,6 +32,8 @@ Antes de dar algo por terminado, te pedimos que lo pruebes. Ejemplo: Pedro Garc�
 
 > [!importante] Las marcas se guardan al enviar el resultado. Si sales a medias, tendrás que volver a ponerlas.
 
+Los fallos que hayas contado se quedan en la prueba, con su estado: así sabes cuáles están ya arreglados.
+
 ## Firmar una aprobación
 
 Los presupuestos, los cambios, los hitos, las actas y la puesta en marcha se firman en un solo sitio.
@@ -42,6 +46,8 @@ Los presupuestos, los cambios, los hitos, las actas y la puesta en marcha se fir
 Para decir que no, pulsa {{portal:pv.rechazar}} y explica el motivo: el equipo lo lee para corregirlo. Todo lo decidido queda en {{portal:pv.historial}}, con quién lo firmó y cuándo.
 
 ![Aprobaciones pendientes](captura:portal-proyecto-aprobaciones)
+
+Antes de firmar, pulsa la petición para leerla entera. En las que ya están decididas verás quién firmó.
 
 ## Pedir algo nuevo
 

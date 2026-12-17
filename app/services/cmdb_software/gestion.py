@@ -35,6 +35,7 @@ from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
+from app.db.precarga import precargar
 from app.models.cmdb_software import (SoftwareInstance, SoftwareProduct, SoftwareVersion, Vulnerability,
                                       VulnerabilityException, VulnerabilityFinding)
 from app.models.service_desk.cmdb import ConfigurationItem
@@ -126,6 +127,25 @@ def serializar(db: Session, f: VulnerabilityFinding, v: Optional[Vulnerability] 
     }
 
 
+def serializar_varios(db: Session, filas: list[VulnerabilityFinding], org=None) -> list[dict]:
+    """Las fichas de muchos hallazgos: sus vulnerabilidades, productos, instancias y máquinas, de una vez (PENDIENTE 89)."""
+    vulns = {v.id: v for v in precargar(db, Vulnerability, (f.vulnerability_id for f in filas))}
+    insts = {i.id: i for i in precargar(db, SoftwareInstance, (f.instance_id for f in filas))}
+    cis = {c.id: c for c in precargar(db, ConfigurationItem, (i.ci_id for i in insts.values()))}
+    versiones = {v.id: v for v in precargar(db, SoftwareVersion, (f.parent_version_id for f in filas))}
+    prods = {p.id: p for p in precargar(db, SoftwareProduct, [f.product_id for f in filas]
+                                        + [v.product_id for v in versiones.values()])}
+    salida = []
+    for f in filas:
+        i = insts.get(f.instance_id)
+        pv = versiones.get(f.parent_version_id)
+        pp = prods.get(pv.product_id) if pv else None
+        padre = (pp.id if pp else None, pp.name if pp else None, pv.version if pv else None)
+        salida.append(serializar(db, f, vulns.get(f.vulnerability_id), prods.get(f.product_id), i,
+                                 cis.get(i.ci_id) if i else None, padre, org=org))
+    return salida
+
+
 def _por_estado(consulta, estado: Optional[str]):
     """``live`` (vivos), ``open_all`` (abiertos) o un estado concreto."""
     if estado == "live":
@@ -198,7 +218,7 @@ def listar(db: Session, org, estado: Optional[str] = None, severidad: Optional[s
     filas = (consulta.order_by(VulnerabilityFinding.priority_score.desc().nullslast(),
                                VulnerabilityFinding.sla_due_at.asc())
              .offset((pagina - 1) * por_pagina).limit(por_pagina).all())
-    return {"items": [serializar(db, f, org=org) for f in filas], "total": total, "page": pagina,
+    return {"items": serializar_varios(db, filas, org), "total": total, "page": pagina,
             "page_size": por_pagina}
 
 
@@ -503,12 +523,14 @@ def listar_excepciones(db: Session, org, estado: Optional[str] = None) -> list[d
     q = _q(db, VulnerabilityException, org)
     if estado:
         q = q.filter(VulnerabilityException.status == estado)
+    filas = q.order_by(VulnerabilityException.created_at.desc()).limit(500).all()
+    hallazgos = serializar_varios(db, precargar(db, VulnerabilityFinding, (e.finding_id for e in filas)), org)
+    por_id = {h["id"]: h for h in hallazgos}
     salida = []
-    for e in q.order_by(VulnerabilityException.created_at.desc()).limit(500):
+    for e in filas:
         d = serializar_excepcion(e)
-        f = db.get(VulnerabilityFinding, e.finding_id)
-        if f is not None:
-            d["finding"] = serializar(db, f, org=org)
+        if e.finding_id in por_id:
+            d["finding"] = por_id[e.finding_id]
         salida.append(d)
     return salida
 

@@ -48,6 +48,8 @@ En {{approvals.tab_simulador}}, elige gastos, un departamento y un importe, y pu
 
 Para cambiar un flujo que ya se usa, pulsa {{approvals.clonar_version}}, edita la copia y publícala.
 
+El nombre y la descripción de un flujo se corrigen con {{approvals.editar_flujo}}, sin hacer otra versión. En {{approvals.tab_plantillas}}, {{approvals.ver_pasos}} enseña el recorrido antes de usarla.
+
 ## Poner una regla
 
 A partir de 25 €, los gastos llevan justificante.

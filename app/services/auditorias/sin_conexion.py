@@ -32,9 +32,10 @@ import hashlib
 from datetime import timedelta
 from typing import Optional
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, lazyload
 
 from app.core.codigos_de_error import error
+from app.db.precarga import precargar
 from app.models.auditorias import (
     ESTADOS_DE_COPIA, MOTIVOS_DE_COPIA, ORIGEN_MODULO, AudAmbito, AudAuditoria,
     AudCopiaSinConexion, AudEvidencia, AudRespuesta,
@@ -361,7 +362,12 @@ def listar_copias(db: Session, usuario, *, auditoria_id: Optional[str] = None,
         if estado not in ESTADOS_DE_COPIA:
             raise error(422, "aud_campo_no_valido", campo="estado")
         q = q.filter(AudCopiaSinConexion.estado == estado)
-    return [_ser_copia(db, c) for c in q.order_by(AudCopiaSinConexion.recibida_en.desc()).limit(500)]
+    filas = q.order_by(AudCopiaSinConexion.recibida_en.desc()).limit(500).all()
+    from app.models.user import User
+    _fichas = [precargar(db, AudAuditoria, (c.auditoria_id for c in filas)),                     # PENDIENTE 89
+               precargar(db, User, (i for c in filas for i in (c.user_id, c.bloqueada_por, c.resuelta_por)),
+                         lazyload("*"))]
+    return [_ser_copia(db, c) for c in filas]
 
 
 def contenido_de_fichero(db: Session, usuario, copia_id: str, document_id: str) -> tuple[bytes, str, str]:

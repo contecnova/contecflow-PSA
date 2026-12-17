@@ -67,6 +67,8 @@ resumen: 可以申请什么、多长时间内必须响应、谁接收每张工�
 
 每个选项卡单独保存，并适用于此后发生的事务。
 
+在 {{sd_cfg.tab_status_page}} 中打开某项服务，可以说明故障的进展：选择 {{sd_cfg.sp_fase}}，填写内容，然后点击 {{sd_cfg.sp_publicar_novedad}}。已停用的模板可通过 {{sd_cfg.ver_inactivas}} 和 {{sd_cfg.reactivar}} 恢复。值班班次不能编辑：请删除后重新添加。
+
 ## 自动执行的内容
 
 ### {{ajustes.s_sd_workflows}}

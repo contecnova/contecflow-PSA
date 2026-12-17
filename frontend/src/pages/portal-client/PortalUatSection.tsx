@@ -5,7 +5,7 @@ import { FlaskConical, ArrowLeft, Bug, CheckCircle2, XCircle, Clock, ExternalLin
 import { useToast } from '../../context/ToastContext'
 import { fmtDate } from '../../utils/helpers'
 import { CLIENT_API, useErrorDelPortal, useLang } from './portalClientContext'
-import { PortalPageHeader, PortalCard, PortalSection, PortalEmpty, PortalBadge, PortalButton, PortalModal, PortalField, PortalInput, PortalSelect, PortalTextarea } from './PortalUI'
+import { PortalPageHeader, PortalCard, PortalSection, PortalEmpty, PortalButton, PortalModal, PortalField, PortalInput, PortalSelect, PortalTextarea } from './PortalUI'
 import { isSafeUrl, sanitizeUrl } from '../../utils/security'
 import { StatusBadge, type UatSession } from './PortalAdvancedComun'
 import { Cargando } from '../../components/ui'
@@ -137,7 +137,7 @@ export function PortalUAT() {
                       <div className="u-sm-700">{issue.title}</div>
                       <p className="poadse-box-4">{issue.description}</p>
                     </div>
-                    <PortalBadge tone={issue.status === 'fixed' ? 'success' : 'danger'}>{issue.status === 'fixed' ? t('st_fixed') : t('st_open')}</PortalBadge>
+                    <StatusBadge status={issue.status} />
                   </div>
                 </PortalCard>
               ))}

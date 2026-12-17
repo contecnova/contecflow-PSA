@@ -22,6 +22,10 @@ import {
 } from 'lucide-react'
 import FichaLicencia from '../components/alm/FichaLicencia'
 import FichaActivo from '../components/alm/FichaActivo'
+import { FichaContrato, FichaProveedor } from '../components/alm/FichasDeAlm'
+import { PARAMETRO_DE_FICHA, sinFichas } from '../components/alm/EnlaceAlm'
+import { useFichaEnUrl } from '../hooks/useFichaEnUrl'
+import { useAuth } from '../context/AuthContext'
 import AsignacionesTab, { HistorialPorTitularTab } from './alm/AsignacionesTab'
 import CostesTab from './alm/CostesTab'
 import RenovacionesTab from './alm/RenovacionesTab'
@@ -29,10 +33,10 @@ import ConciliacionTab from './alm/ConciliacionTab'
 import ActasTab from './alm/ActasTab'
 import { useAppT } from '../i18n/AppLangContext'
 import { ALMDashboard } from './alm/PanelAlm'
-import { VendorsTab } from './alm/ProveedoresAlm'
-import { ContractsTab } from './alm/ContratosAlm'
-import { LicensesTab } from './alm/LicenciasAlm'
-import { AssetsTab } from './alm/ActivosAlm'
+import { VendorModal, VendorsTab } from './alm/ProveedoresAlm'
+import { ContractsTab, EditarContrato } from './alm/ContratosAlm'
+import { EditarLicencia, LicensesTab } from './alm/LicenciasAlm'
+import { AssetsTab, EditarActivo } from './alm/ActivosAlm'
 import { ComplianceTab, CostCentersTab } from './alm/CentrosYCumplimiento'
 import './ALMPage.css'
 
@@ -66,9 +70,10 @@ export default function ALMPage(): JSX.Element {
   const [params, setParams] = useSearchParams()
   const pedida = params.get('tab') ?? 'dashboard'
   const tab = TODAS.includes(pedida) ? pedida : 'dashboard'
-  const setTab = (id: string) => setParams(p => { const n = new URLSearchParams(p); n.set('tab', id); return n }, { replace: true })
+  const setTab = (id: string) => setParams(p => { const n = sinFichas(p); n.set('tab', id); return n }, { replace: true })
   const grupo = GRUPOS_DE_PESTANAS.find(g => g.tabs.some(x => x.id === tab)) ?? GRUPOS_DE_PESTANAS[0]
-  const [fichaDeAsignacion, setFichaDeAsignacion] = useState<{ tipo: 'license' | 'asset'; id: string } | null>(null)
+  const [, abrirActivo] = useFichaEnUrl(PARAMETRO_DE_FICHA.activo)
+  const [, abrirLicencia] = useFichaEnUrl(PARAMETRO_DE_FICHA.licencia)
 
   return (
     <Page
@@ -99,8 +104,8 @@ export default function ALMPage(): JSX.Element {
         {tab === 'contracts'  && <ContractsTab />}
         {tab === 'licenses'   && <LicensesTab />}
         {tab === 'assets'     && <AssetsTab />}
-        {tab === 'assignments' && <AsignacionesTab onAbrir={a => setFichaDeAsignacion(a.resource_type === 'license' ? { tipo: 'license', id: a.license_id ?? '' } : { tipo: 'asset', id: a.asset_id ?? '' })} />}
-        {tab === 'loans'      && <AsignacionesTab soloPrestamos onAbrir={a => setFichaDeAsignacion({ tipo: 'asset', id: a.asset_id ?? '' })} />}
+        {tab === 'assignments' && <AsignacionesTab onAbrir={a => (a.resource_type === 'license' ? abrirLicencia(a.license_id ?? '') : abrirActivo(a.asset_id ?? ''))} />}
+        {tab === 'loans'      && <AsignacionesTab soloPrestamos onAbrir={a => abrirActivo(a.asset_id ?? '')} />}
         {tab === 'acts'       && <ActasTab />}
         {tab === 'history'    && <HistorialPorTitularTab />}
         {tab === 'costs'      && <CostesTab />}
@@ -110,8 +115,27 @@ export default function ALMPage(): JSX.Element {
         {tab === 'compliance' && <ComplianceTab />}
         {tab === 'usage' && <Suspense fallback={<Spinner />}><UsoRealTab /></Suspense>}
       </div>
-      {fichaDeAsignacion?.tipo === 'license' && <FichaLicencia licenseId={fichaDeAsignacion.id} onClose={() => setFichaDeAsignacion(null)} />}
-      {fichaDeAsignacion?.tipo === 'asset' && <FichaActivo assetId={fichaDeAsignacion.id} onClose={() => setFichaDeAsignacion(null)} />}
+      <FichaAbierta />
     </Page>
   )
+}
+
+/** PENDIENTE 88: la ficha que dice la dirección, con «Editar» en el mismo formulario del alta. */
+function FichaAbierta() {
+  const gestiona = useAuth().puede('alm.gestionar')
+  const [activo, , cerrarActivo] = useFichaEnUrl(PARAMETRO_DE_FICHA.activo)
+  const [licencia, , cerrarLicencia] = useFichaEnUrl(PARAMETRO_DE_FICHA.licencia)
+  const [contrato, , cerrarContrato] = useFichaEnUrl(PARAMETRO_DE_FICHA.contrato)
+  const [proveedor, , cerrarProveedor] = useFichaEnUrl(PARAMETRO_DE_FICHA.proveedor)
+  const [edicion, setEdicion] = useState<ReactNode>(null)
+  const cerrar = () => setEdicion(null)
+  const siGestiona = <T,>(formulario: (dato: T) => ReactNode) => (gestiona ? (dato: T) => setEdicion(formulario(dato)) : undefined)
+  return <>
+    {activo ? <FichaActivo key={activo} assetId={activo} onClose={cerrarActivo} onEditar={siGestiona(a => <EditarActivo asset={a} onClose={cerrar} />)} />
+      : licencia ? <FichaLicencia key={licencia} licenseId={licencia} onClose={cerrarLicencia} onEditar={siGestiona(l => <EditarLicencia license={l} onClose={cerrar} />)} />
+      : contrato ? <FichaContrato key={contrato} id={contrato} onClose={cerrarContrato} onEditar={siGestiona(c => <EditarContrato contract={c} onClose={cerrar} />)} />
+      : proveedor ? <FichaProveedor key={proveedor} id={proveedor} onClose={cerrarProveedor} onEditar={siGestiona(v => <VendorModal vendor={v} onClose={cerrar} />)} />
+      : null}
+    {edicion}
+  </>
 }

@@ -354,7 +354,8 @@ def get_document_analytics(
     # By status
     status_counts = {}
     for doc in docs:
-        status = doc.approval_status.value
+        # Sin estado: el documento no pide aprobación.
+        status = doc.approval_status.value if doc.approval_status else "not_required"
         status_counts[status] = status_counts.get(status, 0) + 1
 
     # Versions per document

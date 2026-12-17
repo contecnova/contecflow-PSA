@@ -18,13 +18,6 @@
   gap: var(--space-1-5);
   margin-top: var(--space-2);
 }
-.fidele-row-2 {
-  display: flex;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-  border-top: 1px solid var(--surface-3);
-  padding-top: var(--space-3);
-}
 .fidele-stack-1 {
   border-left: 1px solid var(--surface-3);
   padding-left: var(--space-4);
@@ -32,18 +25,6 @@
   flex-direction: column;
   gap: var(--space-4);
 }
-.fidele-grid-3 {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--space-1-5);
-  text-align: center;
-}
-.fidele-txt-1 {
-  font-size: var(--text-lg);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-
 .fidele-box-1 {
   border: 1px solid currentcolor;
   border-radius: var(--radius-full);
@@ -53,6 +34,7 @@
 }
 .fidele-box-2 {
   flex: 1;
+  text-align: left;
 }
 .fidele-txt-2 {
   font-size: var(--text-xs);

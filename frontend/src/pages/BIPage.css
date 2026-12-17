@@ -22,6 +22,8 @@
 .bi-panel { overflow: hidden; }
 .bi-panel__title { padding: var(--space-3); border-bottom: 1px solid var(--surface-4); font-weight: 700; color: var(--text-1); margin: 0; font-size: inherit; }
 
+.bi-panel__pie { padding: var(--space-2) var(--space-3); border-top: 1px solid var(--surface-4); }
+
 .bi-cards { display: grid; gap: var(--space-2); padding: var(--space-3); }
 .bi-card__name { font-size: var(--text-base); font-weight: 700; color: var(--text-1); margin-bottom: var(--space-1-5); }
 .bi-card__meta { font-size: var(--text-sm); color: var(--text-2); margin-bottom: var(--space-1); }

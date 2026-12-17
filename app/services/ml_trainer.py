@@ -460,7 +460,7 @@ def portfolio_risk_summary(db: Session, organization_id: str,
     active_projects = q.all()
 
     counts = {"critical": 0, "high": 0, "medium": 0, "low": 0}
-    at_risk = []
+    previstos = []
     sin_datos = 0
 
     # D-32 (01-12-2026): la previsión sale de la fuente única del riesgo de proyecto
@@ -479,29 +479,30 @@ def portfolio_risk_summary(db: Session, organization_id: str,
                 continue
             level = prevision["nivel"]
             counts[level] = counts.get(level, 0) + 1
-            if level in ("critical", "high"):
-                at_risk.append({
-                    "project_id":    proj.id,
-                    "project_name":  proj.name,
-                    "project_code":  proj.code,
-                    "risk_level":    level,
-                    "nivel":         riesgo.get("nivel"),
-                    "cpi":           prevision.get("cpi"),
-                    "spi":           prevision.get("spi"),
-                    "cost_overrun_prob":     prevision.get("coste_prob"),
-                    "schedule_overrun_prob": prevision.get("plazo_prob"),
-                    "recommendation": prevision.get("recomendacion"),
-                })
+            previstos.append({
+                "project_id":    proj.id,
+                "project_name":  proj.name,
+                "project_code":  proj.code,
+                "risk_level":    level,
+                "nivel":         riesgo.get("nivel"),
+                "cpi":           prevision.get("cpi"),
+                "spi":           prevision.get("spi"),
+                "cost_overrun_prob":     prevision.get("coste_prob"),
+                "schedule_overrun_prob": prevision.get("plazo_prob"),
+                "recommendation": prevision.get("recomendacion"),
+            })
         except Exception:
             logger.warning("Fallo prediciendo riesgo para project=%s", proj.id, exc_info=True)
             sin_datos += 1
 
     total = sum(counts.values())
+    previstos.sort(key=lambda x: x["cost_overrun_prob"] or 0, reverse=True)
     return {
         "total_projects": total,
+        "projects": previstos,
         "risk_counts":    counts,
         "without_data":   sin_datos,
-        "at_risk_projects": sorted(at_risk, key=lambda x: x["cost_overrun_prob"] or 0, reverse=True),
+        "at_risk_projects": [p for p in previstos if p["risk_level"] in ("critical", "high")],
     }
 
 

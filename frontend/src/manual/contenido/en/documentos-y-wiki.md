@@ -68,6 +68,8 @@ The new one becomes {{documentos.estado_vigente}}. If that type of document is a
 
 If an earlier version was better, open {{wiki.historial}} and press {{wiki.restaurar}}. The current one is not lost.
 
+Before restoring a version, read it with {{wiki.leer_version}}. On each page you can write a question and press {{wiki.comentar}}. The name of a space is changed with {{wiki.editar_espacio}}; to delete it, it has to be empty.
+
 ## Searching the whole platform
 
 Open [Search](app:/search) and type two letters or more. Projects, tasks, clients and tickets come up, and from three letters also documents. With the buttons at the top you keep just one type.

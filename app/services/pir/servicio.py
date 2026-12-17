@@ -451,21 +451,41 @@ def detalle(db: Session, usuario, pir_id: str) -> dict:
     return serializar(db, cargar(db, usuario, pir_id), usuario, detalle=True)
 
 
+def cambio_cerrado_desde(desde: date) -> tuple:
+    """Condiciones de «cambio cerrado desde ese día»: las mismas en el panel del CAB y en la lista a la que lleva.
+
+    `updated_at` no tiene valor al dar de alta (solo `onupdate`): sin actualización, vale el alta.
+    """
+    from datetime import time
+    from sqlalchemy import func
+    from app.models.service_desk import ITSMChangeRequest as Cambio
+    return (Cambio.status.in_(("closed_success", "closed_failed")),
+            func.coalesce(Cambio.updated_at, Cambio.created_at) >= datetime.combine(desde, time.min, tzinfo=timezone.utc))
+
+
+def _en_estado(qry, estado: Optional[str]):
+    """«vencido» y «pendiente» agrupan varios estados; cualquier otro es el suyo."""
+    if estado == "vencido":
+        return qry.filter(PirRevision.estado.in_(ABIERTOS), PirRevision.fecha_prevista < _hoy())
+    if estado == "pendiente":
+        return qry.filter(PirRevision.estado.in_(PENDIENTES))
+    return qry.filter(PirRevision.estado == estado) if estado else qry
+
+
 def listar(db: Session, usuario, *, origen_tipo: Optional[str] = None, origen_id: Optional[str] = None,
            estado: Optional[str] = None, resultado: Optional[str] = None, solo_mias: bool = False,
-           solo_obligatorias: bool = False, q: Optional[str] = None, page: int = 1, page_size: int = 50) -> dict:
+           solo_obligatorias: bool = False, cerrado_desde: Optional[date] = None, q: Optional[str] = None,
+           page: int = 1, page_size: int = 50) -> dict:
     qry = visibles(db, usuario)
+    if cerrado_desde:
+        from app.models.service_desk import ITSMChangeRequest
+        qry = qry.join(ITSMChangeRequest, ITSMChangeRequest.id == PirRevision.change_id).filter(
+            *cambio_cerrado_desde(cerrado_desde))
     if origen_tipo:
         qry = qry.filter(PirRevision.origen_tipo == origen_tipo)
     if origen_id:
         qry = qry.filter(or_(PirRevision.change_id == origen_id, PirRevision.project_id == origen_id))
-    hoy = _hoy()
-    if estado == "vencido":
-        qry = qry.filter(PirRevision.estado.in_(ABIERTOS), PirRevision.fecha_prevista < hoy)
-    elif estado == "pendiente":
-        qry = qry.filter(PirRevision.estado.in_(PENDIENTES))
-    elif estado:
-        qry = qry.filter(PirRevision.estado == estado)
+    qry = _en_estado(qry, estado)
     if resultado:
         qry = qry.filter(PirRevision.resultado == resultado)
     if solo_mias:

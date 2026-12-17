@@ -107,9 +107,24 @@ Tienes 30 días para responder.
 | {{pagina_ent.auditoria}} | Comprobar que nadie ha tocado el registro: {{enterprise.cadena_verificar}} |
 | {{pagina_ent.api_keys}} | Dar una clave a otro programa: {{enterprise.nueva_api_key}}. Cópiala, solo se ve una vez. {{pagina_ent.revocar}} la anula |
 
+### Corregir lo que ya está puesto
+
+- **Una plantilla de correo tuya** se edita y se borra; las de serie, no.
+- **La dirección de un webhook** se cambia con {{pagina_ent.rotar_direccion}} si crees que la tiene quien no debe. La antigua deja de valer al momento.
+- **Una clave para otro programa** puede llevar un {{pagina_ent.limite_por_dia}} y una fecha en {{pagina_ent.caduca_el}}.
+- **Una integración** se edita sin volver a escribir su clave: si dejas el hueco vacío, se conserva.
+
 ## {{ajustes.s_webhook_log}}: ver si los avisos llegan
 
 Abre [{{ajustes.s_webhook_log}}](app:/settings/webhook-log) y elige {{webhook_log_page.solo_fallidas}}. Abre una línea para ver qué se envió y qué contestó el otro sistema. Si uno se paró por fallar muchas veces, arréglalo y pulsa {{webhook_log_page.reactivar}}.
+
+### Crear un aviso a otro sistema
+
+1. Pulsa {{webhook_log_page.nuevo_webhook}}, ponle nombre y pega la dirección que te ha dado el otro sistema.
+2. Elige los {{webhook_log_page.eventos}} que le interesan y guarda.
+3. Pulsa {{webhook_log_page.probar}}. Si llega, ya funciona.
+
+Se puede editar, poner en pausa o eliminar cuando quieras.
 
 ## {{ajustes.s_developer}}: registrar tu aplicación
 
@@ -141,6 +156,8 @@ Un agente lee el código del cliente, propone un plan y, si alguien lo aprueba, 
 
 Lo que gasta cada proyecto está en {{ticket_pr.costes_titulo}}.
 
+Un repositorio ya añadido se edita en la lista; no hay que quitarlo para cambiar un dato.
+
 ## {{ajustes.s_import}}: traer tus datos
 
 1. Abre [{{ajustes.s_import}}](app:/settings/import) y elige el {{import_data.type_label}}: proyectos, tareas, usuarios, horas o gastos.
@@ -151,6 +168,8 @@ Lo que gasta cada proyecto está en {{ticket_pr.costes_titulo}}.
 Sale {{import_data.import_completed}} con cuántas filas han entrado. Empieza por los usuarios y los proyectos: las tareas y las horas los necesitan.
 
 ![Importar datos desde un fichero](captura:admin-integraciones-importar)
+
+En el historial, abre una importación para ver cuántas filas entraron y por qué fallaron las demás.
 
 ## Si algo no sale
 

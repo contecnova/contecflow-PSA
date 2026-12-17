@@ -13,6 +13,7 @@ import { Check, ListOrdered, UserCog } from 'lucide-react'
 import { semanticApi, tasksApi, ticketsApi } from '../../services/api'
 import type { CasoDudoso } from '../../services/api/tipos-analitica'
 import { Button, EmptyState, Spinner, UserSelect } from '../ui'
+import EnlaceAFicha from '../fichas/EnlaceAFicha'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { extractErr } from '../../utils/helpers'
@@ -60,7 +61,7 @@ export default function ColaDeRevision() {
             {casos.map(c => (
               <div key={c.assignment_id} className="sem-row" role="row">
                 <div className="u-min0" role="cell">
-                  <div className="u-600">{c.item_title}</div>
+                  <div className="u-600"><EnlaceAFicha tipo={c.item_type === 'task' ? 'tarea' : 'ticket'} id={c.item_id} nombre={c.item_title} /></div>
                   <div className="u-text3-xs">{t(c.item_type === 'task' ? 'bucle_ia.tipo_tarea' : 'bucle_ia.tipo_ticket')}{c.needs_review ? ` · ${t('bucle_ia.necesita_revision')}` : ''}</div>
                 </div>
                 <span role="cell">{c.suggested_user_name || '—'}</span>

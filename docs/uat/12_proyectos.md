@@ -10,11 +10,11 @@ Casos de aceptación del grupo «Proyectos y planificación» del menú lateral:
 | Ficha de proyecto: tareas, Gantt, planificación, sprints, RACI, UAT e IA | `/projects/:id` | UAT-PRY-022 a 023, 027, 114 a 128 (18) |
 | Ficha de proyecto: presupuesto, valor ganado e hitos | `/projects/:id` | UAT-PRY-024 a 026, 129 a 132 (7) |
 | Ficha de proyecto: equipo, riesgos, documentos, lecciones, PIR y recursos técnicos | `/projects/:id` | UAT-PRY-020, 028, 133 a 138 (8) |
-| Lecciones aprendidas | `/lessons` | UAT-PRY-029 a 034, 139 a 147 (15) |
+| Lecciones aprendidas | `/lessons` | UAT-PRY-029 a 034, 139 a 147, 343 (16) |
 | Sprints | `/sprints` | UAT-PRY-035 a 040, 148 a 165 (24) |
 | IA de planificación de sprint | `/sprint-planning` | UAT-PRY-041 a 042, 166 a 178 (15) |
 | Matriz RACI | `/raci` | UAT-PRY-043 a 044, 179 a 185 (9) |
-| Registro de cambios | `/changelog` | UAT-PRY-045 a 046, 186 a 193 (10) |
+| Registro de cambios | `/changelog` | UAT-PRY-045 a 046, 186 a 193, 344 (11) |
 | UAT: aceptación de usuario | `/uat` | UAT-PRY-047 a 050, 194 a 198 (9) |
 | Gantt | `/gantt` | UAT-PRY-051 a 052, 199 a 224, 342 (29) |
 | Gantt de épicas | `/epic-gantt` | UAT-PRY-053, 225 a 231 (8) |
@@ -25,10 +25,11 @@ Casos de aceptación del grupo «Proyectos y planificación» del menú lateral:
 | Demanda | `/demand` | UAT-PRY-067 a 070, 277 a 294 (22) |
 | Riesgos | `/risks` | UAT-PRY-071 a 074, 295 a 307 (17) |
 | Dependencias | `/dependencies` | UAT-PRY-075 a 076, 308 a 316 (11) |
-| Integración Git | `/git` | UAT-PRY-077 a 079, 317 a 325 (12) |
+| Integración Git | `/git` | UAT-PRY-077 a 079, 317 a 325, 345 (13) |
 | Wiki | `/wiki` | UAT-PRY-080 a 084, 326 a 341 (21) |
+| Todo se abre, se edita y se enlaza | varias | UAT-PRY-346 a 353 (8) |
 
-Total: 341 casos.
+Total: 353 casos.
 
 ## Panel de proyectos (`/projects-dashboard`)
 
@@ -55,10 +56,10 @@ Total: 341 casos.
   1. Abrir «Panel de proyectos» y localizar el bloque «Proyectos críticos» (con el número de críticos junto al título).
   2. Leer, en cada fila, el código, el nombre, «Presupuesto: {n}%» y «Desviación: +{n} días» (o «En plazo»).
 - **Esperado:**
-  - Aparecen como máximo 8 filas, cada una con código y nombre (nunca un identificador) y una insignia con el porcentaje de presupuesto.
+  - Aparecen las 8 primeras filas y, si hay más, «Ver los N»; cada una con código y nombre (nunca un identificador) y una insignia con el porcentaje de presupuesto.
   - Si el presupuesto supera el 100 % la fila se destaca como grave (icono y color de peligro); si solo hay desviación de plazo, como aviso.
   - La tarjeta «Críticos» muestra «Fuera de plazo o presupuesto» cuando hay alguno.
-  - Las filas son informativas: no abren la ficha. Para abrir un proyecto hay que ir a «Proyectos».
+  - Cada fila abre la ficha del proyecto. Las tarjetas y los estados llevan a su lista; las barras «por tipo» son informativas.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-PRY-003 · El empleado no entra al panel
@@ -534,7 +535,7 @@ La dirección de un proyecto concreto lleva su identificador interno; en pantall
   3. Pulsar «Guardar cambios».
 - **Esperado:**
   - Aparece «Proyecto actualizado», el formulario se cierra y la cabecera y el resumen muestran los datos nuevos (también en «Proyectos»).
-  - El botón «Editar» solo está en la pestaña «Resumen».
+  - El formulario es el mismo que en «Proyectos»: incluye jefe de proyecto, «Horas presupuestadas», tarifa, «Etiquetas» y «Fin real».
   - Queda una entrada en la cadena de auditoría (Ajustes → Auditoría) con la acción, el usuario y la fecha.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
@@ -1000,7 +1001,7 @@ La dirección de un proyecto concreto lleva su identificador interno; en pantall
   1. Abrir la pestaña «Equipo».
   2. Abrir la pestaña «Equipo» de un proyecto sin miembros.
 - **Esperado:**
-  - Cada miembro muestra su inicial, nombre (con la marca de empresa externa si lo es), su rol y su dedicación (%); la pestaña es de solo lectura (añadir y quitar se hace en la ventana de «Proyectos»).
+  - Cada miembro muestra su inicial, nombre (con la marca de empresa externa si lo es), su rol y su dedicación (%); para Luis la pestaña es de solo lectura (gestionarlo: UAT-PRY-346).
   - Sin miembros se lee «Sin miembros asignados» con el enlace «Gestionar recursos →».
 - **Resultado:** ☐ OK ☐ KO — notas:
 
@@ -1011,7 +1012,7 @@ La dirección de un proyecto concreto lleva su identificador interno; en pantall
   1. Abrir la pestaña «Riesgos».
   2. Abrir la de un proyecto sin riesgos y pulsar «Ver gestión de riesgos →».
 - **Esperado:**
-  - Cada riesgo muestra su título, su descripción, su impacto (con color) y su estado.
+  - Cada riesgo muestra su título, su descripción, su impacto (con color) y su estado, y abre su ficha (UAT-PRY-347).
   - Sin riesgos se lee «Sin riesgos registrados» y el enlace abre «Riesgos» (solo para quien tiene acceso a esa pantalla; para el empleado lleva a acceso prohibido).
 - **Resultado:** ☐ OK ☐ KO — notas:
 
@@ -1253,8 +1254,25 @@ La dirección de un proyecto concreto lleva su identificador interno; en pantall
   2. Abrir una cita de lección desde el buscador global o un enlace con la lección indicada (`/lessons?leccion=…`).
   3. Cerrar la ficha.
 - **Esperado:**
-  - La ficha muestra el título con su código, el estado, tipo, categoría y severidad, las etiquetas, «Recomendación», «Qué pasó», «Causa» e «Impacto» (los vacíos no salen), «Acciones de mejora», «¿Ha servido?» con «Útil», «Aplicada» y «No aplica», «Hechos medidos» y «Validada el {fecha}».
+  - La ficha muestra el título con su código, el estado, tipo, categoría y severidad, las etiquetas, «Recomendación», «Qué pasó», «Causa» e «Impacto» (los vacíos no salen), «Acciones de mejora», «¿Te ha servido?» con los botones «Útil», «Aplicada» y «No aplica» y sus votos, el proyecto y el cliente con su nombre y enlace, quién la escribió y quién la validó, «Hechos medidos» y «Validada el {fecha}».
+  - Los botones de la lección (editar, validar, archivar) están siempre a la vista en el pie.
   - El enlace abre directamente la ficha sobre la lista; solo si la persona puede ver el origen de la lección.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-PRY-343 · Votar una lección y corregir una acción desde su ficha
+- **Ruta:** `/lessons` · **Rol:** pm (ana.torres) · **Tipo:** funcional
+- **Precondición:** Una lección validada con una acción de mejora; otra persona que también la vea.
+- **Pasos:**
+  1. Abrir la lección y pulsar «Útil» en «¿Te ha servido?».
+  2. Pulsar después «Aplicada».
+  3. Abrir la misma lección con la otra persona y votar.
+  4. Pulsar el texto de la acción de mejora, cambiar responsable, fecha, estado y resultado y guardar.
+  5. Repetir el paso 4 con una persona sin permiso para editarla.
+- **Esperado:**
+  - El voto queda marcado y el contador sube en uno; al cambiarlo, baja uno y sube el otro: un voto por persona.
+  - «Recomendaciones que sirvieron» (Indicadores) cuenta los votos de la ficha.
+  - La acción muestra el nombre de su responsable y guarda los cambios; queda en la auditoría.
+  - Quien no puede editarla la lee entera, sin botón de guardar.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-PRY-146 · Las lecciones de un proyecto ajeno no se ven
@@ -1816,11 +1834,12 @@ La dirección de un proyecto concreto lleva su identificador interno; en pantall
 
 ### UAT-PRY-044 · Cambiar el rol de una persona en un elemento
 - **Ruta:** `/raci` · **Rol:** pm (ana.torres) · **Tipo:** funcional
-- **Precondición:** Elemento con una persona asignada como «R» (las celdas de la matriz no se editan directamente).
+- **Precondición:** Elemento con una persona asignada como «R».
 - **Pasos:**
   1. Pulsar «Añadir entrada» y escribir exactamente el mismo «Nombre del elemento», elegir la misma persona y otro «Rol RACI» (por ejemplo «C — Consultado»).
   2. Pulsar «Añadir entrada».
-  3. Repetir con otra persona en el mismo elemento y rol «A», y luego con una tercera también como «A».
+  3. En la matriz pulsar la letra de una persona («Cambiar papel») y elegir otra.
+  4. Repetir con otra persona en el mismo elemento y rol «A», y luego con una tercera también como «A».
 - **Esperado:**
   - La celda de esa persona cambia de letra y no se duplica la fila ni la asignación (la pareja elemento + persona se actualiza).
   - Se pueden asignar varias personas al mismo elemento, también con la letra A: la pantalla no avisa de más de un Aprobador por fila (anotar en las notas si se espera un aviso).
@@ -1944,6 +1963,19 @@ La dirección de un proyecto concreto lleva su identificador interno; en pantall
   - Se leen «Mínimo 1 semana», «Máximo 52 semanas» y «Debe ser un número entero» y no se genera nada.
   - Sin tareas completadas se lee «No se han encontrado tareas completadas en el periodo seleccionado. Aumenta el número de semanas o completa tareas primero.» y no se crean entradas.
   - Un fallo del servidor se lee como «Error al generar el registro de cambios».
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-PRY-344 · Leer entera y corregir una entrada
+- **Ruta:** `/changelog` · **Rol:** pm (ana.torres) · **Tipo:** funcional
+- **Precondición:** Proyecto con entradas «Auto» y manuales, alguna con descripción larga.
+- **Pasos:**
+  1. Pulsar el título de una entrada con descripción larga.
+  2. Cerrar, pulsar el lápiz de la entrada y cambiar tipo, título, descripción y versión. Guardar.
+  3. Abrir la pantalla con una persona que solo consulta.
+- **Esperado:**
+  - La tarjeta enseña el principio de la nota y la ficha el texto entero, con su versión, tipo, fecha y origen.
+  - El cambio se ve al guardar, en la tarjeta y en la ficha.
+  - Quien solo consulta abre la ficha y no ve ni lápiz ni papelera.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-PRY-190 · Eliminar una entrada del registro
@@ -3103,8 +3135,8 @@ La dirección de un proyecto concreto lleva su identificador interno; en pantall
   1. Abrir «CAB y ventanas».
   2. Revisar la columna «Ventanas de mantenimiento».
 - **Esperado:**
-  - Se listan hasta cinco ventanas, ordenadas por fecha, con su nombre, el intervalo «inicio → fin» con fecha y hora y el entorno con su texto («Producción», «Preproducción» o «Todos los entornos»).
-  - La pestaña solo consulta: no ofrece crear ni borrar ventanas.
+  - Se listan las próximas ventanas, ordenadas por fecha, con su nombre, el intervalo «inicio → fin» con fecha y hora y el entorno con su texto («Producción», «Preproducción» o «Todos los entornos»).
+  - «Ver también las pasadas» añade las terminadas y «Solo las próximas» las quita. Ana no ve crear, editar ni borrar: es de administración (UAT-PRY-348).
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-PRY-062 · No aprobar el propio cambio
@@ -3957,12 +3989,16 @@ La dirección de un proyecto concreto lleva su identificador interno; en pantall
   2. Revisar las cuatro tarjetas.
   3. En la pestaña «Pull Requests ({n})» revisar la tabla.
   4. Pulsar la pestaña «Despliegues ({n})» y revisar su tabla.
+  5. Pulsar la tarjeta «Despliegues fallidos» y después elegir «Todos los estados».
+  6. Pulsar una fila de cada tabla. Pasar de página si hay más de una.
 - **Esperado:**
   - Subtítulo «PRs y despliegues en todos los repositorios»; tarjetas «PRs abiertas», «PRs fusionadas», «Despliegues correctos» y «Despliegues fallidos» (esta en rojo si hay).
-  - Los números entre paréntesis de las pestañas coinciden con las filas de cada tabla.
-  - Pull requests: columnas «Repo / PR» (repositorio y número), «Título» (enlace al PR en otra pestaña), «Rama», «Autor», «Estado», «Tarea» y «Fecha»; los estados son «Abierta», «Borrador», «Fusionada» o «Cerrada».
-  - Despliegues: «Repo», «SHA» (8 primeros caracteres), «Entorno» («producción» si no consta), «Estado» («Pendiente», «En ejecución», «Éxito», «Fallo» o «Cancelado»), «Tarea» y «Desplegado».
-  - Lo que no consta se ve como «—». La pantalla es de consulta: no hay botones para crear ni borrar.
+  - Los números de las tarjetas y las pestañas son de todo lo recibido, no solo de la página que se ve.
+  - Cada tarjeta lleva a su pestaña filtrada por ese estado.
+  - Cada fila abre su ficha: plataforma, repositorio, estado, rama o versión completa, fechas, enlace al repositorio, PR de origen del despliegue, proyecto y tarea con su nombre.
+  - Pull requests: columnas «Repo / PR» (repositorio y número), «Título», «Rama», «Autor», «Estado», «Tarea» y «Fecha»; los estados son «Abierta», «Borrador», «Fusionada» o «Cerrada».
+  - Despliegues: «Repo», «Versión» (8 primeros caracteres), «Entorno» («producción» si no consta), «Estado» («Pendiente», «En ejecución», «Éxito», «Fallo» o «Cancelado»), «Tarea» y «Desplegado».
+  - Lo que no consta se ve como «—». Los PR y los despliegues los escribe el repositorio: no se crean ni se borran aquí.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-PRY-317 · Enlace de un PR y un despliegue con su tarea
@@ -3977,6 +4013,21 @@ La dirección de un proyecto concreto lleva su identificador interno; en pantall
   - El enlace abre la tarea en «Tareas».
   - Si la tarea ya no es visible se lee «Tarea no disponible» en lugar de un identificador.
   - Un PR enlazado a una tarea de otra empresa nunca se enlaza (cada empresa solo ve sus tareas).
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-PRY-345 · Enlazar a mano un PR con su tarea
+- **Ruta:** `/git` · **Rol:** pm (ana.torres) · **Tipo:** funcional
+- **Precondición:** Un PR sin tarea y el código de una tarea visible para Ana.
+- **Pasos:**
+  1. Abrir la ficha del PR, escribir el código en «Código de la tarea» y pulsar «Enlazar con la tarea».
+  2. Volver a abrirla, vaciar el código y pulsar «Quitar el enlace».
+  3. Escribir un código que no existe.
+  4. Repetir con un despliegue.
+- **Esperado:**
+  - La fila y la ficha muestran la tarea y su proyecto; al quitarlo vuelve a «—».
+  - Un código desconocido da error y no cambia nada.
+  - Cada cambio queda en la auditoría con el antes y el después.
+  - Quien no gestiona tareas no ve el campo.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-PRY-318 · Un PR fusionado cierra la tarea enlazada
@@ -4398,4 +4449,127 @@ La dirección de un proyecto concreto lleva su identificador interno; en pantall
 - **Esperado:**
   - Botones, pestañas, tipos de bloque, plantillas, visibilidad, historial, etiquetas y mensajes están traducidos (por ejemplo «New space»).
   - El contenido escrito por las personas no se traduce; no quedan textos de la interfaz en español ni claves sin traducir.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+## Todo se abre, se edita y se enlaza
+
+### UAT-PRY-346 · Equipo y fases desde la ficha del proyecto
+- **Ruta:** `/projects/:id` y `/projects` · **Rol:** pm (ana.torres) · **Tipo:** funcional
+- **Precondición:** Proyecto de Ana con un miembro y una fase.
+- **Pasos:**
+  1. En «Equipo» añadir una persona con su papel y su dedicación.
+  2. Editar un miembro: papel, dedicación, «Desde», «Hasta» y «Notas».
+  3. Quitar al miembro añadido y confirmar.
+  4. Desde «Proyectos», abrir el detalle, pulsar «Añadir fase», guardar y editar la fase.
+  5. Pulsar el cliente, el jefe de proyecto y «Abrir la ficha completa».
+  6. Repetir los pasos 1 y 2 con `luis.vega`.
+- **Esperado:**
+  - Los cambios se ven al momento y quedan en la auditoría.
+  - El cliente abre su ficha y el jefe de proyecto, la de la persona.
+  - Luis lee el equipo y las fases sin botones de gestión.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-PRY-347 · Ficha del riesgo, desde el proyecto y desde el registro
+- **Ruta:** `/risks` y `/projects/:id` · **Rol:** pm (ana.torres) · **Tipo:** funcional
+- **Precondición:** Proyecto con varios riesgos.
+- **Pasos:**
+  1. En la pestaña «Riesgos» del proyecto crear un riesgo, abrirlo, editarlo y guardar.
+  2. En `/risks` pulsar una casilla de la matriz con riesgos y después una tarjeta.
+  3. Pulsar «Quitar filtro».
+  4. Abrir el riesgo desde el proyecto con `luis.vega`.
+- **Esperado:**
+  - El riesgo es el mismo en las dos pantallas.
+  - La casilla y la tarjeta filtran el registro; sin ninguno: «Ningún riesgo con ese filtro».
+  - La ficha enseña todos los datos, con «Impacto económico» y «Notas». Quien no lo gestiona la lee sin editar.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-PRY-348 · Leer el cambio antes de votar y gestionar ventanas
+- **Ruta:** `/changes` · **Rol:** pm (ana.torres) y admin · **Tipo:** funcional
+- **Precondición:** Un cambio en revisión y otro aprobado.
+- **Pasos:**
+  1. Con Ana, en «CAB y ventanas» abrir la ficha del cambio en revisión y leer «Plan de marcha atrás» y «Plan de pruebas».
+  2. Con `admin`, pulsar «Nueva ventana», probar con el fin anterior al inicio y crearla bien.
+  3. En la ficha del cambio aprobado pulsar «Programar» y elegir la ventana.
+  4. Editar la ventana e intentar borrarla.
+  5. Crear otra ventana vacía y borrarla.
+- **Esperado:**
+  - La ficha enseña el cambio entero con su proyecto enlazado, antes de votar.
+  - Con las fechas al revés: «El fin tiene que ser posterior al inicio».
+  - La ventana con un cambio programado no se borra: «Esta ventana tiene cambios programados y no se puede borrar». La vacía, sí.
+  - Programar el mismo cambio dos veces en la misma ventana no lo duplica. Todo queda en la auditoría.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-PRY-349 · Entregable, caso de prueba y solicitud de firma: abrir y filtrar
+- **Ruta:** `/deliverables`, `/uat`, `/esign` · **Rol:** pm (ana.torres) · **Tipo:** funcional
+- **Precondición:** Un entregable con documento, un caso de prueba con tarea y solicitudes de firma en varios estados.
+- **Pasos:**
+  1. Abrir el entregable, pulsar «Abrir documento» y cambiar «Enlace al documento».
+  2. Pulsar una tarjeta y después «Ver todos los entregables».
+  3. En UAT abrir un caso sin editarlo y pulsar su tarea.
+  4. En firma, pulsar la tarjeta de pendientes y abrir el documento de una solicitud.
+- **Esperado:**
+  - El enlace nuevo del documento se guarda.
+  - Las tarjetas filtran; sin resultados se dice.
+  - El caso se lee entero: pasos, resultado esperado, «Asignado a» y «Ejecutado el».
+  - La solicitud enseña su caducidad y, si está firmada, «Completada el».
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-PRY-350 · Sprints terminados, épicas y dependencias
+- **Ruta:** `/sprints`, `/epics`, `/dependencies`, `/epic-gantt`, `/sprint-planning` · **Rol:** pm (ana.torres) · **Tipo:** funcional
+- **Precondición:** Un sprint terminado con retrospectiva, uno en curso, una épica con tareas y una dependencia.
+- **Pasos:**
+  1. Abrir el sprint terminado y leer su retrospectiva.
+  2. Pulsar «Editar sprint» en el que está en curso, cambiar el objetivo y guardar.
+  3. Abrir una épica y una de sus tareas.
+  4. Pulsar «Editar dependencia», cambiar el tipo y el desfase y guardar; repetir en el Gantt de épicas.
+  5. En la planificación con IA abrir un plan guardado.
+- **Esperado:**
+  - El sprint enseña fechas, puntos y sus tareas, que se abren.
+  - La dependencia cambia sin borrarla y crearla de nuevo.
+  - El plan guardado enseña su razonamiento y sus tareas.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-PRY-351 · Wiki: espacios, versiones y comentarios
+- **Ruta:** `/wiki` · **Rol:** pm (ana.torres) · **Tipo:** funcional
+- **Precondición:** Un espacio con páginas, otro vacío y una página con varias versiones.
+- **Pasos:**
+  1. Editar el nombre de un espacio y probar con uno que ya existe.
+  2. Buscar «Eliminar espacio» en el espacio con páginas y en el vacío.
+  3. En el historial de la página pulsar «Leer esta versión» y volver.
+  4. Pulsar «Comentar», escribir, responder y marcar como resuelto.
+- **Esperado:**
+  - El nombre repetido da un aviso y no se guarda.
+  - Con páginas: «Tiene páginas: muévelas o bórralas antes de eliminar el espacio». El vacío se borra tras confirmar.
+  - La versión antigua se lee entera antes de decidir si se restaura.
+  - El comentario queda con su autor y sale como «Resuelto».
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-PRY-352 · Plantillas de proyecto: ver, editar y borrar
+- **Ruta:** `/projects` y `/settings/project-templates` · **Rol:** pm (ana.torres) y employee (luis.vega) · **Tipo:** funcional
+- **Precondición:** Una plantilla con fases, riesgos y entregables, ya usada en un proyecto.
+- **Pasos:**
+  1. Abrir la plantilla y leerla entera.
+  2. Editarla: añadir una tarea, quitar un riesgo y guardar.
+  3. Borrarla y confirmar.
+  4. Con Luis, en «Proyectos», abrir otra plantilla.
+- **Esperado:**
+  - Se guarda con todas sus piezas; a medias avisa: «Completa o quita lo que está a medias».
+  - Los proyectos ya creados con ella no cambian.
+  - Luis la lee y no puede crear un proyecto con ella.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-PRY-353 · Gantt, demanda y vistas guardadas
+- **Ruta:** `/gantt`, `/demand`, `/tasks` · **Rol:** pm (ana.torres) · **Tipo:** funcional
+- **Precondición:** Tareas con fechas, solicitudes de demanda en varios estados y una vista guardada por Ana.
+- **Pasos:**
+  1. Pulsar el nombre y la barra de una tarea en el Gantt.
+  2. En «Demanda» pulsar un indicador y después «Quitar filtros».
+  3. Abrir una demanda ya ejecutada e ir a lo que creó.
+  4. En «Tareas» renombrar la vista propia y marcar «Compartida con la empresa».
+  5. Buscar los mismos botones en una vista de otra persona.
+- **Esperado:**
+  - El Gantt abre la ficha de la tarea.
+  - El indicador filtra la lista.
+  - El proyecto o el cambio creado se abre; la propuesta de cartera sale como texto.
+  - La vista compartida la ven los demás; los botones solo salen en las propias.
 - **Resultado:** ☐ OK ☐ KO — notas:

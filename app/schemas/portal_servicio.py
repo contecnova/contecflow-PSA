@@ -138,6 +138,12 @@ class AsignacionIn(_Base):
     plazo: FechaOpcional = None
 
 
+class PlazoDeAsignacionIn(_Base):
+    """Días desde que le llega a cada persona o una fecha; sin ninguno, sin plazo."""
+    plazo_dias: Optional[int] = Field(default=None, ge=1, le=3650)
+    plazo: FechaOpcional = None
+
+
 class ReglaIn(_Base):
     evento: Literal["alta_usuario", "alerta", "despliegue"]
     curso: str = Field(max_length=_CODIGO)

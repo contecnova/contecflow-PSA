@@ -630,6 +630,12 @@ existente: `correlacion.reevaluar` (controles y `detected_by`),
 - Datos: `services/api/cmdbRiesgo.ts`. Textos: espacio `swr` de es/en/zh;
   errores `err_srv.swr_*`. Prueba: `__tests__/cmdbRiesgo.test.ts`.
 
+## Fichas y enlaces (17-12-2026, PENDIENTE 88)
+
+El detalle de un hallazgo abre sus máquinas, servicios, clientes y el ticket que ya tenga. En las superficies, la fila
+agrupada filtra sus hallazgos. Una vista guardada se puede cambiar: guarda los filtros, las columnas y la agrupación del
+momento. Los informes de duplicados, deriva e impacto abren cada CI; los duplicados se fusionan (docs/SERVICE_DESK.md).
+
 ## Sin ids a la vista (30-11-2026)
 
 Regla permanente de la herramienta (docs/GUIA_DE_DISENO.md §10 «Nunca ids a la vista»). En este módulo:

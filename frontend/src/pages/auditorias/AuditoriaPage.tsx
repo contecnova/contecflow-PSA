@@ -15,7 +15,7 @@ import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
-  Ban, CheckCheck, ClipboardCheck, CloudOff, FileDown, MapPinned, PenLine, Play, Plus, QrCode, Send, ShieldCheck,
+  Ban, CheckCheck, ClipboardCheck, CloudOff, FileDown, MapPinned, Pencil, PenLine, Play, Plus, QrCode, Send, ShieldCheck,
 } from 'lucide-react'
 import {
   Aviso, Button, Card, Cargando, Checkbox, DateInput, EmptyState, EnlaceBoton, Input, Modal, Page, PieDeModal, Select, Textarea,
@@ -31,7 +31,10 @@ import Ejecutor from '../../components/auditorias/Ejecutor'
 import Firma from '../../components/auditorias/Firma'
 import HallazgosYAcciones from '../../components/auditorias/HallazgosYAcciones'
 import { RevisionConIa } from '../../components/auditorias/PropuestasIa'
-import { ClasificacionAud, EstadoAud, OrigenAud, SemaforoAud, textoEn, useCatalogoAud } from '../../components/auditorias/comun'
+import { FormularioDeHallazgo } from '../../components/auditorias/FichaDeHallazgo'
+import FormularioDeAuditoria from '../../components/auditorias/FormularioDeAuditoria'
+import EnlaceAFicha from '../../components/fichas/EnlaceAFicha'
+import { EstadoAud, OrigenAud, SemaforoAud, rutaDeAuditoria, textoEn, useCatalogoAud } from '../../components/auditorias/comun'
 import LectorQr, { comprobarQr } from '../../components/auditorias/LectorQr'
 import type { LecturaQr } from '../../components/auditorias/LectorQr'
 
@@ -67,7 +70,7 @@ function Acciones({ a }: { a: FichaAud }) {
   const toast = useToast()
   const qc = useQueryClient()
   const { pedirTexto } = useConfirm()
-  const [modal, setModal] = useState<'revisar' | 'cerrar' | 'firma' | 'qr' | 'in_situ' | null>(null)
+  const [modal, setModal] = useState<'revisar' | 'cerrar' | 'firma' | 'qr' | 'in_situ' | 'editar' | null>(null)
   const p = a.permisos
   // PENDIENTE 37: lo leído del QR del ámbito va con empezar o enviar; el servidor lo vuelve a comprobar.
   const [qr, setQr] = useState<LecturaQr | null>(null)
@@ -128,7 +131,9 @@ function Acciones({ a }: { a: FichaAud }) {
       {p.cerrar && <Button icon={<CheckCheck />} onClick={() => setModal('cerrar')}>{t('aud.cerrar')}</Button>}
       {a.origen === 'auditorias' && (
         <EnlaceBoton href={urlDeInforme(a.id, lang)} externo variant="secondary" icon={<FileDown />}>{t('aud.informe_pdf')}</EnlaceBoton>)}
+      {p.editar && <Button variant="secondary" icon={<Pencil />} onClick={() => setModal('editar')}>{t('common.edit')}</Button>}
       {p.anular && <Button variant="danger" icon={<Ban />} onClick={anular}>{t('aud.anular')}</Button>}
+      {modal === 'editar' && <FormularioDeAuditoria auditoria={a} onClose={() => setModal(null)} onHecha={() => undefined} />}
       {modal === 'revisar' && <Revisar a={a} onClose={() => setModal(null)} />}
       {modal === 'cerrar' && <Cerrar a={a} onClose={() => setModal(null)} />}
       {modal === 'qr' && <LectorQr onClose={() => setModal(null)} onLeido={texto => { void tomarQr(texto) }} />}
@@ -146,7 +151,7 @@ function Cuerpo({ a }: { a: FichaAud }) {
   if (a.origen !== 'auditorias') {
     return (
       <div className="u-stack-16">
-        <Aviso tono="info" accion={<EnlaceBoton to="/certificaciones?tab=auditorias" variant="secondary">{t('aud.ir_a_certificaciones')}</EnlaceBoton>}>
+        <Aviso tono="info" accion={<EnlaceBoton to={rutaDeAuditoria(a)} variant="secondary">{t('aud.ir_a_certificaciones')}</EnlaceBoton>}>
           {t('aud.de_certificacion')}</Aviso>
         <HallazgosYAcciones hallazgos={a.hallazgos} />
       </div>)
@@ -170,15 +175,17 @@ function Cuerpo({ a }: { a: FichaAud }) {
         <Card>
           <dl className="aud-datos">
             <dt>{t('aud.ambito')}</dt><dd>{a.ambito || '—'}</dd>
-            <dt>{t('aud.auditor')}</dt><dd>{a.auditor || '—'}</dd>
-            <dt>{t('aud.auditado')}</dt><dd>{a.auditado || '—'}</dd>
-            <dt>{t('aud.responsable')}</dt><dd>{a.responsable || '—'}</dd>
+            <dt>{t('aud.auditor')}</dt><dd><EnlaceAFicha tipo="persona" id={a.auditor_usuario_id} nombre={a.auditor} /></dd>
+            <dt>{t('aud.auditado')}</dt><dd><EnlaceAFicha tipo="persona" id={a.auditado_id} nombre={a.auditado} /></dd>
+            <dt>{t('aud.responsable')}</dt><dd><EnlaceAFicha tipo="persona" id={a.responsable_id} nombre={a.responsable} /></dd>
             <dt>{t('aud.fecha_prevista')}</dt><dd>{fmtDate(a.fecha_prevista)}</dd>
             <dt>{t('aud.fechas')}</dt><dd>{fmtDate(a.fecha_inicio)} – {fmtDate(a.fecha_fin)}</dd>
             <dt>{t('aud.formulario')}</dt>
             <dd>{a.plantilla ? `${a.plantilla.clave} · v${a.version?.numero ?? '—'}` : '—'}</dd>
             <dt>{t('aud.firmas')}</dt>
             <dd>{t(a.firma_auditor ? 'aud.firma_auditor_si' : 'aud.firma_auditor_no')} · {t(a.firma_auditado ? 'aud.firma_auditado_si' : 'aud.firma_auditado_no')}</dd>
+            {a.ventana_hasta && (<><dt>{t('aud.ventana_hasta')}</dt><dd>{fmtDate(a.ventana_hasta)}</dd></>)}
+            {a.resultado && (<><dt>{t('aud.resultado')}</dt><dd className="aud-texto">{a.resultado}</dd></>)}
             {a.conclusion && (<><dt>{t('aud.conclusion')}</dt><dd>{t(`aud.conclusion_${a.conclusion}`)}</dd></>)}
             {a.tipo_def?.exige_independencia && (<><dt>{t('aud.independencia')}</dt><dd>{t('aud.independencia_exigida')}</dd></>)}
             {a.ambito_qr_en && (
@@ -293,33 +300,17 @@ function Cerrar({ a, onClose }: { a: FichaAud; onClose: () => void }) {
 
 function NuevoHallazgo({ a, onClose }: { a: FichaAud; onClose: () => void }) {
   const t = useAppT()
-  const toast = useToast()
-  const qc = useQueryClient()
-  const { data: catalogo } = useCatalogoAud()
-  const permitidas = a.tipo_def?.clasificaciones?.length ? a.tipo_def.clasificaciones : catalogo?.clasificaciones ?? []
-  const [d, setD] = useState({ tipo: '', titulo: '', descripcion: '', fecha_limite: '' })
-  const set = (k: keyof typeof d, v: string) => setD(x => ({ ...x, [k]: v }))
-  const crear = useMutation({
-    mutationFn: () => audApi.crearHallazgo(a.id, Object.fromEntries(Object.entries(d).filter(([, v]) => v !== ''))),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: CLAVES_AUD.todo }); toast.success(t('aud.guardado')); onClose() },
-    onError: e => toast.error(extractErr(e)),
-  })
   return (
-    <Modal open title={t('aud.hallazgo_nuevo')} subtitle={a.codigo} onClose={onClose} size="md" cambiosSinGuardar={!!d.titulo}>
-      <div className="u-stack-12">
-        <Select label={t('aud.clasificacion')} value={d.tipo} required placeholder={t('aud.elige_clasificacion')}
-          onChange={e => set('tipo', e.target.value)} options={permitidas.map(c => ({ value: c, label: t(`frm.clasif_${c}`) }))} />
-        {d.tipo && <ClasificacionAud valor={d.tipo} />}
-        <Input label={t('aud.titulo_col')} value={d.titulo} required maxLength={300} onChange={e => set('titulo', e.target.value)} />
-        <Textarea label={t('aud.descripcion')} rows={3} value={d.descripcion} onChange={e => set('descripcion', e.target.value)} />
-        <DateInput label={t('aud.fecha_limite')} value={d.fecha_limite} onChange={e => set('fecha_limite', e.target.value)} />
-        <PieDeModal>
-          <Button disabled={!d.tipo || !d.titulo.trim()} loading={crear.isPending} onClick={() => crear.mutate()}>{t('aud.crear')}</Button>
-          <Button variant="secondary" onClick={onClose}>{t('aud.cancelar')}</Button>
-        </PieDeModal>
-      </div>
+    <Modal open title={t('aud.hallazgo_nuevo')} subtitle={a.codigo} onClose={onClose} size="md">
+      <FormularioDeHallazgo tipos={useClasificaciones(a)} crear={datos => audApi.crearHallazgo(a.id, datos)} onHecho={onClose} onCancelar={onClose} />
     </Modal>
   )
+}
+
+/** Las clasificaciones que admite el tipo de la auditoría (o todas, si no las limita). */
+function useClasificaciones(a: FichaAud): string[] {
+  const { data: catalogo } = useCatalogoAud()
+  return a.tipo_def?.clasificaciones?.length ? a.tipo_def.clasificaciones : catalogo?.clasificaciones ?? []
 }
 
 /** PENDIENTE 37: auditoría in situ desde una autoevaluación (mismo formulario, ámbito y responsable; por dentro). */

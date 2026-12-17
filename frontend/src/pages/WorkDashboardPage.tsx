@@ -12,6 +12,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { tasksApi, analyticsApi, expensesApi, absencesApi } from '../services/api'
+import { totalDeLista } from '../services/api/totalDeLista'
 import type { FilaDeMetrica } from '../services/api/tipos-analitica'
 import { queryKeys } from '../constants/queryKeys'
 import { avisosApi } from '../services/api/avisos'
@@ -36,6 +37,7 @@ import { useAppT } from '../i18n/AppLangContext'
 import { formateadorDeFecha, localeActivo } from '../utils/helpers'
 import { STALE_DEFAULT_MS } from '../constants/timings'
 import { COUNT_ONLY_PAGE_SIZE, FULL_LIST_SIZE } from '../constants/pagination'
+import EnlaceARuta from '../components/fichas/EnlaceARuta'
 import './WorkDashboardPage.css'
 
 // «Mi cuaderno» (migración 202): casillas pendientes de las notas, cargadas aparte.
@@ -52,7 +54,7 @@ type DashboardTrendRow = {
   hasStableBaseline: boolean
   color: string
 }
-type ActivityRow = { label: string; count: number; color: string }
+type ActivityRow = { label: string; count: number; color: string; ruta: string }
 type HeroProps = { navigate: (path: string) => void; userName?: string | null; t: (key: string) => string; creaTareas: boolean }
 type ActivityFooterProps = { pendingAbsences: number; t: (key: string) => string }
 type TrendRowProps = { row: DashboardTrendRow; max: number; t: (key: string) => string }
@@ -78,11 +80,6 @@ function weekDateRangeLabel() {
   const to = new Date().toISOString().slice(0, 10)
   if (from.slice(0, 7) === to.slice(0, 7)) return null
   return `${fmtShort(from)} – ${fmtShort(to)}`
-}
-function totalCountFrom(response?: { headers?: Record<string, unknown> }) {
-  const total = response?.headers?.['x-total-count']
-  const parsed = Number(total)
-  return Number.isFinite(parsed) ? parsed : 0
 }
 
 const TREND_MIN_BASELINE_HOURS = 8
@@ -175,8 +172,8 @@ export default function WorkDashboardPage(): JSX.Element {
       overdueItems.forEach((task: { id?: string | number }) => { if (task?.id) openTaskIds.add(task.id) })
       return {
         open: openTaskIds.size,
-        overdue: totalCountFrom(overdueRes),
-        done: totalCountFrom(doneRes),
+        overdue: totalDeLista(overdueRes),
+        done: totalDeLista(doneRes),
       }
     },
     enabled: !!userId, staleTime: STALE_DEFAULT_MS, retry: 1,
@@ -280,11 +277,11 @@ export default function WorkDashboardPage(): JSX.Element {
   const maxTrendHours = Math.max(...hoursTrendRows.map(row => row.hours || 0), 1)
 
   const activityRows: ActivityRow[] = [
-    { label: t('work_dashboard.row_open_tasks'),         count: tasksOpen,    color: COLOR.accent },
-    { label: t('work_dashboard.row_overdue_tasks'),      count: tasksOverdue, color: COLOR.danger },
-    { label: t('work_dashboard.row_pending_approvals'),  count: pendingApprv, color: COLOR.warning },
-    { label: t('work_dashboard.row_pending_expenses'),   count: pendingExp,   color: COLOR.purple },
-    { label: t('work_dashboard.row_pending_absences'),   count: pendingAbsences, color: 'var(--sky-blue)' },
+    { label: t('work_dashboard.row_open_tasks'),         count: tasksOpen,    color: COLOR.accent, ruta: '/tasks?view=list&mine=1&status=open' },
+    { label: t('work_dashboard.row_overdue_tasks'),      count: tasksOverdue, color: COLOR.danger, ruta: '/tasks?view=list&mine=1&status=open&overdue=1' },
+    { label: t('work_dashboard.row_pending_approvals'),  count: pendingApprv, color: COLOR.warning, ruta: '/approvals' },
+    { label: t('work_dashboard.row_pending_expenses'),   count: pendingExp,   color: COLOR.purple, ruta: '/expenses' },
+    { label: t('work_dashboard.row_pending_absences'),   count: pendingAbsences, color: 'var(--sky-blue)', ruta: '/absences' },
   ]
   const totalActivity = activityRows.reduce((s, r) => s + r.count, 0)
 
@@ -363,7 +360,7 @@ export default function WorkDashboardPage(): JSX.Element {
                   title={t('work_dashboard.all_in_order_title')}
                   description={t('work_dashboard.all_in_order_desc')} />
               ) : activityRows.map(row => (
-                <BarRow key={row.label} label={row.label} count={row.count}
+                <BarRow key={row.label} label={<EnlaceARuta a={row.ruta}>{row.label}</EnlaceARuta>} count={row.count}
                   total={Math.max(totalActivity, 1)} color={row.color} />
               ))}
               <ActivityFooter pendingAbsences={pendingAbsences} t={t} />

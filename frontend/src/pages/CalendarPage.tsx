@@ -4,16 +4,18 @@
  * y, con `fde.trabajo` (PENDIENTE 75, docs/FDE.md §1.8), las estancias en cliente de la agenda de campo.
  */
 import { useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { tasksApi, projectsApi, sprintsApi, absencesApi, unwrapList } from '../services/api'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { Calendar, ChevronLeft, ChevronRight, ListChecks, Flag, RefreshCw, Palmtree, MapPin } from 'lucide-react'
-import { Button, EstadoDeError, IconButton, Select } from '../components/ui'
+import { Button, EstadoDeError, IconButton, Modal, Pulsable, Select } from '../components/ui'
 import { useAppLang } from '../i18n/AppLangContext'
 import { useAuth } from '../context/AuthContext'
 import { fdeApi } from '../services/api/fde'
-import { localeActivo } from '../utils/helpers'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
+import { fmtDate, localeActivo } from '../utils/helpers'
 import { CALENDAR_ABSENCES_LIMIT, CALENDAR_SPRINTS_LIMIT, CALENDAR_TASKS_LIMIT } from '../constants/pagination'
 import './CalendarPage.css'
 
@@ -23,11 +25,14 @@ interface CalendarEvent {
   title: string
   id: string | number
   status?: string
+  /** Lo que abre (PENDIENTE 88): una ficha encima o la ruta de su pantalla. */
+  ficha?: { tipo: 'tarea' | 'persona'; id: string }
+  ruta?: string
 }
 
 interface TaskItem { id: string | number; due_date?: string; title?: string; status?: string }
-interface MilestoneItem { id: string | number; due_date?: string; name?: string }
-interface SprintItem { id: string | number; start_date?: string; end_date?: string; name?: string }
+interface MilestoneItem { id: string | number; project_id?: string; due_date?: string; name?: string }
+interface SprintItem { id: string | number; project_id?: string; project_code?: string; start_date?: string; end_date?: string; name?: string }
 
 /** Tipos de evento: color (token), icono y clave i18n de la etiqueta. */
 const EVENT_TYPES: Record<'task' | 'milestone' | 'sprint' | 'absence' | 'estancia', { color: string; icon: ReactNode; labelKey: string }> = {
@@ -62,6 +67,20 @@ function getFirstDayOfMonth(year: number, month: number) {
   return d === 0 ? 6 : d - 1 // Lunes = 0
 }
 
+const rutaDeSprint = (s: SprintItem) => s.project_id && `/projects/${s.project_id}?tab=sprints&sprint=${s.id}`
+
+function Evento({ evento: e, entero, alAbrir }: { evento: CalendarEvent; entero?: boolean; alAbrir?: () => void }) {
+  const cfg = EVENT_TYPES[e.type]
+  const contenido = <><span aria-hidden="true" className="cal-event__icon">{cfg.icon}</span> {e.title}</>
+  return (
+    <div title={e.title} className={`cal-event${entero ? ' cal-event--entero' : ''}`} style={evColor(cfg.color)}>
+      {e.ficha ? <EnlaceAFicha tipo={e.ficha.tipo} id={e.ficha.id} className="cal-event__enlace">{contenido}</EnlaceAFicha>
+        : e.ruta ? <Link to={e.ruta} className="cal-event__enlace" onClick={alAbrir}>{contenido}</Link>
+        : contenido}
+    </div>
+  )
+}
+
 export default function CalendarPage(): JSX.Element {
   const { t, lang } = useAppLang()
   const verEstancias = useAuth().puede('fde.trabajo')
@@ -72,6 +91,7 @@ export default function CalendarPage(): JSX.Element {
   const [year, setYear]   = useState<number>(now.getFullYear())
   const [month, setMonth] = useState<number>(now.getMonth())
   const [filter, setFilter] = useState<'all' | EventType>('all')
+  const [dia, setDia] = useState<number | null>(null)
 
   const dateFrom = `${year}-${String(month+1).padStart(2,'0')}-01`
   const dateTo   = `${year}-${String(month+1).padStart(2,'0')}-${String(getDaysInMonth(year,month)).padStart(2,'0')}`
@@ -98,7 +118,7 @@ export default function CalendarPage(): JSX.Element {
     queryKey: ['cal-tasks', year, month],
     queryFn: () => tasksApi.list({ due_date_from: dateFrom, due_date_to: dateTo, limit: CALENDAR_TASKS_LIMIT })
       .then(r => (unwrapList(r) as TaskItem[]).map((t): CalendarEvent => ({
-        date: t.due_date ?? '', type: 'task', title: t.title ?? '', id: t.id, status: t.status,
+        date: t.due_date ?? '', type: 'task', title: t.title ?? '', id: t.id, status: t.status, ficha: { tipo: 'tarea', id: String(t.id) },
       }))),
   })
 
@@ -107,7 +127,7 @@ export default function CalendarPage(): JSX.Element {
     queryKey: ['cal-milestones', year, month],
     queryFn: () => projectsApi.milestones({ date_from: dateFrom, date_to: dateTo })
       .then(r => (unwrapList(r) as MilestoneItem[]).map((m): CalendarEvent => ({
-        date: m.due_date ?? '', type: 'milestone', title: m.name ?? '', id: m.id,
+        date: m.due_date ?? '', type: 'milestone', title: m.name ?? '', id: m.id, ruta: m.project_id && `/projects/${m.project_id}?tab=milestones`,
       }))),
   })
 
@@ -116,8 +136,8 @@ export default function CalendarPage(): JSX.Element {
     queryKey: ['cal-sprints', year, month, lang],
     queryFn: () => sprintsApi.list(undefined, { limit: CALENDAR_SPRINTS_LIMIT })
       .then(r => (unwrapList(r) as SprintItem[]).flatMap(s => [
-        s.start_date ? { date: s.start_date, type: 'sprint', title: t('calendar.sprint_start', { name: s.name ?? '' }), id: s.id + '_s' } : null,
-        s.end_date   ? { date: s.end_date,   type: 'sprint', title: t('calendar.sprint_end', { name: s.name ?? '' }), id: s.id + '_e' } : null,
+        s.start_date ? { date: s.start_date, type: 'sprint', title: t('calendar.sprint_start', { name: s.name ?? '' }), id: s.id + '_s', ruta: rutaDeSprint(s) } : null,
+        s.end_date   ? { date: s.end_date,   type: 'sprint', title: t('calendar.sprint_end', { name: s.name ?? '' }), id: s.id + '_e', ruta: rutaDeSprint(s) } : null,
       ].filter(Boolean) as CalendarEvent[])),
   })
 
@@ -129,7 +149,7 @@ export default function CalendarPage(): JSX.Element {
       .then(r => r.data.flatMap((a): CalendarEvent[] => {
         if (!a.start_date) return []
         return diasDelMes(a.start_date, a.end_date || a.start_date, dateFrom, dateTo).map(date => ({
-          date, type: 'absence', id: `${a.id}_${date}`,
+          date, type: 'absence', id: `${a.id}_${date}`, ficha: a.user_id ? { tipo: 'persona', id: a.user_id } : undefined,
           title: t('calendar.absence_title', { user: a.user_name || t('calendar.team'), type: a.type_label || t('calendar.type_absence') }) }))
       })),
   })
@@ -140,7 +160,7 @@ export default function CalendarPage(): JSX.Element {
     enabled: verEstancias,
     queryFn: () => fdeApi.estancias({ desde: dateFrom, hasta: dateTo })
       .then(filas => filas.flatMap(e => diasDelMes(e.desde, e.hasta || e.desde, dateFrom, dateTo).map((date): CalendarEvent => ({
-        date, type: 'estancia', id: `${e.codigo}_${date}`,
+        date, type: 'estancia', id: `${e.codigo}_${date}`, ruta: '/fde',
         title: `${e.usuario ?? t('calendar.team')} · ${e.cliente ?? ''}` })))),
   })
   const errorDeCarga = tasksError ? { e: tasksErr, r: refetchTasks }
@@ -232,22 +252,23 @@ export default function CalendarPage(): JSX.Element {
             <div key={day} className={`ds-card ds-card--compacto cal-day${isToday ? ' cal-day--today' : ''}`} aria-current={isToday ? 'date' : undefined}>
               <div className="cal-day__num">{day}</div>
               <div className="cal-day__events">
-                {dayEvents.slice(0, 3).map((e) => {
-                  const cfg = EVENT_TYPES[e.type]
-                  return (
-                    <div key={e.id} title={e.title} className="cal-event" style={evColor(cfg.color)}>
-                      <span aria-hidden="true" className="cal-event__icon">{cfg.icon}</span> {e.title}
-                    </div>
-                  )
-                })}
+                {dayEvents.slice(0, 3).map(e => <Evento key={e.id} evento={e} />)}
                 {dayEvents.length > 3 && (
-                  <div className="cal-more">{t('calendar.more_count', { count: dayEvents.length - 3 })}</div>
+                  <Pulsable className="cal-more" onClick={() => setDia(day)}>{t('calendar.more_count', { count: dayEvents.length - 3 })}</Pulsable>
                 )}
               </div>
             </div>
           )
         })}
       </div>
+
+      {dia !== null && (
+        <Modal open size="sm" onClose={() => setDia(null)} title={fmtDate(`${dateFrom.slice(0, 8)}${String(dia).padStart(2, '0')}`)}>
+          <div className="ds-stack-sm">
+            {(eventsByDay[dia] ?? []).map(e => <Evento key={e.id} evento={e} alAbrir={() => setDia(null)} entero />)}
+          </div>
+        </Modal>
+      )}
     </PageShell>
   )
 }

@@ -168,12 +168,38 @@ def asignar(db, user, datos: dict) -> dict:
     return {"clave": a.id, "inscripciones": n}
 
 
-def quitar(db, user, clave: str) -> dict:
-    """Desactiva la asignación (las inscripciones y su avance se conservan: son historia del usuario)."""
+def _asignacion(db, user, clave: str) -> AsignacionDeFormacion:
     a = db.query(AsignacionDeFormacion).filter(AsignacionDeFormacion.organization_id == user.organization_id,
                                                AsignacionDeFormacion.id == clave).first()
     if a is None:
         raise error(404, "no_encontrado", que="asignacion")
+    return a
+
+
+def cambiar_plazo(db, user, clave: str, plazo_dias: Optional[int], plazo: Optional[date]) -> dict:
+    """Cambia el plazo de una asignación viva y el de sus inscripciones sin terminar (los días, desde que se asignó)."""
+    if plazo_dias and plazo:
+        raise error(422, "valor_no_valido", valor="plazo")
+    a = _asignacion(db, user, clave)
+    if not a.activa:
+        raise error(404, "no_encontrado", que="asignacion")
+    antes = {"plazo_dias": a.plazo_dias, "plazo": comun.iso(a.plazo)}
+    a.plazo_dias, a.plazo = plazo_dias, plazo
+    pendientes = db.query(CourseEnrollment).filter(
+        CourseEnrollment.organization_id == a.organization_id, CourseEnrollment.asignacion_id == a.id,
+        CourseEnrollment.status.in_((CourseStatus.planned, CourseStatus.in_progress))).all()
+    for e in pendientes:
+        e.plazo = (e.start_date or comun.hoy()) + timedelta(days=plazo_dias) if plazo_dias else plazo
+        e.recordado_at = None
+    comun.auditar(db, user, "update", "portal_formacion_asignacion", a.id, a.nivel,
+                  {"plazo_dias": plazo_dias, "plazo": comun.iso(plazo), "inscripciones": len(pendientes)}, antes)
+    db.commit()
+    return {"plazo_dias": plazo_dias, "plazo": comun.iso(plazo), "inscripciones": len(pendientes)}
+
+
+def quitar(db, user, clave: str) -> dict:
+    """Desactiva la asignación (las inscripciones y su avance se conservan: son historia del usuario)."""
+    a = _asignacion(db, user, clave)
     a.activa = False
     comun.auditar(db, user, "unassign", "portal_formacion_asignacion", a.id, a.nivel, {"activa": False})
     db.commit()

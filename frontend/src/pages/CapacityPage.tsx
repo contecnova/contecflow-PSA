@@ -25,6 +25,7 @@ import { useOrgSettings, useUmbrales } from '../hooks/useOrgSettings'
 import { estadoDeCarga } from '../utils/umbrales'
 import DateInput from '../components/ui/DateInput'
 import { STALE_SHORT_MS } from '../constants/timings'
+import { abrirFicha } from '../components/fichas/abrirFicha'
 import './CapacityPage.css'
 
 type UserItem = {
@@ -38,8 +39,12 @@ type UserItem = {
 type CapacityPlan = PlanDeCapacidad
 
 type AssignPrefill = {
+  /** Con él se edita esa asignación; sin él se crea. */
+  id?: string | number
+  notes?: string | null
   user_id?: string | number
   project_id?: string | number
+  project_name?: string | null
   week_start?: string
   hours?: number
 }
@@ -103,7 +108,7 @@ function AssignModal({ prefill, onClose }: { prefill: AssignPrefill | null; onCl
     project_id:    prefill?.project_id ? String(prefill.project_id) : '',
     week_start:    prefill?.week_start || monday(new Date()),
     planned_hours: prefill?.hours || jornada, // 18-11-2026: jornada de la empresa
-    notes:         '',
+    notes:         prefill?.notes ?? '',
   })
   const assignPlanSchema = useMemo(() => crearEsquema(t as Traducir), [t])
   const validation = useFormValidation(assignPlanSchema)
@@ -121,12 +126,15 @@ function AssignModal({ prefill, onClose }: { prefill: AssignPrefill | null; onCl
   const msg = (k: string) => campos.de(k) ? <div className="u-field-error">{campos.de(k)}</div> : null
   const { mutate, isPending } = useMutation({
     onMutate: () => campos.limpiar(),
-    mutationFn: (d: z.infer<EsquemaAsignacion>) => capacityApi.createPlan(d),
+    mutationFn: async (d: z.infer<EsquemaAsignacion>) => {
+      if (prefill?.id) await capacityApi.updatePlan(prefill.id, { ...d, project_id: d.project_id || null })
+      else await capacityApi.createPlan(d)
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['capacity-board'] })
       qc.invalidateQueries({ queryKey: ['forecast-heatmap'] })
       qc.invalidateQueries({ queryKey: ['forecast-summary'] })
-      toast.success(t('capacity.toast_creada'))
+      toast.success(t(prefill?.id ? 'capacity.toast_guardada' : 'capacity.toast_creada'))
       validation.setErrors({})
       onClose()
     },
@@ -148,7 +156,7 @@ function AssignModal({ prefill, onClose }: { prefill: AssignPrefill | null; onCl
   }
 
   return (
-    <Modal open title={t('capacity.nueva_asignacion')} onClose={onClose} size="sm">
+    <Modal open title={t(prefill?.id ? 'capacity.editar_asignacion' : 'capacity.nueva_asignacion')} onClose={onClose} size="sm">
       <div className="cap-form">
         <div>
           <Select label={t('capacity.persona_obligatoria')} placeholder={false} id={`${idCampo}-1`} value={form.user_id} onChange={setField('user_id')} aria-invalid={!!validation.errors.user_id}>
@@ -160,6 +168,8 @@ function AssignModal({ prefill, onClose }: { prefill: AssignPrefill | null; onCl
         <div>
           <Select label={t('capacity.proyecto')} placeholder={false} id={`${idCampo}-2`} value={form.project_id} onChange={setField('project_id')}>
             <option value="">{t('capacity.sin_proyecto_disponible')}</option>
+            {/* El proyecto de la asignación puede no estar ya activo: sigue en la lista para no perderlo al guardar. */}
+            {form.project_id && !projects.some(p => String(p.id) === form.project_id) && <option value={form.project_id}>{prefill?.project_name || t('capacity.sin_proyecto')}</option>}
             {projects.map(p => <option key={p.id} value={p.id}>{p.code} — {p.name}</option>)}
           </Select>{msg('project_id')}
         </div>
@@ -178,7 +188,7 @@ function AssignModal({ prefill, onClose }: { prefill: AssignPrefill | null; onCl
       <PieDeModal>
         <Button variant="secondary" onClick={onClose}>{t('capacity.cancelar')}</Button>
         <Button onClick={submit} loading={isPending} disabled={isPending}>
-          {t('capacity.asignar')}
+          {t(prefill?.id ? 'common.save' : 'capacity.asignar')}
         </Button>
       </PieDeModal>
     </Modal>
@@ -208,6 +218,11 @@ function CapCell({ userId, weekStart, plans, capacity, onDrop, onAdd }: {
     onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
 
+  const editar = (p: CapacityPlan) => onAdd({
+    id: p.id, user_id: userId, week_start: weekStart, hours: p.planned_hours, notes: p.notes,
+    project_id: p.project_id ?? undefined, project_name: p.project_name,
+  })
+
   return (
     <div
       onDragOver={e => { e.preventDefault(); setDragOver(true) }}
@@ -218,15 +233,7 @@ function CapCell({ userId, weekStart, plans, capacity, onDrop, onAdd }: {
         const data = JSON.parse(e.dataTransfer.getData('application/json') || '{}')
         if (data.planId) onDrop(data.planId, userId, weekStart)
       }}
-      onClick={() => plans.length === 0 && onAdd({ user_id: userId, week_start: weekStart })}
-      role="button"
-      tabIndex={0}
-      onKeyDown={(e) => {
-        if ((e.key === 'Enter' || e.key === ' ') && plans.length === 0) {
-          e.preventDefault()
-          onAdd({ user_id: userId, week_start: weekStart })
-        }
-      }}
+      role="group"
       aria-label={committed > 0
         ? t('capacity.celda_carga', { semana: weekLabel(weekStart), pct: fmtNumber(loadPct, 0) })
         : t('capacity.celda_vacia', { semana: weekLabel(weekStart) })}
@@ -247,6 +254,8 @@ function CapCell({ userId, weekStart, plans, capacity, onDrop, onAdd }: {
             role="button"
             tabIndex={0}
             className="ui-chip cap-plan"
+            onClick={() => editar(plan)}
+            onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); editar(plan) } }}
             onDragStart={e => {
               e.stopPropagation()
               e.dataTransfer.setData('application/json', JSON.stringify({ planId: plan.id }))
@@ -254,7 +263,7 @@ function CapCell({ userId, weekStart, plans, capacity, onDrop, onAdd }: {
             title={t('capacity.plan_title', { proyecto: plan.project_name || t('capacity.sin_proyecto'), horas: fmtHours(plan.planned_hours) })}
           >
             <span className="cap-plan__name">
-              {(plan.project_name || t('capacity.libre')).slice(0, 7)}
+              {plan.project_name || t('capacity.libre')}
             </span>
             <span className="cap-plan__hours">
               {fmtHours(plan.planned_hours)}
@@ -269,9 +278,11 @@ function CapCell({ userId, weekStart, plans, capacity, onDrop, onAdd }: {
             </Pulsable>
           </div>
         ))}
-        {committed === 0 && (
-          <div className="cap-cell__plus" aria-hidden="true"><Plus size={14} /></div>
-        )}
+        <Pulsable type="button" /* eslint-disable-line contec/sin-boton-de-icono-propio -- excepción: el «+» ocupa el hueco de la celda */
+          className="cap-cell__plus" aria-label={t('capacity.anadir_en', { semana: weekLabel(weekStart) })}
+          onClick={() => onAdd({ user_id: userId, week_start: weekStart })}>
+          <Plus size={14} aria-hidden="true" />
+        </Pulsable>
       </div>
     </div>
   )
@@ -385,6 +396,7 @@ export default function CapacityPage(): JSX.Element {
             sub: [u.department, `${t('capacity.col_capacidad')} ${fmtHours(u.weekly_capacity_hours || capacidadSemanal)}`].filter(Boolean).join(' · '),
           }))}
           columnas={columnasDeSemanas(weekStarts)}
+          onFila={f => abrirFicha('persona', f.id)}
           celda={(fila, col) => {
             const u = fila.usuario
             const plans = planMap[`${u.id}_${col.clave}`] || []

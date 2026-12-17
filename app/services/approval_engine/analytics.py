@@ -5,7 +5,7 @@ import json
 from datetime import datetime, timezone
 from typing import Optional
 from collections import defaultdict
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, load_only
 from app.models.user import User
 from app.models.billing_reports import ApprovalRequest
 from app.models.billing_reports import ApprovalDecision
@@ -264,7 +264,12 @@ def _compute_bottleneck_recommendations(items: list, c: Optional[dict] = None, i
     return recommendations
 
 def _load_bottleneck_requests(db: Session, current_user: User, workflow_id: Optional[str], p: Periodo) -> list:
-    rq = db.query(ApprovalRequest).options(joinedload(ApprovalRequest.decisions)).filter(
+    # PENDIENTE 89: solo las columnas que se miden (cada decisión repite las de su solicitud).
+    R, D = ApprovalRequest, ApprovalDecision
+    rq = db.query(R).options(
+        load_only(R.workflow_id, R.status, R.current_step, R.created_at, R.step_started_at),
+        joinedload(R.decisions).load_only(D.step_order, D.decided_at, D.decision),
+    ).filter(
         filtro_de_periodo(ApprovalRequest.created_at, p)
     )
     if workflow_id:
@@ -397,18 +402,18 @@ def _aggregate_pending_per_user(
                 user_stats[uid]["avg_pending_age_hours"] + age_h
             )
 
-def _build_approver_load_item(uid: str, row: dict, db: Session) -> dict:
+def _build_approver_load_item(uid: str, row: dict, personas: dict) -> dict:
     total = row["decisions_total"]
     reject_rate = round(row["rejected_count"] / total * 100, 2) if total else 0.0
     avg_response = round(row["decision_time_sum_hours"] / row["decision_time_count"], 2) if row["decision_time_count"] else 0.0
     pending = row["pending_count"]
     avg_age = round(row["avg_pending_age_hours"] / pending, 2) if pending else 0.0
     load_score = round(pending * 1.5 + avg_response * 0.1, 2)
-    user_obj = db.query(User).filter(User.id == uid).first()
+    persona = personas.get(uid)
     return {
         "user_id": uid,
-        "user_name": user_obj.full_name if user_obj else uid,
-        "user_email": user_obj.email if user_obj else None,
+        "user_name": persona.full_name if persona else uid,
+        "user_email": persona.email if persona else None,
         "decisions_total": total,
         "approved_count": row["approved_count"],
         "rejected_count": row["rejected_count"],
@@ -446,8 +451,10 @@ def get_approver_load(db: Session, current_user, p: Periodo) -> dict:
     workflows = _load_workflows_by_ids(db, wf_ids)
     _aggregate_pending_per_user(pending_requests, workflows, user_stats, now, db)
 
+    personas = {u.id: u for u in db.query(User.id, User.full_name, User.email).filter(
+        User.id.in_([uid for uid in user_stats if uid]))}
     items = [
-        _build_approver_load_item(uid, row, db)
+        _build_approver_load_item(uid, row, personas)
         for uid, row in user_stats.items()
         if uid
     ]

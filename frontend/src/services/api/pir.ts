@@ -75,7 +75,7 @@ export type CambiosPir = Partial<Pick<PirDetalle, 'titulo' | 'fecha_prevista' | 
 export interface ListaPir { items: Pir[]; total: number; page: number; page_size: number }
 export interface FiltrosPir {
   origen_tipo?: OrigenPir; origen_id?: string; estado?: string; resultado?: string; solo_mias?: boolean
-  solo_obligatorias?: boolean; q?: string; page?: number; page_size?: number
+  solo_obligatorias?: boolean; cerrado_desde?: string; q?: string; page?: number; page_size?: number
 }
 
 export interface VistaCabPir {

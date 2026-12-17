@@ -122,6 +122,44 @@ def crear(db: Session, sub, payload, actor) -> dict:
     return {"ok": True, "id": a.id, "project_member_id": a.project_member_id}
 
 
+def editar(db: Session, assignment_id: str, datos: dict, actor) -> dict:
+    """Corrige tarifa, pedido, horas, fechas, papel o dedicación de una asignación viva y su miembro del proyecto."""
+    from app.models.enterprise import SubcontractorAssignment
+    from app.models.project import ProjectMember
+    from app.services.audit import audit_log
+    a = db.query(SubcontractorAssignment).filter(SubcontractorAssignment.id == assignment_id).first()
+    if a is None:
+        raise error(404, "no_encontrado", detail="Asignación no encontrada", que="asignacion")
+    if not a.is_active:
+        raise ErrorDeDominio(409, "La asignación ya está terminada.", code="externo_asignacion_terminada")
+    papel, dedicacion = datos.pop("member_role", None), datos.pop("allocation_pct", None)
+    if datos.get("rate_id"):
+        _exigir_tarifa_del_proveedor(db, a.subcontractor, datos["rate_id"])
+    fechas = {"start_date": datos.get("start_date", a.start_date), "end_date": datos.get("end_date", a.end_date)}
+    if fechas["start_date"] and fechas["end_date"] and fechas["end_date"] < fechas["start_date"]:
+        raise error(422, "proveedor_fechas_no_validas")
+    if a.worker is not None and {"start_date", "end_date"} & datos.keys():
+        _ajustar_a_la_disponibilidad(a.worker, fechas)
+        datos.update(fechas)
+    antes = {k: getattr(a, k) for k in datos}
+    for k, v in datos.items():
+        setattr(a, k, v)
+    if {"hours_contracted", "po_amount"} & datos.keys():
+        a.consumption_alert_pct = None  # con otro techo, el aviso de consumo empieza de cero
+    if a.worker is not None and a.worker.user_id:
+        m = db.query(ProjectMember).filter(ProjectMember.project_id == a.project_id,
+                                           ProjectMember.user_id == a.worker.user_id).first()
+        antes.update(member_role=getattr(m.role, "value", m.role) if m else None,
+                     allocation_pct=m.allocation_pct if m else None)
+        _miembro(db, a, a.worker, papel or antes["member_role"], dedicacion)
+    audit_log(db, actor, "UPDATE", "subcontractor_assignments", a.id, a.subcontractor.name,
+              old_values={k: None if v is None else str(v) for k, v in antes.items()},
+              new_values={k: None if v is None else str(v)
+                          for k, v in {**datos, "member_role": papel, "allocation_pct": dedicacion}.items()})
+    db.commit()
+    return {"ok": True, "id": a.id}
+
+
 def terminar(db: Session, a, fecha: Optional[date], actor, auditar: bool = True) -> None:
     """Cierra la asignacion (no confirma) y, si procede, el miembro del proyecto."""
     from app.models.enterprise import SubcontractorAssignment

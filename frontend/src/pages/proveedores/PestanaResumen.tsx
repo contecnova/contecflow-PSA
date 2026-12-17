@@ -11,12 +11,14 @@ import { usePersonasInternas } from '../../components/externos/FormularioDeExter
 import { proveedoresApi } from '../../services/api/proveedores'
 import type { Subcontratista } from '../../services/api/tipos-alm'
 import { fmtDate, fmtNumber } from '../../utils/helpers'
-import { TONO_CUMPLIMIENTO, aQuienSeAsigna, tonoDePuntuacion } from './logica'
+import { TONO_CUMPLIMIENTO, aQuienSeAsigna, pestanasDeLaFicha, tonoDePuntuacion } from './logica'
+import type { PestanaDeFicha } from './logica'
 import { Dato, InsigniasDeProveedor, etiquetaDe, usePermisosDeProveedores, useT } from './comunes'
 import ClasificacionModal from './ClasificacionModal'
+import EnlaceAFicha from '../../components/fichas/EnlaceAFicha'
 import { useAppT } from '../../i18n/AppLangContext'
 
-export default function PestanaResumen({ sub }: { sub: Subcontratista }) {
+export default function PestanaResumen({ sub, onPestana }: { sub: Subcontratista; onPestana: (p: PestanaDeFicha) => void }) {
   const t = useT()
   const tApp = useAppT()
   const { gestionar } = usePermisosDeProveedores()
@@ -27,6 +29,8 @@ export default function PestanaResumen({ sub }: { sub: Subcontratista }) {
     queryFn: () => proveedoresApi.ficha(sub.id).then(r => r.data),
   })
   const p = ficha ?? sub
+  const pestanas = pestanasDeLaFicha(sub)
+  const irA = (x: PestanaDeFicha) => (pestanas.includes(x) ? () => onPestana(x) : undefined)
   const responsable = useMemo(() => personas.find(x => x.id === p.internal_owner_id)?.full_name, [personas, p.internal_owner_id])
   const asignacion = ficha?.assign_to ?? aQuienSeAsigna(p)
 
@@ -49,7 +53,7 @@ export default function PestanaResumen({ sub }: { sub: Subcontratista }) {
           <Dato etiqueta={t('subcontractors.email')}>{p.email || '—'}</Dato>
           <Dato etiqueta={t('proveedores.web')}>{p.website || '—'}</Dato>
           <Dato etiqueta={t('proveedores.direccion')}>{p.address || '—'}</Dato>
-          <Dato etiqueta={t('externos.responsable_interno')}>{responsable || t('externos.sin_responsable')}</Dato>
+          <Dato etiqueta={t('externos.responsable_interno')}><EnlaceAFicha tipo="persona" id={p.internal_owner_id} nombre={responsable || t('externos.sin_responsable')} /></Dato>
           <Dato etiqueta={t('proveedores.acceso_a_datos')}>{p.data_access ? (p.data_categories || t('proveedores.si')) : t('proveedores.no')}</Dato>
           <Dato etiqueta={t('proveedores.sistemas')}>{p.systems_access || '—'}</Dato>
           <Dato etiqueta={t('proveedores.formacion')}>{p.training_enabled ? t('proveedores.si') : t('proveedores.no')}</Dato>
@@ -76,10 +80,10 @@ export default function PestanaResumen({ sub }: { sub: Subcontratista }) {
 
       {ficha && (
         <div className="ds-grid-stats">
-          <KpiCard icon={<FileText />} label={t('proveedores.kpi_contratos_activos')} value={ficha.counts.contracts_active} />
-          <KpiCard icon={<Layers />} label={t('proveedores.kpi_servicios_activos')} value={ficha.counts.services_active} />
-          <KpiCard icon={<Briefcase />} label={t('proveedores.kpi_paquetes_abiertos')} value={ficha.counts.work_packages_open} />
-          <KpiCard icon={<Receipt />} label={t('proveedores.kpi_estados_pendientes')} value={ficha.counts.statements_pending} warning={ficha.counts.statements_pending > 0} />
+          <KpiCard icon={<FileText />} label={t('proveedores.kpi_contratos_activos')} value={ficha.counts.contracts_active} onClick={irA('contracts')} />
+          <KpiCard icon={<Layers />} label={t('proveedores.kpi_servicios_activos')} value={ficha.counts.services_active} onClick={irA('services')} />
+          <KpiCard icon={<Briefcase />} label={t('proveedores.kpi_paquetes_abiertos')} value={ficha.counts.work_packages_open} onClick={irA('packages')} />
+          <KpiCard icon={<Receipt />} label={t('proveedores.kpi_estados_pendientes')} value={ficha.counts.statements_pending} warning={ficha.counts.statements_pending > 0} onClick={irA('billing')} />
         </div>
       )}
 

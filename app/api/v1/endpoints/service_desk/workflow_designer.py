@@ -206,7 +206,7 @@ def list_runs(
 ):
     filas = svc_list_runs(
         db, current_user, blueprint_id=blueprint_id, status=status, limit=limit)
-    return APIListResponse.ok(items=[engine.serialize_run(r) for r in filas])
+    return APIListResponse.ok(items=engine.serialize_runs(db, filas))
 
 
 @router.get("/workflow-designer/runs/{run_id}", summary="Detalle de ejecución + historial")

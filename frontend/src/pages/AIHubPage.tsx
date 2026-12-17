@@ -260,7 +260,7 @@ export default function AIHubPage(): JSX.Element {
                         : sinClave
                           ? <><Server size={14} aria-hidden="true" /> {t('ai.local_no_key')}</>
                           : <><AlertTriangle size={14} aria-hidden="true" /> {t('ai.no_api_key')}</>}
-                      {p.last_error && <span className="aih-provider-key-error">· {t('common.error')}: {p.last_error.slice(0, 40)}...</span>}
+                      {p.last_error && <span className="aih-provider-key-error">· {t('common.error')}: {p.last_error}</span>}
                     </div>
 
                     <div className="aih-provider-usage">

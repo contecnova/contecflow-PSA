@@ -114,7 +114,7 @@ export default function BiAnomalyPanel() {
               </p>
               {anomalyResult.anomalies.length === 0 ? <EmptyState compacto title={t('prediccion_bi.sin_anomalias')} /> : (
                 <ul className="bianpa-lista">
-                  {anomalyResult.anomalies.slice(0, 5).map((a, i) => (
+                  {anomalyResult.anomalies.map((a, i) => (
                     <li key={i} className="ds-card ds-card--compacto bianpa-anomalia">
                       <AlertTriangle size={14} className="bianpa-icono-aviso" aria-hidden />
                       <span className="bianpa-anomalia__valor">{a.period ?? t('prediccion_bi.punto_n', { n: a.index + 1 })}: {num(a.value, 2)}</span>

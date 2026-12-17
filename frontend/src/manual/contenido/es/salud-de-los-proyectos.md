@@ -34,6 +34,8 @@ Ejemplo: un proyecto de 10.000 € con CPI 0,80 acabará costando unos 12.500 �
 
 > [!consejo] Mira la tendencia, no un día suelto. Un proyecto recién empezado puede dar valores raros durante semanas.
 
+Las cifras de arriba dejan en la lista solo los proyectos que van mal. Desde el detalle abres la ficha del proyecto.
+
 ## Encontrar los proyectos con más riesgo
 
 1. Abre [Riesgo del proyecto](app:/risk-scores), pestaña {{risk_scores_page.tab_senales}}.
@@ -68,6 +70,8 @@ Si sale {{cumulative_flow.no_history}}, pulsa {{cumulative_flow.snapshot_today}}
 3. Pulsa {{smartalerts.crear}}. {{smartalerts.evaluar_ahora}} la comprueba al momento.
 
 Si no tienes ninguna, {{smartalerts.cargar_por_defecto}} pone las habituales. Los límites de las alertas operativas, como las horas de más o el presupuesto, se cambian en [Ajustes](manual:admin-sistema).
+
+Para ver lo que ya se arregló, elige {{alerts.resueltas}}. Si una alerta tuya salta demasiado, pulsa {{common.edit}} y cambia el límite. La métrica y la condición no se cambian: para eso, crea otra.
 
 ## Mirar hacia delante
 

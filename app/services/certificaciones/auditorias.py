@@ -334,7 +334,8 @@ def serializar_accion(db: Session, x: CertAccion) -> dict:
             "verificado": nombre_de(db, x.verificado_por), "verificado_en": iso(x.verificado_en)}
 
 
-def acciones(db: Session, usuario, *, programa_id: Optional[str] = None, solo_vencidas: bool = False) -> list[dict]:
+def acciones(db: Session, usuario, *, programa_id: Optional[str] = None, solo_vencidas: bool = False,
+             con_hallazgo: bool = False) -> list[dict]:
     org = org_de(usuario)
     q = db.query(CertAccion).join(CertHallazgo, CertHallazgo.id == CertAccion.hallazgo_id).filter(
         CertAccion.organization_id == org)
@@ -348,6 +349,12 @@ def acciones(db: Session, usuario, *, programa_id: Optional[str] = None, solo_ve
     en_sesion = (precargar(db, Task, (x.task_id for x in filas)),  # los `db.get` de cada acción ya no van a la base
                  precargar(db, User, (u for x in filas for u in (x.responsable_id, x.hecho_por, x.verificado_por))))
     salida = [serializar_accion(db, x) for x in filas]
+    if con_hallazgo:
+        hallazgos_ = {h.id: h for h in precargar(db, CertHallazgo, (x.hallazgo_id for x in filas))}
+        for d in salida:
+            h = hallazgos_[d["hallazgo_id"]]
+            d["hallazgo"] = {"id": h.id, "codigo": h.codigo, "titulo": h.titulo, "tipo": h.tipo,
+                             "fecha_limite": iso(h.fecha_limite)}
     del en_sesion
     return salida
 
@@ -401,6 +408,7 @@ def editar_accion(db: Session, usuario, accion_id: str, datos: dict) -> dict:
     x = propio(db, CertAccion, accion_id, usuario, "accion_correctiva")
     if x.estado in ("verificada",):
         raise error(409, "cert_accion_verificada")
+    antes = {"estado": x.estado, "plan": x.plan, "responsable_id": x.responsable_id, "fecha_limite": iso(x.fecha_limite)}
     for k in ("analisis_causa", "plan"):
         if k in datos and datos[k] is not None:
             setattr(x, k, datos[k])
@@ -410,7 +418,11 @@ def editar_accion(db: Session, usuario, accion_id: str, datos: dict) -> dict:
         x.responsable_id = usuario_de_la_empresa(db, x.organization_id, datos["responsable_id"], "responsable_id")
     if "estado" in datos and datos["estado"] in ("abierta", "en_curso"):
         x.estado = datos["estado"]
-    auditar(db, usuario, "UPDATE", "accion", x.id, x.hallazgo_id, despues={"estado": x.estado})
+    from app.services.auditorias.hallazgos import sincronizar_tarea
+    sincronizar_tarea(db, x, con_estado=x.estado != antes["estado"])
+    auditar(db, usuario, "UPDATE", "accion", x.id, x.hallazgo_id, antes=antes,
+            despues={"estado": x.estado, "plan": x.plan, "responsable_id": x.responsable_id,
+                     "fecha_limite": iso(x.fecha_limite)})
     db.commit()
     return serializar_accion(db, x)
 

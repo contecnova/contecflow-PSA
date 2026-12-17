@@ -185,7 +185,7 @@ def tarjetas(db, user, clientes: list, papeles: dict, equipos: dict) -> list[dic
         "incidencias": incid[c.id], "siguiente_hito": hitos[c.id], "horas_mes": horas[c.id], "mis_horas_mes": mias[c.id],
         "peticiones": peticiones[c.id], "incorporacion": incorp[c.id],
         "proyectos": [{"codigo": p.code, "nombre": p.name, "ruta": f"/projects/{p.id}"} for p in activos[c.id]],
-        "rutas": {"cliente": f"/clients?client={c.id}", "uat": "/uat", "incidencias": "/service-desk",
+        "rutas": {"cliente": f"/clients?id={c.id}", "uat": "/uat", "incidencias": "/service-desk",
                   "horas": "/time", "peticiones": "/client-portal"},
     } for c in clientes]
 

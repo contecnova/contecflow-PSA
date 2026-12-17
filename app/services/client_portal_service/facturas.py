@@ -136,6 +136,11 @@ def create_public_share_link(project_id: str, db: Session, user=None) -> dict:
     }
 
 
+def _nombres_de_personas(db: Session, ids: set) -> dict:
+    from app.models.user import User
+    return dict(db.query(User.id, User.full_name).filter(User.id.in_(ids)).all()) if ids else {}
+
+
 def list_public_share_links(db: Session, project_id: Optional[str] = None, incluir_inactivos: bool = False) -> list:
     """Los enlaces de la empresa de la sesión (por defecto, solo los vigentes)."""
     from app.models.cierres_multitenant import EnlaceDeEstadoDeProyecto
@@ -144,10 +149,13 @@ def list_public_share_links(db: Session, project_id: Optional[str] = None, inclu
         q = q.filter(EnlaceDeEstadoDeProyecto.project_id == project_id)
     ahora = datetime.now(timezone.utc)
     salida = []
-    for e in q.order_by(EnlaceDeEstadoDeProyecto.created_at.desc()).limit(500).all():
+    enlaces = q.order_by(EnlaceDeEstadoDeProyecto.created_at.desc()).limit(500).all()
+    nombres = _nombres_de_personas(db, {p for e in enlaces for p in (e.created_by, e.revoked_by) if p})
+    for e in enlaces:
         vigente = e.revoked_at is None and _aware(e.expires_at) > ahora
         if vigente or incluir_inactivos:
             salida.append({"id": e.id, "project_id": e.project_id, "created_by": e.created_by,
+                           "created_by_name": nombres.get(e.created_by), "revoked_by_name": nombres.get(e.revoked_by),
                            "created_at": e.created_at, "expires_at": e.expires_at,
                            "revoked_at": e.revoked_at, "revoked_by": e.revoked_by, "active": vigente})
     return salida

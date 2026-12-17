@@ -23,7 +23,7 @@ from app.core.responses import APIListResponse, APIResponse
 from app.core.uploads import UploadProfile, read_and_validate_upload_sync, safe_filename
 from app.db.session import get_db
 from app.models.user import User
-from app.schemas.proveedores import InformeIn
+from app.schemas.proveedores import InformeEdicionIn, InformeIn
 from app.services.proveedores import portal
 
 router = APIRouter()
@@ -72,6 +72,19 @@ def informes(db: Session = Depends(get_db), u: User = Depends(requiere_capacidad
 def crear_informe(payload: InformeIn, db: Session = Depends(get_db), u: User = Depends(requiere_capacidad("proveedores.portal"))):
     enforce_abac(db, u, "supplier_portal", None, action="create")
     return APIResponse.ok(data=portal.crear_informe(db, u, payload.model_dump(exclude_unset=True)))
+
+
+@router.patch("/reports/{rid}", summary="Corregir un informe propio sin revisar")
+def editar_informe(rid: str, payload: InformeEdicionIn, db: Session = Depends(get_db),
+                   u: User = Depends(requiere_capacidad("proveedores.portal"))):
+    enforce_abac(db, u, "supplier_portal", rid, action="update")
+    return APIResponse.ok(data=portal.editar_informe(db, u, rid, payload.model_dump(exclude_unset=True)))
+
+
+@router.delete("/reports/{rid}", summary="Retirar un informe propio sin revisar")
+def retirar_informe(rid: str, db: Session = Depends(get_db), u: User = Depends(requiere_capacidad("proveedores.portal"))):
+    enforce_abac(db, u, "supplier_portal", rid, action="delete")
+    return APIResponse.ok(data=portal.retirar_informe(db, u, rid))
 
 
 @router.post("/reports/{rid}/attachments", summary="Adjuntar un fichero (evidencia) a un informe propio",

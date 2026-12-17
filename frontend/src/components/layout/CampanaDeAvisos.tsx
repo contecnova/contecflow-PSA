@@ -47,6 +47,11 @@ export function refrescarAvisos(qc: ReturnType<typeof useQueryClient>, soloCaduc
   qc.invalidateQueries({ queryKey: [...CLAVE_ALERTAS], ...filtro }, opciones)
 }
 
+/** La ruta de un aviso, si es de la propia aplicación: un enlace externo no se sigue a ciegas. */
+export function rutaPropia(destino?: string | null): string | null {
+  return destino && destino.startsWith('/') && !destino.startsWith('//') ? destino : null
+}
+
 /**
  * El «Sin leer» de la bandeja: avisos sin leer + alertas sin leer. Mismas
  * claves que `useNotificationBadges` (pestaña de /inbox) y la bandeja.
@@ -143,8 +148,8 @@ export default function CampanaDeAvisos({ activo = true }: { activo?: boolean })
     if (!a.leido) marcarUna.mutate(a.id)
     if (a.id.startsWith(ALERTA)) { navigate('/inbox?tab=notifications'); return }
     const destino = porId.get(a.id)?.action_url
-    // Sólo rutas de la propia aplicación: un enlace externo no se sigue a ciegas.
-    if (destino && destino.startsWith('/') && !destino.startsWith('//')) navigate(destino)
+    const ruta = rutaPropia(destino)
+    if (ruta) navigate(ruta)
   }
 
   return (

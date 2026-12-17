@@ -9,6 +9,8 @@ import { politicasApi } from '../../services/api'
 import type { DocumentoDePolitica, ExplicacionDePolitica, Huella, Simulacion } from '../../services/api/tipos-politicas'
 import { Button, EmptyState, KpiCard, Spinner, Checkbox, Radio, StatusBadge, Aviso } from '../ui'
 import DateInput from '../ui/DateInput'
+import EnlaceAFicha from '../fichas/EnlaceAFicha'
+import type { TipoDeFicha } from '../fichas/rutas'
 import { extractErr } from '../../utils/helpers'
 import { textoDeValor, useTextos, tonoDePolitica } from './comun'
 import { Input } from '../ui'
@@ -45,21 +47,37 @@ export default function Simulador({ documento }: { documento: DocumentoDePolitic
   )
 }
 
+/** Los mismos grupos que cuenta el servidor (`politicas/simulador.py`). */
+type Grupo = 'mas_aprobacion' | 'menos_aprobacion' | 'nuevos_bloqueos' | 'auto_aprobadas'
+const niveles = (h: Huella) => h.niveles + h.pasos
+const EN_GRUPO: Record<Grupo, (antes: Huella, despues: Huella) => boolean> = {
+  mas_aprobacion: (a, d) => niveles(d) > niveles(a),
+  menos_aprobacion: (a, d) => niveles(d) < niveles(a),
+  nuevos_bloqueos: (a, d) => d.decision === 'block' && a.decision !== 'block',
+  auto_aprobadas: (a, d) => d.decision === 'auto_approve' && a.decision !== 'auto_approve',
+}
+/** Dónde se abre lo simulado, según el dominio; los que no tienen ficha propia se quedan en texto. */
+const FICHA_DEL_DOMINIO: Record<string, TipoDeFicha> = { gastos: 'gasto', demanda: 'demanda', catalogo: 'ticket' }
+
 function Resultados({ s, soloCambios, setSoloCambios }: { s: Simulacion; soloCambios: boolean; setSoloCambios: (v: boolean) => void }) {
   const { t } = useTextos()
   const c = s.resumen_de_cambios
-  const items = soloCambios ? s.items.filter(i => i.cambia) : s.items
+  const [grupo, setGrupo] = useState<Grupo | null>(null)
+  const items = s.items.filter(i => (grupo ? i.cambia && EN_GRUPO[grupo](i.antes, i.despues) : !soloCambios || i.cambia))
+  const ver = (cambios: boolean) => { setGrupo(null); setSoloCambios(cambios) }
+  const filtrar = (g: Grupo) => ({ accent: grupo === g, onClick: () => setGrupo(v => (v === g ? null : g)) })
+  const ficha = FICHA_DEL_DOMINIO[s.dominio]
   return (
     <div aria-live="polite">
       <div className="pol-kpis">
-        <KpiCard label={t('pol.evaluadas')} value={s.evaluadas} sub={s.evaluadas >= s.tope ? t('pol.tope_alcanzado', { n: s.tope }) : undefined} />
-        <KpiCard label={t('pol.cambian')} value={s.cambian} accent />
-        <KpiCard label={t('pol.mas_aprobacion')} value={c.mas_aprobacion} warning={c.mas_aprobacion > 0} />
-        <KpiCard label={t('pol.menos_aprobacion')} value={c.menos_aprobacion} />
-        <KpiCard label={t('pol.nuevos_bloqueos')} value={c.nuevos_bloqueos} danger={c.nuevos_bloqueos > 0} />
-        <KpiCard label={t('pol.auto_aprobadas')} value={c.auto_aprobadas} />
+        <KpiCard label={t('pol.evaluadas')} value={s.evaluadas} sub={s.evaluadas >= s.tope ? t('pol.tope_alcanzado', { n: s.tope }) : undefined} onClick={() => ver(false)} />
+        <KpiCard label={t('pol.cambian')} value={s.cambian} accent={!grupo && soloCambios} onClick={() => ver(true)} />
+        <KpiCard label={t('pol.mas_aprobacion')} value={c.mas_aprobacion} warning={c.mas_aprobacion > 0} {...filtrar('mas_aprobacion')} />
+        <KpiCard label={t('pol.menos_aprobacion')} value={c.menos_aprobacion} {...filtrar('menos_aprobacion')} />
+        <KpiCard label={t('pol.nuevos_bloqueos')} value={c.nuevos_bloqueos} danger={c.nuevos_bloqueos > 0} {...filtrar('nuevos_bloqueos')} />
+        <KpiCard label={t('pol.auto_aprobadas')} value={c.auto_aprobadas} {...filtrar('auto_aprobadas')} />
       </div>
-      <Checkbox chip label={t('pol.solo_cambios')} checked={soloCambios} onChange={m => setSoloCambios(m)} />
+      <Checkbox chip label={t('pol.solo_cambios')} checked={soloCambios} onChange={ver} />
       {items.length === 0 ? <EmptyState title={s.evaluadas ? t('pol.nada_cambia') : t('pol.sin_historicos')} /> : (
         <div role="table" aria-label={t('pol.resultados_simulacion')} className="pol-mt">
           <div role="row" className="pol-diff pol-ayuda">
@@ -67,7 +85,7 @@ function Resultados({ s, soloCambios, setSoloCambios }: { s: Simulacion; soloCam
           </div>
           {items.map(i => (
             <div key={i.entidad_id} role="row" className={`pol-diff${i.cambia ? ' pol-diff--cambia' : ''}`}>
-              <span role="cell">{i.resumen} <span className="pol-ayuda">{i.fecha}</span>
+              <span role="cell">{ficha ? <EnlaceAFicha tipo={ficha} id={i.entidad_id} nombre={i.resumen} /> : i.resumen} <span className="pol-ayuda">{i.fecha}</span>
                 {i.explicacion && <Explicacion politicas={i.explicacion} />}</span>
               <span role="cell"><HuellaVisible h={i.antes} /></span>
               <span role="cell"><HuellaVisible h={i.despues} /></span>

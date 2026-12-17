@@ -281,6 +281,9 @@ def create_wiki_space(data: dict, created_by_id, db) -> dict:
 def update_wiki_space(space_id: str, data: dict, db) -> dict:
     s = db.query(WikiSpace).filter(WikiSpace.id == space_id, WikiSpace.is_active == True).first()
     if not s: raise error(404, "no_encontrado", detail="Espacio no encontrado", que="espacio")
+    slug = data.get("slug")
+    if slug and slug != s.slug and db.query(WikiSpace.id).filter(WikiSpace.slug == slug, WikiSpace.is_active == True).first():  # noqa: E712
+        raise error(400, "espacio_ya_existe", detail=f"Ya existe un espacio con slug '{slug}'", slug=slug)
     for k, v in data.items(): setattr(s, k, v)
     db.commit(); db.refresh(s)
     return {"id": s.id, "name": s.name, "slug": s.slug}
@@ -431,6 +434,16 @@ def list_page_versions(page_id: str, db) -> list:
             for v in vs]
 
 
+def get_page_version(page_id: str, version_num: int, db) -> dict:
+    """Una versión con su contenido, para leerla antes de restaurarla (PENDIENTE 88)."""
+    v = db.query(WikiVersion).filter(WikiVersion.page_id == page_id, WikiVersion.version_num == version_num).first()
+    if not v:
+        raise error(404, "no_encontrado", detail="Versión no encontrada", que="version")
+    return {"id": v.id, "version_num": v.version_num, "title": v.title, "content": v.content or [],
+            "change_note": v.change_note, "created_by": v.created_by,
+            "created_at": v.created_at.isoformat() if v.created_at else None}
+
+
 def restore_wiki_version(page_id: str, version_num: int, restored_by_id, db) -> dict:
     ver = db.query(WikiVersion).filter(
         WikiVersion.page_id == page_id,
@@ -498,7 +511,7 @@ def list_wiki_page_comments(page_id: str, db) -> list:
     forma de respuesta que antes."""
     def _ser(c):
         return {"id": c.id, "content": c.content, "created_by": c.created_by,
-                "is_resolved": c.is_resolved,
+                "created_by_name": c.author.full_name if c.author else None, "is_resolved": c.is_resolved,
                 "created_at": c.created_at.isoformat() if c.created_at else None,
                 "replies": [_ser(r) for r in (c.replies or []) if r.is_active is not False]}
     return [_ser(c) for c in _hilo_de_pagina(db, page_id)]
@@ -560,17 +573,15 @@ def get_epic_record(epic_id: str, db) -> dict:
     if not e: raise error(404, "no_encontrado", detail="Épica no encontrada", que="epica")
     d = serialize_epic(e)
     d["tasks"] = []
-    for et in (e.epic_tasks or []):
-        if not et.is_active:
-            continue
-        t = db.query(Task).filter(Task.id == et.task_id).first()
-        if t:
+    ids = [et.task_id for et in (e.epic_tasks or []) if et.is_active]
+    if ids:
+        for t in db.query(Task).filter(Task.id.in_(ids)).order_by(Task.code):
             # Auditoria 2026-08: aqui habia `t.assigned_to_user_id`, y esa es
             # la columna de `Ticket`, no de `Task` —en `Task` se llama
             # `assignee_id`—. Reventaba con `AttributeError`, asi que el detalle
             # de un epic **no se podia leer** en cuanto tenia una tarea. La
             # clave de la respuesta se conserva para no cambiar el contrato.
-            d["tasks"].append({"id": t.id, "title": t.title, "status": t.status,
+            d["tasks"].append({"id": t.id, "code": t.code, "title": t.title, "status": t.status,
                                "story_points": t.story_points,
                                "assigned_to_user_id": t.assignee_id})
     d["dependencies"] = [dep.depends_on_id for dep in (e.dependencies or []) if dep.is_active]

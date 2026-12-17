@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, Query, Body, BackgroundTasks, Response
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from typing import Optional
 from datetime import date
@@ -39,6 +40,7 @@ from app.services.task_service import (
     update_task_dependency as svc_update_task_dependency,
     get_project_member_ids as svc_get_project_member_ids,
     get_threaded_comments_for_task,
+    ubicacion_de_tarea,
     get_task_movement_log,
     get_sem_config,
 )
@@ -93,6 +95,21 @@ def suggest_task_assignee(
     })
 
 
+def _filtrar_fechas(q, *, vence_desde, vence_hasta, ventana_desde, ventana_hasta, con_fechas: bool):
+    if vence_desde:
+        q = q.filter(Task.due_date >= vence_desde)
+    if vence_hasta:
+        q = q.filter(Task.due_date <= vence_hasta)
+    if ventana_desde:
+        q = q.filter(Task.due_date >= ventana_desde)
+    if ventana_hasta:
+        q = q.filter(func.coalesce(Task.start_date, Task.due_date) <= ventana_hasta)
+    if con_fechas:
+        q = q.filter(Task.start_date.isnot(None), Task.due_date.isnot(None)).order_by(None).order_by(
+            Task.start_date.desc(), Task.id)
+    return q
+
+
 @router.get("", response_model=APIListResponse[TaskOut], summary="Listar tareas con filtros")
 def list_tasks(
     project_id: Optional[str] = None,
@@ -106,6 +123,12 @@ def list_tasks(
     # Auditoria 2026-11: el calendario los mandaba y se ignoraban.
     due_date_from: Optional[date] = None,
     due_date_to: Optional[date] = None,
+    # PENDIENTE 88: ventana por SOLAPE (el calendario): la tarea que toca algún día de [ventana_desde, ventana_hasta],
+    # empiece o acabe dentro o la cruce entera.
+    ventana_desde: Optional[date] = None,
+    ventana_hasta: Optional[date] = None,
+    # La línea temporal: solo las que tienen inicio y fin, de la más reciente a la más antigua.
+    con_fechas: bool = False,
     # Revisión 2026-11: el servicio ya filtraba por sprint (tabla sprint_tasks); el
     # endpoint no lo dejaba pedir y el Kanban comparaba un `task.sprint_id` inexistente.
     sprint_id: Optional[str] = None,
@@ -134,14 +157,13 @@ def list_tasks(
         overdue_only=overdue_only,
         sprint_id=sprint_id,
     )
-    if due_date_from:
-        q = q.filter(Task.due_date >= due_date_from)
-    if due_date_to:
-        q = q.filter(Task.due_date <= due_date_to)
+    q = _filtrar_fechas(q, vence_desde=due_date_from, vence_hasta=due_date_to, ventana_desde=ventana_desde,
+                        ventana_hasta=ventana_hasta, con_fechas=con_fechas)
     # PENDIENTE 79 (pieza 4): sin `archivo`, las terminadas hace más de N años salen de la lista general; con proyecto,
     # fase, sprint, búsqueda o ventana de fechas la petición ya está acotada y se incluyen.
     q = filtrar_archivo(q, Task, archivo, acotada=bool(project_id or phase_id or sprint_id or search
-                                                       or due_date_from or due_date_to))
+                                                       or due_date_from or due_date_to
+                                                       or ventana_desde or ventana_hasta))
 
     total = q.count()
     # PENDIENTE 60 (caso 6): personas, comentarios y horas en lote (antes 64 consultas y 927 objetos por página).
@@ -270,8 +292,10 @@ def get_task(
 
     # Merge threaded comments (Mentions page) into the same payload consumed
     # by task detail so users see a single unified conversation history.
-    task_out = TaskOut.model_validate(task).model_dump(mode="python")
-    threaded = get_threaded_comments_for_task(task_id, db)
+    task_out = {**TaskOut.model_validate(task).model_dump(mode="python"), **ubicacion_de_tarea(db, task)}
+    # Los que ya vienen con la tarea (migración 229: es el mismo hilo) no se repiten.
+    vistos = {c["id"] for c in task_out.get("comments") or []}
+    threaded = [c for c in get_threaded_comments_for_task(task_id, db) if c.id not in vistos]
     if threaded:
         merged = list(task_out.get("comments") or [])
         for c in threaded:

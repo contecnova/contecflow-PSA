@@ -19,6 +19,7 @@ import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { extractErr as extraerError, fmtDate } from '../../utils/helpers'
 import { STALE_SHORT_MS } from '../../constants/timings'
+import EnlaceAFicha from '../fichas/EnlaceAFicha'
 import './ModalAutoPlanificar.css'
 
 interface ProyectoCorto { id: string; code?: string; name?: string }
@@ -135,7 +136,7 @@ export default function ModalAutoPlanificar({ open, onClose, projectIds, project
                             {cambios.map(n => (
                               <tr key={n.id}>
                                 <td>
-                                  <span className="autoplan-codigo">{n.code}</span> {n.title}
+                                  <EnlaceAFicha tipo="tarea" id={n.id} codigo={n.code} nombre={n.title} />
                                   {n.is_critical && <span className="autoplan-critica"> · {t('ganttchart.ruta_critica')}</span>}
                                 </td>
                                 <td className="autoplan-muted">

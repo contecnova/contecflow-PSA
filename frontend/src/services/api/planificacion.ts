@@ -152,6 +152,8 @@ export interface Propuesta {
   requested_by: string | null; sponsor_id: string | null; client_id: string | null
   /** Rev. 193: nombre y tipo del cliente (externo o unidad interna). */
   client_name?: string | null; client_kind?: 'externo' | 'interno' | null
+  /** Solo en la ficha (17-12-2026). */
+  requested_by_name?: string | null; sponsor_name?: string | null; portfolio_name?: string | null; template_name?: string | null
   estimated_budget: number | null; estimated_hours: number | null; wanted_start: string | null; wanted_end: string | null
   roles_needed: { role: string; hours: number }[]; scores: Record<string, number>; score: number | null
   status: EstadoDePropuesta; gate_index: number; gates_total: number; current_gate: Fase | null
@@ -173,6 +175,7 @@ export const carteraApi = {
   propuestas: (status?: string, clientKind?: 'externo' | 'interno') => D<Propuesta[]>(api.get('/portfolio-intake/proposals', {
     params: { ...(status ? { status } : {}), ...(clientKind ? { client_kind: clientKind } : {}) },
   })),
+  propuesta: (id: string) => D<Propuesta>(api.get(`/portfolio-intake/proposals/${id}`)),
   crearPropuesta: (b: Partial<Propuesta>) => D<Propuesta>(api.post('/portfolio-intake/proposals', b)),
   editarPropuesta: (id: string, b: Partial<Propuesta>) => D<Propuesta>(api.patch(`/portfolio-intake/proposals/${id}`, b)),
   enviar: (id: string) => D<Propuesta>(api.post(`/portfolio-intake/proposals/${id}/submit`)),

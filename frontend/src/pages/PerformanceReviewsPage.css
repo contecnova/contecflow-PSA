@@ -631,3 +631,7 @@
 }
 
 /* <<< estilos-en-linea */
+
+/* PENDIENTE 88: tarjetas que se abren. */
+.perf-evaluacion { width: 100%; text-align: left; cursor: pointer; color: inherit; }
+.perf-evaluacion:hover { border-color: var(--accent); }

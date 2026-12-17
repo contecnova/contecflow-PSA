@@ -7,7 +7,7 @@
 import { useId, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  ArchiveX, Check, CheckCircle2, Minus, FileSignature, FileText, HandCoins, MapPinOff, PackageCheck, PackageOpen, Plus, Recycle,
+  ArchiveX, Check, CheckCircle2, Minus, FileSignature, FileText, HandCoins, MapPinOff, PackageCheck, PackageOpen, Pencil, Plus, Recycle,
   RotateCcw, ShieldAlert, Trash2, Undo2, Upload, UserPlus, Wrench, X,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
@@ -27,6 +27,9 @@ import AsignarModal from './AsignarModal'
 import CerrarAsignacionModal from './CerrarAsignacionModal'
 import HistorialAlm from './HistorialAlm'
 import { TicketsDelRecurso } from './EnlaceTicketRecurso'
+import EnlaceAlm, { TitularAlm } from './EnlaceAlm'
+import EnlaceAFicha from '../fichas/EnlaceAFicha'
+import type { AlmActivoDetalle } from '../../services/api/tipos-alm'
 import { Dato, EstadoAlm, ICONO_ACTIVO, ICONO_TITULAR, errorAlm, textoDeChecklist, textoDeTitular } from './almFases'
 
 /** Acciones del ciclo de vida (`alm_ciclo_de_vida.TRANSICIONES`) con su icono. */
@@ -203,7 +206,7 @@ function CambiosDeCampos({ assetId }: { assetId: string }) {
   )
 }
 
-export default function FichaActivo({ assetId, onClose }: { assetId: string; onClose: () => void }) {
+export default function FichaActivo({ assetId, onClose, onEditar }: { assetId: string; onClose: () => void; onEditar?: (a: AlmActivoDetalle) => void }) {
   const t = useAppT()
   const monedaEmpresa = useFormatoMoneda().moneda
   const toast = useToast()
@@ -268,7 +271,7 @@ export default function FichaActivo({ assetId, onClose }: { assetId: string; onC
               {a.holder_type ? (
                 <div className="ds-card ds-card--inset almf-fila">
                   <div className="almf-fila__principal">
-                    <span className="almf-fila__nombre">{ICONO_TITULAR[a.holder_type]}{a.holder_name ?? '—'}
+                    <span className="almf-fila__nombre">{ICONO_TITULAR[a.holder_type]}<TitularAlm tipo={a.holder_type} id={a.holder_id} nombre={a.holder_name ?? '—'} />
                       {a.assignment_status === 'pending' && <EstadoAlm t={t} codigo="pending" />}</span>
                     <span className="almf-fila__meta">
                       <span>{textoDeTitular(t, a.holder_type)}</span>
@@ -279,6 +282,7 @@ export default function FichaActivo({ assetId, onClose }: { assetId: string; onC
                 </div>
               ) : <p className="almf-vacio">{t('alm.no_holder')}</p>}
               <div className="almf-ficha__acciones">
+                {onEditar && <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => onEditar(a)}>{t('common.edit')}</Button>}
                 {a.actions.map(k => (
                   <Button key={k} size="sm" variant={k === 'assign' || k === 'lend' ? 'primary' : 'secondary'} icon={ICONO_ACCION[k]}
                     onClick={() => pulsar(k)} disabled={k === 'return' && !asignacion}>
@@ -302,6 +306,8 @@ export default function FichaActivo({ assetId, onClose }: { assetId: string; onC
 
             {tab === 'data' && (
               <dl className="almf-datos">
+                {a.ci_id && <Dato etiqueta={t('alm.assets_label_ci')}><EnlaceAFicha tipo="ci" id={a.ci_id} codigo={a.ci_code} nombre={a.ci_name} /></Dato>}
+                {a.vendor_id && <Dato etiqueta={t('alm88.proveedor')}><EnlaceAlm tipo="proveedor" id={a.vendor_id} nombre={a.vendor_name} /></Dato>}
                 <Dato etiqueta={t('alm.assets_label_serial')}>{a.serial_number}</Dato>
                 <Dato etiqueta={t('alm.assets_label_location')}>{a.location}</Dato>
                 <Dato etiqueta={t('alm.assets_label_condition')}>{t(`alm.assets_condition_${a.condition}`, a.condition)}</Dato>
@@ -341,7 +347,7 @@ export default function FichaActivo({ assetId, onClose }: { assetId: string; onC
                   <ul className="almf-lista">
                     {a.licenses.map(l => (
                       <li key={l.install_id} className="ds-card ds-card--inset almf-fila">
-                        <span className="almf-fila__nombre">{l.name ?? '—'}{l.version ? ` · ${l.version}` : ''}</span>
+                        <span className="almf-fila__nombre"><EnlaceAlm tipo="licencia" id={l.id} nombre={l.name} />{l.version ? ` · ${l.version}` : ''}</span>
                         <Button size="sm" variant="ghost" icon={<Trash2 />}
                           onClick={() => openConfirmGlobal({ message: t('alm.install_remove_confirm', { name: l.name ?? '' }), onConfirm: () => desinstalar.mutate(l.install_id), danger: true })}>
                           {t('alm.install_remove')}

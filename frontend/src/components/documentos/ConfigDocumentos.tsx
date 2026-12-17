@@ -15,12 +15,13 @@
  * - PENDIENTE 50 (docs/DOCUMENTOS.md §29): visión de imágenes y fotogramas (proveedor elegido por su nombre),
  *   búsqueda de imágenes, tablas de PDF y datos personales antes de indexar.
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Activity, FolderTree, ListChecks, Pencil, Plus, RefreshCcw, Settings2, Trash2, X } from 'lucide-react'
 import {
   AccionesDeFila, Aviso, Button, Card, Cargando, Checkbox, IconButton, Input, KpiCard, Modal, PieDeModal, Section, Select, StatusBadge, Switch, Tabla,
 } from '../ui'
+import EnlaceAFicha from '../fichas/EnlaceAFicha'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
@@ -101,6 +102,7 @@ function SaludDelIndiceDeConocimiento() {
     },
     onError: e => toast.error(extractErr(e)),
   })
+  const listaDeFallidos = useRef<HTMLDivElement>(null)
   const fallidos: Fallido[] = (data?.fallidos ?? []).map(f => ({ ...f, id: `${f.fuente}:${f.fuente_id}` }))
   const si = (v: boolean) => <StatusBadge kind={v ? 'success' : 'neutral'} caps={false}>{v ? t('documentos.si') : t('documentos.no')}</StatusBadge>
   return (
@@ -116,7 +118,8 @@ function SaludDelIndiceDeConocimiento() {
           <div className="ds-grid-stats">
             <KpiCard label={t('documentos.salud_indexadas')} value={fmtNumber(data.fuentes.indexado, 0)} />
             <KpiCard label={t('documentos.salud_pendientes')} value={fmtNumber(data.fuentes.pendiente, 0)} warning={data.fuentes.pendiente > 0} />
-            <KpiCard label={t('documentos.salud_fallidas')} value={fmtNumber(data.fuentes.fallido, 0)} danger={data.fuentes.fallido > 0} />
+            <KpiCard label={t('documentos.salud_fallidas')} value={fmtNumber(data.fuentes.fallido, 0)} danger={data.fuentes.fallido > 0}
+              onClick={fallidos.length ? () => listaDeFallidos.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }) : undefined} />
             <KpiCard label={t('documentos.salud_sin_texto')} value={fmtNumber(data.fuentes.sin_texto, 0)} />
             <KpiCard label={t('documentos.salud_sin_indexar')} value={fmtNumber(data.sin_indexar, 0)} warning={data.sin_indexar > 0} />
             <KpiCard label={t('documentos.salud_fragmentos')} value={fmtNumber(data.fragmentos, 0)}
@@ -130,6 +133,7 @@ function SaludDelIndiceDeConocimiento() {
               {t('documentos.salud_vectores', { proveedor: data.vectores.proveedor || '—', firma: data.vectores.firma || '—' })}
             </span>
           </div>
+          <div ref={listaDeFallidos}>
           <Tabla<Fallido>
             etiqueta={t('documentos.salud_lista_fallidos')}
             filas={fallidos}
@@ -137,11 +141,15 @@ function SaludDelIndiceDeConocimiento() {
             vacio={{ icono: <Activity />, titulo: t('documentos.salud_sin_fallidos') }}
             columnas={[
               { key: 'fuente', label: t('documentos.fuente'), cabeceraDeFila: true, render: (_v, f) => etiquetaFuente(t as Traductor, f.fuente), valorOrden: f => f.fuente },
-              { key: 'titulo', label: t('documentos.documento'), render: (_v, f) => f.titulo || t('legible.elemento_no_disponible') },
+              { key: 'titulo', label: t('documentos.documento'), render: (_v, f) => {
+                const titulo = f.titulo || t('legible.elemento_no_disponible')
+                return f.fuente === 'documento' ? <EnlaceAFicha tipo="documento" id={f.fuente_id} nombre={titulo} /> : titulo
+              } },
               { key: 'intentos', label: t('documentos.intentos'), alinear: 'derecha' },
               { key: 'error', label: t('documentos.error'), render: (_v, f) => f.error || '—' },
             ]}
           />
+          </div>
         </div>
       )}
     </Section>

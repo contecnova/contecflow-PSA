@@ -25,6 +25,7 @@ import { Bar, BarChart, Cell, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis
 import { useAppT } from '../../i18n/AppLangContext'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
 import { KpiCard, StatusBadge, TablaSimple } from '../ui'
+import EnlaceAFicha from '../fichas/EnlaceAFicha'
 import type { StatusBadgeKind } from '../ui'
 import { BarRow, typePalette } from '../dashboard/DashKit'
 import { useTono } from '../../hooks/useOrgSettings'
@@ -191,7 +192,7 @@ export function InformeImpacto({ datos }: { datos: AnalisisDeImpacto }) {
             <tbody>
               {lista.map(c => (
                 <tr key={c.id}>
-                  <td className="sdp-wrap">{c.name}</td>
+                  <td className="sdp-wrap"><EnlaceAFicha tipo="ci" id={c.id} nombre={c.name} /></td>
                   <td>{c.ci_type ? etiquetaCodigo(t, 'sd_mercado.clase_base', codigo(c.ci_type)) : '—'}</td>
                   <td>{c.status ? etiquetaCodigo(t, 'sd_informes.estado_ci', codigo(c.status)) : '—'}</td>
                   <td><Nivel nivel={c.criticality} /></td>

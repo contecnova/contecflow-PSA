@@ -17,7 +17,7 @@ import { analyticsApi, projectsApi } from '../services/api'
 import type { OpcionesDeFiltroAnalitico } from '../services/api/tipos-analitica'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
-import { ArrowLeft, BarChart2, Download, FileText, Percent, TrendingDown, TrendingUp, Users } from 'lucide-react'
+import { ArrowLeft, BarChart2, Download, FileText, FolderOpen, Percent, TrendingDown, TrendingUp, Users } from 'lucide-react'
 import { Button, EmptyState, EstadoDeError, KpiCard, SelectorDePeriodo, Spinner, Pulsable, TablaSimple } from '../components/ui'
 import { useAppT } from '../i18n/AppLangContext'
 import { usePeriodo } from '../hooks/usePeriodo'
@@ -231,6 +231,7 @@ export default function BIProjectDetailPage(): JSX.Element {
         actions={
           <>
             <Button variant="ghost" icon={<ArrowLeft />} onClick={() => navigate('/executive')}>{t('bi.back_dashboard')}</Button>
+            <Button variant="secondary" icon={<FolderOpen />} onClick={() => navigate(`/projects/${projectId}`)}>{t('common.abrir_proyecto')}</Button>
             <Button variant="secondary" icon={<Download />} onClick={handleExportMembersCsv}>{t('bi.csv_members')}</Button>
             <Button variant="secondary" icon={<Download />} onClick={handleExportTrendCsv}>{t('bi.csv_trend')}</Button>
             <Button variant="secondary" icon={<FileText />} onClick={handleExportPdf}>{t('bi.dashboard_pdf')}</Button>

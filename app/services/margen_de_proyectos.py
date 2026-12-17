@@ -54,13 +54,6 @@ class _Imp:
         self.hours, self.is_billable, self.cost = float(horas or 0), bool(facturable), float(coste or 0)
 
 
-class _Persona:
-    __slots__ = ("id", "currency", "job_title", "hourly_rate")
-
-    def __init__(self, fila) -> None:
-        self.id, self.currency, self.job_title, self.hourly_rate = fila.id, fila.currency, fila.job_title, fila.hourly_rate
-
-
 def cerrar(d: dict) -> dict:
     """Totales derivados de unas cifras: coste total, margen y % (None sin ingreso)."""
     ingreso = round(float(d.get("revenue", 0.0)), 2)
@@ -94,53 +87,12 @@ def _monedas_de_proyectos(db: Session, proyectos: list) -> dict:
     return moneda
 
 
-def _imputaciones_y_personas(db: Session, proyectos: list, moneda: dict, desde: Optional[date], hasta: Optional[date],
-                             meses_partidos: Optional[set]) -> tuple[list, dict]:
-    """Horas y coste de las imputaciones activas, sumados en la base, y ``{uid: _Persona}`` de sus autores.
-
-    16-12-2026: antes llegaba a Python cada imputación (160.000 en el KPI de margen medio con la demo de 10 años: 7 s).
-    Tarifa, cambio e ingreso son proporcionales a las horas del día, así que se suma por proyecto, persona,
-    facturable y **mes**; se baja a **día** solo donde el valor depende de él: lo que hay que convertir de moneda
-    (con el tipo de su fecha) y los `meses_partidos` (una tarifa empieza o acaba a mitad). `meses_partidos` None:
-    siempre por día (tramos más cortos que un mes). Cada fila lleva una fecha suya, la primera del grupo.
-    """
-    from sqlalchemy import and_, case, extract, func, literal, or_
-    from app.models.imputation import Imputation
-    from app.models.user import User
-
-    ids = [pr.id for pr in proyectos]
-    anio, mes, dia = (extract(parte, Imputation.date) for parte in ("year", "month", "day"))
-    por_dia = literal(True)
-    if meses_partidos is not None:
-        de_moneda: dict = defaultdict(list)
-        for pr in proyectos:
-            de_moneda[moneda[pr.id]].append(pr.id)
-        # Cada condición se evalúa en todas las imputaciones: solo las que hacen falta (una empresa, una moneda).
-        en_divisa = [pr.id for pr in proyectos if (pr.currency or moneda[pr.id]) != moneda[pr.id]]
-        convierte = [Imputation.project_id.in_(en_divisa)] if en_divisa else []
-        convierte += [and_(User.currency.isnot(None), User.currency != mon,
-                           *([Imputation.project_id.in_(pids)] if len(de_moneda) > 1 else []))
-                      for mon, pids in de_moneda.items()]
-        por_dia = or_(*convierte, *[and_(anio == a, mes == m) for a, m in sorted(meses_partidos)])
-    q = db.query(Imputation.project_id, Imputation.user_id, Imputation.is_billable,
-                 func.min(Imputation.date).label("date"), func.sum(Imputation.hours).label("hours"),
-                 func.sum(_coste_bruto_sql()).label("cost")).outerjoin(User, User.id == Imputation.user_id).filter(
-        Imputation.project_id.in_(ids), Imputation.is_active.is_(True))
-    filas = _filtrar_periodo(q, Imputation.date, desde, hasta).group_by(
-        Imputation.project_id, Imputation.user_id, Imputation.is_billable, anio, mes,
-        case((por_dia, dia), else_=0)).all()
-    uids = {f.user_id for f in filas if f.user_id}
-    personas = ({u.id: _Persona(u) for u in db.query(User.id, User.currency, User.job_title, User.hourly_rate)
-                 .filter(User.id.in_(uids)).all()} if uids else {})
-    return filas, personas
-
-
 def _hitos_facturados(db: Session, ids: list, desde: Optional[date], hasta: Optional[date]) -> dict:
     """``{pid: [hito]}`` de los hitos activos facturados en el periodo."""
     from app.models.financial import ProjectMilestone
 
     hitos: dict = defaultdict(list)
-    hq = db.query(ProjectMilestone).filter(
+    hq = db.query(ProjectMilestone.project_id, ProjectMilestone.billed_at, ProjectMilestone.billing_amount).filter(
         ProjectMilestone.project_id.in_(ids), ProjectMilestone.is_active.is_(True),
         ProjectMilestone.is_billed.is_(True))
     for m in _filtrar_periodo(hq, ProjectMilestone.billed_at, desde, hasta).all():
@@ -155,14 +107,14 @@ def _sumar_imputaciones(db: Session, filas: list, personas: dict, por_id: dict, 
 
     imps_de: dict = defaultdict(list)
     moneda_del_proyecto = {pid: getattr(pr, "currency", None) or moneda[pid] for pid, pr in por_id.items()}
-    for pid, uid, facturable, fecha, horas, coste in filas:
+    for pid, uid, facturable, fecha, horas, coste, convertido in filas:
         imp = _Imp(pid, fecha, horas, facturable, coste, personas.get(uid))
         k = clave(fecha)
         d = datos[pid][k]
         d["hours"] += imp.hours
         if imp.is_billable:
             d["billable_hours"] += imp.hours
-        d["internal_cost"] += coste_de_imputacion_en_moneda(
+        d["internal_cost"] += imp.cost if convertido else coste_de_imputacion_en_moneda(
             db, imp.cost, imp.user.currency if imp.user else None, moneda_del_proyecto[pid], moneda[pid], fecha, fx)
         activos[k].add(pid)
         imps_de[pid].append(imp)
@@ -231,13 +183,15 @@ def cifras_por_tramo(
     from app.core import timeutil
     from app.services import alm_costes
     from app.services.currency_rates_service import TablaDeTipos
+    from app.services.imputaciones_sumadas import sumadas
     from app.services.rate_card_service import TarifasPrecargadas
 
     datos: dict = defaultdict(lambda: defaultdict(lambda: dict.fromkeys(CAMPOS, 0.0)))
     activos: dict = defaultdict(set)
     if not proyectos:
         return datos, activos, {}
-    por_meses = por_meses or clave is None
+    un_tramo = clave is None
+    por_meses = por_meses or un_tramo
     clave = cache(clave or (lambda _f: "total"))
     if tramos is None:
         tramos = [("total", desde or alm_costes.ORIGEN, hasta or timeutil.today())]
@@ -251,8 +205,8 @@ def cifras_por_tramo(
 
     with TablaDeTipos(db, desde):
         tarifas = TarifasPrecargadas(db, proyectos)
-        filas, personas = _imputaciones_y_personas(db, proyectos, moneda, desde, hasta,
-                                                   tarifas.meses_partidos() if por_meses else None)
+        filas, personas = sumadas(db, proyectos, moneda, desde, hasta, tarifas.cambios if por_meses else None,
+                                  por_meses=not un_tramo)
         hitos = _hitos_facturados(db, ids, desde, hasta)
         fx: dict = {}
         imps_de = _sumar_imputaciones(db, filas, personas, por_id, moneda, clave, datos, activos, fx)

@@ -25,6 +25,7 @@ plantilla desde un proyecto hace el camino inverso.
 from __future__ import annotations
 from app.services import numbering as _numeracion  # prefijos por defecto (§6)
 
+from collections import defaultdict
 from datetime import date, timedelta
 from typing import Optional
 
@@ -70,10 +71,18 @@ def _cargar(db: Session, filtro):
             .filter(filtro))
 
 
-def detalle(db: Session, t: ProjectTemplate) -> dict:
-    deps = db.query(TemplateTaskDependency).filter(TemplateTaskDependency.template_id == t.id).all()
-    documentos = db.query(TemplateDocument).filter(TemplateDocument.template_id == t.id).all()
-    roles = db.query(TemplateRole).filter(TemplateRole.template_id == t.id).all()
+def _partes(db: Session, plantillas: list[str]) -> dict:
+    """{(modelo, plantilla): filas} de dependencias, documentos y roles, en una consulta de cada (PENDIENTE 89)."""
+    partes: dict = defaultdict(list)
+    for modelo in (TemplateTaskDependency, TemplateDocument, TemplateRole) if plantillas else ():
+        for fila in db.query(modelo).filter(modelo.template_id.in_(plantillas)):
+            partes[modelo, fila.template_id].append(fila)
+    return partes
+
+
+def detalle(db: Session, t: ProjectTemplate, partes: Optional[dict] = None) -> dict:
+    partes = _partes(db, [t.id]) if partes is None else partes
+    deps, documentos, roles = (partes.get((m, t.id), []) for m in (TemplateTaskDependency, TemplateDocument, TemplateRole))
     fases = sorted(t.phases, key=lambda x: x.order or 0)
     return {
         "id": t.id, "name": t.name, "description": t.description, "project_type": t.project_type,
@@ -111,7 +120,9 @@ def listar(db: Session, user) -> list[dict]:
     q = _cargar(db, filtro)
     if user is not None and not getattr(user, "is_superadmin", False):
         q = q.filter(ProjectTemplate.organization_id == _org(user))
-    return [detalle(db, t) for t in q.order_by(ProjectTemplate.name).all()]
+    plantillas = q.order_by(ProjectTemplate.name).all()
+    partes = _partes(db, [t.id for t in plantillas])
+    return [detalle(db, t, partes) for t in plantillas]
 
 
 def obtener(db: Session, user, template_id: str) -> dict:
@@ -214,6 +225,76 @@ def crear(db: Session, user, datos: dict) -> ProjectTemplate:
     db.commit()
     db.refresh(t)
     return t
+
+
+def _resumen(t: ProjectTemplate) -> dict:
+    return {"name": t.name, "description": t.description, "project_type": t.project_type,
+            "estimated_weeks": t.estimated_weeks, "estimated_hours": t.estimated_hours,
+            "fases": [f"{p.name}: {len(p.tasks)}" for p in t.phases], "riesgos": [r.title for r in t.risks],
+            "entregables": [d.name for d in t.deliverables]}
+
+
+def _sincronizar(coleccion: list, filas: list[dict], construir, omitir: tuple = ()) -> list:
+    """Deja `coleccion` como `filas`: actualiza por `id`, crea las nuevas y quita las que faltan. Devuelve cada fila
+    con su objeto, en el orden recibido."""
+    por_id = {x.id: x for x in coleccion}
+    pares = []
+    for fila in filas:
+        actual = por_id.pop(fila.get("id"), None)
+        if actual is None:
+            actual = construir(fila)
+            coleccion.append(actual)
+        else:
+            for campo, valor in fila.items():
+                if campo != "id" and campo not in omitir:
+                    setattr(actual, campo, valor)
+        pares.append((fila, actual))
+    for sobrante in por_id.values():
+        coleccion.remove(sobrante)
+    return pares
+
+
+def _sincronizar_fases(db: Session, org, t: ProjectTemplate, fases: list[dict]) -> None:
+    antes = {k.id for p in t.phases for k in p.tasks}
+
+    def nueva_fase(fd: dict) -> TemplatePhase:
+        return TemplatePhase(organization_id=org, template_id=t.id, name=fd["name"], description=fd.get("description"),
+                             estimated_weeks=fd.get("estimated_weeks"), estimated_hours=fd.get("estimated_hours"))
+
+    def nueva_tarea(kd: dict) -> TemplateTask:
+        return TemplateTask(organization_id=org, **{k: v for k, v in kd.items() if k != "id"})
+
+    for i, (fd, fase) in enumerate(_sincronizar(t.phases, fases, nueva_fase, ("tasks",))):
+        fase.order = i
+        for j, (_kd, tarea) in enumerate(_sincronizar(fase.tasks, fd.get("tasks") or [], nueva_tarea)):
+            tarea.order = j
+    quitadas = antes - {k.id for p in t.phases for k in p.tasks}
+    if quitadas:  # una dependencia sin una de sus tareas no significa nada
+        D = TemplateTaskDependency
+        db.query(D).filter(D.template_id == t.id, D.predecessor_id.in_(quitadas) | D.successor_id.in_(quitadas)) \
+            .delete(synchronize_session=False)
+
+
+def actualizar(db: Session, user, template_id: str, datos: dict) -> dict:
+    """Cambia los datos de una plantilla y, si vienen, sus fases con tareas, riesgos y entregables."""
+    from app.services.audit import audit_log
+    propia(db, user, template_id)
+    t = _cargar(db, ProjectTemplate.id == template_id).first()
+    org, antes = t.organization_id, _resumen(t)
+    if "name" in datos and not (datos["name"] or "").strip():
+        raise error(422, "nombre_obligatorio", detail="La plantilla necesita un nombre")
+    for campo in ("name", "description", "project_type", "estimated_weeks", "estimated_hours"):
+        if campo in datos:
+            setattr(t, campo, datos[campo].strip() if campo == "name" else datos[campo])
+    if datos.get("phases") is not None:
+        _sincronizar_fases(db, org, t, datos["phases"])
+    if datos.get("risks") is not None:
+        _sincronizar(t.risks, datos["risks"], lambda fila: _riesgo(org, t, fila))
+    if datos.get("deliverables") is not None:
+        _sincronizar(t.deliverables, datos["deliverables"], lambda fila: _entregable(org, t, fila))
+    audit_log(db, user, "UPDATE", "project_templates", t.id, t.name, old_values=antes, new_values=_resumen(t))
+    db.commit()
+    return obtener(db, user, template_id)
 
 
 def borrar(db: Session, user, template_id: str) -> dict:

@@ -10,6 +10,7 @@ const { http } = vi.hoisted(() => ({ http: { get: vi.fn(), post: vi.fn(), patch:
 
 vi.mock('../services/api/_core', () => ({ default: http }))
 vi.mock('../context/ToastContext', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }))
+vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u' }, puede: () => true }) }))
 vi.mock('../i18n/AppLangContext', () => ({
   useAppT: () => (k: string, p?: unknown) => (typeof p === 'string' ? p : k),
   useAppLang: () => ({ lang: 'es', t: (k: string, p?: unknown) => (typeof p === 'string' ? p : k) }),

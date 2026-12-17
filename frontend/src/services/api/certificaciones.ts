@@ -43,7 +43,7 @@ export interface Objetivo { marco: string; nivel: string | null; niveles: string
 export interface Programa {
   id: string; codigo: string; nombre: string; descripcion: string | null; estado: string
   alcance: Record<string, unknown[]>; objetivos: Objetivo[]; responsable_id: string | null; responsable: string | null
-  patrocinador_id: string | null; patrocinador: string | null; fecha_inicio: string | null
+  patrocinador_id: string | null; patrocinador: string | null; proyecto: { id: string; code: string; name: string } | null; fecha_inicio: string | null
   fecha_objetivo: string | null; project_id: string | null; plantilla_clave: string | null
   parametros: Record<string, unknown>; filas?: number
 }
@@ -72,6 +72,7 @@ export interface Evidencia {
   id: string; titulo: string; tipo: string; origen: string; programa_id: string | null
   aplicabilidad_id: string | null; control_id: string; control: string | null; control_titulo: string | null
   document_id: string | null; task_id: string | null; uri: string | null; sha256: string | null
+  documento: string | null; tarea: { id: string; code: string } | null; contenido: unknown
   valida_desde: string | null; caduca_el: string | null
   estado: 'valida' | 'caducada' | 'pendiente_aprobacion' | 'pendiente'; created_at: string | null
 }
@@ -79,7 +80,9 @@ export interface Accion {
   id: string; hallazgo_id: string; analisis_causa: string | null; plan: string; responsable_id: string | null
   responsable: string | null; fecha_limite: string | null; estado: string; vencida: boolean
   tarea: { id: string; code: string; status: string; project_id: string } | null
-  hecho: string | null; verificado: string | null; verificacion: string | null
+  hecho: string | null; hecho_en: string | null; verificado: string | null; verificado_en: string | null; verificacion: string | null
+  /** Solo en las vencidas del panel. */
+  hallazgo?: { id: string; codigo: string; titulo: string; tipo: string; fecha_limite: string | null }
 }
 export interface Hallazgo {
   id: string; codigo: string; auditoria_id: string; programa_id: string; tipo: string; control: string | null
@@ -89,7 +92,7 @@ export interface Hallazgo {
 export interface Auditoria {
   id: string; codigo: string; programa_id: string; tipo: string; marco: string | null; estado: string
   fecha_inicio: string | null; fecha_fin: string | null; entidad_id: string | null; entidad: string | null
-  auditor_id: string | null; auditor: string | null; responsable: string | null; plan: string | null
+  auditor_id: string | null; auditor: string | null; responsable_id: string | null; responsable: string | null; plan: string | null
   agenda: PuntoDeAgenda[]; muestras: MuestraDeAuditoria[]; resultado: string | null; conclusion: string | null
   hallazgos: number; hallazgos_abiertos: number
 }
@@ -124,7 +127,7 @@ export interface Incidente {
   id: string; codigo: string; titulo: string; descripcion: string | null; programa_id: string | null
   ticket: { id: string; number: string; title: string } | null; detectado_en: string; significativo: boolean
   transfronterizo: boolean; impacto: string | null; estado: string; autoridad: string | null
-  responsable: string | null; relojes: Record<'alerta' | 'notificacion' | 'informe_final', Reloj>
+  responsable_id: string | null; responsable: string | null; cerrado_en: string | null; relojes: Record<'alerta' | 'notificacion' | 'informe_final', Reloj>
   comunicaciones?: { id: string; tipo: string; destinatario: string | null; asunto: string | null
     contenido: string | null; referencia: string | null; enviado_en: string; enviado_por: string | null }[]
 }
@@ -135,7 +138,7 @@ export interface ProveedorCritico {
 }
 export interface Panel {
   por_norma: Record<string, Record<EstadoMatriz, number> & { avance: number | null }>
-  carencias: { programa: string; fila_id: string; control: string; titulo: string; estado: EstadoMatriz }[]
+  carencias: { programa: string; programa_id: string; fila_id: string; control: string; titulo: string; estado: EstadoMatriz }[]
   cobertura_evidencias: { filas: number; con_evidencia_valida: number; porcentaje: number | null }
   hallazgos_abiertos: number; hallazgos_por_tipo: Record<string, number>; acciones_vencidas: Accion[]
   certificados_por_vencer: Certificado[]; incidentes_nis2_abiertos: Incidente[]
@@ -220,6 +223,7 @@ export const certApi = {
   desdePlantilla: (d: Datos) => D<{ programa: Programa; project_code: string; tareas: number; documentos: number
     enlaces_tarea_control: number }>(api.post(`${B}/programas/desde-plantilla`, d)),
   editarPrograma: (id: string, d: Datos) => D<Programa>(api.patch(`${B}/programas/${id}`, d)),
+  borrarPrograma: (id: string) => D<{ ok: boolean }>(api.delete(`${B}/programas/${id}`)),
   // Programa «contecflow como proveedor» (propuesta §5, fase 4; 29-11-2026): idempotente.
   programaContecflow: () => D<{ programa: Programa; nuevo: boolean
     resumen: { filas: number; evidencias: number; tareas_creadas: number; excluidas: number } }>(
@@ -234,11 +238,13 @@ export const certApi = {
   dividirSede: (id: string, sede: string) => D<FilaSoA>(api.post(`${B}/aplicabilidad/${id}/sedes`, { sede })),
   tareasDeFila: (id: string) => D<{ id: string; code: string; title: string; status: string }[]>(
     api.get(`${B}/aplicabilidad/${id}/tareas`)),
+  vincularTarea: (id: string, task_id: string) => D<{ ok: boolean }>(api.post(`${B}/aplicabilidad/${id}/tareas`, { task_id })),
   pruebas: (id: string) => D<Prueba[]>(api.get(`${B}/aplicabilidad/${id}/pruebas`)),
   registrarPrueba: (id: string, d: Datos) => D<Prueba>(api.post(`${B}/aplicabilidad/${id}/pruebas`, d)),
   evidenciasDeFila: (id: string) => D<Evidencia[]>(api.get(`${B}/aplicabilidad/${id}/evidencias`)),
   evidencias: (f: Datos = {}) => D<Evidencia[]>(api.get(`${B}/evidencias`, { params: f })),
   crearEvidencia: (d: Datos) => D<Evidencia>(api.post(`${B}/evidencias`, d)),
+  editarEvidencia: (id: string, d: Datos) => D<Evidencia>(api.patch(`${B}/evidencias/${id}`, d)),
   borrarEvidencia: (id: string) => D<{ ok: boolean }>(api.delete(`${B}/evidencias/${id}`)),
   // F6 de Auditorías (docs/AUDITORIAS.md §15.2, D2): auditorías, hallazgos y acciones de Certificaciones por las rutas
   // de Auditorías (`/auditorias`, ficha de Certificaciones); las de `/certificaciones/auditorias|hallazgos|acciones`

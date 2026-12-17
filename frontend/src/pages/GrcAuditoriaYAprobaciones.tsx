@@ -7,12 +7,14 @@ import { grcApi, approvalsApi } from '../services/api'
 import { Link } from 'react-router-dom'
 import type { EventoDeAuditoriaGrc as AuditEvent } from '../services/api/tipos-grc'
 import { AlertTriangle, CheckCircle2, ClipboardList, GitPullRequestArrow, KeyRound, Pencil, RefreshCw, RotateCcw, ScrollText, ShieldAlert, Trash2, Zap } from 'lucide-react'
-import { Button, Chip, Spinner, EmptyState, IconButton } from '../components/ui'
+import { Button, Chip, DatosDeFicha, Spinner, EmptyState, IconButton, Modal, Pulsable, rutaDeConfiguracion, usePuedeConfigurar } from '../components/ui'
 import { fmtDateTime } from '../utils/helpers'
 import { alpha } from '../constants/theme'
 import { SEV_COLOR } from './GrcComun'
 import { type Workflow } from './GrcSod'
 import { etiquetaDeTipo } from '../lib/legible'
+import CambiosDeRegistro from '../components/auditoria/CambiosDeRegistro'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
 
 // ═══════════════════════════════════════════════════════════════════════════════
 // 4. AUDIT LOG GRC
@@ -21,6 +23,7 @@ export function AuditLogTab() {
   const { t } = useAppLang()
   const traducir = useAppT()
   const [severity, setSeverity] = useState('')
+  const [abierto, setAbierto] = useState<AuditEvent | null>(null)
 
   const { data: log = [], isLoading, refetch } = useQuery<AuditEvent[]>({
     queryKey: ['grc-audit-log', severity],
@@ -68,16 +71,26 @@ export function AuditLogTab() {
                 </div>
                 <div className="u-text2-xs">
                   {e.user_name && <span>{t('pagina_grc.actor')}{' '}<strong>{e.user_name}</strong>{e.ip_address ? t('pagina_grc.ip', { ip_address: e.ip_address }) : ''}</span>}
-                  {e.detail && typeof e.detail === 'object' && (
-                    <span className="ds-codigo grc-label-10">
-                      {JSON.stringify(e.detail).slice(0, 120)}
-                    </span>
-                  )}
+                  <Pulsable className="ficha-enlace" onClick={() => setAbierto(e)}>{t('grc.ver_detalle')}</Pulsable>
                 </div>
               </div>
             )
           })}
         </div>
+      )}
+      {abierto && (
+        <Modal open size="lg" title={t(`grc.evento_${abierto.action_type}`)} onClose={() => setAbierto(null)}>
+          <div className="u-stack-12">
+            <DatosDeFicha datos={[
+              { clave: 'cuando', etiqueta: t('grc.ficha_fecha'), valor: fmtDateTime(abierto.timestamp) },
+              { clave: 'quien', etiqueta: t('grc.ficha_quien'), valor: <EnlaceAFicha tipo="persona" id={abierto.user_id} nombre={abierto.user_name} /> },
+              { clave: 'que', etiqueta: t('grc.ficha_sobre_que'), valor: abierto.resource_type ? etiquetaDeTipo(traducir, abierto.resource_type) : '—' },
+              { clave: 'ip', etiqueta: t('grc.ficha_ip'), valor: abierto.ip_address || '—' },
+              { clave: 'gravedad', etiqueta: t('grc.ficha_gravedad'), valor: t(`grc.severidad_${abierto.severity}`) },
+            ]} />
+            <CambiosDeRegistro despues={abierto.detail && typeof abierto.detail === 'object' ? abierto.detail as Record<string, unknown> : null} />
+          </div>
+        </Modal>
       )}
     </div>
   )
@@ -86,6 +99,7 @@ export function AuditLogTab() {
 export function ApprovalsTab() {
   const { t } = useAppLang()
   const traducir = useAppT()
+  const puedeFlujos = usePuedeConfigurar('approval-workflows')
   const { data: workflows = [], isLoading } = useQuery<Workflow[]>({
     queryKey: ['approval-workflows-grc'],
     queryFn: () => approvalsApi.listWorkflows(undefined).then(r => r.data),
@@ -107,10 +121,10 @@ export function ApprovalsTab() {
             <div key={wf.id} className="ds-card ds-card--compacto">
               <div className="grc-row-16">
                 <div>
-                  <span className="grc-label-11">
-                    {wf.name}
-                  </span>
-                  <span className="grc-card-13">{wf.entity_type?.replace(/_/g,' ')}</span>
+                  {puedeFlujos
+                    ? <Link className="grc-label-11" to={`${rutaDeConfiguracion('approval-workflows')}?flujo=${encodeURIComponent(wf.id)}`}>{wf.name}</Link>
+                    : <span className="grc-label-11">{wf.name}</span>}
+                  <span className="grc-card-13">{etiquetaDeTipo(traducir, wf.entity_type)}</span>
                 </div>
                 <span className={`grc-label-12 ${wf.is_active ? 'grcpage-sx10' : 'grcpage-sx12'}`}>
                   {wf.is_active ? t('pagina_grc.activo') : t('pagina_grc.inactivo')}

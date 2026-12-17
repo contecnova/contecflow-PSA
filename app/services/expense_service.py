@@ -415,7 +415,10 @@ def list_all_expenses(
         ))
     if status:   q = q.filter(Expense.status == _normalize_status(status))
     if user_id:  q = q.filter(Expense.user_id == user_id)
-    return q.order_by(Expense.created_at.desc()).limit(200).all()
+    # PENDIENTE 89: persona, revisor y proyecto con la lista; antes, tres consultas por gasto.
+    return q.options(joinedload(Expense.user), joinedload(Expense.reviewer),
+                     joinedload(Expense.project).lazyload(Project.phases)) \
+        .order_by(Expense.created_at.desc()).limit(200).all()
 
 
 def query_team_expenses(

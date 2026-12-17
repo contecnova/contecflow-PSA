@@ -14,8 +14,10 @@ import type { BorradorDeFacturaDesdePartes, Factura } from '../services/api/tipo
 import { Button, Modal, PieDeModal, Spinner, EmptyState, FormField, ClientSelect, useSort, SortableTH, CabeceraSinOrden, Toolbar, KpiCard, StatusBadge, IconButton, Pulsable, Select, useErroresDeCampo, Input, SelectorDeContexto } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
-import { AlertTriangle, CheckCircle2, ClipboardList, CreditCard, Download, FileText, Hourglass, Loader2, Plus, RefreshCw } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ClipboardList, CreditCard, Download, FileText, Hourglass, Loader2, Plus, RefreshCw, X } from 'lucide-react'
 import { useAppT } from '../i18n/AppLangContext'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
+import { useFichaEnUrl } from '../hooks/useFichaEnUrl'
 import FichaDeFactura from '../components/invoices/FichaDeFactura'
 import DateInput from '../components/ui/DateInput'
 
@@ -63,6 +65,18 @@ interface InvoiceCreateForm {
 
 type InvoiceStatus = 'draft' | 'sent' | 'paid' | 'overdue' | 'cancelled'
 
+/** Lo que filtra cada indicador, con la misma cuenta que el resumen del servidor. */
+type FiltroDeCobro = 'cobradas' | 'pendientes' | 'vencidas'
+const abiertaAlCobro = (f: Factura) => f.status === 'sent' || f.status === 'overdue'
+const CUMPLE_COBRO: Record<FiltroDeCobro, (f: Factura) => boolean> = {
+  cobradas: f => f.status === 'paid' || (f.importe_cobrado ?? 0) > 0,
+  pendientes: abiertaAlCobro,
+  vencidas: f => abiertaAlCobro(f) && !!f.due_date && new Date(f.due_date) < new Date(new Date().toDateString()),
+}
+const ETIQUETA_DE_COBRO: Record<FiltroDeCobro, string> = {
+  cobradas: 'invoices.total_paid', pendientes: 'invoices.total_pending', vencidas: 'invoices.overdue',
+}
+
 
 // ── Invoices Tab ──────────────────────────────────────────────────────────────
 // 16-11-2026 (pasada de diseño): la cabecera de página va aquí para que la acción
@@ -90,7 +104,10 @@ function InvoicesTab() {
     onSuccess: (res) => toast.success(t('invoices.sync_success', { count: res.data.synced, provider: syncProvider })),
     onError: (e: unknown) => toast.error(extractErr(e, t('invoices.sync_error'))),
   })
-  const [showCreate, setShowCreate] = useState(false)
+  const [crear, abrirAlta, cerrarAlta] = useFichaEnUrl('create')
+  const showCreate = !!crear
+  const [cobro, setCobro] = useState<FiltroDeCobro | null>(null)
+  const filtrarPorCobro = (c: FiltroDeCobro | null) => { setCobro(v => (v === c ? null : c)); setStatusFilter('') }
   const campos = useErroresDeCampo()
   const msg = (k: string) => campos.de(k) ? <div className="u-field-error">{campos.de(k)}</div> : null
   const [selectedProject, setSelectedProject] = useState('')
@@ -123,7 +140,7 @@ function InvoicesTab() {
       qc.invalidateQueries({ queryKey: ['clients'] })
       qc.invalidateQueries({ queryKey: ['client-detail'] })
       qc.invalidateQueries({ queryKey: ['client-invoices'] })
-      setShowCreate(false)
+      cerrarAlta()
     },
     onError: (e: unknown) => { if (!campos.recoger(e)) toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) },
   })
@@ -137,7 +154,7 @@ function InvoicesTab() {
     onError: (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
 
-  const downloadPdf = async (inv: Factura) => {
+  const downloadPdf = async (inv: Pick<Factura, 'id' | 'number'>) => {
     setPdfLoadingId(inv.id)
     toast.info(t('invoices.pdf_generating', { number: inv.number }))
     try {
@@ -162,7 +179,7 @@ function InvoicesTab() {
   // Revisión 2026-11: la columna de acciones era `auto` y cada fila es su propia
   // rejilla, así que las filas con y sin botón se desalineaban.
   const COLUMNAS = '150px 80px 1fr 110px 120px 120px 110px 190px 40px'
-  const [abierta, setAbierta] = useState<string | null>(null)
+  const [abierta, setAbierta, cerrarFicha] = useFichaEnUrl()
   const STATUS_CFG: Record<InvoiceStatus, { label: string; color: string }> = {
     draft: { label: t('invoices.status_draft'), color: 'var(--text-2)' },
     sent: { label: t('invoices.status_sent'), color: 'var(--accent)' },
@@ -170,14 +187,14 @@ function InvoicesTab() {
     overdue: { label: t('invoices.status_overdue'), color: 'var(--danger)' },
     cancelled: { label: t('invoices.status_cancelled'), color: 'var(--text-3)' }
   }
-  const { sort: invSort, setSort: setInvSort, sortedData: sortedInvoices } = useSort(invoices, 'number')
+  const { sort: invSort, setSort: setInvSort, sortedData: sortedInvoices } = useSort(cobro ? invoices.filter(CUMPLE_COBRO[cobro]) : invoices, 'number')
 
   const compacto = (n?: number) => fmtMoneda(n ?? 0, { moneda: summary?.currency, compacto: true })
 
   return (
     <PageShell>
       <PageHeader icon={<CreditCard />} title={t('nav.invoices')} subtitle={t('invoices.subtitle')}
-        actions={<Button icon={<Plus />} onClick={() => setShowCreate(true)}>{t('invoices.new_invoice')}</Button>}
+        actions={<Button icon={<Plus />} onClick={() => abrirAlta('1')}>{t('invoices.new_invoice')}</Button>}
         exportTargetSelector='[data-export-table="invoices-list"]' exportFilePrefix='invoices' />
       <div className="ds-page">
       {/* Summary KPIs: en la moneda de la empresa; lo que no tiene tipo de cambio no se suma y se dice. */}
@@ -188,11 +205,11 @@ function InvoicesTab() {
       )}
       {summary && (
         <div className="ds-grid-stats">
-          <KpiCard icon={<FileText />} label={t('invoices.total_invoiced')} value={compacto(summary.total_invoiced)} />
-          <KpiCard icon={<CheckCircle2 />} label={t('invoices.total_paid')} value={compacto(summary.total_paid)} />
-          <KpiCard icon={<Hourglass />} label={t('invoices.total_pending')} value={compacto(summary.total_pending)} warning={(summary.total_pending ?? 0) > 0} />
-          <KpiCard icon={<AlertTriangle />} label={t('invoices.overdue')} value={compacto(summary.overdue_amount)} danger={(summary.overdue_amount ?? 0) > 0} />
-          <KpiCard icon={<ClipboardList />} label={t('invoices.overdue_count')} value={summary.overdue_count || 0} danger={(summary.overdue_count ?? 0) > 0} />
+          <KpiCard icon={<FileText />} label={t('invoices.total_invoiced')} value={compacto(summary.total_invoiced)} onClick={() => filtrarPorCobro(null)} />
+          <KpiCard icon={<CheckCircle2 />} label={t('invoices.total_paid')} value={compacto(summary.total_paid)} onClick={() => filtrarPorCobro('cobradas')} />
+          <KpiCard icon={<Hourglass />} label={t('invoices.total_pending')} value={compacto(summary.total_pending)} warning={(summary.total_pending ?? 0) > 0} onClick={() => filtrarPorCobro('pendientes')} />
+          <KpiCard icon={<AlertTriangle />} label={t('invoices.overdue')} value={compacto(summary.overdue_amount)} danger={(summary.overdue_amount ?? 0) > 0} onClick={() => filtrarPorCobro('vencidas')} />
+          <KpiCard icon={<ClipboardList />} label={t('invoices.overdue_count')} value={summary.overdue_count || 0} danger={(summary.overdue_count ?? 0) > 0} onClick={() => filtrarPorCobro('vencidas')} />
         </div>
       )}
 
@@ -208,10 +225,11 @@ function InvoicesTab() {
         {/* Mismo reparto que left/right de Toolbar, pero el bloque derecho
             puede partir línea: en un móvil no cabe entero. */}
         <div className="invs-row">
-            <Select suelto placeholder={false} value={statusFilter} onChange={e => setStatusFilter(e.target.value)} className={`invoices-page-e4 ${statusFilter ? 'invoices-page-m5' : 'invoices-page-m6'}`}>
+            <Select suelto placeholder={false} value={statusFilter} onChange={e => { setCobro(null); setStatusFilter(e.target.value) }} className={`invoices-page-e4 ${statusFilter ? 'invoices-page-m5' : 'invoices-page-m6'}`}>
               <option value="">{t('invoices.all_statuses')}</option>
               {Object.entries(STATUS_CFG).map(([v,c]) => <option key={v} value={v}>{c.label}</option>)}
             </Select>
+            {cobro && <Button size="sm" variant="ghost" icon={<X />} onClick={() => setCobro(null)}>{t(ETIQUETA_DE_COBRO[cobro])}</Button>}
         </div>
         <div className="invs-row-2">
             <Select suelto placeholder={false} value={syncProvider} onChange={e => setSyncProvider(e.target.value)}
@@ -236,8 +254,8 @@ function InvoicesTab() {
       </Toolbar>
 
       {abierta && (
-        <FichaDeFactura id={abierta} onClose={() => setAbierta(null)}
-          onPdf={() => { const inv = invoices.find(i => String(i.id) === abierta); if (inv) downloadPdf(inv) }}
+        <FichaDeFactura id={abierta} onClose={cerrarFicha}
+          onPdf={downloadPdf}
           onEstado={st => {
             // 23-11-2026: anular una factura es un cambio fiscal que no se deshace: pide confirmación.
             if (st === 'cancelled') {
@@ -255,7 +273,7 @@ function InvoicesTab() {
       {isLoading ? <Spinner /> : invoices.length === 0 ? (
         <EmptyState icon={<FileText />} title={t('invoices.empty_title')}
           description={selectedProject || statusFilter ? t('invoices.empty_filtrado') : t('invoices.empty_description')}
-          action={<Button icon={<Plus />} onClick={() => setShowCreate(true)}>{t('invoices.new_invoice')}</Button>} />
+          action={<Button icon={<Plus />} onClick={() => abrirAlta('1')}>{t('invoices.new_invoice')}</Button>} />
       ) : (
         <div data-export-table="invoices-list" className="ds-card ds-card--plano invoices-page-e7">
           <div className="invs-box-5">
@@ -276,9 +294,9 @@ function InvoicesTab() {
             return (
               <div key={inv.id} className="invs-grid-3 invoices-page-e8" style={{ '--invoices-page-grid-template-columns': COLUMNAS } as CSSProperties}>
                 <Pulsable type="button" onClick={() => setAbierta(String(inv.id))} title={t('invoices.ficha_abrir')} className="invs-btn-2">{inv.number}</Pulsable>
-                <span className="u-text2-xs">{inv.project_code||'—'}</span>
+                <span className="u-text2-xs"><EnlaceAFicha tipo="proyecto" id={inv.project_id} codigo={inv.project_code} ariaLabel={inv.project_name ?? undefined} /></span>
                 <div>
-                  <div className="u-base-600">{inv.client_name||'—'}</div>
+                  <div className="u-base-600"><EnlaceAFicha tipo="cliente" id={inv.client_id} nombre={inv.client_name} /></div>
                   {inv.po_reference && <div className="u-text3-xs">{t('invoices.po', { ref: inv.po_reference })}</div>}
                 </div>
                 <span className="u-text2-sm">{fmtDate(inv.issue_date)}</span>
@@ -307,7 +325,7 @@ function InvoicesTab() {
       )}
 
       {showCreate && (
-        <Modal open title={t('invoices.new_invoice')} onClose={() => setShowCreate(false)}>
+        <Modal open title={t('invoices.new_invoice')} onClose={cerrarAlta}>
           <div className="u-stack-14">
             <div className="invs-card">
               <div className="invs-box-6">{t('invoices.generate_from_timesheets')}</div>
@@ -368,7 +386,7 @@ function InvoicesTab() {
 
           </div>
           <PieDeModal>
-            <Button variant="secondary" onClick={() => setShowCreate(false)}>{t('invoices.cancel')}</Button>
+            <Button variant="secondary" onClick={cerrarAlta}>{t('invoices.cancel')}</Button>
             <Button onClick={() => create(form)} loading={isPending} disabled={!form.client_id || !form.issue_date}>
               {isPending ? t('invoices.creating') : t('invoices.create_invoice')}
             </Button>

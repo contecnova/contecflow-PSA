@@ -232,6 +232,8 @@ def _resolve_group_members(group_id: str, db: Session) -> list[User]:
 
 def _notify_users(db: Session, user_ids: list[str], title: str, body: str, resource_id: str) -> None:
     seen = set()
+    conversacion = db.get(PortalConversation, resource_id)
+    enlace = f"/client-portal?tab=messages&project={(conversacion and conversacion.project_id) or ''}&conversation={resource_id}"
     for user_id in user_ids:
         if not user_id or user_id in seen:
             continue
@@ -244,7 +246,7 @@ def _notify_users(db: Session, user_ids: list[str], title: str, body: str, resou
             body,
             resource="portal_conversations",
             resource_id=resource_id,
-            action_url=f"/clients?conversation={resource_id}",
+            action_url=enlace,
         )
 
 

@@ -22,6 +22,7 @@ import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import { TONO_CONTRATO } from './logica'
 import { etiquetaDe, usePermisosDeProveedores, useT } from './comunes'
 import { FormularioDeContrato, FormularioDeLinea, ListaDeLineas } from './FormulariosDeContrato'
+import TarifasDelTercero from './TarifasDelTercero'
 
 export default function PestanaContratos({ sub }: { sub: Subcontratista }) {
   const t = useT()
@@ -119,6 +120,8 @@ export default function PestanaContratos({ sub }: { sub: Subcontratista }) {
           ))}
         </div>
       )}
+
+      <TarifasDelTercero sub={sub} />
 
       {editando && <FormularioDeContrato subId={sub.id} contrato={editando === 'nuevo' ? null : editando} onClose={() => setEditando(null)} />}
       {linea && (

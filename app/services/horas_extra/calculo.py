@@ -251,6 +251,29 @@ def consumo_de(db: Session, p, fecha: date, excluir_id: Optional[str] = None) ->
     return round(sum(horas_vivas(x) for x in q.all()), 4)
 
 
+def consumos_de(db: Session, presupuestos: list, fecha: date) -> dict:
+    """{presupuesto: horas consumidas} de muchos presupuestos, con una sola lectura de peticiones (PENDIENTE 89)."""
+    from app.models.user import User
+    if not presupuestos:
+        return {}
+    rangos = {p.id: _rango_de(p, fecha) for p in presupuestos}
+    P = PeticionDeHorasExtra
+    filas = db.query(P.estado, P.horas, P.horas_autorizadas, P.fecha, P.project_id, User.department, User.team).outerjoin(
+        User, User.id == P.user_id).filter(P.estado.in_(VIVOS), P.fecha >= min(a for a, _b in rangos.values()),
+                                           P.fecha <= max(b for _a, b in rangos.values())).all()
+    campo = {"proyecto": "project_id", "departamento": "department", "equipo": "team"}
+    sumas: dict = defaultdict(float)
+    for rango in set(rangos.values()):
+        for f in filas:
+            if rango[0] <= f.fecha <= rango[1]:
+                horas = horas_vivas(f)
+                sumas[(rango, "empresa", None)] += horas
+                for ambito, columna in campo.items():
+                    sumas[(rango, ambito, getattr(f, columna))] += horas
+    return {p.id: round(sumas.get((rangos[p.id], p.ambito, p.valor if p.ambito in campo else None), 0.0), 4)
+            for p in presupuestos}
+
+
 def presupuesto_restante(db: Session, usuario, fecha: date, project_id: Optional[str], horas_esta: float,
                          excluir_id: Optional[str] = None) -> tuple[Optional[float], list]:
     from app.services.horas_extra import config

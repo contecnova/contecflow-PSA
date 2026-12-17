@@ -68,6 +68,8 @@ Ana 想保存 Acme Industries 门户的使用手册。
 
 如果之前的版本更好，请打开 {{wiki.historial}} 并点击 {{wiki.restaurar}}。当前版本不会丢失。
 
+恢复某个版本之前，请先用 {{wiki.leer_version}} 阅读。在每个页面上都可以写下疑问并点击 {{wiki.comentar}}。空间的名称使用 {{wiki.editar_espacio}} 修改；要删除空间，它必须是空的。
+
 ## 在整个平台中搜索
 
 打开[搜索](app:/search)，输入至少两个字符。结果包括项目、任务、客户和工单，从三个字符起还包括文档。使用上方的按钮可以只看某一类。

@@ -10,8 +10,8 @@ import { enterpriseSubsApi } from '../services/api'
 import type { SubAsignacion, SubConciliacion } from '../services/api/tipos-alm'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
-import { AlertTriangle, ArrowLeft, Briefcase, Building2, Clock, Coins, FileText, Gauge, HardHat, Layers, LayoutDashboard, Plus, Receipt, Scale, ShieldCheck, Square, Users } from 'lucide-react'
-import { Button, Card, EmptyState, KpiCard, Modal, PieDeModal, Spinner, Tabs, Table, Select, TablaSimple, Input } from '../components/ui'
+import { AlertTriangle, ArrowLeft, Briefcase, Building2, Clock, Coins, FileText, Gauge, HardHat, Layers, LayoutDashboard, Pencil, Plus, Receipt, Scale, ShieldCheck, Square, Trash2, Users } from 'lucide-react'
+import { Button, Card, EmptyState, IconButton, KpiCard, Modal, PieDeModal, Pulsable, Spinner, Tabs, Table, TablaSimple, Input } from '../components/ui'
 import StatusBadge from '../components/ui/StatusBadge'
 import { useAppT } from '../i18n/AppLangContext'
 import { useOrgSettings } from '../hooks/useOrgSettings'
@@ -28,7 +28,10 @@ import PestanaPaquetes from './proveedores/PestanaPaquetes'
 import PestanaConsumo from './proveedores/PestanaConsumo'
 import PestanaRendimiento from './proveedores/PestanaRendimiento'
 import PestanaCumplimiento from './proveedores/PestanaCumplimiento'
-import { useListaDeProyectos } from '../hooks/useListas'
+import FormularioDeAsignacion from './proveedores/FormularioDeAsignacion'
+import FormularioDeParte from './proveedores/FormularioDeParte'
+import FichaDeFacturaRecibida from './proveedores/FichaDeFacturaRecibida'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
 import { ESTADOS_FACTURA, type Invoice, PAPELES, type Sub, TIPO_FACTURA, type Timelog, type Worker } from './SubcontractorsComun'
 import { WorkersPanel } from './SubcontractorsTrabajadores'
 
@@ -44,14 +47,13 @@ export function SubDetail({ sub, onBack, onCambio }: { sub: Sub; onBack: () => v
   const [tabElegida, setTab] = useState<string>('summary')
   // Si la clasificación cambia y la pestaña deja de existir (p. ej. ya no tiene personas), a Resumen.
   const tab: string = pestanas.includes(tabElegida as PestanaDeFicha) ? tabElegida : 'summary'
-  const [showTimelog, setShowTimelog] = useState(false)
+  const [parte, setParte] = useState<{ asignacionId?: string; personaId?: string; parte?: Timelog } | null>(null)
   const [showInvoice, setShowInvoice] = useState(false)
-  const [showAssign, setShowAssign] = useState(false)
-  const [tlForm, setTlForm] = useState({ worker_id: '', assignment_id: '', log_date: new Date().toISOString().slice(0,10), hours: 8, description: '', task_reference: '' })
+  const [asignacion, setAsignacion] = useState<SubAsignacion | 'nueva' | null>(null)
+  const [facturaId, setFacturaId] = useState<string | null>(null)
   const [invForm, setInvForm] = useState({ invoice_number: '', issue_date: new Date().toISOString().slice(0,10), due_date: '', amount: '', tax_pct: ivaEmpresa, description: '' }) // 18-11-2026: IVA por defecto de la empresa; total = round(amount*(1+iva/100), 2) como el backend
   const [ivaSubTocado, setIvaSubTocado] = useState(false)
   useEffect(() => { if (!ivaSubTocado) setInvForm(f => ({ ...f, tax_pct: ivaEmpresa })) }, [ivaEmpresa, ivaSubTocado])
-  const [asgForm, setAsgForm] = useState({ project_id: '', worker_id: '', rate_id: '', member_role: '', allocation_pct: '', po_number: '', po_amount: '', hours_contracted: '', start_date: '', end_date: '', notes: '' })
 
   const { data: assignments = [] } = useQuery<SubAsignacion[]>({
     queryKey: ['sub-assignments', sub.id],
@@ -72,35 +74,15 @@ export function SubDetail({ sub, onBack, onCambio }: { sub: Sub; onBack: () => v
   })
   const trabajadoresActivos = workers.filter(w => w.is_active)
   const sinAcceso = trabajadoresActivos.filter(w => w.has_access === false)
-  const tarifas = sub.rates || []
   const { data: conciliacion = [], isLoading: cargandoConciliacion } = useQuery<SubConciliacion[]>({
     queryKey: ['sub-reconciliation', sub.id],
     queryFn: () => enterpriseSubsApi.reconciliation(sub.id).then(r => r.data),
     enabled: tab === 'billing',
   })
-  const { data: projects = [] } = useListaDeProyectos({ status: 'active' })
-
-  const { mutate: logHours, isPending: logging } = useMutation({
-    mutationFn: (d: Record<string, unknown>) => enterpriseSubsApi.createTimelog(sub.id, d),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['sub-timelogs', sub.id] }); setShowTimelog(false); toast.success(t('subcontractors.hours_logged')) },
-    onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
-  })
 
   const { mutate: createInv, isPending: invoicing } = useMutation({
     mutationFn: (d: Record<string, unknown>) => enterpriseSubsApi.createInvoice(sub.id, d),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['sub-invoices', sub.id] }); setShowInvoice(false); toast.success(t('subcontractors.invoice_logged')) },
-    onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
-  })
-
-  const { mutate: createAssign, isPending: assigning } = useMutation({
-    mutationFn: (d: Record<string, unknown>) => enterpriseSubsApi.createAssignment(sub.id, d),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['sub-assignments', sub.id] })
-      qc.invalidateQueries({ queryKey: ['sub-workers', sub.id] })
-      setShowAssign(false)
-      setAsgForm({ project_id: '', worker_id: '', rate_id: '', member_role: '', allocation_pct: '', po_number: '', po_amount: '', hours_contracted: '', start_date: '', end_date: '', notes: '' })
-      toast.success(t('subcontractors.assignment_created'))
-    },
     onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
 
@@ -118,31 +100,34 @@ export function SubDetail({ sub, onBack, onCambio }: { sub: Sub; onBack: () => v
     onConfirm: () => endAssign({ id: a.id }),
     danger: true,
   })
-  const numeroONull = (v: string) => (v === '' ? null : Number(v))
-  const enviarAsignacion = () => createAssign({
-    project_id: asgForm.project_id,
-    worker_id: asgForm.worker_id,
-    rate_id: asgForm.rate_id || null,
-    member_role: asgForm.member_role || null,
-    allocation_pct: numeroONull(asgForm.allocation_pct),
-    po_number: asgForm.po_number || null,
-    po_amount: numeroONull(asgForm.po_amount),
-    hours_contracted: numeroONull(asgForm.hours_contracted),
-    start_date: asgForm.start_date || null,
-    end_date: asgForm.end_date || null,
-    notes: asgForm.notes || null,
-  })
-
   const { mutate: updateInvStatus } = useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) => enterpriseSubsApi.updateInvoice(sub.id, id, { status }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['sub-invoices', sub.id] }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['sub-invoices', sub.id] }); void qc.invalidateQueries({ queryKey: ['sub-invoice-pagos'] }) },
     onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK))
+  })
+
+  const facturaAbierta = invoices.find(i => i.id === facturaId)
+  const accionesDeFactura = (i: Invoice) => <>
+    {i.status === 'received' && <Button size="sm" variant="secondary" onClick={() => updateInvStatus({ id: i.id, status: 'approved' })}>{t('subcontractors.approve')}</Button>}
+    {i.status === 'approved' && <Button size="sm" variant="secondary" onClick={() => updateInvStatus({ id: i.id, status: 'paid' })}>{t('subcontractors.marcar_pagada')}</Button>}
+    {(i.status === 'received' || i.status === 'approved') && <Button size="sm" variant="ghost" onClick={() => updateInvStatus({ id: i.id, status: 'rejected' })}>{t('prov88.rechazar')}</Button>}
+    {i.status === 'rejected' && <Button size="sm" variant="secondary" onClick={() => updateInvStatus({ id: i.id, status: 'received' })}>{t('prov88.reabrir')}</Button>}
+  </>
+  const borrarParte = (l: Timelog) => openConfirmGlobal({
+    message: t('prov88.confirmar_borrar_parte', { horas: fmtHours(l.hours), fecha: fmtDate(l.log_date) }), danger: true,
+    onConfirm: async () => {
+      try {
+        await enterpriseSubsApi.deleteTimelog(sub.id, l.id)
+        await Promise.all([qc.invalidateQueries({ queryKey: ['sub-timelogs', sub.id] }), qc.invalidateQueries({ queryKey: ['sub-assignments', sub.id] })])
+      } catch (e) { toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) }
+    },
   })
 
   const totalHours    = timelogs.reduce((s: number, l: Timelog) => s + l.hours, 0)
   const totalCost     = timelogs.reduce((s: number, l: Timelog) => s + (l.cost_amount || 0), 0)
   const pendingAmount = invoices.filter((i: Invoice) => i.status === 'received').reduce((s: number, i: Invoice) => s + i.total, 0)
 
+  const irA = (p: PestanaDeFicha) => (pestanas.includes(p) ? () => setTab(p) : undefined)
   const subtitulo = [sub.code, sub.company, sub.email].filter(Boolean).join(' · ')
 
   return (
@@ -162,11 +147,11 @@ export function SubDetail({ sub, onBack, onCambio }: { sub: Sub; onBack: () => v
       <div className="u-stack-16">
       {/* KPIs */}
       <div className="ds-grid-stats">
-        <KpiCard icon={<Users />} label={t('subcontractors.kpi_personas')} value={sub.worker_count ?? '—'} />
-        <KpiCard icon={<Briefcase />} label={t('subcontractors.kpi_asignaciones')} value={assignments.length} />
-        <KpiCard icon={<Clock />} label={t('subcontractors.hours_logged')} value={`${fmtNumber(totalHours, 1)}h`} />
-        <KpiCard icon={<Coins />} label={t('subcontractors.kpi_coste_acumulado')} value={fmtMoneda(totalCost)} />
-        <KpiCard icon={<Receipt />} label={t('subcontractors.kpi_facturas_pendientes')} value={fmtMoneda(pendingAmount)} warning={pendingAmount > 0} />
+        <KpiCard icon={<Users />} label={t('subcontractors.kpi_personas')} value={sub.worker_count ?? '—'} onClick={irA('workers')} />
+        <KpiCard icon={<Briefcase />} label={t('subcontractors.kpi_asignaciones')} value={assignments.length} onClick={irA('assignments')} />
+        <KpiCard icon={<Clock />} label={t('subcontractors.hours_logged')} value={`${fmtNumber(totalHours, 1)}h`} onClick={irA('timelogs')} />
+        <KpiCard icon={<Coins />} label={t('subcontractors.kpi_coste_acumulado')} value={fmtMoneda(totalCost)} onClick={irA('timelogs')} />
+        <KpiCard icon={<Receipt />} label={t('subcontractors.kpi_facturas_pendientes')} value={fmtMoneda(pendingAmount)} warning={pendingAmount > 0} onClick={irA('billing')} />
       </div>
 
       <Tabs
@@ -187,7 +172,7 @@ export function SubDetail({ sub, onBack, onCambio }: { sub: Sub; onBack: () => v
         ariaLabel={t('subcontractors.secciones_del_subcontratista')}
       />
 
-      {tab === 'summary' && <PestanaResumen sub={sub} />}
+      {tab === 'summary' && <PestanaResumen sub={sub} onPestana={p => setTab(p)} />}
 
       {/* Personas (Workers): el freelance es su única persona (se crea en el alta) */}
       {tab === 'workers' && <WorkersPanel subId={sub.id} permitirAlta={gestionar && !esFreelance(sub)} />}
@@ -203,7 +188,7 @@ export function SubDetail({ sub, onBack, onCambio }: { sub: Sub; onBack: () => v
         <div>
           {gestionar && (
             <div className="sub-toolbar-end">
-              <Button size="sm" icon={<Plus />} onClick={() => setShowAssign(true)} disabled={trabajadoresActivos.length === 0}
+              <Button size="sm" icon={<Plus />} onClick={() => setAsignacion('nueva')} disabled={trabajadoresActivos.length === 0}
                 title={trabajadoresActivos.length === 0 ? t('proveedores.asignacion_exige_persona') : undefined}>{t('subcontractors.nueva_asignacion')}</Button>
             </div>
           )}
@@ -218,7 +203,7 @@ export function SubDetail({ sub, onBack, onCambio }: { sub: Sub; onBack: () => v
               <div className="sub-asignacion">
                 <div className="u-min0">
                   <div className="sub-worker-head">
-                    <div className="u-base-700">{a.project_code} — {a.project_name}</div>
+                    <div className="u-base-700"><EnlaceAFicha tipo="proyecto" id={a.project_id} codigo={a.project_code} nombre={a.project_name} /></div>
                     <StatusBadge kind={activa ? 'success' : 'neutral'} caps={false}>
                       {activa ? t('externos.asignacion_activa') : t('externos.asignacion_terminada_el', { fecha: fmtDate(a.ended_at || a.end_date) })}
                     </StatusBadge>
@@ -257,7 +242,10 @@ export function SubDetail({ sub, onBack, onCambio }: { sub: Sub; onBack: () => v
                   )}
                 </div>
                 <div className="sub-worker-actions">
-                  <Button size="sm" variant="secondary" icon={<Clock />} onClick={() => { setTlForm(f => ({...f, assignment_id: a.id, worker_id: sinAcceso.some(w => w.id === a.worker_id) ? (a.worker_id || '') : ''})); setShowTimelog(true) }}>{t('subcontractors.registrar_horas')}</Button>
+                  <Button size="sm" variant="secondary" icon={<Clock />} onClick={() => setParte({ asignacionId: a.id, personaId: sinAcceso.some(w => w.id === a.worker_id) ? (a.worker_id || '') : '' })}>{t('subcontractors.registrar_horas')}</Button>
+                  {activa && gestionar && (
+                    <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setAsignacion(a)}>{t('subcontractors.edit')}</Button>
+                  )}
                   {activa && (
                     <Button size="sm" variant="ghost" className="sub-borrar" icon={<Square />} onClick={() => terminarAsignacion(a)}>{t('externos.terminar_asignacion')}</Button>
                   )}
@@ -273,7 +261,7 @@ export function SubDetail({ sub, onBack, onCambio }: { sub: Sub; onBack: () => v
       {tab === 'timelogs' && (
         <div>
           <div className="sub-toolbar-end">
-            <Button size="sm" icon={<Plus />} onClick={() => setShowTimelog(true)}>{t('subcontractors.registrar_horas')}</Button>
+            <Button size="sm" icon={<Plus />} onClick={() => setParte({})}>{t('subcontractors.registrar_horas')}</Button>
           </div>
           {timelogs.length === 0 ? (
             <EmptyState icon={<Clock />} title={t('subcontractors.empty_hours_title')} description={t('subcontractors.empty_hours_desc')} />
@@ -285,14 +273,20 @@ export function SubDetail({ sub, onBack, onCambio }: { sub: Sub; onBack: () => v
                   { key: 'log_date', label: t('subcontractors.col_fecha'), render: (_v, l) => <span className="u-text2-sm">{fmtDate(l.log_date)}</span> },
                   { key: 'worker_name', label: t('externos.col_persona'), render: (_v, l) => <span className="u-text2-sm">{l.worker_name || '—'}</span> },
                   { key: 'hours', label: t('subcontractors.tab_horas'), render: (_v, l) => <span className="sub-hours">{fmtHours(l.hours)}</span> },
-                  { key: 'description', label: t('subcontractors.descripcion'), render: (_v, l) => <span className="sub-ellipsis" title={l.description || undefined}>{l.description || '—'}</span> },
+                  { key: 'description', label: t('subcontractors.descripcion'), render: (_v, l) => l.description || '—' },
                   { key: 'task_reference', label: t('subcontractors.col_ref_tarea'), render: (_v, l) => <span className="u-text2-xs">{l.task_reference || '—'}</span> },
                   { key: 'cost_amount', label: t('subcontractors.col_coste'), render: (_v, l) => (
                     <span className="sub-money-warning">
                       {l.cost_amount ? fmtMoneda(l.cost_amount) : '—'}
                     </span>
                   ) },
-                  { key: 'project_name', label: t('subcontractors.col_proyecto'), render: (_v, l) => <span className="u-text2-xs">{l.project_name || '—'}</span> },
+                  { key: 'project_name', label: t('subcontractors.col_proyecto'), render: (_v, l) => <EnlaceAFicha tipo="proyecto" id={l.project_id} nombre={l.project_name} /> },
+                  { key: 'acciones', label: <span className="u-sr-only">{t('subcontractors.col_acciones')}</span>, render: (_v, l) => l.is_invoiced
+                    ? <span className="u-text3-xs">{t('prov88.parte_facturado')}</span>
+                    : gestionar && <span className="u-row-6">
+                      <IconButton variante="caja" ariaLabel={t('prov88.editar_parte')} onClick={() => setParte({ parte: l })}><Pencil aria-hidden /></IconButton>
+                      <IconButton variante="caja" tono="peligro" ariaLabel={t('prov88.borrar_parte')} onClick={() => borrarParte(l)}><Trash2 aria-hidden /></IconButton>
+                    </span> },
                 ]}
               />
             </div>
@@ -323,7 +317,7 @@ export function SubDetail({ sub, onBack, onCambio }: { sub: Sub; onBack: () => v
                 <tbody>
                   {invoices.map(inv => (
                     <tr key={inv.id} className="sub-tr">
-                      <td className="sub-td sub-td--strong">{inv.invoice_number}</td>
+                      <td className="sub-td sub-td--strong"><Pulsable className="ficha-enlace" onClick={() => setFacturaId(inv.id)}>{inv.invoice_number}</Pulsable></td>
                       <td className="sub-td sub-td--muted">{fmtDate(inv.issue_date)}</td>
                       <td className="sub-td sub-td--mono">{fmtMoneda(inv.amount)}</td>
                       <td className="sub-td sub-td--total">{fmtMoneda(inv.total)}</td>
@@ -374,8 +368,8 @@ export function SubDetail({ sub, onBack, onCambio }: { sub: Sub; onBack: () => v
                       const tono = c.difference > 0 ? ' sub-dif--sobre' : c.difference < 0 ? ' sub-dif--bajo' : ''
                       return (
                         <tr key={`${c.invoice_id}-${c.assignment_id ?? ''}`} className="sub-tr">
-                          <td className="sub-td sub-td--strong">{c.invoice_number}<div className="u-text2-xs">{fmtDate(c.issue_date)}</div></td>
-                          <td className="sub-td">{c.project_name || '—'}</td>
+                          <td className="sub-td sub-td--strong"><Pulsable className="ficha-enlace" onClick={() => setFacturaId(c.invoice_id)}>{c.invoice_number}</Pulsable><div className="u-text2-xs">{fmtDate(c.issue_date)}</div></td>
+                          <td className="sub-td"><EnlaceAFicha tipo="proyecto" id={assignments.find(a => a.id === c.assignment_id)?.project_id} nombre={c.project_name} /></td>
                           <td className="sub-td sub-td--muted">{c.period_from || c.period_to ? `${fmtDate(c.period_from)} – ${fmtDate(c.period_to)}` : '—'}</td>
                           <td className="sub-td sub-td--mono">{fmtHours(c.hours_imputed)}</td>
                           <td className="sub-td sub-td--mono">{fmtHours(c.hours_manual)}</td>
@@ -398,30 +392,11 @@ export function SubDetail({ sub, onBack, onCambio }: { sub: Sub; onBack: () => v
         </div>
       )}
 
-      {/* Modal registrar horas */}
-      {showTimelog && (
-        <Modal open title={t('subcontractors.registrar_horas')} onClose={() => setShowTimelog(false)} size="sm">
-          {/* Parte manual: solo de personas sin acceso; las que tienen login imputan ellas mismas. */}
-          <p className="u-text2-sm">{t('externos.parte_manual_ayuda')}</p>
-          <div className="ui-rejilla-campos">
-            <Select className="ui-rejilla-campos__ancho" label={<>{t('externos.persona_sin_acceso')}*</>} placeholder={false} id={`${idCampo}-tlw`} value={tlForm.worker_id} onChange={e => setTlForm(f=>({...f,worker_id:e.target.value}))}>
-                <option value="">{sinAcceso.length ? t('subcontractors.seleccionar') : t('externos.nadie_sin_acceso')}</option>
-                {sinAcceso.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
-              </Select>
-            <Select label={t('subcontractors.asignacion')} placeholder={false} id={`${idCampo}-1`} value={tlForm.assignment_id} onChange={e => setTlForm(f=>({...f,assignment_id:e.target.value}))}>
-                <option value="">{t('subcontractors.sin_asignacion')}</option>
-                {assignments.map(a => <option key={a.id} value={a.id}>{a.project_code} — {a.project_name}</option>)}
-              </Select>
-            <DateInput label={t('subcontractors.col_fecha')} id={`${idCampo}-2`} value={tlForm.log_date} onChange={e => setTlForm(f=>({...f,log_date:e.target.value}))} />
-            <Input label={t('subcontractors.horas_obligatorio')} id={`${idCampo}-3`} type="number" value={tlForm.hours} onChange={e => setTlForm(f=>({...f,hours:+e.target.value}))} min="0.5" step="0.5" />
-            <Input label={t('subcontractors.referencia_de_tarea')} id={`${idCampo}-a599`} value={tlForm.task_reference} onChange={e => setTlForm(f=>({...f,task_reference:e.target.value}))} placeholder={t('subcontractors.referencia_de_tarea')} />
-            <Input className="ui-rejilla-campos__ancho" label={t('subcontractors.descripcion')} id={`${idCampo}-tl-desc`} value={tlForm.description} onChange={e => setTlForm(f=>({...f,description:e.target.value}))} placeholder={t('subcontractors.descripcion_del_parte')} />
-          </div>
-          <PieDeModal>
-            <Button variant="secondary" onClick={() => setShowTimelog(false)}>{t('common.cancel')}</Button>
-            <Button onClick={() => logHours({ ...tlForm, assignment_id: tlForm.assignment_id || null })} loading={logging} disabled={!tlForm.worker_id || !tlForm.hours || logging}>{t('subcontractors.registrar_horas')}</Button>
-          </PieDeModal>
-        </Modal>
+      {parte && (
+        <FormularioDeParte subId={sub.id} personas={sinAcceso} asignaciones={assignments} {...parte} onClose={() => setParte(null)} />
+      )}
+      {facturaAbierta && (
+        <FichaDeFacturaRecibida subId={sub.id} factura={facturaAbierta} acciones={accionesDeFactura(facturaAbierta)} onClose={() => setFacturaId(null)} />
       )}
 
       {/* Modal registrar factura */}
@@ -446,37 +421,8 @@ export function SubDetail({ sub, onBack, onCambio }: { sub: Sub; onBack: () => v
         </Modal>
       )}
 
-      {/* Modal nueva asignación */}
-      {showAssign && (
-        <Modal open title={t('subcontractors.nueva_asignacion_2')} onClose={() => setShowAssign(false)} size="sm">
-          <div className="ui-rejilla-campos">
-            <Select className="ui-rejilla-campos__ancho" label={t('subcontractors.proyecto_obligatorio')} placeholder={false} id={`${idCampo}-8`} value={asgForm.project_id} onChange={e => setAsgForm(f=>({...f,project_id:e.target.value}))}>
-                <option value="">{t('subcontractors.seleccionar')}</option>
-                {projects.map(p => <option key={p.id} value={p.id}>{p.code} — {p.name}</option>)}
-              </Select>
-            <Select label={<>{t('externos.persona')}*</>} placeholder={false} id={`${idCampo}-asw`} value={asgForm.worker_id} onChange={e => setAsgForm(f=>({...f,worker_id:e.target.value}))}>
-                <option value="">{t('subcontractors.seleccionar')}</option>
-                {trabajadoresActivos.map(w => <option key={w.id} value={w.id}>{w.name}{w.role ? ` (${w.role})` : ''}</option>)}
-              </Select>
-            <Select label={t('externos.tarifa')} placeholder={false} id={`${idCampo}-asr`} value={asgForm.rate_id} onChange={e => setAsgForm(f=>({...f,rate_id:e.target.value}))}>
-                <option value="">{tarifas.length ? t('externos.tarifa_de_la_persona') : t('externos.sin_tarifas')}</option>
-                {tarifas.map(r => <option key={r.id} value={r.id}>{[r.description, r.cost_rate != null ? fmtMoneda(r.cost_rate, { moneda: r.currency }) : null].filter(Boolean).join(' · ')}</option>)}
-              </Select>
-            <Select label={t('externos.papel')} placeholder={false} id={`${idCampo}-asp`} value={asgForm.member_role} onChange={e => setAsgForm(f=>({...f,member_role:e.target.value}))}>
-                <option value="">{t('externos.papel_por_defecto')}</option>
-                {PAPELES.map(r => <option key={r} value={r}>{t(`externos.papel_${r}`)}</option>)}
-              </Select>
-            <Input label={t('externos.dedicacion')} id={`${idCampo}-asa`} type="number" min="0" max="100" step="5" value={asgForm.allocation_pct} onChange={e => setAsgForm(f=>({...f,allocation_pct:e.target.value}))} />
-            <Input label={t('subcontractors.n_pedido_po')} id={`${idCampo}-a663`} value={asgForm.po_number} onChange={e => setAsgForm(f=>({...f,po_number:e.target.value}))} placeholder={t('subcontractors.numero_de_pedido')} />
-            <Input label={t('subcontractors.techo_po_moneda', { moneda: fmtMoneda.simbolo })} id={`${idCampo}-9`} type="number" value={asgForm.po_amount} onChange={e => setAsgForm(f=>({...f,po_amount:e.target.value}))} />
-            <Input label={t('subcontractors.horas_contratadas')} id={`${idCampo}-10`} type="number" value={asgForm.hours_contracted} onChange={e => setAsgForm(f=>({...f,hours_contracted:e.target.value}))} />
-            <DateInput label={t('subcontractors.fecha_inicio')} id={`${idCampo}-11`} value={asgForm.start_date} onChange={e => setAsgForm(f=>({...f,start_date:e.target.value}))} />
-          </div>
-          <PieDeModal>
-            <Button variant="secondary" onClick={() => setShowAssign(false)}>{t('common.cancel')}</Button>
-            <Button onClick={enviarAsignacion} loading={assigning} disabled={!asgForm.project_id || !asgForm.worker_id || assigning}>{t('subcontractors.crear_asignacion')}</Button>
-          </PieDeModal>
-        </Modal>
+      {asignacion && (
+        <FormularioDeAsignacion sub={sub} personas={trabajadoresActivos} asignacion={asignacion === 'nueva' ? undefined : asignacion} onClose={() => setAsignacion(null)} />
       )}
       </div>
     </PageShell>

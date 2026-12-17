@@ -82,6 +82,8 @@
 .aih-scroll--240 { max-height: 240px; }
 .aih-scroll--360 { max-height: 360px; }
 .aih-policy { padding: var(--space-3) var(--space-5); border-bottom: 1px solid var(--surface-4); font-size: var(--text-sm); }
+.aih-fila { inline-size: 100%; text-align: start; }
+.aih-fila:hover { background: var(--surface-2); }
 .aih-policy-head { display: flex; justify-content: space-between; gap: var(--space-2); }
 .aih-tag { font-size: var(--text-xs); padding: var(--space-0-5) var(--space-2); border-radius: var(--radius-xs); background: var(--surface-3); color: var(--text-3); }
 .aih-tag--on { background: var(--success-bg); color: var(--success); }

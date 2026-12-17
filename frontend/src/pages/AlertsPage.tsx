@@ -4,9 +4,11 @@ import { useNavigate } from 'react-router-dom'
 import { useToast } from '../context/ToastContext'
 import { alertsApi, type PathId } from '../services/api'
 import type { Alerta } from '../services/api/tipos-documentos'
-import { Button, EmptyState, Tabs, KpiCard, Cargando } from '../components/ui'
+import { BarraDeFiltros, Button, EmptyState, Tabs, KpiCard, Cargando, Segmentado } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
+import { rutaDeFicha } from '../components/fichas/rutas'
 import SmartAlertsPanel from '../components/bi/SmartAlertsPanel'
 import {
   Bell, ExternalLink, Brain, Zap, CheckCircle2, Check, Flame, AlertTriangle, Wallet, Settings, Siren, CalendarClock,
@@ -22,10 +24,11 @@ import './AlertsPage.css'
 type Alert = Alerta
 
 function alertSourceUrl(alert: Alert) {
-  if (alert.project?.id) return `/projects/${alert.project.id}`
+  if (alert.task?.id) return rutaDeFicha('tarea', alert.task.id)
+  if (alert.project?.id) return rutaDeFicha('proyecto', alert.project.id)
   const t = alert.alert_type
   if (t === 'task_blocked' || t === 'hours_deviation') return '/tasks'
-  if (t === 'overload' || t === 'burnout_risk' || t === 'no_imputation') return '/team'
+  if (t === 'overload' || t === 'burnout_risk' || t === 'no_imputation') return '/team-dashboard'
   return null
 }
 
@@ -63,9 +66,11 @@ export default function AlertsPage(): JSX.Element {
   const navigate = useNavigate()
   const [tab, setTab] = useState<string>('operational')
 
+  const [resueltas, setResueltas] = useState(false)
+  const [severidad, setSeveridad] = useState<string | null>(null)
   const { data: alerts = [], isLoading } = useQuery<Alert[]>({
-    queryKey: ['alerts-page'],
-    queryFn: () => alertsApi.list({ resolved: false }).then(r => r.data),
+    queryKey: ['alerts-page', resueltas],
+    queryFn: () => alertsApi.list({ resolved: resueltas }).then(r => r.data),
     refetchInterval: POLL_FREQUENT_MS,
     enabled: tab === 'operational',
   })
@@ -94,6 +99,10 @@ export default function AlertsPage(): JSX.Element {
     warning:  alerts.filter((a) => a.severity === 'warning'),
     info:     alerts.filter((a) => a.severity === 'info'),
   }
+
+  const visibles = severidad ? bySeverity[severidad] ?? [] : alerts
+  // Pulsar una cifra filtra la lista; volver a pulsarla la quita.
+  const filtrar = (s: string) => setSeveridad(v => (v === s ? null : s))
 
   return (
     <PageShell>
@@ -130,18 +139,23 @@ export default function AlertsPage(): JSX.Element {
       {tab === 'operational' && <>
       {/* Summary cards */}
       <div className="ds-grid-stats alr-summary">
-        <KpiCard icon={<AlertOctagon />} label={t(SEVERITY_CONFIG.critical.label)} value={bySeverity.critical.length} danger={bySeverity.critical.length > 0} />
-        <KpiCard icon={<AlertTriangle />} label={t(SEVERITY_CONFIG.warning.label)} value={bySeverity.warning.length} warning={bySeverity.warning.length > 0} />
-        <KpiCard icon={<Info />} label={t(SEVERITY_CONFIG.info.label)} value={bySeverity.info.length} />
+        <KpiCard icon={<AlertOctagon />} label={t(SEVERITY_CONFIG.critical.label)} value={bySeverity.critical.length} danger={bySeverity.critical.length > 0} accent={severidad === 'critical'} onClick={() => filtrar('critical')} />
+        <KpiCard icon={<AlertTriangle />} label={t(SEVERITY_CONFIG.warning.label)} value={bySeverity.warning.length} warning={bySeverity.warning.length > 0} accent={severidad === 'warning'} onClick={() => filtrar('warning')} />
+        <KpiCard icon={<Info />} label={t(SEVERITY_CONFIG.info.label)} value={bySeverity.info.length} accent={severidad === 'info'} onClick={() => filtrar('info')} />
       </div>
+      <BarraDeFiltros>
+        <Segmentado aria-label={t('alerts.ver')} valor={resueltas ? 'resueltas' : 'abiertas'} onChange={v => { setResueltas(v === 'resueltas'); setSeveridad(null) }}
+          opciones={[{ valor: 'abiertas', etiqueta: t('alerts.abiertas') }, { valor: 'resueltas', etiqueta: t('alerts.resueltas') }]} />
+        {severidad && <Button size="sm" variant="ghost" onClick={() => setSeveridad(null)}>{t('alerts.quitar_filtro')}</Button>}
+      </BarraDeFiltros>
 
       {isLoading ? (
         <Cargando texto={t('alerts.loading')} />
-      ) : alerts.length === 0 ? (
-        <div className="ds-card"><EmptyState icon={<CheckCircle2 />} title={t('alerts.no_alerts')} description={t('alerts.empty_description')} /></div>
+      ) : visibles.length === 0 ? (
+        <div className="ds-card"><EmptyState icon={<CheckCircle2 />} title={t(resueltas ? 'alerts.sin_resueltas' : 'alerts.no_alerts')} description={resueltas || severidad ? undefined : t('alerts.empty_description')} /></div>
       ) : (
         <div data-export-table="alerts-list" className="u-stack-10">
-          {alerts.map((alert) => {
+          {visibles.map((alert) => {
             const sev = alert.severity && alert.severity in SEVERITY_CONFIG ? alert.severity : 'info'
             const sourceUrl = alertSourceUrl(alert)
             return (
@@ -159,8 +173,9 @@ export default function AlertsPage(): JSX.Element {
                         <div className="u-md-700">{alert.title}</div>
                         <div className="alr-meta">
                           {tipoAlerta(alert.alert_type)} · {fmtRelative(alert.created_at)}
-                          {alert.project?.name && <span className="alr-meta-sep alr-meta-project">· {alert.project.name}</span>}
-                          {alert.user?.full_name && <span className="alr-meta-sep">· {alert.user.full_name}</span>}
+                          {alert.project?.name && <span className="alr-meta-sep alr-meta-project">· <EnlaceAFicha tipo="proyecto" id={alert.project.id} nombre={alert.project.name} /></span>}
+                          {alert.task && <span className="alr-meta-sep">· <EnlaceAFicha tipo="tarea" id={alert.task.id} codigo={alert.task.code} nombre={alert.task.title} /></span>}
+                          {alert.user?.full_name && <span className="alr-meta-sep">· <EnlaceAFicha tipo="persona" id={alert.user.id} nombre={alert.user.full_name} /></span>}
                         </div>
                       </div>
                     </div>
@@ -170,12 +185,12 @@ export default function AlertsPage(): JSX.Element {
                           {t('alerts.view_source')}
                         </Button>
                       )}
-                      {!alert.is_read && (
+                      {!alert.is_read && !alert.is_resolved && (
                         <Button variant="secondary" size="sm" onClick={() => markRead(alert.id)}>
                           {t('alerts.mark_as_read')}
                         </Button>
                       )}
-                      {puede('alertas.ver') && (
+                      {puede('alertas.ver') && !alert.is_resolved && (
                         <Button variant="secondary" size="sm" icon={<Check />} onClick={() => resolve(alert.id)}>
                           {t('alerts.resolve')}
                         </Button>

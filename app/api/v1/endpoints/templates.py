@@ -19,6 +19,7 @@ from app.db.session import get_db
 from app.core.deps import get_current_user, requiere_capacidad
 from app.core.responses import APIResponse
 from app.models.user import User
+from app.schemas.plantillas_de_proyecto import PlantillaUpdate
 from app.services.advanced_config_service import (
     anadir_documento_a_plantilla,
     anadir_rol_a_plantilla,
@@ -61,6 +62,13 @@ def template_from_project(project_id: str, payload: dict = Body(default={}), db:
 def get_template(template_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     from app.services.plantillas_de_proyecto import obtener
     return APIResponse.ok(data=obtener(db, current_user, template_id))
+
+
+@router.patch("/{template_id}", summary="Editar plantilla (datos, fases con tareas, riesgos y entregables)")
+def update_template(template_id: str, payload: PlantillaUpdate, db: Session = Depends(get_db),
+                    current_user: User = Depends(requiere_capacidad("proyectos.dirigir"))):
+    from app.services.plantillas_de_proyecto import actualizar
+    return APIResponse.ok(data=actualizar(db, current_user, template_id, payload.model_dump(exclude_unset=True)))
 
 
 @router.delete("/{template_id}", summary="Retirar plantilla")

@@ -415,13 +415,16 @@ class VistaEjecucionSd:
     _db: Any = field(default=None, repr=False, compare=False)
 
 
-def rotulos_de_vista(vista: "VistaEjecucionSd") -> dict:
-    """Los rótulos legibles de `workflow_engine.serialize_run` (sin ids a la vista) para una vista."""
+def rotulos_de_vista(vista: "VistaEjecucionSd", calculado: Optional[dict] = None) -> dict:
+    """Los rótulos legibles de `workflow_engine.serialize_run` (sin ids a la vista) para una vista. `calculado`:
+    `{"rotulo": …}` si la lista ya lo ha buscado (PENDIENTE 89)."""
     tipo_nodo = next((s.node_type for s in reversed(vista.steps)
                       if s.node_id == vista.current_node_id and s.node_type != "(engine)"), None) \
         if vista.current_node_id else None
     if vista._db is None:
         return {"target_entity_label": None, "current_node_type": tipo_nodo}
+    if calculado is not None:
+        return {"target_entity_label": calculado["rotulo"], "current_node_type": tipo_nodo}
     from app.services.etiquetas_legibles import etiqueta
     return {"target_entity_label": etiqueta(vista._db, vista.organization_id, vista.target_entity_type,
                                             vista.target_entity_id),

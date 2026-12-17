@@ -13,6 +13,7 @@ import { useToast } from '../../context/ToastContext'
 import { useConfirm } from '../../context/ConfirmContext'
 import { useAuth } from '../../context/AuthContext'
 import { extractErr, fmtDate } from '../../utils/helpers'
+import EnlaceAFicha from '../fichas/EnlaceAFicha'
 import './planificador.css'
 import { Input } from '../ui'
 
@@ -147,7 +148,7 @@ export default function PanelDeLineasBase({ projectId }: { projectId: string }) 
                   <tbody>
                     {cmp.task_deltas.map(d => (
                       <tr key={`${d.task_id}-${d.delta ?? ''}`}>
-                        <td>{d.title ?? t('legible.tarea_no_disponible')}{d.delta && <StatusBadge caps={false}>{t(`planificador.delta_${d.delta}`)}</StatusBadge>}</td>
+                        <td><EnlaceAFicha tipo="tarea" id={d.delta === 'removed' ? null : d.task_id} nombre={d.title ?? t('legible.tarea_no_disponible')} />{d.delta && <StatusBadge caps={false}>{t(`planificador.delta_${d.delta}`)}</StatusBadge>}</td>
                         <td>{fmtDate(d.baseline_end)}</td>
                         <td>{fmtDate(d.current_end)}</td>
                         <td className={`plan-num ${(d.slip_days ?? 0) > 0 ? 'plan-critica' : (d.slip_days ?? 0) < 0 ? 'plan-ok' : ''}`}>

@@ -54,6 +54,8 @@ Queda en tu lista. Cuando le falten 60 días o menos para caducar, saldrá un av
 2. Elige la persona, el curso y, si la sabes, la fecha de inicio.
 3. Pulsa {{training.inscribir}}. La persona lo ve en su lista.
 
+Pulsa un curso para leerlo entero y ver quién está inscrito. Para apuntar la nota, el estado o las fechas de una persona, usa {{common.edit}}. Si se apuntó por error, {{training.eliminar_inscripcion}}.
+
 ## Encontrar a la persona adecuada
 
 **Lo hacen RRHH y dirección.** Hace falta alguien que sepa React para un proyecto de Acme Industries.
@@ -75,6 +77,8 @@ La pestaña {{skills.tab_matriz}} enseña a todo el equipo de un vistazo: una fi
 - **Certificaciones de otra persona:** pulsa {{training.new_cert}} y elige de quién es.
 
 > [!ojo] Quitar una habilidad del catálogo la quita también de la matriz.
+
+Si el nombre o la categoría de una habilidad están mal, pulsa {{common.edit}}: no hace falta borrarla. Al abrirla ves quién la tiene y con qué nivel.
 
 ## Si algo no sale
 

@@ -510,7 +510,7 @@ def send_message(
                 delivered = push_svc.push_to_user(db, n.user_id, {
                     "title": n.title or f"{NOMBRE_DEL_PRODUCTO} Chat",
                     "body": (n.body or "")[:200],
-                    "url": f"/chat?conversation={n.conversation_id or ''}",
+                    "url": f"/chat?conv={n.conversation_id or ''}",
                     "tag": n.conversation_id or "",
                     "notification_id": n.id,
                 })
@@ -745,8 +745,9 @@ def list_pins(db: Session, user, conversation_id: str) -> list[dict]:
         CollaborationPinnedMessage.conversation_id == conversation_id,
     ).order_by(CollaborationPinnedMessage.pinned_at.desc()).all()
     out = []
+    mensajes = _mensajes_por_id(db, (r.message_id for r in rows))
     for r in rows:
-        msg = db.query(CollaborationMessage).filter(CollaborationMessage.id == r.message_id).first()
+        msg = mensajes.get(r.message_id)
         if msg and msg.status != "deleted":
             out.append({
                 "id": r.id, "message_id": r.message_id, "pinned_at": r.pinned_at,

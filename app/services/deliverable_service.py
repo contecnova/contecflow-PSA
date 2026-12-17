@@ -40,6 +40,12 @@ def list_project_deliverables(
     return q.order_by(Deliverable.sort_order, Deliverable.planned_date).all()
 
 
+def get_one(db: Session, del_id: str) -> Optional[Deliverable]:
+    """Un entregable sin saber su proyecto (los enlaces `/deliverables?id=`). La RLS limita la empresa."""
+    return (db.query(Deliverable).options(joinedload(Deliverable.owner), joinedload(Deliverable.project))
+            .filter(Deliverable.id == del_id, Deliverable.is_active == True).first())  # noqa: E712
+
+
 def get_deliverable(db: Session, del_id: str, project_id: Optional[str] = None) -> Optional[Deliverable]:
     q = db.query(Deliverable).filter(Deliverable.id == del_id, Deliverable.is_active == True)
     if project_id is not None:

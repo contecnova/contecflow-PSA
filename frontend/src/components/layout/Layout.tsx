@@ -9,6 +9,7 @@ import { armazonApi, imputationsApi, projectsApi, tasksApi } from '../../service
 import SelectorDeEmpresa from './SelectorDeEmpresa'
 import CampanaDeAvisos from './CampanaDeAvisos'
 import AvisoDeActualizacion from './AvisoDeActualizacion'
+import FichasGlobales from '../fichas/FichasGlobales'
 import useAvisosEnVivo, { type MensajeDeAvisos } from '../../hooks/useAvisosEnVivo'
 import { useMarcoAbierto } from '../../lib/marcoDiferido'
 import Breadcrumbs from './Breadcrumbs'
@@ -1066,6 +1067,7 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
       )}
       {profileOpen && <UserProfilePanel onClose={() => setProfileOpen(false)} />}
       {shortcutsOpen && <ShortcutsModal onClose={() => setShortcutsOpen(false)} text={text} puedeIr={puedeIrA} />}
+      <FichasGlobales />
       {alertsDrawerOpen && <AlertsDrawer onClose={() => setAlertsDrawerOpen(false)} />}
       {quickCreateOpen && <QuickCreateMenu onClose={() => setQuickCreateOpen(false)} />}
       {voiceOpen && <VoiceCommandModal open={voiceOpen} onClose={() => setVoiceOpen(false)} />}

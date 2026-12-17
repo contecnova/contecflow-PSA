@@ -25,6 +25,7 @@ import {
 import { usePeriodo } from '../../hooks/usePeriodo'
 import { CON_HORA, codigoDeErrorDePeriodo } from '../../utils/periodo'
 import { useAppT } from '../../i18n/AppLangContext'
+import EnlaceAFicha from '../../components/fichas/EnlaceAFicha'
 import { type ApprovalGroup, type ApprovalWorkflow, type ApproverLoadResponse, entityLabels, type GroupForm } from './compartido'
 
 // ── Grupos de aprobadores ─────────────────────────────────────────────────────
@@ -38,6 +39,7 @@ export function ApprovalGroupsTab() {
     queryFn: () => approvalsApi.listGroups().then(r => r.data),
   })
   const { data: users = [] } = useListaDeUsuarios()
+  const nombreDe = new Map(users.map(u => [u.id, u.full_name]))
   const [showCreate, setShowCreate] = useState(false)
   const [editGroup, setEditGroup] = useState<ApprovalGroup | null>(null)
   const [form, setForm] = useState<GroupForm>({ name: '', description: '', member_ids: [] })
@@ -89,6 +91,11 @@ export function ApprovalGroupsTab() {
                 <div className="apv-grupo__nombre apv-icono-texto"><Users size={14} aria-hidden /> {g.name}</div>
                 {g.description && <div className="apv-grupo__descripcion">{g.description}</div>}
                 <div className="u-text3-xs">{t('approvals.n_miembros', { n: members.length })}</div>
+                {members.length > 0 && (
+                  <ul className="apv-grupo__miembros">
+                    {members.map(id => <li key={id}><EnlaceAFicha tipo="persona" id={id} nombre={nombreDe.get(id) ?? t('legible.persona_no_disponible')} /></li>)}
+                  </ul>
+                )}
                 <div className="apv-grupo__acciones">
                   <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => openEdit(g)}>{t('approvals.editar')}</Button>
                   <IconButton variante="caja" tono="peligro" ariaLabel={t('approvals.eliminar_grupo_aria', { nombre: g.name })}
@@ -161,7 +168,7 @@ export function ApproverLoadTab() {
             <Table
               data={data.items || []}
               columns={[
-                { key: 'user_name', label: t('approvals.aprobador'), render: (_v, row) => <span className="u-600">{row.user_name}</span> },
+                { key: 'user_name', label: t('approvals.aprobador'), render: (_v, row) => <span className="u-600"><EnlaceAFicha tipo="persona" id={row.user_id} nombre={row.user_name} /></span> },
                 { key: 'pending_count', label: t('approvals.pending') },
                 { key: 'avg_response_hours', label: t('approvals.tiempo_respuesta'), render: (_v, row) => (row.avg_response_hours != null ? row.avg_response_hours.toFixed(1) : '—') },
                 { key: 'rejection_rate_pct', label: t('approvals.tasa_rechazo'), render: (_v, row) => (row.rejection_rate_pct != null ? row.rejection_rate_pct.toFixed(0) + '%' : '—') },

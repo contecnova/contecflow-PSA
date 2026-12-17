@@ -6,14 +6,15 @@
  * empresa con la comparativa anónima del sector.
  */
 import { useMemo, useState } from 'react'
+import type { ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BarChart3, Check, ClipboardList, KeyRound, Send, UserCog, Users, X } from 'lucide-react'
-import { AccionesDeFila, Button, Checkbox, Input, Select, Spinner, StatusBadge, Tabla, Textarea } from '../../components/ui'
+import { AccionesDeFila, Button, Checkbox, Input, Pulsable, Select, Spinner, StatusBadge, Tabla, Textarea } from '../../components/ui'
 import type { StatusBadgeKind } from '../../components/ui'
 import { useToast } from '../../context/ToastContext'
 import { fmtDate, fmtDateTime, fmtHours, fmtNumber, fmtPct } from '../../utils/helpers'
 import { useErrorDelPortal, useLang } from './portalClientContext'
-import { PortalBanner, PortalEmpty, PortalKpi, PortalPageHeader, PortalSection, PortalTabs, formatMoney } from './PortalUI'
+import { PortalBanner, PortalEmpty, PortalKpi, PortalModal, PortalPageHeader, PortalSection, PortalTabs, formatMoney } from './PortalUI'
 import { CLAVES_PS, portalServicioApi } from './portalServicioApi'
 import type { Peticion, PeticionNueva, ServicioDelCatalogo, UsuarioDeMiEmpresa } from './portalServicioApi'
 
@@ -148,6 +149,33 @@ function NuevaPeticion({ usuarios, papeles, puedeFormacion }: { usuarios: Usuari
   )
 }
 
+function DetalleDePeticion({ p, acciones, onClose }: { p: Peticion; acciones: ReactNode; onClose: () => void }) {
+  const t = useLang()
+  const dato = (clave: string, valor: ReactNode) => <div className="u-stack-6"><span className="u-text3-xs">{t(clave)}</span><span>{valor}</span></div>
+  const texto = (k: string) => (typeof p.datos[k] === 'string' ? p.datos[k] as string : '')
+  return (
+    <PortalModal open onClose={onClose} size="lg" avisarSinGuardar={false} title={`${p.codigo} · ${p.titulo}`} subtitle={t(`ps.srv.tipo_${p.tipo}`)}
+      footer={<><Button variant="secondary" onClick={onClose}>{t('common.close')}</Button>{acciones}</>}>
+      <div className="u-stack-16">
+        <div className="ui-rejilla-campos">
+          {dato('ps.srv.estado', <StatusBadge kind={TONO_DE_PETICION[p.estado] ?? 'neutral'} caps={false}>{t(`ps.srv.estado_${p.estado}`)}</StatusBadge>)}
+          {p.solicitante && dato('ps.srv.pedida_por', persona(p.solicitante))}
+          {dato('ps.srv.creada', fmtDate(p.creada))}
+          {p.aprobador && dato('ps.srv.aprobada_por', `${persona(p.aprobador)} · ${fmtDate(p.aprobada_cliente)}`)}
+          {p.tipo === 'alta_usuario' && texto('correo') && dato('ps.srv.correo', texto('correo'))}
+          {p.tipo === 'alta_usuario' && texto('papel') && dato('ps.srv.papel', papelDe(t, texto('papel')))}
+          {p.horas != null && dato('ps.srv.horas', fmtHours(p.horas))}
+          {p.importe != null && dato('ps.srv.importe', formatMoney(p.importe, p.moneda ?? undefined))}
+          {p.resuelta && dato('st_resolved', fmtDate(p.resuelta))}
+        </div>
+        {p.plazo_dias != null && <p className="u-text2-sm">{t('ps.srv.plazo_dias', { n: p.plazo_dias })}</p>}
+        {p.nota_cliente && dato('ps.srv.nota', <span className="u-prewrap">{p.nota_cliente}</span>)}
+        {p.nota_equipo && dato('portaladvanced.respuesta_del_pm', <span className="u-prewrap">{p.nota_equipo}</span>)}
+      </div>
+    </PortalModal>
+  )
+}
+
 function ListaDePeticiones() {
   const t = useLang()
   const qc = useQueryClient()
@@ -166,13 +194,24 @@ function ListaDePeticiones() {
     onError: e => toast.error(error(e, t('ps.srv.error'))),
   })
   const soyAdmin = !!data?.soy_admin
+  const [codigo, setCodigo] = useState<string | null>(null)
+  const abierta = data?.peticiones.find(p => p.codigo === codigo)
   const ocupado = (p: Peticion) => (decidir.isPending && decidir.variables?.p.codigo === p.codigo) || (cancelar.isPending && cancelar.variables?.codigo === p.codigo)
-  return (
+  const acciones = (p: Peticion) => <>
+    {p.puedo_aprobar && <>
+      <Button variant="secondary" icon={<Check />} disabled={ocupado(p)} onClick={() => decidir.mutate({ p, aprobar: true })}>{t('ps.srv.aprobar')}</Button>
+      <Button variant="ghost" icon={<X />} disabled={ocupado(p)} onClick={() => decidir.mutate({ p, aprobar: false })}>{t('ps.srv.rechazar')}</Button>
+    </>}
+    {(p.mia || soyAdmin) && (p.estado === 'pendiente_cliente' || p.estado === 'pendiente') && (
+      <Button variant="ghost" disabled={ocupado(p)} onClick={() => cancelar.mutate(p)}>{t('ps.srv.cancelar')}</Button>
+    )}
+  </>
+  return (<>
     <Tabla<Peticion> etiqueta={t('ps.srv.peticiones')} filas={data?.peticiones ?? []} cargando={isLoading} claveDeFila={p => p.codigo} ordenable
       vacio={{ icono: <ClipboardList />, titulo: t('ps.srv.sin_peticiones'), descripcion: t('ps.srv.sin_peticiones_ayuda') }}
       columnas={[
         { key: 'titulo', label: t('ps.srv.peticion'), cabeceraDeFila: true, valorOrden: p => p.codigo, render: (_v, p) => (
-          <span className="u-stack-6"><span>{p.codigo} · {p.titulo}</span>
+          <span className="u-stack-6"><Pulsable className="ficha-enlace" onClick={() => setCodigo(p.codigo)}>{p.codigo} · {p.titulo}</Pulsable>
             <span className="u-text3-xs">{t(`ps.srv.tipo_${p.tipo}`)}{p.solicitante ? ` · ${persona(p.solicitante)}` : ''}</span></span>) },
         { key: 'estado', label: t('ps.srv.estado'), valorOrden: p => p.estado, render: (_v, p) => (
           <StatusBadge kind={TONO_DE_PETICION[p.estado] ?? 'neutral'} caps={false}>{t(`ps.srv.estado_${p.estado}`)}</StatusBadge>) },
@@ -181,17 +220,10 @@ function ListaDePeticiones() {
             {p.plazo_dias != null && <span className="u-text3-xs">{t('ps.srv.plazo_dias', { n: p.plazo_dias })}</span>}</span>) },
         { key: 'creada', label: t('ps.srv.creada'), valorOrden: p => p.creada ?? '', render: (_v, p) => fmtDate(p.creada) },
         { key: 'acciones', label: <span className="u-sr-only">{t('ps.srv.acciones')}</span>, alinear: 'derecha', sortable: false, render: (_v, p) => (
-          <AccionesDeFila>
-            {p.puedo_aprobar && <>
-              <Button variant="secondary" icon={<Check />} disabled={ocupado(p)} onClick={() => decidir.mutate({ p, aprobar: true })}>{t('ps.srv.aprobar')}</Button>
-              <Button variant="ghost" icon={<X />} disabled={ocupado(p)} onClick={() => decidir.mutate({ p, aprobar: false })}>{t('ps.srv.rechazar')}</Button>
-            </>}
-            {(p.mia || soyAdmin) && (p.estado === 'pendiente_cliente' || p.estado === 'pendiente') && (
-              <Button variant="ghost" disabled={ocupado(p)} onClick={() => cancelar.mutate(p)}>{t('ps.srv.cancelar')}</Button>
-            )}
-          </AccionesDeFila>) },
+          <AccionesDeFila>{acciones(p)}</AccionesDeFila>) },
       ]} />
-  )
+    {abierta && <DetalleDePeticion p={abierta} acciones={acciones(abierta)} onClose={() => setCodigo(null)} />}
+  </>)
 }
 
 function Peticiones() {

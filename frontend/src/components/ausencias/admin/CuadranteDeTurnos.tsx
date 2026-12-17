@@ -23,6 +23,7 @@ import { AvisoDeError, Muestra, errorDe, isoDe, mesDe, useT } from './comun'
 import { Filtros, Navegacion } from './MapaDeCobertura'
 import EditorDeRotaciones from './EditorDeRotaciones'
 import { num, textoDeTramos, tramosDe, useTa } from '../comun'
+import { enlaceAPersona } from '../../fichas/enlaceAPersona'
 
 type Pincel = { tipo: 'turno'; id: string } | { tipo: 'libre' } | { tipo: 'quitar' }
 const TIPO_DND = 'application/x-ausencias-pincel'
@@ -145,6 +146,7 @@ function Rejilla({ datos, ausencias }: { datos: Cuadrante; ausencias: Map<string
       <RejillaPersonaDia
         titulo={ta('cuadrante_caption')}
         cabeceraFilas={ta('persona')}
+        enlaceDeFila={enlaceAPersona}
         filas={datos.personas.map(p => ({ id: p.id, nombre: p.nombre, sub: p.equipo ?? undefined }))}
         columnas={columnasDeDias(datos.desde, datos.hasta, { festivos })}
         celda={(p, col) => {

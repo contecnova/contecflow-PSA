@@ -1,6 +1,5 @@
 import { useAppLang } from '../i18n/AppLangContext'
 import { type CSSProperties, useState, useMemo, useId } from 'react'
-import { openConfirmGlobal } from '../context/ConfirmContext'
 import { useToast } from '../context/ToastContext'
 import { Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -10,7 +9,7 @@ import type { AnomaliasDeImputacion } from '../services/api/tipos-analitica'
 import type { Imputacion, ResumenSemanal, SesionDeCronometro } from '../services/api/tipos-personas'
 import { queueImputation } from '../services/offlineQueue'
 import { Button, Card, Drawer, EmptyState, IconButton, Page, Select, Checkbox, useErroresDeCampo, Textarea, Input } from '../components/ui'
-import { AlertTriangle, CalendarClock, Check, CheckCircle2, Clock, FolderX, Lightbulb, Pencil, Timer, Trash2, TrendingDown, X } from 'lucide-react'
+import { AlertTriangle, CalendarClock, Check, CheckCircle2, Clock, FolderX, Lightbulb, Timer, TrendingDown, X } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { fmtDate, fmtNumber, extractErr, localeActivo } from '../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
@@ -18,8 +17,9 @@ import { NOTIFICATIONS_POLL_MS, STALE_5_MIN_MS, UI_FEEDBACK_SAVED_MS } from '../
 import { useAppT } from '../i18n/AppLangContext'
 import DateInput from '../components/ui/DateInput'
 import { useOrgSettings, useTono } from '../hooks/useOrgSettings'
-import { HORAS_MAXIMAS_POR_DIA } from '../utils/umbrales'
 import AvisoDeHorasExtra from '../components/horas-extra/AvisoDeHorasExtra'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
+import AccionesDeImputacion from '../components/partes/AccionesDeImputacion'
 import './ImputarPage.css'
 
 const HOUR_OPTIONS = [0.5, 1, 1.5, 2, 3, 4, 5, 6, 7, 8]
@@ -51,10 +51,13 @@ interface WeekGridProps {
   anomaliesByDate: Record<string, Anomaly>
   hasAnyAnomaly: boolean
   onOpenDrawer: () => void
+  elegido: string
+  hoy: string
+  onDia: (dia: string) => void
   t: TFn
 }
 
-function WeekGrid({ weekData, anomaliesByDate, hasAnyAnomaly, onOpenDrawer, t }: WeekGridProps) {
+function WeekGrid({ weekData, anomaliesByDate, hasAnyAnomaly, onOpenDrawer, elegido, hoy, onDia, t }: WeekGridProps) {
   const traducir = useAppT()
   const tono = useTono()
   if (!weekData) return null
@@ -90,25 +93,23 @@ function WeekGrid({ weekData, anomaliesByDate, hasAnyAnomaly, onOpenDrawer, t }:
           return (
             <div key={d} className="imput-box">
               <div className="imput-box-2">{d}</div>
-              {/* Auditoría 2026-08 (P1-6): era un div con onClick y sin ninguna vía
-                  de teclado, así que la celda no se podía activar sin ratón.
-                  Se renderiza un <button> REAL cuando es interactiva y un div
-                  cuando no: un rol condicional sobre un div deja fuera del orden
-                  de tabulación lo que no hace nada, pero el elemento nativo da
-                  foco, Enter/Espacio y semántica sin reimplementar nada. */}
+              {/* Auditoría 2026-08 (P1-6): <button> de verdad cuando hace algo y <div> cuando no.
+                  PENDIENTE 88: cada día (hasta hoy) abre sus imputaciones; la anomalía se lee en el propio día. */}
               {(() => {
-                const Cell = dayAnomaly ? 'button' : 'div'
-                const interactiveProps = dayAnomaly
+                const abre = !!dayIso && dayIso <= hoy
+                const Cell = abre ? 'button' : 'div'
+                const interactiveProps = abre
                   ? {
                       type: 'button' as const,
-                      onClick: onOpenDrawer,
-                      'aria-label': t('pagina_imput.ver_anomalia_del', { dia: d, mensaje: dayAnomaly.message }),
+                      onClick: () => onDia(dayIso!),
+                      'aria-pressed': elegido === dayIso,
+                      'aria-label': [t('imputa_page.ver_dia', { fecha: fmtDate(dayIso!) }), dayAnomaly?.message].filter(Boolean).join('. '),
                     }
                   : {}
                 return (
               <Cell
                 {...interactiveProps}
-                className={`imputar-dia ${dayAnomaly ? 'imputar-dia--anomalia' : hasHours ? 'imputar-dia--horas' : 'imputar-dia--vacio'}`}
+                className={`imputar-dia${abre ? ' imputar-dia--pulsable' : ''}${elegido === dayIso ? ' imputar-dia--elegido' : ''} ${dayAnomaly ? 'imputar-dia--anomalia' : hasHours ? 'imputar-dia--horas' : 'imputar-dia--vacio'}`}
                 title={dayAnomaly ? dayAnomaly.message : undefined}
               >
                 {hasHours ? `${fmtNumber(entry?.hours ?? 0, 2)}h` : '—'}
@@ -140,9 +141,10 @@ interface AnomaliesDrawerProps {
   open: boolean
   onClose: () => void
   anomaliesData: AnomaliesData | undefined
+  onDia: (dia: string) => void
 }
 
-function AnomaliesDrawer({ open, onClose, anomaliesData }: AnomaliesDrawerProps) {
+function AnomaliesDrawer({ open, onClose, anomaliesData, onDia }: AnomaliesDrawerProps) {
   const { t } = useAppLang()
   const traducir = useAppT()
   // Auditoría 2026-08 (P1-6): el panel NO se cerraba con Escape — sólo con el
@@ -189,6 +191,11 @@ function AnomaliesDrawer({ open, onClose, anomaliesData }: AnomaliesDrawerProps)
               <div className="u-text2-sm imput-sugerencia">
                 <Lightbulb size={14} aria-hidden /><span>{a.suggestion}</span>
               </div>
+            )}
+            {a.date && (
+              <Button size="sm" variant="secondary" icon={<CalendarClock />} onClick={() => onDia(a.date!)}>
+                {t('imputa_page.ver_dia', { fecha: fmtDate(a.date) })}
+              </Button>
             )}
           </div>
         ))}
@@ -248,6 +255,14 @@ export default function ImputarPage(): JSX.Element {
     queryKey: ['imputations-today'],
     queryFn: () => imputationsApi.list({ date_from: today, date_to: today, user_id: user?.id }).then(r => r.data),
   })
+  // PENDIENTE 88: la lista de abajo es la del día elegido (en el formulario, la semana o una anomalía).
+  const dia = form.date || today
+  const { data: delDiaElegido = [] } = useQuery<Imputacion[]>({
+    queryKey: ['imputations-today', dia],
+    queryFn: () => imputationsApi.list({ date_from: dia, date_to: dia, user_id: user?.id }).then(r => r.data),
+    enabled: dia !== today,
+  })
+  const imputaciones = dia === today ? todayImputations : delDiaElegido
 
   // Item #48: anomalías de imputación del propio user (últimos 30 días).
   // Heurística + estadística (mean + 2σ con n≥7). Solo se invoca si hay user.
@@ -323,41 +338,6 @@ export default function ImputarPage(): JSX.Element {
     mutate({ ...form, force_duplicate: forceDuplicate })
   }
 
-  const [editingId, setEditingId] = useState<string | null>(null)
-  const [editForm, setEditForm] = useState({ hours: 0, description: '', is_billable: false })
-
-  const camposEdit = useErroresDeCampo()
-  const msgEdit = (k: string) => camposEdit.de(k) ? <div className="imput-horas-error" role="alert">{camposEdit.de(k)}</div> : null
-  const { mutate: updateImp, isPending: updating } = useMutation({
-    mutationFn: ({ id, data }: { id: string; data: Record<string, unknown> }) => imputationsApi.update(id, data),
-    onMutate: () => camposEdit.limpiar(),
-    onSuccess: () => {
-      setEditingId(null)
-      qc.invalidateQueries({ queryKey: ['my-week'] })
-      qc.invalidateQueries({ queryKey: ['imputations-today'] })
-      qc.invalidateQueries({ queryKey: ['dash-hours-week'] })
-      qc.invalidateQueries({ queryKey: ['timesheets-mine'] })
-      qc.invalidateQueries({ queryKey: ['timesheets-pending'] })
-      qc.invalidateQueries({ queryKey: ['timesheets-team'] })
-      toast.success(t('imputa_page.updated_ok'))
-    },
-    onError: (e: unknown) => { if (!camposEdit.recoger(e)) toast.error(extractErr(e, t('common.error') || GENERIC_ERROR_FALLBACK)) },
-  })
-
-  const { mutate: deleteImp } = useMutation({
-    mutationFn: (id: string) => imputationsApi.delete(id),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['my-week'] })
-      qc.invalidateQueries({ queryKey: ['imputations-today'] })
-      qc.invalidateQueries({ queryKey: ['dash-hours-week'] })
-      qc.invalidateQueries({ queryKey: ['timesheets-mine'] })
-      qc.invalidateQueries({ queryKey: ['timesheets-pending'] })
-      qc.invalidateQueries({ queryKey: ['timesheets-team'] })
-      toast.success(t('imputa_page.deleted_ok'))
-    },
-    onError: (e: unknown) => toast.error(extractErr(e, t('common.error') || GENERIC_ERROR_FALLBACK)),
-  })
-
   const set = (k: string) => (v: unknown) => {
     campos.limpiar(k)
     setForm(f => ({ ...f, [k]: v }))
@@ -366,7 +346,9 @@ export default function ImputarPage(): JSX.Element {
       setForceDuplicate(false)
     }
   }
-  const todayHours = todayImputations.reduce((s: number, i: Imputacion) => s + i.hours, 0)
+  const suma = (lista: Imputacion[]) => lista.reduce((s, i) => s + i.hours, 0)
+  const todayHours = suma(todayImputations)
+  const horasDelDia = suma(imputaciones)
   const canSubmit = form.project_id && form.hours > 0 && form.date
 
   return (
@@ -471,8 +453,8 @@ export default function ImputarPage(): JSX.Element {
           {msg('hours')}
           {form.hours > 0 && (
             <div className="imput-box-6">
-              {t('imputa_page.total_today')}: <span className={`imput-label-2 ${todayHours + form.hours > jornada ? 'imputarp-sx9' : 'imputarp-sx2'}`}>
-                {fmtNumber(todayHours + form.hours, 2)}h
+              {dia === today ? t('imputa_page.total_today') : t('imputa_page.total_del_dia', { fecha: fmtDate(dia) })}: <span className={`imput-label-2 ${horasDelDia + form.hours > jornada ? 'imputarp-sx9' : 'imputarp-sx2'}`}>
+                {fmtNumber(horasDelDia + form.hours, 2)}h
               </span> / {fmtNumber(jornada, 2)}h
             </div>
           )}
@@ -535,45 +517,17 @@ export default function ImputarPage(): JSX.Element {
         </div>
       </Card>
 
-      {/* Today's imputations */}
-      {todayImputations.length > 0 && (
+      {/* Imputaciones del día elegido */}
+      {(imputaciones.length > 0 || dia !== today) && (
         <Card className="imputarp-sx1">
-          <h3 className="imput-title-3">{t('imputa_page.today_entries')}</h3>
-          {todayImputations.map(imp => (
+          <h3 className="imput-title-3">{dia === today ? t('imputa_page.today_entries') : t('imputa_page.entradas_del_dia', { fecha: fmtDate(dia) })}</h3>
+          {imputaciones.length === 0 && <EmptyState compacto title={t('imputa_page.dia_sin_entradas')} />}
+          {imputaciones.map(imp => (
             <div key={imp.id} className="imput-card-5">
-              {editingId === imp.id ? (
-                /* Modo edición inline */
-                <div className="imput-row-6">
-                  <div className="imput-box-10">
-                    <Input label={t('imputa_page.hours_edit').toUpperCase()} type="number" step="0.25" min="0.25" max={HORAS_MAXIMAS_POR_DIA} value={editForm.hours} aria-label={t('imputa_page.hours_edit')} onChange={e => { camposEdit.limpiar('hours'); setEditForm(f => ({ ...f, hours: parseFloat(e.target.value) || 0 })) }} />
-                    {msgEdit('hours')}
-                  </div>
-                  <div className="imput-box-11">
-                    <Input label={t('imputa_page.description_edit').toUpperCase()} value={editForm.description} aria-label={t('imputa_page.description_edit')} onChange={e => { camposEdit.limpiar('description'); setEditForm(f => ({ ...f, description: e.target.value })) }} />
-                    {msgEdit('description')}
-                  </div>
-                  <div className="imput-box-12">
-                    <Checkbox
-                      checked={editForm.is_billable}
-                      label={t('imputa_page.billable_label')}
-                      onChange={marcado => setEditForm(f => ({ ...f, is_billable: marcado }))}
-                    />
-                  </div>
-                  <div className="u-row-6">
-                    <Button
-                      onClick={() => updateImp({ id: imp.id, data: { hours: editForm.hours, description: editForm.description, is_billable: editForm.is_billable } })}
-                      disabled={updating || editForm.hours <= 0}
-                      loading={updating}
-                    >{t('common.save')}</Button>
-                    <Button variant="secondary" onClick={() => setEditingId(null)}>{t('common.cancel')}</Button>
-                  </div>
-                </div>
-              ) : (
-                /* Vista normal con botones de editar/borrar */
                 <div className="imput-row-7">
                   <div>
-                    <span className="u-600">{imp.project?.name || '—'}</span>
-                    {imp.task?.title && <span className="imput-label-12">· {imp.task.title}</span>}
+                    <span className="u-600"><EnlaceAFicha tipo="proyecto" id={imp.project?.id} codigo={imp.project?.code} nombre={imp.project?.name} /></span>
+                    {imp.task && <span className="imput-label-12">· <EnlaceAFicha tipo="tarea" id={imp.task.id} codigo={imp.task.code} nombre={imp.task.title} /></span>}
                     {imp.description && <span className="imput-label-13">· {imp.description}</span>}
                     {imp.is_billable && (
                       <span className="imput-card-6">
@@ -583,19 +537,13 @@ export default function ImputarPage(): JSX.Element {
                   </div>
                   <div className="u-row-center-8">
                     <span className="imput-label-14">{imp.hours}h</span>
-                    <IconButton variante="caja"
-                      onClick={() => { setEditingId(imp.id); setEditForm({ hours: imp.hours, description: imp.description || '', is_billable: imp.is_billable ?? false }) }}
-                      ariaLabel={t('imputa_page.edit_aria')}><Pencil /></IconButton>
-                    <IconButton variante="caja" tono="peligro"
-                      onClick={() => { openConfirmGlobal({ message: t('imputa_page.confirm_delete'), onConfirm: () => deleteImp(imp.id), danger: true }) }}
-                      ariaLabel={t('imputa_page.delete_aria')}><Trash2 /></IconButton>
+                    <AccionesDeImputacion imputacion={imp} />
                   </div>
                 </div>
-              )}
             </div>
           ))}
           <div className="imput-row-8">
-            {t('imputa_page.total')}: <span className="imput-label-15">{fmtNumber(todayHours, 2)}h</span>
+            {t('imputa_page.total')}: <span className="imput-label-15">{fmtNumber(horasDelDia, 2)}h</span>
           </div>
         </Card>
       )}
@@ -605,12 +553,16 @@ export default function ImputarPage(): JSX.Element {
         anomaliesByDate={anomaliesByDate}
         hasAnyAnomaly={hasAnyAnomaly}
         onOpenDrawer={() => setAnomaliesDrawerOpen(true)}
+        elegido={dia}
+        hoy={today}
+        onDia={set('date')}
         t={t}
       />
       <AnomaliesDrawer
         open={anomaliesDrawerOpen}
         onClose={() => setAnomaliesDrawerOpen(false)}
         anomaliesData={anomaliesData}
+        onDia={d => { set('date')(d); setAnomaliesDrawerOpen(false) }}
       />
     </Page>
   )

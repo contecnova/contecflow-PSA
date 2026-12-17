@@ -111,6 +111,11 @@ export default function ChatPage(): JSX.Element {
     setMobileShowConv(true)
   }
 
+  const abrirMensaje = (conversationId: string, messageId?: string | null) => {
+    setSearchParams(messageId ? { conv: conversationId, msg: messageId } : { conv: conversationId }, { replace: false })
+    setMobileShowConv(true)
+  }
+
   // Register Web Push subscription (best-effort, only if VAPID configured)
   useEffect(() => {
     registerCollabPush().catch(() => { /* accesorio: el aviso push es opcional (sin VAPID o sin permiso del navegador el chat funciona igual) */ })
@@ -216,6 +221,7 @@ export default function ChatPage(): JSX.Element {
         loading={loadingConvs}
         activeConv={activeConv}
         onSelect={setActiveConv}
+        onAbrirMensaje={abrirMensaje}
         newConvAction={botonNueva}
       />
       </>)}
@@ -234,7 +240,7 @@ export default function ChatPage(): JSX.Element {
       />
       )}
 
-      {activeConv && !narrow ? <ContextPanel conv={activeConv} /> : null}
+      {activeConv && !narrow ? <ContextPanel conv={activeConv} onAbrirMensaje={abrirMensaje} /> : null}
 
       {searchModalOpen && (
         <SearchModal

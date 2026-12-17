@@ -310,6 +310,7 @@ def rejilla(db: Session, viewer, desde: date, hasta: date, *, equipo: Optional[s
         Absence.user_id.in_([u.id for u in personas]), Absence.start_date <= hasta, Absence.end_date >= desde).all()} \
         if personas else {}
     filas = []
+    memo: dict = {}
     for u in personas:
         celdas = {}
         for d, x in sorted((plan.get(u.id) or {}).items()):
@@ -321,7 +322,7 @@ def rejilla(db: Session, viewer, desde: date, hasta: date, *, equipo: Optional[s
             c["color"] = t.color if t else (j.color if j else None)
             for aus in c["ausencias"]:
                 a = ausencias.get(aus["id"])
-                visible = a is not None and puede_ver_tipo(db, viewer, a)
+                visible = a is not None and puede_ver_tipo(db, viewer, a, memo)
                 tipo = getattr(a, "absence_type", None) if visible else None
                 aus["tipo"] = aus["tipo"] if visible else "private"
                 aus["tipo_id"] = aus["tipo_id"] if visible else None

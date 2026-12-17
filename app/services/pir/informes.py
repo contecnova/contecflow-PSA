@@ -87,20 +87,13 @@ def cumplimiento(db: Session, usuario, desde: Optional[date] = None, hasta: Opti
 
 
 def vista_del_cab(db: Session, usuario, desde: Optional[date] = None, hasta: Optional[date] = None) -> dict:
-    from datetime import datetime, time, timezone
-
     from app.models.service_desk import ITSMChangeRequest
     from app.services.service_desk.change_service import scope_change_query
     desde, hasta = _periodo(desde, hasta)
     q = scope_change_query(db.query(ITSMChangeRequest), db, usuario)
     if not getattr(usuario, "is_superadmin", False):
         q = q.filter(ITSMChangeRequest.organization_id == servicio.org_de(usuario))
-    # `updated_at` no tiene valor al dar de alta (solo `onupdate`): un cambio que nace
-    # cerrado (importado) no contaba nunca. Sin actualización, vale su alta.
-    from sqlalchemy import func
-    momento = func.coalesce(ITSMChangeRequest.updated_at, ITSMChangeRequest.created_at)
-    cerrados = q.filter(ITSMChangeRequest.status.in_(("closed_success", "closed_failed")),
-                        momento >= datetime.combine(desde, time.min, tzinfo=timezone.utc)).all()
+    cerrados = q.filter(*servicio.cambio_cerrado_desde(desde)).all()
     ids = [c.id for c in cerrados]
     pendientes_por_cambio: dict = {}
     if ids:

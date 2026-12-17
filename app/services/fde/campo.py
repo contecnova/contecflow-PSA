@@ -28,7 +28,8 @@ def _ver_peticion(f, proyecto, cliente: Optional[str]) -> dict:
     return {"id": f.id, "codigo": f.code, "titulo": f.title, "estado": getattr(f.status, "value", f.status),
             "prioridad": getattr(f.priority, "value", f.priority), "origen": f.origen,
             "proyecto": proyecto.code if proyecto else None, "proyecto_nombre": proyecto.name if proyecto else None,
-            "client_id": proyecto.client_id if proyecto else None, "cliente": cliente,
+            "project_id": f.project_id, "client_id": proyecto.client_id if proyecto else None, "cliente": cliente,
+            "descripcion": f.description, "justificacion": f.business_justification, "area": f.affected_area,
             "creada": comun.iso(f.submitted_at)}
 
 
@@ -203,7 +204,8 @@ def guardar_necesidad(db, user, datos: dict, codigo: Optional[str] = None) -> di
     from app.models.fde import NecesidadDeProducto as N
     org = user.organization_id
     n = _necesidad(db, org, codigo) if codigo else None
-    antes = None if n is None else {"titulo": n.titulo, "urgencia": n.urgencia, "estado": n.estado}
+    antes = None if n is None else {"titulo": n.titulo, "urgencia": n.urgencia, "estado": n.estado,
+                                         "descripcion": n.descripcion}
     if n is None:
         n = N(organization_id=org, codigo=comun.codigo_nuevo(db, "fde_necesidad", org), created_by_user_id=user.id)
         db.add(n)
@@ -217,7 +219,8 @@ def guardar_necesidad(db, user, datos: dict, codigo: Optional[str] = None) -> di
     db.flush()
     anadidas = _vincular(db, org, n, datos.get("peticiones") or [])
     audit_log(db, user, "UPDATE" if antes else "CREATE", "necesidades_de_producto", n.id, f"{n.codigo} · {n.titulo}",
-              old_values=antes, new_values={"titulo": n.titulo, "urgencia": n.urgencia, "peticiones": anadidas},
+              old_values=antes, new_values={"titulo": n.titulo, "urgencia": n.urgencia, "descripcion": n.descripcion,
+                                                 "peticiones": anadidas},
               organization_id=org)
     db.commit()
     return ver_necesidad(db, org, n)

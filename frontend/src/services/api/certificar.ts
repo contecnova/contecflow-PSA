@@ -137,6 +137,7 @@ const ZONAS = '/cmdb/zonas'
 export const zonasApi = {
   estado: () => api.get<EstadoDeZonas>(ZONAS).then(r => r.data),
   guardarZona: (codigo: string, datos: ZonaIn) => api.put(`${ZONAS}/${encodeURIComponent(codigo)}`, datos).then(r => r.data),
+  cisDeLaZona: (codigo: string) => api.get<{ id: string; code: string; name: string }[]>(`${ZONAS}/${encodeURIComponent(codigo)}/cis`).then(r => r.data),
   borrarZona: (codigo: string) => api.delete(`${ZONAS}/${encodeURIComponent(codigo)}`).then(r => r.data),
   guardarConducto: (codigo: string, datos: ConductoIn) =>
     api.put(`${ZONAS}/conductos/${encodeURIComponent(codigo)}`, datos).then(r => r.data),

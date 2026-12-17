@@ -7,7 +7,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, ExternalLink, FolderKanban, Map } from 'lucide-react'
-import { EnlaceBoton, Select, Spinner, StatusBadge, Tabla } from '../../components/ui'
+import { Button, EnlaceBoton, Select, Spinner, StatusBadge, Tabla } from '../../components/ui'
 import type { StatusBadgeKind } from '../../components/ui'
 import { fmtDate, fmtNumber, fmtPct } from '../../utils/helpers'
 import { useLang } from './portalClientContext'
@@ -19,8 +19,11 @@ const TONO_DE_NIVEL: Record<string, StatusBadgeKind> = { low: 'neutral', medium:
 const COLUMNAS = ['entregado', 'en_curso', 'proximo'] as const
 type Fase = ProyectoEnVivo['presupuesto'] extends infer P ? P extends { fases: (infer F)[] } ? F : never : never
 
+const VISIBLES = 12
+
 function Roadmap({ p }: { p: ProyectoEnVivo }) {
   const t = useLang()
+  const [enteras, setEnteras] = useState<readonly string[]>([])
   return (
     <div className="ds-grid-cards">
       {COLUMNAS.map(col => (
@@ -28,7 +31,7 @@ function Roadmap({ p }: { p: ProyectoEnVivo }) {
           <div className="u-stack-10">
             <div className="u-row-between"><strong>{t(`pv.roadmap_${col}`)}</strong><StatusBadge kind="neutral" caps={false}>{p.roadmap[col].length}</StatusBadge></div>
             {p.roadmap[col].length === 0 && <span className="u-text3-xs">{t('pv.nada_aqui')}</span>}
-            {p.roadmap[col].slice(0, 12).map((e: ElementoDeRoadmap, i) => (
+            {p.roadmap[col].slice(0, enteras.includes(col) ? undefined : VISIBLES).map((e: ElementoDeRoadmap, i) => (
               <div key={`${e.codigo ?? e.nombre}-${i}`} className="u-stack-6">
                 <span>{e.codigo ? `${e.codigo} · ${e.nombre}` : e.nombre}</span>
                 <span className="u-wrap-6 u-text3-xs">
@@ -37,6 +40,9 @@ function Roadmap({ p }: { p: ProyectoEnVivo }) {
                 </span>
               </div>
             ))}
+            {p.roadmap[col].length > VISIBLES && !enteras.includes(col) && (
+              <Button variant="ghost" size="sm" onClick={() => setEnteras(x => [...x, col])}>{t('portaldashboard.ver_todas')} ({p.roadmap[col].length})</Button>
+            )}
           </div>
         </PortalCard>
       ))}

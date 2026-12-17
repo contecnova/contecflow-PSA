@@ -32,7 +32,7 @@ import json
 import logging
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Optional
+from typing import Any, Optional
 
 from sqlalchemy.orm import Session
 
@@ -839,14 +839,18 @@ def _record_error(db: Session, run: WorkflowRun, msg: str) -> None:
 
 
 # ── Serialización para API ──────────────────────────────────────────────────
-def _rotulos_de_ejecucion(run: WorkflowRun) -> dict:
+#: El rótulo del destino no se ha calculado todavía (None es «no se encontró»).
+SIN_CALCULAR = object()
+
+
+def _rotulos_de_ejecucion(run: WorkflowRun, rotulo: Any = SIN_CALCULAR) -> dict:
     """Sin ids a la vista (30-11-2026): el registro destino por «número · título» y el tipo del nodo actual."""
     from sqlalchemy.orm import object_session
     from app.services.etiquetas_legibles import etiqueta
     if getattr(run, "_instancia_id", None):
         # FLUJOS_EN_BPM P4: vista sobre una instancia del motor BPMN (`flujos_comunes.en_bpmn`).
         from app.services.flujos_comunes.en_bpmn import rotulos_de_vista
-        return rotulos_de_vista(run)
+        return rotulos_de_vista(run, None if rotulo is SIN_CALCULAR else {"rotulo": rotulo})
     db = object_session(run)
     if db is None:
         return {"target_entity_label": None, "current_node_type": None}
@@ -856,13 +860,25 @@ def _rotulos_de_ejecucion(run: WorkflowRun) -> dict:
             WorkflowRunStep.run_id == run.id, WorkflowRunStep.node_id == str(run.current_node_id),
             WorkflowRunStep.node_type != "(engine)").order_by(WorkflowRunStep.created_at.desc()).first()
         tipo_nodo = fila[0] if fila else None
-    return {"target_entity_label": etiqueta(db, run.organization_id, run.target_entity_type, run.target_entity_id),
-            "current_node_type": tipo_nodo}
+    if rotulo is SIN_CALCULAR:
+        rotulo = etiqueta(db, run.organization_id, run.target_entity_type, run.target_entity_id)
+    return {"target_entity_label": rotulo, "current_node_type": tipo_nodo}
 
 
-def serialize_run(run: WorkflowRun) -> dict:
+def serialize_runs(db: Session, runs: list) -> list[dict]:
+    """Una lista de ejecuciones con los rótulos de sus destinos en una consulta por tipo (PENDIENTE 89)."""
+    from app.services.etiquetas_legibles import etiquetas
+    grupos: dict = {}
+    for r in runs:
+        grupos.setdefault((r.organization_id, r.target_entity_type), set()).add(r.target_entity_id)
+    rotulos = {(org, tipo): etiquetas(db, org, tipo, ids) for (org, tipo), ids in grupos.items()}
+    return [serialize_run(r, rotulos[r.organization_id, r.target_entity_type].get(str(r.target_entity_id)))
+            for r in runs]
+
+
+def serialize_run(run: WorkflowRun, rotulo: Any = SIN_CALCULAR) -> dict:
     return {
-        **_rotulos_de_ejecucion(run),
+        **_rotulos_de_ejecucion(run, rotulo),
         "id": run.id,
         "blueprint_id": run.blueprint_id,
         "blueprint_version": run.blueprint_version,

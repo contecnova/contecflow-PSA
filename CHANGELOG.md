@@ -4,6 +4,62 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 17-12-2026 — Todo se abre, se edita y se enlaza
+
+Cada fila o tarjeta abre su ficha, lo que se podía guardar se edita ahí, lo relacionado es un enlace con su código y su
+nombre, y las cifras filtran la lista o llevan a su pantalla. Sin migraciones.
+
+- **Clientes y ventas**: del cliente se va a sus proyectos, tickets, facturas, contratos y licencias, y se le llama o
+  escribe. La oportunidad se abre desde el tablero, lleva sus actividades (notas, llamadas, correos, reuniones) y enlaza
+  su proyecto. Las respuestas de NPS se leen enteras. Nuevo apartado **Configuración › Plantillas de propuesta**.
+- **Finanzas**: editar y borrar hitos, órdenes de trabajo, contratos de ingresos, presupuestos, campañas y plantillas;
+  corregir o borrar un tipo de cambio propio; abrir la factura de un hito; enlace de pago en la ficha de la factura.
+- **Proveedores**: facturas recibidas con pagos parciales, rechazo y reapertura; asignaciones, partes, tarifas y consumos
+  corregibles; cada paquete abre su ficha. El proveedor corrige o retira su informe hasta que se revisa.
+- **Portal de clientes**: los indicadores llevan a su sección; hitos, entregables, incidencias y solicitudes se abren
+  enteros antes de firmar. Desde dentro: editar sesiones de prueba y documentos sin firmar, corregir una respuesta y
+  crear o revocar **enlaces de seguimiento**.
+- **Proyectos**: miembros, fases y riesgos se gestionan en la ficha; editar sprints, dependencias, épicas, ventanas de
+  cambio, espacios de la wiki y plantillas; la ficha del cambio se lee antes de votar; la matriz de riesgos filtra.
+- **Equipo y mi trabajo**: ficha de cada persona (carga, proyectos, habilidades); editar asignaciones, ciclos, planes,
+  resultados clave e inscripciones; el parte se revisa línea a línea y se puede **devolver** con una explicación; avisos,
+  menciones y eventos del calendario llevan a su origen.
+- **Analítica, auditorías y cumplimiento**: editar informes programados, reglas de alerta, escenarios, propuestas de
+  cartera, auditorías, hallazgos, acciones, evidencias manuales e incidentes NIS2; el registro enseña el antes y el después.
+- **IA, automatización y configuración**: políticas de IA, instrucciones del asistente, webhooks, plantillas de correo,
+  retención del chat, tarifas, costes por persona, criterios de cartera y estados de proyecto y tarea se editan en pantalla.
+- **Soporte**: desde el ticket se va a la persona, el proyecto, el cliente y el elemento afectado; se ve todo el historial, se
+  corrige el tiempo registrado, se vinculan tickets y la solución se convierte en artículo. El incidente mayor tiene ficha y se
+  corrige, se resuelve y se reabre. Se recupera una versión de un artículo y un cambio se cancela sin borrarlo.
+- **CMDB y activos**: ficha completa de cada elemento, buscador por nombre en lugar de código exacto y **fusión de
+  duplicados**. Contratos, proveedores, licencias y equipos se abren, se editan y se enlazan entre sí.
+- **Formación de clientes**: se cambia el plazo de una asignación, también para quien no la ha terminado.
+- **Problemas**: los ve toda la empresa. Antes, uno sin responsable, proyecto ni elemento afectado no lo veía nadie. Pasar un
+  problema a error conocido exige solución temporal, y lo que se corrige en él se corrige también en su error conocido.
+- **PIR**: el indicador de cambios cerrados con la PIR pendiente abre la lista con esos mismos cambios.
+- **Planificación de recursos**: el nombre abre la ficha de la persona y cada semana lleva a su previsión.
+- **Tareas**: la tabla y la línea temporal bajaban todas las tareas de la empresa antes de enseñar nada; ahora van por
+  páginas, y el calendario pide solo el mes que enseña.
+- **Paneles**: los que llevan indicadores se recargaban solos sin parar si el servidor iba lento. El financiero, con 10
+  años de datos, pasa de más de un minuto a 3 s; el de equipo, de un minuto a 5 s.
+- **Corregido**: «Cobrado vs facturado» comparaba todo lo pendiente con los ingresos del periodo y podía salir negativo;
+  ahora es lo cobrado sobre lo emitido. Un error conocido podía quedarse sin solución temporal al editarlo. Cambiar el
+  correo propio por uno de otra empresa daba un error del servidor.
+- **Corregido**: un problema creado como error conocido no llegaba a esa lista; editar un problema o un campo personalizado
+  daba siempre error; una retención del chat por equipo o canal no se aplicaba a nada; guardar una integración sin escribir el
+  token borraba el que había; los avisos de chat, de conversaciones del portal y de aprobaciones del cliente, y otros
+  enlaces, llevaban a la pantalla sin abrir nada. Los avisos ya guardados conservan la dirección antigua.
+- **Aviso al actualizar:** el importe de un hito no se cambia una vez pedida su aprobación, aprobado o facturado. El
+  cliente, el tipo y el inicio de un contrato solo se cambian en borrador. El portal enseña al cliente la **descripción de
+  los entregables**: revísala si tiene notas internas (la de los hitos no se enseña). El enlace a un cliente pasa de
+  `/clients?client=` a `/clients?id=`.
+- **Aviso al actualizar (API):** `PATCH /milestones/{id}` y `PATCH /contracts/{id}` rechazan lo anterior (400 y 409);
+  `POST /collaboration/retention` exige un equipo o canal existente en esos ámbitos; las ventanas de cambio con cambios
+  programados no se borran (409); `POST` y `PATCH /sd/problems` rechazan pasar a error conocido sin solución temporal (400).
+- **Desarrollo:** una edición nueva del servidor sin pantalla hace fallar una prueba ([README §16.5](README.md#165-pruebas)).
+- **Límites:** los tipos de cambio oficiales no se borran, las etapas del embudo son fijas y los estados de proyecto y tarea se
+  renombran pero no se crean.
+
 ## 16-12-2026 — Las pantallas lentas con 10 años de datos
 
 - **Mucho más rápidas**, con las mismas cifras: presupuestos (lista, resumen y cuadro de control), rentabilidad, evolución

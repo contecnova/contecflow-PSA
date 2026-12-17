@@ -13,6 +13,7 @@ import { useAppT } from '../../i18n/AppLangContext'
 import { almApi } from '../../services/api/alm'
 import type { Asignacion, TipoDeTitular } from '../../services/api/alm'
 import { fmtDate } from '../../utils/helpers'
+import { TitularAlm } from '../../components/alm/EnlaceAlm'
 import CerrarAsignacionModal from '../../components/alm/CerrarAsignacionModal'
 import HistorialAlm from '../../components/alm/HistorialAlm'
 import { EstadoAlm, ICONO_TITULAR, SelectorDeTitular, textoDeTitular } from '../../components/alm/almFases'
@@ -41,7 +42,7 @@ export default function AsignacionesTab({ soloPrestamos = false, onAbrir }: {
     { key: 'resource_name', label: t('alm.resource'), render: (_v, a) => (
       <Pulsable type="button" className="alm-link-btn" onClick={() => onAbrir(a)}>{a.resource_name ?? '—'}</Pulsable>) },
     { key: 'holder_name', label: t('alm.holder'), render: (_v, a) => (
-      <span className="almf-fila__nombre">{ICONO_TITULAR[a.holder_type]}{a.holder_name ?? textoDeTitular(t, a.holder_type)}</span>) },
+      <span className="almf-fila__nombre">{ICONO_TITULAR[a.holder_type]}<TitularAlm tipo={a.holder_type} id={a.holder_id} nombre={a.holder_name ?? textoDeTitular(t, a.holder_type)} /></span>) },
     { key: 'mode', label: t('alm.assign_mode'), render: (_v, a) => <>{t(`alm.mode_${a.mode}`)}{a.quantity > 1 ? ` · ${a.quantity}` : ''}</> },
     { key: 'valid_from', label: t('alm.valid_from'), render: (_v, a) => fmtDate(a.valid_from) },
     { key: 'valid_to', label: soloPrestamos ? t('alm.loan_due') : t('alm.valid_to'), render: (_v, a) => a.valid_to ? fmtDate(a.valid_to) : '—' },

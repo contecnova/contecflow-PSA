@@ -5,9 +5,11 @@
  */
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { CalendarDays, CheckCircle2, ListChecks, ListPlus, Ticket, User } from 'lucide-react'
-import { Button, Card, FormField, Input, ProjectSelect, Section, StatusBadge, UserSelect, EmptyState } from '../ui'
+import { CalendarDays, CheckCircle2, ListChecks, ListPlus, Pencil, Ticket, User } from 'lucide-react'
+import { Button, Card, FormField, IconButton, Input, ProjectSelect, Section, StatusBadge, UserSelect, EmptyState } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
+import EnlaceAFicha from '../fichas/EnlaceAFicha'
+import { pedirTexto } from '../../context/ConfirmContext'
 import { useToast } from '../../context/ToastContext'
 import { extractErr, fmtDate } from '../../utils/helpers'
 import { reunionesApi } from '../../services/api/reuniones'
@@ -29,11 +31,15 @@ export default function AccionesDeReunion({ reunion }: { reunion: ReunionDetalle
   const alFallar = (e: unknown) => toast.error(extractErr(e))
 
   const editar = useMutation({
-    mutationFn: (c: { aid: string; assignee_id?: string | null; due_date?: string | null }) =>
-      reunionesApi.editarAccion(reunion.id, c.aid, { assignee_id: c.assignee_id, due_date: c.due_date }),
+    mutationFn: ({ aid, ...cambio }: { aid: string; description?: string; assignee_id?: string | null; due_date?: string | null }) =>
+      reunionesApi.editarAccion(reunion.id, aid, cambio),
     onSuccess: refrescar,
     onError: alFallar,
   })
+  const corregir = async (aid: string, actual: string) => {
+    const texto = await pedirTexto({ message: t('reuniones.editar_texto_accion'), label: t('common.description'), defaultValue: actual, required: true, multiline: true })
+    if (texto?.trim() && texto.trim() !== actual) editar.mutate({ aid, description: texto.trim() })
+  }
   const tarea = useMutation({
     mutationFn: (aid: string) => reunionesApi.crearTarea(reunion.id, aid, proyecto || null),
     onSuccess: () => { toast.success(t('reuniones.acciones.tarea_creada')); refrescar() },
@@ -76,7 +82,12 @@ export default function AccionesDeReunion({ reunion }: { reunion: ReunionDetalle
                 const hecha = a.is_created || !!a.task_id
                 return (
                   <li key={a.id} className="reu-accion">
-                    <div className="reu-accion__texto">{a.description}</div>
+                    <div className="reu-accion__texto">
+                      {a.description}
+                      {gestor && !hecha && (
+                        <IconButton ariaLabel={t('reuniones.editar_texto_accion')} onClick={() => { void corregir(a.id, a.description) }}><Pencil size={14} /></IconButton>
+                      )}
+                    </div>
                     <div className="reu-accion__fila">
                       <div className="u-flex1-min0">
                         {gestor && !hecha ? (
@@ -89,7 +100,7 @@ export default function AccionesDeReunion({ reunion }: { reunion: ReunionDetalle
                           </div>
                         ) : (
                           <div className="reu-accion__meta">
-                            {a.assignee_name && <span className="reu-meta"><User size={14} aria-hidden />{a.assignee_name}</span>}
+                            {a.assignee_name && <span className="reu-meta"><User size={14} aria-hidden /><EnlaceAFicha tipo="persona" id={a.assignee_id} nombre={a.assignee_name} /></span>}
                             {(a.due_date || a.due_date_text) && (
                               <span className="reu-meta"><CalendarDays size={14} aria-hidden />{a.due_date ? fmtDate(a.due_date) : a.due_date_text}</span>
                             )}
@@ -97,8 +108,8 @@ export default function AccionesDeReunion({ reunion }: { reunion: ReunionDetalle
                         )}
                       </div>
                       <div className="reu-accion__botones">
-                        {hecha && <StatusBadge kind="success" caps={false}><CheckCircle2 size={12} aria-hidden /> {t('reuniones.acciones.tarea')}</StatusBadge>}
-                        {a.ticket_id && <StatusBadge kind="info" caps={false}><Ticket size={12} aria-hidden /> {t('reuniones.acciones.ticket')}</StatusBadge>}
+                        {hecha && <StatusBadge kind="success" caps={false}><CheckCircle2 size={12} aria-hidden /> <EnlaceAFicha tipo="tarea" id={a.task_id} nombre={t('reuniones.acciones.tarea')} /></StatusBadge>}
+                        {a.ticket_id && <StatusBadge kind="info" caps={false}><Ticket size={12} aria-hidden /> <EnlaceAFicha tipo="ticket" id={a.ticket_id} nombre={t('reuniones.acciones.ticket')} /></StatusBadge>}
                         {gestor && !hecha && (
                           <Button size="sm" variant="secondary" icon={<ListPlus />} loading={tarea.isPending && tarea.variables === a.id}
                             onClick={() => tarea.mutate(a.id)}>

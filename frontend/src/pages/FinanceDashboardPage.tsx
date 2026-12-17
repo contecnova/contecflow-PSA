@@ -1,18 +1,21 @@
 import { type CSSProperties, useState, useEffect } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { currencyApi, pipelineApi, invoicesApi, profitabilityApi, userCostsApi, unwrapList } from '../services/api'
-import type { Factura } from '../services/api/tipos-finanzas'
 import { todasLasPaginas } from '../services/api/todasLasPaginas'
 import { useAuth } from '../context/AuthContext'
 import {
   DollarSign, TrendingUp, TrendingDown, CheckCircle2, Building2, Target, FileText,
-  Calculator, AlertTriangle, Ruler, X, Plus, BarChart3, ArrowLeftRight, ArrowRight,
+  Calculator, AlertTriangle, Ruler, X, Plus, BarChart3, ArrowLeftRight, ArrowRight, Pencil, Trash2,
 } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
+import DateInput from '../components/ui/DateInput'
 import { useAppLang } from '../i18n/AppLangContext'
+import { confirmar } from '../context/ConfirmContext'
 import { useToast } from '../context/ToastContext'
 import { extractErr, fmtDate } from '../utils/helpers'
 import { useTono } from '../hooks/useOrgSettings'
-import { Button, EmptyState, KpiCard, Page, SelectorDePeriodo, TablaSimple, Input } from '../components/ui'
+import { Button, EmptyState, IconButton, KpiCard, Page, SelectorDePeriodo, TablaSimple, Input } from '../components/ui'
 import {
   COLOR, KpiCardSkeleton, GaugeCard, BarRow, SectionCard,
   typePalette, KpiDelCatalogo,
@@ -23,7 +26,6 @@ import { alpha } from '../constants/theme'
 
 import { useFormatoMoneda } from '../hooks/useFormatoMoneda'
 import { STALE_5_MIN_MS, STALE_DEFAULT_MS } from '../constants/timings'
-import { INVOICES_BATCH_SIZE } from '../constants/pagination'
 import './FinanceDashboardPage.css'
 interface ClientItem { status?: string }
 // Campos de `pipeline_service` (auditoria 2026-11: se leian `value`/`amount` y
@@ -33,7 +35,11 @@ interface RateFormState {
   from_currency: string
   to_currency: string
   rate: string
+  /** Fecha desde la que vale: con la misma fecha se corrige el tipo; con otra, se añade uno. */
+  effective_date: string
 }
+
+const PROYECTOS_VISIBLES = 8
 
 // Mismas claves que la pantalla /pipeline.
 const ETAPAS: Record<string, string> = {
@@ -81,17 +87,11 @@ export default function FinanceDashboardPage(): JSX.Element {
   })
   const pipeline = pipelineRaw as PipelineItem[]
 
-  const { data: invoicesData = [], isError: e3 } = useQuery({
+  // PENDIENTE 89: los totales los da el servidor, en la moneda de la empresa y con los cobros parciales. Antes se
+  // bajaban todas las facturas y se sumaban aquí, cada una en su moneda.
+  const { data: facturas = null, isError: e3 } = useQuery({
     queryKey: ['fin-dash-invoices'],
-    queryFn: async () => {
-      // `/invoices` pagina con skip/limit (máximo 500): se recorre entero.
-      const todas: Factura[] = []
-      for (let skip = 0; ; skip += 500) {
-        const lote = (await invoicesApi.list({ skip, limit: INVOICES_BATCH_SIZE })).data
-        todas.push(...lote)
-        if (lote.length < 500) return todas
-      }
-    },
+    queryFn: () => invoicesApi.summary().then(r => r.data),
     staleTime: STALE_DEFAULT_MS,
   })
 
@@ -104,7 +104,9 @@ export default function FinanceDashboardPage(): JSX.Element {
 
   const qc = useQueryClient()
   const [showRateForm, setShowRateForm] = useState(false)
-  const [rateForm, setRateForm] = useState<RateFormState>({ from_currency: fmtMoneda.moneda, to_currency: 'USD', rate: '' })
+  const [rateForm, setRateForm] = useState<RateFormState>({ from_currency: fmtMoneda.moneda, to_currency: 'USD', rate: '', effective_date: '' })
+  const [todosLosProyectos, setTodosLosProyectos] = useState(false)
+  const navegar = useNavigate()
   const { data: rates = [], isError: e5 } = useQuery({
     queryKey: ['currency-rates'],
     queryFn: () => currencyApi.rates({}).then(r => r.data),
@@ -114,7 +116,7 @@ export default function FinanceDashboardPage(): JSX.Element {
   // Coste/hora real: sólo admin y hr (el endpoint da 403 al resto, que no lo pide).
   const { puede } = useAuth()
   const veCostes = puede('costes.ver')
-  const puedeGuardarCambio = puede('org.administrar')
+  const puedeGuardarCambio = puede('divisas.administrar')
   const { data: costSummary = null, isError: e6 } = useQuery({
     queryKey: ['fin-dash-cost-summary'],
     enabled: veCostes,
@@ -122,9 +124,14 @@ export default function FinanceDashboardPage(): JSX.Element {
     staleTime: STALE_5_MIN_MS,
     retry: false,
   })
+  const borrarCambio = useMutation({
+    mutationFn: (id: string) => currencyApi.borrar(id),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['currency-rates'] }); toast.success(t('finanzas88.cambio_borrado')) },
+    onError: (e: unknown) => toast.error(extractErr(e)),
+  })
   const { mutate: upsertRate, isPending: savingRate } = useMutation({
-    mutationFn: (d: { from_currency: string; to_currency: string; rate: number }) => currencyApi.upsert(d),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['currency-rates'] }); setShowRateForm(false); setRateForm({ from_currency: fmtMoneda.moneda, to_currency:'USD', rate:'' }) },
+    mutationFn: (d: { from_currency: string; to_currency: string; rate: number; effective_date: string | null }) => currencyApi.upsert(d),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['currency-rates'] }); setShowRateForm(false); setRateForm({ from_currency: fmtMoneda.moneda, to_currency:'USD', rate:'', effective_date: '' }) },
     onError: (e: unknown) => toast.error(extractErr(e, t('pagina_findash.error_al_guardar_tipo_de_cambio'))),
   })
 
@@ -145,11 +152,12 @@ export default function FinanceDashboardPage(): JSX.Element {
   // 19-11-2026: UMBRAL_MARGEN_* de la empresa (antes 30/15 aquí y 50/30 en tarifas).
   const marginColor = marginPct == null ? COLOR.accent : COLOR[tono('margen', marginPct) ?? 'danger']
 
-  const invoices = Array.isArray(invoicesData) ? invoicesData : []
-  const pendingInvoices = invoices.filter(i => i.status === 'sent' || i.status === 'overdue')
-  const overdueInvoices = invoices.filter(i => i.status === 'overdue')
-  const pendingAmount   = pendingInvoices.reduce((s, i) => s + (i.total ?? 0), 0)
-  const overdueAmount   = overdueInvoices.reduce((s, i) => s + (i.total ?? 0), 0)
+  const pendingAmount   = facturas?.total_pending ?? 0
+  const overdueAmount   = facturas?.overdue_amount ?? 0
+  const porCobrar       = (facturas?.by_status?.sent?.count ?? 0) + (facturas?.by_status?.overdue?.count ?? 0)
+  // Cobrado sobre lo emitido (sin borradores ni canceladas), no sobre los ingresos del periodo: daba porcentajes negativos.
+  const emitido         = (facturas?.total_paid ?? 0) + pendingAmount
+  const cobradoPct      = emitido > 0 ? Math.round(((facturas?.total_paid ?? 0) / emitido) * 100) : null
 
   const activeClients    = clients.filter(c => c.status === 'active').length
   // F5b: abiertas = ni ganadas, ni perdidas, ni canceladas (la definición del catálogo, BI y Nexus).
@@ -157,16 +165,16 @@ export default function FinanceDashboardPage(): JSX.Element {
   const pipelineValue    = abiertas.reduce((s, o) => s + (o.expected_revenue || 0), 0)
   const openOpportunities = abiertas.length
 
-  const revenueByClient = topProjects.reduce<Record<string, number>>((acc, p) => {
+  const revenueByClient = topProjects.reduce<Record<string, { id?: string | null; name: string; revenue: number }>>((acc, p) => {
     const name = p.client_name || t('pagina_findash.sin_cliente')
     const rev = p.billing_revenue ?? 0
-    if (rev > 0) acc[name] = (acc[name] || 0) + rev
+    const clave = p.client_id || name
+    if (rev > 0) acc[clave] = { id: p.client_id, name, revenue: (acc[clave]?.revenue ?? 0) + rev }
     return acc
   }, {})
-  const clientRows = Object.entries(revenueByClient)
-    .sort((a, b) => b[1] - a[1])
+  const clientRows = Object.values(revenueByClient)
+    .sort((a, b) => b.revenue - a.revenue)
     .slice(0, 6)
-    .map(([name, revenue]) => ({ name, revenue }))
   const maxRevenue = clientRows[0]?.revenue || 1
 
   const pipelineByStage = pipeline.reduce<Record<string, { count: number; value: number }>>((acc, o) => {
@@ -215,15 +223,15 @@ export default function FinanceDashboardPage(): JSX.Element {
               sub={marginPct != null ? t('pagina_findash.de_margen', { marginPct }) : undefined} />
             <KpiDelCatalogo icon={<Building2 />} label={t('pagina_findash.clientes_activos')} respaldo={activeClients}
               metrica={{ clave: 'clientes_activos', origen: 'finanzas/clientes_activos' }}
-              sub={t('pagina_findash.total_hoy', { length: clients.length })} />
+              sub={t('pagina_findash.total_hoy', { length: clients.length })} onClick={() => navegar('/clients')} />
             <KpiDelCatalogo icon={<Target />} label={t('pagina_findash.pipeline')} respaldo={pipelineValue}
               metrica={{ clave: 'pipeline_abierto', origen: 'finanzas/pipeline' }}
               formato={v => fmtMoneda(v, { decimales: 0 })}
-              sub={t('pagina_findash.oportunidades_abiertas_hoy', { openOpportunities })} />
+              sub={t('pagina_findash.oportunidades_abiertas_hoy', { openOpportunities })} onClick={() => navegar('/pipeline')} />
             <KpiDelCatalogo icon={<FileText />} label={t('pagina_findash.facturas_pendientes')} respaldo={pendingAmount}
               metrica={{ clave: 'facturas_pendientes_importe', origen: 'finanzas/facturas_pendientes' }}
               formato={v => fmtMoneda(v, { decimales: 0 })} tono={() => ({ danger: overdueAmount > 0 })}
-              sub={overdueAmount > 0 ? t('pagina_findash.vencidas', { v1: fmtMoneda(overdueAmount, { decimales: 0 }) }) : t('pagina_findash.por_cobrar', { length: pendingInvoices.length })} />
+              sub={overdueAmount > 0 ? t('pagina_findash.vencidas', { v1: fmtMoneda(overdueAmount, { decimales: 0 }) }) : t('pagina_findash.por_cobrar', { length: porCobrar })} onClick={() => navegar('/invoices')} />
           </>}
         </div>
 
@@ -250,10 +258,10 @@ export default function FinanceDashboardPage(): JSX.Element {
           <GaugeCard label={t('pagina_findash.margen_bruto')}
             value={marginPct} color={marginColor}
             sub={marginPct >= 30 ? t('pagina_findash.rentabilidad_excelente') : marginPct >= 15 ? t('pagina_findash.rentabilidad_aceptable') : t('pagina_findash.margen_bajo_revisar_costes')} />
-          {pendingAmount > 0 && revenue > 0 && (
+          {cobradoPct != null && (
             <GaugeCard label={t('pagina_findash.cobrado_vs_facturado')}
-              value={Math.round(((revenue - pendingAmount) / revenue) * 100)}
-              color={COLOR.success}
+              value={cobradoPct}
+              color={overdueAmount > 0 ? COLOR.warning : COLOR.success}
               sub={t('pagina_findash.pendiente_de_cobro', { v1: fmtMoneda(pendingAmount, { decimales: 0 }) })} />
           )}
           {pipelineValue > 0 && revenue > 0 && (
@@ -272,8 +280,8 @@ export default function FinanceDashboardPage(): JSX.Element {
           {clientRows.length === 0
             ? <EmptyState icon={<BarChart3 />} title={t('financedashboard.sin_datos_de_ingresos_por_cliente')} description={t('pagina_findash.asocia_proyectos_e_ingresos_a_clientes')} />
             : clientRows.map((c, i) => (
-                <BarRow key={c.name}
-                  label={c.name}
+                <BarRow key={c.id ?? c.name}
+                  label={<EnlaceAFicha tipo="cliente" id={c.id} nombre={c.name} />}
                   count={c.revenue}
                   total={maxRevenue}
                   color={typePalette[i % typePalette.length]}
@@ -288,7 +296,7 @@ export default function FinanceDashboardPage(): JSX.Element {
             ? <EmptyState icon={<Target />} title={t('financedashboard.sin_oportunidades_en_pipeline')} />
             : stageRows.map(([stage, data], i) => (
                 <BarRow key={stage}
-                  label={etiquetaDeEtapa(stage)}
+                  label={<Link className="ficha-enlace" to="/pipeline">{etiquetaDeEtapa(stage)}</Link>}
                   count={data.value}
                   total={maxStageValue}
                   color={typePalette[i % typePalette.length]}
@@ -311,7 +319,7 @@ export default function FinanceDashboardPage(): JSX.Element {
                 </tr>
               </thead>
               <tbody>
-                {topProjects.slice(0, 8).map((p, idx) => {
+                {(todosLosProyectos ? topProjects : topProjects.slice(0, PROYECTOS_VISIBLES)).map((p, idx) => {
                   const rev  = p.billing_revenue ?? 0
                   const cost = p.total_cost ?? p.internal_cost ?? 0   // personal + gastos + subcontrata
                   const mgn  = rev - cost
@@ -321,10 +329,10 @@ export default function FinanceDashboardPage(): JSX.Element {
                     <tr key={p.project_id} className={`u-border-b ${idx % 2 === 0 ? 'financed-sx3' : 'financed-sx4'}`}>
                       <td className="findash-td">
                         <div className="findash-box">
-                          {p.project_name}
+                          <EnlaceAFicha tipo="proyecto" id={p.project_id} codigo={p.project_code} nombre={p.project_name} />
                         </div>
                         {p.client_name && (
-                          <div className="u-text3-xs">{p.client_name}</div>
+                          <div className="u-text3-xs"><EnlaceAFicha tipo="cliente" id={p.client_id} nombre={p.client_name} /></div>
                         )}
                       </td>
                       <td className="findash-td-2">
@@ -347,6 +355,11 @@ export default function FinanceDashboardPage(): JSX.Element {
               </tbody>
             </TablaSimple>
           </div>
+          {topProjects.length > PROYECTOS_VISIBLES && (
+            <Button size="sm" variant="ghost" onClick={() => setTodosLosProyectos(v => !v)}>
+              {todosLosProyectos ? t('finanzas88.ver_menos') : t('finanzas88.ver_todos', { n: topProjects.length })}
+            </Button>
+          )}
         </SectionCard>
       )}
 
@@ -371,7 +384,11 @@ export default function FinanceDashboardPage(): JSX.Element {
               <div className="ds-eyebrow findash-box-3">{t('pagina_findash.tasa')}</div>
               <Input type="number" step="0.0001" min="0" aria-label={t('pagina_findash.tasa')} value={rateForm.rate} onChange={e => setRateForm(f => ({ ...f, rate: e.target.value }))} placeholder="1.0850" />
             </div>
-            <Button onClick={() => upsertRate({ from_currency: rateForm.from_currency, to_currency: rateForm.to_currency, rate: parseFloat(rateForm.rate) })}
+            <div className="findash-box-4">
+              <div className="ds-eyebrow findash-box-3">{t('finanzas88.vale_desde')}</div>
+              <DateInput aria-label={t('finanzas88.vale_desde')} value={rateForm.effective_date} onChange={e => setRateForm(f => ({ ...f, effective_date: e.target.value }))} />
+            </div>
+            <Button onClick={() => upsertRate({ from_currency: rateForm.from_currency, to_currency: rateForm.to_currency, rate: parseFloat(rateForm.rate), effective_date: rateForm.effective_date || null })}
               disabled={!rateForm.from_currency || !rateForm.to_currency || !rateForm.rate}
               loading={savingRate}>
               {t('pagina_findash.guardar')}
@@ -389,6 +406,18 @@ export default function FinanceDashboardPage(): JSX.Element {
                 <span className="findash-label-2">{r.to_currency}</span>
                 <span className="findash-label-3">{r.rate}</span>
                 {r.effective_date && <span className="ds-muted findash-label-4">{fmtDate(r.effective_date)}</span>}
+                {puedeGuardarCambio && (
+                  <IconButton ariaLabel={t('finanzas88.editar_cambio', { de: r.from_currency, a: r.to_currency })}
+                    onClick={() => { setRateForm({ from_currency: r.from_currency, to_currency: r.to_currency, rate: String(r.rate), effective_date: r.effective_date }); setShowRateForm(true) }}>
+                    <Pencil size={14} />
+                  </IconButton>
+                )}
+                {puedeGuardarCambio && r.own && (
+                  <IconButton tono="peligro" ariaLabel={t('finanzas88.borrar_cambio', { de: r.from_currency, a: r.to_currency })}
+                    onClick={async () => { if (await confirmar({ message: t('finanzas88.borrar_cambio_confirmar', { de: r.from_currency, a: r.to_currency, fecha: fmtDate(r.effective_date) }), danger: true })) borrarCambio.mutate(r.id) }}>
+                    <Trash2 size={14} />
+                  </IconButton>
+                )}
               </div>
             ))}
           </div>

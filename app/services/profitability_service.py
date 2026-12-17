@@ -273,6 +273,7 @@ def _calc_project_profitability(project: Project, db: Session, cifras: dict, pre
         "project_id": project.id,
         "project_code": project.code,
         "project_name": project.name,
+        "client_id": project.client_id,
         "client_name": project.client_name,
         "department": project.department,
         "status": project.status,

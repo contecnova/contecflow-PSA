@@ -18,6 +18,8 @@ import { presupuestosApi } from '../../services/api'
 import type { ComparacionDePresupuestos, FichaPresupuesto, Partida } from '../../services/api'
 import { Button, Modal, Spinner, Tabs, Select, TablaSimple, Pulsable, EmptyState, StatusBadge } from '../ui'
 import IaYHerramientas from './IaYHerramientas'
+import EnlaceAFicha from '../fichas/EnlaceAFicha'
+import FormularioDePresupuesto from './FormularioDePresupuesto'
 import { Aviso } from '../ui'
 import { divisasApi } from '../../services/api/divisas'
 import { useAppT } from '../../i18n/AppLangContext'
@@ -61,6 +63,7 @@ export default function FichaDePresupuesto({ id, onClose, onAbrir }: { id: strin
   const [ocupado, setOcupado] = useState<string | null>(null)
   const [motivo, setMotivo] = useState('')
   const [vincular, setVincular] = useState('')
+  const [editando, setEditando] = useState(false)
   const proyectos = useListaDeProyectos()
   // PENDIENTE 77: aviso de tipos de cambio antiguos (lo calcula Configuración → Divisas; sin permiso, no se enseña).
   const divisas = useQuery({ queryKey: ['divisas', 'estado'], queryFn: divisasApi.estado, retry: false, staleTime: 300_000 })
@@ -75,11 +78,11 @@ export default function FichaDePresupuesto({ id, onClose, onAbrir }: { id: strin
       if (d.id !== id) onAbrir(d.id)
     } catch (e) { toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) } finally { setOcupado(null) }
   }
-  const ambitoTexto = p ? (p.project_name || p.department || p.area_name || p.area || '') : ''
+  const ambitoTexto = p && !p.project_id ? (p.department || p.area_name || p.area || '') : ''
 
   return (
     <Modal open onClose={onClose} size="xl" title={p ? `${p.name} · v${p.version}${p.escenario !== 'base' ? ` · ${p.escenario}` : ''}` : '…'}
-      subtitle={p ? `${t(`pres.ambito_${p.ambito}`)}${ambitoTexto ? ` · ${ambitoTexto}` : ''} · ${fmtMonth(p.periodo_desde)} – ${fmtMonth(p.periodo_hasta)}${p.responsable_name ? ` · ${t('pres.responsable')}: ${p.responsable_name}` : ''}` : undefined}>
+      subtitle={p ? `${t(`pres.ambito_${p.ambito}`)}${ambitoTexto ? ` · ${ambitoTexto}` : ''} · ${fmtMonth(p.periodo_desde)} – ${fmtMonth(p.periodo_hasta)}` : undefined}>
       {q.isLoading ? <Spinner /> : q.isError ? <div role="alert" className="u-danger">{extractErr(q.error, GENERIC_ERROR_FALLBACK)}</div> : p && (
         <div className="fidepr-stack-1">
           <div className="fidepr-row-1">
@@ -92,10 +95,19 @@ export default function FichaDePresupuesto({ id, onClose, onAbrir }: { id: strin
             <span className="u-sm">{t('pres.real')}: <strong>{dinero(p.informe.total_real)}</strong></span>
             <span className="u-sm">{t('pres.prevision')}: <strong>{dinero(p.informe.prevision_cierre)}</strong></span>
             <span className="fidepr-row-2">
+              {p.puedo_editar && <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setEditando(true)}>{t('presup88.editar_cabecera')}</Button>}
               {p.puedo_editar && <Button size="sm" loading={ocupado === 'enviar'} onClick={() => accion('enviar', () => presupuestosApi.enviar(p.id))}>{t('pres.enviar')}</Button>}
               {p.estado !== 'borrador' && p.estado !== 'enviado' && <Button size="sm" variant="secondary" loading={ocupado === 'version'} onClick={() => accion('version', () => presupuestosApi.nuevaVersion(p.id))}>{t('pres.nueva_version')}</Button>}
             </span>
           </div>
+          <div className="u-text2-sm u-wrap-8">
+            {p.project_id && <EnlaceAFicha tipo="proyecto" id={p.project_id} nombre={p.project_name} />}
+            {p.responsable_id && <span>{t('pres.responsable')}: <EnlaceAFicha tipo="persona" id={p.responsable_id} nombre={p.responsable_name} /></span>}
+            {p.campana_name && <span>{t('pres.campana')}: {p.campana_name}</span>}
+          </div>
+          {p.notes && <p className="u-text2-sm u-prewrap">{p.notes}</p>}
+          {editando && <FormularioDePresupuesto inicial={p} onClose={() => setEditando(false)}
+            onGuardado={d => { setEditando(false); qc.setQueryData(['presupuesto', d.id], d); void qc.invalidateQueries({ queryKey: ['presupuestos'] }) }} />}
           {!p.seguir && (() => {
             // El seguimiento vive en la versión aprobada: desde un borrador, a un clic.
             const aprobada = p.versiones.find(v => v.estado === 'aprobado' && v.id !== p.id)
@@ -141,7 +153,7 @@ export default function FichaDePresupuesto({ id, onClose, onAbrir }: { id: strin
           {tab === 'seguimiento' && <Seguimiento p={p} dinero={dinero} />}
           {tab === 'ia' && p.informe.ia_y_herramientas && <IaYHerramientas p={p} datos={p.informe.ia_y_herramientas} dinero={dinero} />}
           {tab === 'control' && p.seguir && <ControlDelPresupuesto p={p} dinero={dinero} accion={accion} ocupado={ocupado} />}
-          {tab === 'cierre' && p.seguir && <CierreDelPresupuesto p={p} dinero={dinero} accion={accion} ocupado={ocupado} />}
+          {tab === 'cierre' && p.seguir && <CierreDelPresupuesto p={p} dinero={dinero} accion={accion} ocupado={ocupado} onVerPedidos={() => setTab('pedidos')} />}
           {tab === 'pedidos' && p.seguir && <PedidosYTraspasos p={p} dinero={dinero} onCambio={() => qc.invalidateQueries({ queryKey: ['presupuesto', p.id] })} />}
           {tab === 'estructura' && <Estructura p={p} dinero={dinero} onAbrir={onAbrir} />}
           {tab === 'escenarios' && <Escenarios p={p} dinero={dinero} onAbrir={onAbrir} accion={accion} ocupado={ocupado} />}
@@ -198,11 +210,12 @@ function Partidas({ p, dinero, onCambio }: { p: FichaPresupuesto; dinero: Dinero
             <tbody>{g.lineas.map(l => (
               <tr key={l.id}>
                 <td className="fidepr-td2">
-                  <div>{l.descripcion}{l.justificacion && <span title={l.justificacion} aria-label={t('pres.justificacion')} className="fidepr-box-4"><MessageSquareText size={12} /></span>}
+                  <div>{l.descripcion}{l.justificacion && <span aria-label={t('pres.justificacion')} className="fidepr-box-4"><MessageSquareText size={12} /></span>}
                     {l.naturaleza === 'capex' && <span title={`${t('pres.vida_meses')}: ${l.vida_meses}`} className="fidepr-box-5">CAPEX</span>}</div>
                   <div className="u-text3-xs">
                     {t(`pres.tipo_${l.tipo}`, l.tipo)} · {resumenDelCalculo(l, t, dinero, n => fmtMoneda(n ?? 0, { moneda: l.moneda || p.currency, decimales: 2 }))} · {Object.keys(l.meses).length} {t('pres.meses').toLowerCase()}{l.mes_desde || l.mes_hasta ? ` (${l.mes_desde ? fmtMonth(`${l.mes_desde.slice(0, 7)}-01`) : ''} – ${l.mes_hasta ? fmtMonth(`${l.mes_hasta.slice(0, 7)}-01`) : ''})` : ''}
                   </div>
+                  {l.justificacion && <div className="u-text2-xs u-prewrap">{l.justificacion}</div>}
                 </td>
                 <td className="ficha-de-presupuesto-e8">{dinero(l.importe)}</td>
                 <td className="fidepr-td3">{p.puedo_editar && <>
@@ -316,8 +329,8 @@ function Estructura({ p, dinero, onAbrir }: { p: FichaPresupuesto; dinero: Diner
         <TablaSimple claseTabla="cabe u-table">
           <thead><tr><th className="fidepr-th">{t('pres.hijos')}</th><th className="fidepr-th2">{t('pres.gasto')}</th></tr></thead>
           <tbody>{p.hijos.map(h => (
-            <tr key={h.id} onClick={() => onAbrir(h.id)} className="fidepr-box-9">
-              <td className="fidepr-td">{h.name} · v{h.version}
+            <tr key={h.id}>
+              <td className="fidepr-td"><Pulsable className="ficha-enlace" onClick={() => onAbrir(h.id)}>{h.name} · v{h.version}</Pulsable>
                 <div className="u-text3-xs">{t(`pres.ambito_${h.ambito}`)} · <span className="ficha-de-presupuesto-e1" style={{ '--ficha-de-presupuesto-color': colorDeEstado(h.estado) } as CSSProperties}>{t(`pres.estado_${h.estado}`)}</span></div></td>
               <td className="ficha-de-presupuesto-e8">{dinero(h.total_plan)}</td>
             </tr>))}</tbody>
@@ -352,8 +365,8 @@ function Escenarios({ p, dinero, onAbrir, accion, ocupado }: {
         <TablaSimple claseTabla="cabe u-table">
           <thead><tr><th className="fidepr-th">{t('pres.version')}</th><th className="fidepr-th">{t('pres.estado')}</th><th className="fidepr-th2">{t('pres.gasto')}</th></tr></thead>
           <tbody>{p.versiones.map(v => (
-            <tr key={v.id} onClick={() => v.id !== p.id && onAbrir(v.id)} className={`${v.id !== p.id ? 'ficha-de-presupuesto-m11' : 'ficha-de-presupuesto-m12'} ${v.id === p.id ? 'ficha-de-presupuesto-m13' : ''}`}>
-              <td className="fidepr-td">v{v.version}</td><td className="fidepr-td6 ficha-de-presupuesto-e1" style={{ '--ficha-de-presupuesto-color': colorDeEstado(v.estado) } as CSSProperties}>{t(`pres.estado_${v.estado}`)}</td><td className="ficha-de-presupuesto-e8">{dinero(v.total_plan)}</td>
+            <tr key={v.id} className={v.id === p.id ? 'ficha-de-presupuesto-m13' : undefined}>
+              <td className="fidepr-td">{v.id === p.id ? `v${v.version}` : <Pulsable className="ficha-enlace" onClick={() => onAbrir(v.id)}>v{v.version}</Pulsable>}</td><td className="fidepr-td6 ficha-de-presupuesto-e1" style={{ '--ficha-de-presupuesto-color': colorDeEstado(v.estado) } as CSSProperties}>{t(`pres.estado_${v.estado}`)}</td><td className="ficha-de-presupuesto-e8">{dinero(v.total_plan)}</td>
             </tr>))}</tbody>
         </TablaSimple>
       </div>

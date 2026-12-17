@@ -36,7 +36,7 @@ import logging
 from datetime import date, timedelta
 from typing import Optional
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload, selectinload
 
 from app.core import timeutil
 from app.core.errores import ErrorDeDominio
@@ -69,6 +69,21 @@ def uso_de_licencia(db: Session, license_id: str) -> dict:
     return {"assigned": asientos_usados(db, lic), "total": lic.total_seats, "in_use": None, "underused": None,
             "unused": None, "no_data": None, "concurrent_peak": lic.concurrent_peak, "source": "assignments",
             "measured_at": lic.concurrent_peak_at.isoformat() if lic.concurrent_peak_at else None}
+
+
+def usos_de_licencias(db: Session, licencias: list[ALMLicense]) -> dict:
+    """{license_id: uso} de muchas licencias de una vez; la que no salga se lee con `uso_de_licencia` (PENDIENTE 89)."""
+    from app.services.alm_uso import uso_de_licencias
+    por_empresa: dict = {}
+    for lic in licencias:
+        por_empresa.setdefault(lic.organization_id, []).append(lic.id)
+    usos: dict = {}
+    for org, ids in por_empresa.items():
+        try:
+            usos.update({u["license_id"]: u for u in uso_de_licencias(db, org, ids, con_asignaciones=True)})
+        except Exception:
+            logger.warning("uso de %s licencias de una vez: falló; se lee una a una", len(ids), exc_info=True)
+    return usos
 
 
 # ── Fechas ────────────────────────────────────────────────────────────────────
@@ -106,6 +121,21 @@ def _vigente(entidad) -> bool:
     return _estado(entidad.status) not in ("cancelled",) and entidad.contract_id is None
 
 
+def _decisiones(db: Session, entity_type: str, entidades: list) -> dict:
+    """{id de la entidad: su decisión vigente} de varias entidades, en una consulta."""
+    col = ALMRenovacion.contract_id if entity_type == "contract" else ALMRenovacion.license_id
+    terminos = {e.id: fecha_de_renovacion(e) for e in entidades}
+    salida: dict = {}
+    if terminos:
+        for r in (db.query(ALMRenovacion).options(joinedload(ALMRenovacion.decider))
+                  .filter(col.in_(list(terminos)), ALMRenovacion.status == "pending")
+                  .order_by(ALMRenovacion.decided_at.desc())):
+            ident = r.contract_id if entity_type == "contract" else r.license_id
+            if terminos[ident] is not None and r.term_date == terminos[ident]:
+                salida.setdefault(ident, r)
+    return salida
+
+
 def decision_vigente(db: Session, entity_type: str, entidad) -> Optional[ALMRenovacion]:
     termino = fecha_de_renovacion(entidad)
     if termino is None:
@@ -118,21 +148,31 @@ def decision_vigente(db: Session, entity_type: str, entidad) -> Optional[ALMReno
 
 # ── Listado y decisión ────────────────────────────────────────────────────────
 
-def _fila(db: Session, entity_type: str, e, hoy: date) -> dict:
+def _filas(db: Session, entity_type: str, entidades: list, hoy: date) -> list[dict]:
+    licencias = ([lic for e in entidades for lic in (e.licenses or []) if lic.is_active]
+                 if entity_type == "contract" else entidades)
+    usos, decisiones = usos_de_licencias(db, licencias), _decisiones(db, entity_type, entidades)
+    return [_fila(db, entity_type, e, hoy, usos=usos, decisiones=decisiones) for e in entidades]
+
+
+def _fila(db: Session, entity_type: str, e, hoy: date, usos: Optional[dict] = None,
+          decisiones: Optional[dict] = None) -> dict:
+    if usos is None or decisiones is None:
+        return _filas(db, entity_type, [e], hoy)[0]
     termino = fecha_de_renovacion(e)
     preaviso = dias_de_preaviso(db, e)
     limite = termino - timedelta(days=preaviso) if termino else None
-    dec = decision_vigente(db, entity_type, e)
+    dec = decisiones.get(e.id)
     if entity_type == "contract":
         uso = None
         lics = [lic for lic in (e.licenses or []) if lic.is_active]
         if lics:
-            usos = [uso_de_licencia(db, lic.id) for lic in lics]
-            uso = {"licenses": [{"license_id": lic.id, "name": lic.name, **u} for lic, u in zip(lics, usos, strict=False)]}
+            de_cada = [usos.get(lic.id) or uso_de_licencia(db, lic.id) for lic in lics]
+            uso = {"licenses": [{"license_id": lic.id, "name": lic.name, **u} for lic, u in zip(lics, de_cada, strict=False)]}
         coste = e.annual_value
         nombre = e.title
     else:
-        uso = uso_de_licencia(db, e.id)
+        uso = usos.get(e.id) or uso_de_licencia(db, e.id)
         coste = e.annual_cost
         nombre = e.name
     return {
@@ -173,15 +213,13 @@ def proximas(db: Session, dias: int = 120, *, p=None) -> list[dict]:
     def _entra(t: date) -> bool:
         return t <= tope and (t >= inicio or (t < hoy and inicio <= hoy))
 
-    salida = []
-    for c in db.query(ALMContract).filter(ALMContract.is_active.isnot(False)).all():
-        t = fecha_de_renovacion(c)
-        if _vigente(c) and t and _entra(t):
-            salida.append(_fila(db, "contract", c, hoy))
-    for lic in db.query(ALMLicense).filter(ALMLicense.is_active.is_(True), ALMLicense.contract_id.is_(None)).all():
-        t = fecha_de_renovacion(lic)
-        if _vigente(lic) and t and _entra(t):
-            salida.append(_fila(db, "license", lic, hoy))
+    contratos = [c for c in db.query(ALMContract).options(joinedload(ALMContract.vendor), selectinload(ALMContract.licenses))
+                 .filter(ALMContract.is_active.isnot(False))
+                 if _vigente(c) and (t := fecha_de_renovacion(c)) and _entra(t)]
+    sueltas = [lic for lic in db.query(ALMLicense).options(joinedload(ALMLicense.vendor))
+               .filter(ALMLicense.is_active.is_(True), ALMLicense.contract_id.is_(None))
+               if _vigente(lic) and (t := fecha_de_renovacion(lic)) and _entra(t)]
+    salida = _filas(db, "contract", contratos, hoy) + _filas(db, "license", sueltas, hoy)
     return sorted(salida, key=lambda f: f["renewal_date"] or "9999")
 
 

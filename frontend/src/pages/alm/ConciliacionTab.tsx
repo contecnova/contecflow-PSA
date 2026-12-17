@@ -13,6 +13,7 @@ import { Button, EmptyState, Modal, PieDeModal, Section, Spinner, Select, useErr
 import Pagination from '../../components/ui/Pagination'
 import DateInput from '../../components/ui/DateInput'
 import { useAppT } from '../../i18n/AppLangContext'
+import EnlaceAlm from '../../components/alm/EnlaceAlm'
 import { useToast } from '../../context/ToastContext'
 import { useAuth } from '../../context/AuthContext'
 import { openConfirmGlobal } from '../../context/ConfirmContext'
@@ -191,7 +192,7 @@ export default function ConciliacionTab() {
           <ul className="almf-lista">
             {(faltan.data ?? []).slice(0, 12).map(p => (
               <li key={`${p.contract_id}-${p.period_from}`} className="ds-card ds-card--inset almf-fila">
-                <span className="almf-fila__nombre"><FileWarning size={14} aria-hidden="true" />{p.contract_title}</span>
+                <span className="almf-fila__nombre"><FileWarning size={14} aria-hidden="true" /><EnlaceAlm tipo="contrato" id={p.contract_id} nombre={p.contract_title} /></span>
                 <span className="almf-fila__meta">
                   {p.vendor_name && <span>{p.vendor_name}</span>}
                   <span>{fmtDate(p.period_from)} – {fmtDate(p.period_to)}</span>
@@ -213,7 +214,7 @@ export default function ConciliacionTab() {
                 <span className="almf-fila__nombre">{f.number}{f.vendor_name ? ` · ${f.vendor_name}` : ''}<EstadoAlm t={t} codigo={f.status} /></span>
                 <span className="almf-fila__meta">
                   <span>{fmtDate(f.issue_date)}</span>
-                  {f.contract_title && <span>{f.contract_title}</span>}
+                  {f.contract_title && <span><EnlaceAlm tipo="contrato" id={f.contract_id} nombre={f.contract_title} /></span>}
                   {f.period_from && <span>{fmtDate(f.period_from)} – {fmtDate(f.period_to)}</span>}
                   <span className="almf-importe">{fmtCurrency(f.amount, f.currency || monedaEmpresa)}</span>
                   {f.expected_amount != null && <span>{t('alm.invoice_expected', { amount: fmtCurrency(f.expected_amount, f.currency || monedaEmpresa) })}</span>}

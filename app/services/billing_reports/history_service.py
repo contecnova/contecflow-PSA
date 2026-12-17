@@ -10,6 +10,15 @@ import logging
 logger = logging.getLogger(__name__)
 
 
+def _errores_de(job: ImportJob) -> list[dict]:
+    """Las filas que fallaron (al importar se guardan como mucho 50)."""
+    try:
+        filas = json.loads(job.errors or "[]")
+    except ValueError:
+        return []
+    return [f for f in filas if isinstance(f, dict)] if isinstance(filas, list) else []
+
+
 def get_import_jobs(db: Session, page: int, page_size: int, response: Optional[ConCabeceras] = None) -> list[dict]:
     q = db.query(ImportJob).order_by(ImportJob.started_at.desc())
     jobs = paginar_y_exponer(q, page, page_size, response, "import_jobs").items
@@ -23,6 +32,7 @@ def get_import_jobs(db: Session, page: int, page_size: int, response: Optional[C
         "failed_rows": j.failed_rows,
         "started_at": str(j.started_at)[:16],
         "completed_at": str(j.completed_at)[:16] if j.completed_at else None,
+        "errors": _errores_de(j),
     } for j in jobs]
 
 

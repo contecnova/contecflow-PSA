@@ -33,6 +33,7 @@ from app.services.milestone_service import (
 )
 from app.schemas.milestones import (
     MilestoneIn,
+    MilestoneEdicionIn,
     MilestoneApprovalRequestIn as ApprovalRequestIn,
     MilestoneApprovalDecisionIn as ApprovalDecisionIn,
 )
@@ -76,14 +77,13 @@ def create_milestone(
 @router.patch("/{milestone_id}", summary="Actualizar milestone")
 def update_milestone(
     milestone_id: str,
-    payload: dict = Body(...),
+    payload: MilestoneEdicionIn,
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("proyectos.responsables")),
 ):
     m = svc_get_milestone_by_id(db, milestone_id)
     if not m: raise error_http(404, "no_encontrado", que="hito")
-    allowed = ["name", "description", "due_date", "billing_amount", "billing_pct", "sort_order", "is_go_live"]
-    m = svc_update_milestone_fields(db, m, {k: v for k, v in payload.items() if k in allowed})
+    m = svc_update_milestone_fields(db, m, payload.model_dump(exclude_unset=True), current_user)
     return APIResponse.ok(data=_ms_out(m, db))
 
 

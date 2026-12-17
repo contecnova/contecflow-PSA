@@ -4,7 +4,7 @@
  */
 import { type ReactNode, useEffect, useReducer, useRef, useState, useId } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Hash, MessageSquare, Users, X, BellOff, Link as LinkIcon, UserPlus, LogOut, Check } from 'lucide-react'
+import { Hash, MessageSquare, Users, X, BellOff, Link as LinkIcon, UserPlus, LogOut, Check, Pencil } from 'lucide-react'
 import { useToast } from '../../context/ToastContext'
 import { confirmar } from '../../context/ConfirmContext'
 import { collabApi } from '../../services/collaborationApi'
@@ -12,6 +12,7 @@ import { useAppLang } from '../../i18n/AppLangContext'
 import { extractErr } from '../../utils/helpers'
 import { Buscador, Button, Modal, Tabs, Pulsable, Select, Input, Chip } from '../../components/ui'
 import { MENTION_SUGGESTIONS_LIMIT, MENTION_SUGGESTIONS_MEMBERS_LIMIT } from '../../constants/pagination'
+import { useCanalDe } from './FichasDeConversacion'
 import { type Conv, type Member, type MentionSuggestions, type NotificationRule, type Team, type UserLike } from './compartido'
 
 export function NewConversationModal({ onClose, onCreated }: { onClose: () => void; onCreated?: (c: Conv) => void }) {
@@ -183,7 +184,7 @@ export function NewConversationModal({ onClose, onCreated }: { onClose: () => vo
   )
 }
 
-// ── Modal: añadir miembros a un grupo existente ─────────────────────────────
+// ── Modal: añadir miembros a un grupo o canal existente ─────────────────────────────
 export function AddGroupMembersModal({ conv, existingUserIds, onClose, onAdded }: {
   conv: Conv; existingUserIds?: string[]; onClose: () => void; onAdded?: () => void
 }) {
@@ -191,6 +192,7 @@ export function AddGroupMembersModal({ conv, existingUserIds, onClose, onAdded }
   const toast = useToast()
   const [search, setSearch] = useState('')
   const [picked, setPicked] = useState<UserLike[]>([])
+  const canal = useCanalDe(conv)
 
   const { data: suggestions = { users: [] } } = useQuery({
     queryKey: ['mention-suggestions-add-members', search],
@@ -200,8 +202,8 @@ export function AddGroupMembersModal({ conv, existingUserIds, onClose, onAdded }
   // que el listado proponga gente ya dentro del grupo.
   const { data: serverMembers = [] } = useQuery({
     queryKey: ['collab-members-for-add', conv?.id],
-    queryFn: () => collabApi.listConversationMembers(conv.id) as Promise<Member[]>,
-    enabled: !existingUserIds && !!conv?.id,
+    queryFn: () => (canal ? collabApi.listChannelMembers(canal.id) : collabApi.listConversationMembers(conv.id)) as Promise<Member[]>,
+    enabled: !existingUserIds && !!conv?.id && (conv.kind !== 'channel' || !!canal),
   })
   const dedupeIds: string[] = existingUserIds && existingUserIds.length
     ? existingUserIds
@@ -209,7 +211,10 @@ export function AddGroupMembersModal({ conv, existingUserIds, onClose, onAdded }
   const candidates = ((suggestions.users || []) as UserLike[]).filter(u => !dedupeIds.includes(u.id))
 
   const submit = useMutation({
-    mutationFn: () => collabApi.addConversationMembers(conv.id, { user_ids: picked.map(u => u.id) }),
+    mutationFn: () => {
+      const body = { user_ids: picked.map(u => u.id) }
+      return canal ? collabApi.addChannelMembers(canal.id, body) : collabApi.addConversationMembers(conv.id, body)
+    },
     onSuccess: () => onAdded?.(),
     onError: (e: unknown) => toast.error(extractErr(e, traducir('chat.err_add_members'))),
   })
@@ -227,7 +232,7 @@ export function AddGroupMembersModal({ conv, existingUserIds, onClose, onAdded }
         <Button variant="secondary" onClick={onClose}>{traducir('chat.cancel')}</Button>
         <Button
           icon={<UserPlus />}
-          disabled={!picked.length}
+          disabled={!picked.length || (conv.kind === 'channel' && !canal)}
           loading={submit.isPending}
           onClick={() => submit.mutate()}>
           {submit.isPending ? traducir('chat.adding') : picked.length ? traducir('chat.add_n', { count: picked.length }) : traducir('chat.anadir')}
@@ -279,8 +284,8 @@ export function AddGroupMembersModal({ conv, existingUserIds, onClose, onAdded }
 }
 
 // ── Header dropdown: "..." con acciones de la conversación ─────────────────
-export function ConvHeaderMenu({ conv, currentUser, onClose, onAddMembers }: {
-  conv: Conv; currentUser: UserLike; onClose: () => void; onAddMembers: () => void
+export function ConvHeaderMenu({ conv, currentUser, onClose, onAddMembers, onEditarCanal }: {
+  conv: Conv; currentUser: UserLike; onClose: () => void; onAddMembers: () => void; onEditarCanal?: () => void
 }) {
   const { t: traducir } = useAppLang()
   const qc = useQueryClient()
@@ -354,6 +359,13 @@ export function ConvHeaderMenu({ conv, currentUser, onClose, onAddMembers }: {
         <BellOff size={14} aria-hidden="true" />,
         muted ? traducir('chat.unmute') : traducir('chat.mute'),
         () => upsertMute.mutate(!muted),
+      )}
+      {conv.kind === 'channel' && (
+        <>
+          <div className="chat-menu__sep" role="separator" />
+          {onEditarCanal && item(<Pencil size={14} aria-hidden="true" />, traducir('chat.editar_canal'), onEditarCanal)}
+          {item(<UserPlus size={14} aria-hidden="true" />, traducir('chat.add_members_ellipsis'), onAddMembers)}
+        </>
       )}
       {conv.kind === 'group' && (
         <>

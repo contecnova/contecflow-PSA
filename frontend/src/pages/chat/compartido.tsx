@@ -62,11 +62,13 @@ export interface Msg {
 
 export interface Team { id: string; name: string }
 
-export interface Channel { id: string; team_id: string; name: string; conversation_id: string }
+export interface Channel { id: string; team_id: string; name: string; conversation_id: string; topic?: string | null; description?: string | null }
 
 export interface Presence { user_id: string; status: string; user_name?: string | null; is_in_call?: boolean }
 
-export interface CollabNotification { id: string; is_read: boolean; title: string; body: string | null }
+export interface CollabNotification {
+  id: string; is_read: boolean; title: string; body: string | null; conversation_id?: string | null; message_id?: string | null
+}
 
 export interface ChatBot { id: string; name?: string }
 
@@ -81,9 +83,12 @@ export interface LinkCandidate { id: string; label: string }
 export interface SlashCommand { name: string; desc: string }
 
 /** Fila con vista previa: fijados, menciones y guardados. */
-export interface PreviewRow { id: string; preview: string }
+export interface PreviewRow { id: string; preview: string; message_id?: string | null; conversation_id?: string | null }
 
 export interface CallRow { id: string; kind: string; duration_seconds: number; status: string; has_summary?: boolean }
+
+/** GET /calls/{id} (`CallSummaryOut`). */
+export interface ResumenDeLlamada { id: string; started_at: string | null; ended_at: string | null; summary_text: string | null }
 
 interface CalendarEvent { id: string; link?: string | null; title: string; source: string; start: string | null }
 

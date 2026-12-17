@@ -159,7 +159,6 @@ class ProjectService(ServiceBase):
 
     def _ficha_evm(self, proj: Project, d: dict) -> dict:
         """Los campos de la ficha (tareas, semáforos y fechas) sobre el valor ganado `d` de `proj`."""
-        d.pop("_partidas", None)
         project_id = proj.id
         total, hechas = self.db.query(
             func.count(Task.id), func.sum(case((Task.status == TaskStatus.done, 1), else_=0)),
@@ -169,6 +168,7 @@ class ProjectService(ServiceBase):
         return {
             "project_id": project_id,
             "project_name": proj.name,
+            "project_code": proj.code,
             "currency": _pe.moneda_de_empresa(self.db, registro=proj),  # 18-11-2026
             **d,
             "pct_time_elapsed": d["pct_planned"],
@@ -511,6 +511,35 @@ def add_project_phase_record(db: Session, project_id: str, payload):
     return phase
 
 
+def update_project_phase_record(db: Session, actor, project_id: str, phase_id: str, data: dict) -> ProjectPhase:
+    """Corrige una fase (PENDIENTE 88), con el antes y el después en la auditoría."""
+    phase = db.query(ProjectPhase).filter(
+        ProjectPhase.id == phase_id, ProjectPhase.project_id == project_id, ProjectPhase.is_active == True,  # noqa: E712
+    ).first()
+    if not phase:
+        raise error(404, "no_encontrado", detail="Fase no encontrada", que="fase")
+    _aplicar_y_auditar(db, actor, phase, data, "project_phases", phase.name)
+    return phase
+
+
+def _aplicar_y_auditar(db: Session, actor, fila, data: dict, recurso: str, nombre: str) -> None:
+    from app.services.audit import audit_log
+    antes = {k: _legible(getattr(fila, k)) for k in data}
+    for k, v in data.items():
+        setattr(fila, k, v)
+    despues = {k: _legible(getattr(fila, k)) for k in data}
+    cambios = [k for k in data if antes[k] != despues[k]]
+    if cambios:
+        audit_log(db, actor, "UPDATE", recurso, fila.id, nombre,
+                  old_values={k: antes[k] for k in cambios}, new_values={k: despues[k] for k in cambios})
+    db.commit()
+    db.refresh(fila)
+
+
+def _legible(valor):
+    return str(getattr(valor, "value", valor)) if valor is not None else None
+
+
 # ── Team / Members ─────────────────────────────────────────────────────────────
 
 def get_project_team_users(db: Session, project_id: str) -> list:
@@ -648,13 +677,10 @@ def update_and_save_project(db: Session, project, data: dict):
     return project
 
 
-def update_member_record(db: Session, m, data: dict):
-    """Apply field updates to a ProjectMember, commit, refresh, return it."""
-    for k, v in data.items():
-        if es_asignable(m, k, ("project_id", "user_id")):
-            setattr(m, k, v)
-    db.commit()
-    db.refresh(m)
+def update_member_record(db: Session, m, data: dict, actor=None):
+    """Papel, dedicación, fechas y notas de un miembro, con su rastro en la auditoría."""
+    admitidos = {k: v for k, v in data.items() if es_asignable(m, k, ("project_id", "user_id"))}
+    _aplicar_y_auditar(db, actor, m, admitidos, "project_members", m.user.full_name if m.user else m.user_id)
     return m
 
 

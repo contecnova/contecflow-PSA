@@ -95,6 +95,15 @@ def _zona(db, org, code: str, obligatoria: bool = True):
     return z
 
 
+def cis_de_la_zona(db, org, code: str) -> list[dict]:
+    """Los CI activos de una zona, por nombre (PENDIENTE 88: antes solo se veía cuántos eran)."""
+    from app.models.service_desk.cmdb import ConfigurationItem as CI
+    z = _zona(db, org, code)
+    filas = db.query(CI.id, CI.code, CI.name).filter(
+        CI.organization_id == org, CI.is_active.is_(True), CI.zona_id == z.id).order_by(CI.name).limit(500)
+    return [{"id": i, "code": c, "name": n} for i, c, n in filas]
+
+
 def guardar_zona(db, user, code: str, datos: dict) -> dict:
     from app.models.cmdb_zonas import ZonaDeSeguridad as Z
     org = user.organization_id

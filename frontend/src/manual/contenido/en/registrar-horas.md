@@ -29,6 +29,19 @@ When the week is complete, submit it so your manager can approve it.
 
 ![The week, already submitted](captura:horas-semana)
 
+Press a day of the week to see what you recorded on it. Anything not yet approved can be edited or deleted. If it says {{imputa_page.aprobada}} or {{imputa_page.facturada}}, it can no longer be changed.
+
+## Reviewing your team's weeks
+
+**Done by the people who approve hours.** Ana reviews Luis's week.
+
+1. In the {{time_page.tab_week}} tab, open the pending ones and press {{timesheets.revisar}} on Luis's row.
+2. Read the hours one by one: the day, the project and what he wrote.
+3. If it is fine, press {{timesheets.approve}}.
+4. If something is missing, explain what has to change and press {{timesheets.devolver}}. Luis corrects it and submits it again.
+
+Weeks already decided can be opened too, to see who reviewed them and when.
+
 ## If something goes wrong
 
 | What you see | What to do |

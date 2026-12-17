@@ -7,7 +7,7 @@ from app.core.deps import get_current_user, requiere_capacidad
 from app.core.abac_enforce import enforce_abac
 from app.core.responses import APIListResponse, APIResponse
 from app.models.user import User
-from app.services import deliverable_service
+from app.services import deliverable_service, politica_de_visibilidad
 from app.services.deliverable_service import serialize_deliverable as _del_out
 from app.schemas.deliverables import DeliverableIn, DeliverableUpdate
 from app.core.codigos_de_error import error_http
@@ -33,6 +33,16 @@ def get_all_deliverables(
         row["project_code"] = d.project.code if d.project else "—"
         result.append(row)
     return APIListResponse.ok(items=result, page=page, page_size=page_size)
+
+
+@router.get("/all/one/{del_id}", response_model=APIResponse[Dict[str, Any]], summary="Un entregable por su id, con su proyecto")
+def get_one_deliverable(del_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    d = deliverable_service.get_one(db, del_id)
+    if not d:
+        raise error_http(404, "no_encontrado", detail="Entregable no encontrado", que="entregable")
+    politica_de_visibilidad.exigir_proyecto_visible(db, current_user, d.project_id)
+    return APIResponse.ok(data={**_del_out(d), "project_name": d.project and d.project.name,
+                                "project_code": d.project and d.project.code})
 
 
 @router.get("/{project_id}", summary="Entregables de un proyecto")

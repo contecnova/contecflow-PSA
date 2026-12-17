@@ -34,9 +34,10 @@ from datetime import date
 from typing import Any, Optional
 
 from sqlalchemy import or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, lazyload
 
 from app.core.codigos_de_error import error
+from app.db.precarga import precargar
 from app.models.auditorias import (
     ORIGEN_MODULO, AudAccion, AudAmbito, AudAuditoria, AudEvidencia, AudHallazgo, AudRespuesta, AudTipo,
 )
@@ -177,6 +178,15 @@ def resumen(db: Session, a: AudAuditoria, tipos: Optional[dict] = None) -> dict:
             "ejecutor_externo": a.ejecutor_externo, "externo_objeto_id": a.externo_objeto_id}
 
 
+def resumenes(db: Session, filas: list[AudAuditoria], tipos: dict) -> list[dict]:
+    """`resumen` de muchas auditorías con sus ámbitos y personas en una consulta de cada (PENDIENTE 89)."""
+    from app.models.user import User
+    _fichas = [precargar(db, AudAmbito, (a.ambito_id for a in filas)),
+               precargar(db, User, (i for a in filas for i in (a.auditor_usuario_id, a.auditado_id, a.responsable_id)),
+                         lazyload("*"))]
+    return [resumen(db, a, tipos) for a in filas]
+
+
 def ficha(db: Session, usuario, auditoria_id: str) -> dict:
     """Todo lo que necesita la pantalla de la auditoría (cabecera, formulario, respuestas, evidencias,
     evaluación, hallazgos, acciones y lo que este usuario puede hacer)."""
@@ -313,7 +323,7 @@ def listar(db: Session, usuario, *, tipo: Optional[str] = None, estado: Optional
         .limit(max(1, min(int(limite or 200), 1000))).all()
     # Comprobación de seguridad: una fila que no se pueda ver no sale (la consulta ya acota).
     gestiona = puede(db, usuario, "auditorias.gestionar")
-    return [resumen(db, a, tipos) for a in filas if gestiona or participa(a, usuario.id)]
+    return resumenes(db, [a for a in filas if gestiona or participa(a, usuario.id)], tipos)
 
 
 def panel(db: Session, usuario, *, origen: Optional[str] = None) -> dict:
@@ -383,7 +393,7 @@ def panel(db: Session, usuario, *, origen: Optional[str] = None) -> dict:
         "hallazgos_abiertos": abiertos, "acciones_abiertas": len(pendientes),
         "acciones_vencidas": sum(1 for x in pendientes if x.fecha_limite is not None and x.fecha_limite < hoy()),
         "eficacia": redondear(100 * verificadas / (verificadas + no_eficaces)) if verificadas + no_eficaces else None,
-        "recientes": [resumen(db, a, tipos) for a in recientes],
+        "recientes": resumenes(db, recientes, tipos),
     }
 
 

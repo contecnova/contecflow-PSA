@@ -226,3 +226,9 @@
   .wk-present-body { padding: var(--space-6) var(--space-4); }
   .wk-templates { grid-template-columns: 1fr; }
 }
+
+/* ── Comentarios de la página (PENDIENTE 88) ── */
+.wk-comentarios { margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--surface-4); display: flex; flex-direction: column; gap: var(--space-3); }
+.wk-comentarios__titulo { font-size: var(--text-base); font-weight: 600; }
+.wk-comentario { border-left: 2px solid var(--surface-4); padding-left: var(--space-3); display: flex; flex-direction: column; gap: var(--space-1-5); }
+.wk-comentario--respuesta { margin-left: var(--space-3); }

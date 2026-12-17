@@ -106,6 +106,29 @@ def upload_document(payload, project_id: str, current_user, db: Session) -> dict
     return doc_out(doc)
 
 
+def editar_documento(doc_id: str, cambios: dict, current_user, db: Session) -> dict:
+    """Corrige un documento publicado o lo retira del portal (`is_visible_to_client=False`, reversible).
+
+    Lo que el cliente ya firmó es evidencia: no se cambia ni se retira."""
+    from app.core.codigos_de_error import error
+    from app.services.audit import audit_log
+    from app.services.conocimiento.eventos import fuente_cambiada
+    doc = documento_del_portal(db, doc_id)
+    if doc is None:
+        raise error(404, "no_encontrado", que="documento")
+    if doc.signed_by_client:
+        raise error(409, "documento_ya_firmado")
+    cambios = {c: v for c, v in cambios.items() if v is not None or c in ("description", "file_url", "file_name")}
+    antes = {c: getattr(doc, c) for c in cambios}
+    for campo, valor in cambios.items():
+        setattr(doc, campo, valor)
+    audit_log(db, current_user, "UPDATE", "portal_documents", doc.id, doc.title, old_values=antes, new_values=cambios)
+    fuente_cambiada(db, "portal_documento", doc.id, getattr(doc, "organization_id", None))
+    db.commit()
+    db.refresh(doc.doc)
+    return doc_out(doc)
+
+
 def _load_signable_document(doc_id: str, current_client, db: Session):
     _acc = current_client.get_project_ids()
     if not _acc:

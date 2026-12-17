@@ -345,7 +345,15 @@ RUTAS = _rutas_guardadas()
 # /portal-autoservicio/peticiones/{codigo}/resolver, /reservas/{clave}/decision, /comentarios/{doc} y /demo/sesion
 # (los GET no cuentan). Las de /portal/servicio van con la sesión del portal (exentas, test_guardas_de_rol). Antes 1646.
 # 15-12-2026: +1, PATCH /epics/wiki/pages/{id}/task (proyectos.dirigir). Antes 1670.
-RUTAS_ESPERADAS = 1671
+# 17-12-2026 (PENDIENTE 88, MEDIDO con RUTAS): +31 ediciones y bajas que faltaban: PATCH de bi/alerts/custom-metrics,
+# email/templates, certificaciones/evidencias, portal/uat, portal/documents, collaboration/integrations,
+# enterprise/subcontractors/assignments y …/timelogs, git/pull-requests, git/deployments, epic-dependencies,
+# performance/cycles, projects/…/phases, suppliers/usage, scenarios, templates y formacion-portal/asignaciones; PATCH y
+# DELETE de cab/windows, collaboration/webhooks, collaboration/retention y supplier-portal/reports; DELETE de
+# bi/governance/field-sensitivity, email/templates, currency/rates y sd/problems/…/link-ticket; PUT sd/kb/corrections y
+# POST sd/cmdb/{ci_id}/merge. Las dos de sd/tickets/…/time-logs (sd.trabajar) no cuentan. Antes 1671.
+RUTAS_ESPERADAS = 1702
+# Anterior: 1671
 # Anterior: 1646
 # Anterior: 1590  # 10-12-2026 (PENDIENTE 62; MEDIDO con RUTAS): +14 = escrituras de /documents con `Depends(_LECTOR)` (`_LECTOR = requiere_capacidad("documentos.ver")` en el módulo) que el detector no veía y no se sondeaban: approve, checkin, checkout, permissions, submit-approval, tags, versions y las demás de documents.py; ninguna se pierde (diff medido viejo/nuevo).
 # 09-12-2026 (PENDIENTE 55 [A2]; MEDIDO con RUTAS): +1 = con analitica.gestionar POST /analytics/narrative/refresh

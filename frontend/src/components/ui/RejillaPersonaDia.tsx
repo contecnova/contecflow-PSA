@@ -95,6 +95,8 @@ export interface RejillaPersonaDiaProps<F extends FilaDeRejilla = FilaDeRejilla>
   /** Pulsar el nombre de la fila (seleccionar). */
   onFila?: (fila: F) => void
   filaActiva?: string | null
+  /** El nombre de la fila como enlace a su ficha (`enlaceAPersona`); lo pone quien llama: el kit no conoce las fichas. */
+  enlaceDeFila?: (fila: F, contenido: ReactNode, clase: string) => ReactNode
   /** `semana` ensancha las columnas. */
   unidad?: 'dia' | 'semana'
   className?: string
@@ -114,7 +116,7 @@ export function MuestraDeRejilla({ tono, color, tentativa }: { tono?: TonoDeReji
 }
 
 export default function RejillaPersonaDia<F extends FilaDeRejilla = FilaDeRejilla>({
-  titulo, cabeceraFilas, filas, columnas, celda, leyenda, notaLeyenda, onCelda, onFila, filaActiva,
+  titulo, cabeceraFilas, filas, columnas, celda, leyenda, notaLeyenda, onCelda, onFila, filaActiva, enlaceDeFila,
   unidad = 'dia', className,
 }: RejillaPersonaDiaProps<F>) {
   const t = useTextoUi()
@@ -185,6 +187,7 @@ export default function RejillaPersonaDia<F extends FilaDeRejilla = FilaDeRejill
                         </span>
                       </>
                     )
+                    if (!onFila && enlaceDeFila) return enlaceDeFila(fila, persona, 'rpd-fila-boton')
                     return onFila
                       ? <button type="button" className="rpd-fila-boton" aria-pressed={filaActiva === fila.id} onClick={() => onFila(fila)}>{persona}</button>
                       : <span className="rpd-fila-boton rpd-fila-boton--fijo">{persona}</span>

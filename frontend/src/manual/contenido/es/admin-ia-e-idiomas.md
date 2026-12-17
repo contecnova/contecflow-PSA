@@ -30,6 +30,10 @@ En {{aihub.tab_routing}}, elige proveedor y modelo para cada función: uno barat
 
 En {{ai.usage}} ves llamadas y coste. Arriba se lee lo gastado hoy y el tope. Cuando se alcanza, la inteligencia artificial se para hasta el día siguiente y el resto sigue. El tope se pone en [{{ajustes.s_runtime_flags}}](app:/settings/runtime-flags), en el grupo de IA.
 
+### Decir qué no puede salir
+
+En {{aihub.tab_governance}}, pulsa {{aihub.nueva_politica}}. Elige los datos personales que hay que detectar, cómo se ocultan y qué palabras están prohibidas. Una política se edita o se desactiva, pero no se borra.
+
 ## {{ajustes.s_ai_governance}}: qué está encendido
 
 Ejemplo: no quieres que analice contratos.
@@ -38,6 +42,14 @@ Ejemplo: no quieres que analice contratos.
 2. Apaga {{governance.contract_intelligence_label}}.
 
 Deja de funcionar al momento para todos. En {{governance.tab_usage}} y {{governance.tab_audit}} ves qué se usa y quién lo pidió.
+
+### Cambiar cómo responde el asistente
+
+1. En {{governance.tab_instrucciones}}, pulsa {{governance.instrucciones_nueva}}.
+2. Escribe qué tono y qué normas debe seguir. No quites las partes entre llaves: ahí van los datos.
+3. Pulsa {{governance.guardar_como_version}}.
+
+Si no te convence, pulsa {{governance.instrucciones_usar}} en una anterior. En {{governance.tab_paquetes}} dejas constancia de los controles que asume la empresa; marcarlos no cambia ningún ajuste.
 
 ## {{ajustes.s_idiomas}}
 

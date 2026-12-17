@@ -18,6 +18,7 @@ import { etiquetaCodigo } from '../i18n/etiquetaCodigo'
 import { useAppT } from '../i18n/AppLangContext'
 import useMediaQuery from '../hooks/useMediaQuery'
 import { DELAYED_REFETCH_MS } from '../constants/timings'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
 import './JiraIntegrationPage.css'
 
 interface JiraFormState {
@@ -62,6 +63,13 @@ function SectionTitle({ children }: { children?: React.ReactNode }) {
  * muestra con boton de copiar hasta salir de la pantalla. Generar otro invalida
  * el anterior (Jira dejaria de autenticar hasta pegar el nuevo).
  */
+/** La clave de una incidencia, que se abre en Jira en otra pestaña. */
+function EnlaceAJira({ clave, url }: { clave: string | null; url?: string | null }) {
+  if (!clave) return <>—</>
+  if (!url || !/^https?:/i.test(url)) return <span className="ds-codigo jira-label">{clave}</span>
+  return <a className="ds-codigo jira-label" href={url} target="_blank" rel="noopener noreferrer">{clave}</a>
+}
+
 function SecretoDelWebhook() {
   const { t } = useAppLang()
   const { puede } = useAuth()
@@ -330,7 +338,7 @@ export default function JiraIntegrationPage(): JSX.Element {
                 <Table
                   data={issueList}
                   columns={[
-                    { key: 'key', label: t('jira_integration.col_key'), render: (_v, issue) => <span className="ds-codigo jira-label">{issue.key}</span> },
+                    { key: 'key', label: t('jira_integration.col_key'), render: (_v, issue) => <EnlaceAJira clave={issue.key} url={config?.jira_url ? `${config.jira_url.replace(/\/+$/, '')}/browse/${encodeURIComponent(issue.key)}` : null} /> },
                     { key: 'summary', label: t('jira_integration.col_summary'), render: (_v, issue) => <span className="jira-label-2">{issue.summary}</span> },
                     { key: 'status', label: t('jira_integration.col_status'), render: (_v, issue) => (
                       <span className="jira-card-2">
@@ -361,8 +369,8 @@ export default function JiraIntegrationPage(): JSX.Element {
                 <Table
                   data={linkedList}
                   columns={[
-                    { key: 'title', label: t('jira_integration.col_task') },
-                    { key: 'jira_issue_key', label: t('jira_integration.col_jira_key'), render: (_v, row) => <span className="ds-codigo jira-label-4">{row.jira_issue_key}</span> },
+                    { key: 'title', label: t('jira_integration.col_task'), render: (_v, row) => <EnlaceAFicha tipo="tarea" id={row.id} nombre={row.title} /> },
+                    { key: 'jira_issue_key', label: t('jira_integration.col_jira_key'), render: (_v, row) => <EnlaceAJira clave={row.jira_issue_key} url={row.jira_issue_url} /> },
                     { key: 'status', label: t('jira_integration.col_status'), render: (_v, row) => (
                       <span className="jira-card-2">
                         {etiquetaCodigo(t, 'estado', row.status)}

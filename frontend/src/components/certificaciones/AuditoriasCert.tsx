@@ -8,22 +8,25 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarClock, CheckCheck, ClipboardList, Plus, Search, Wrench } from 'lucide-react'
-import { Button, Card, DateInput, Input, Modal, PieDeModal, SelectRico, Tabla, Textarea, EmptyState } from '../ui'
+import { Button, Card, DateInput, Input, Modal, PieDeModal, Pulsable, SelectRico, Tabla, Textarea, EmptyState } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
 import { useConfirm } from '../../context/ConfirmContext'
 import { extractErr, fmtDate } from '../../utils/helpers'
-import { useListaDeUsuarios } from '../../hooks/useListas'
 import { CLAVES_CERT, certApi } from '../../services/api/certificaciones'
 import type { Accion, Auditoria, Hallazgo } from '../../services/api/certificaciones'
 import { Estado, useNombreDeMarco } from './comun'
 import PlanDeAuditoriaCert from './PlanDeAuditoriaCert'
 import type { PropsDePestana } from './comun'
+import { ESTADOS_AUDITORIA, FichaDeAuditoriaCert, FormularioDeAuditoriaCert } from './AuditoriaDeCert'
+import FichaDeAccion, { FormularioDeAccion } from '../auditorias/FichaDeAccion'
+import type { AccionDeFicha } from '../auditorias/FichaDeAccion'
+import FichaDeHallazgo from '../auditorias/FichaDeHallazgo'
+import EnlaceAFicha from '../fichas/EnlaceAFicha'
+import { useFichaEnUrl } from '../../hooks/useFichaEnUrl'
 
-const TIPOS = ['interna', 'certificacion_f1', 'certificacion_f2', 'seguimiento', 'renovacion', 'cliente', 'regulatoria']
 const TIPOS_HALLAZGO = ['nc_mayor', 'nc_menor', 'observacion', 'oportunidad']
-const ESTADOS = ['planificada', 'en_curso', 'informe', 'cerrada']
 
 export default function AuditoriasCert({ programaId }: PropsDePestana) {
   const t = useAppT()
@@ -34,6 +37,10 @@ export default function AuditoriasCert({ programaId }: PropsDePestana) {
   const { pedirTexto } = useConfirm()
   const auditar = puede('certificaciones.auditar')
   const gestionar = puede('certificaciones.gestionar')
+  // Las rutas de edición son las de Auditorías: piden su capacidad y la de Certificaciones.
+  const editaHallazgos = auditar && puede('auditorias.gestionar')
+  const editaAcciones = auditar && puede('auditorias.ejecutar')
+  const [abierta, abrir, cerrar] = useFichaEnUrl()
   const { data: auditorias = [], isLoading } = useQuery({ queryKey: CLAVES_CERT.auditorias(programaId),
     queryFn: () => certApi.auditorias(programaId || undefined) })
   const { data: hallazgos = [] } = useQuery({ queryKey: CLAVES_CERT.hallazgos(programaId),
@@ -42,6 +49,9 @@ export default function AuditoriasCert({ programaId }: PropsDePestana) {
   const [hallazgoDe, setHallazgoDe] = useState<Auditoria | null>(null)
   const [planDe, setPlanDe] = useState<Auditoria | null>(null)
   const [accionDe, setAccionDe] = useState<Hallazgo | null>(null)
+  const [hallazgo, setHallazgo] = useState<Hallazgo | null>(null)
+  const [accionAbierta, setAccionAbierta] = useState<{ hallazgo: Hallazgo; accion: AccionDeFicha } | null>(null)
+  const auditoria = auditorias.find(a => a.id === abierta)
   const ok = () => { qc.invalidateQueries({ queryKey: CLAVES_CERT.todo }); toast.success(t('cert.guardado')) }
   const mal = (e: unknown) => toast.error(extractErr(e))
   const accion = useMutation({ mutationFn: (f: () => Promise<unknown>) => f(), onSuccess: ok, onError: mal })
@@ -54,7 +64,7 @@ export default function AuditoriasCert({ programaId }: PropsDePestana) {
     <div className="u-stack-16">
       {auditar && programaId && (
         <div className="cert-acciones"><Button icon={<Plus />} onClick={() => setNueva(true)}>{t('cert.auditoria_nueva')}</Button></div>)}
-      <Tabla<Auditoria> etiqueta={t('cert.auditorias')} filas={auditorias} cargando={isLoading} ordenable
+      <Tabla<Auditoria> etiqueta={t('cert.auditorias')} filas={auditorias} cargando={isLoading} ordenable onFila={a => abrir(a.id)}
         vacio={{ icono: <Search />, titulo: t('cert.sin_auditorias') }}
         columnas={[
           { key: 'codigo', label: t('cert.codigo'), cabeceraDeFila: true },
@@ -62,10 +72,10 @@ export default function AuditoriasCert({ programaId }: PropsDePestana) {
           { key: 'marco', label: t('cert.marco'), render: (_v, a) => (a.marco ? nombreMarco(a.marco) : '—') },
           { key: 'fecha_inicio', label: t('cert.fechas'), render: (_v, a) => `${fmtDate(a.fecha_inicio)} – ${fmtDate(a.fecha_fin)}` },
           { key: 'entidad', label: t('cert.entidad'), render: (_v, a) => [a.entidad, a.auditor].filter(Boolean).join(' · ') || '—' },
-          { key: 'estado', label: t('cert.estado'), render: (_v, a) => (auditar
+          { key: 'estado', label: t('cert.estado'), render: (_v, a) => (editaHallazgos
             ? <SelectRico aria-label={t('cert.estado')} valor={a.estado}
                 onChange={v => accion.mutate(() => certApi.editarAuditoria(a.id, { estado: v }))}
-                opciones={ESTADOS.map(e => ({ valor: e, etiqueta: t(`cert.estado_${e}`) }))} />
+                opciones={ESTADOS_AUDITORIA.map(e => ({ valor: e, etiqueta: t(`cert.estado_${e}`) }))} />
             : <Estado valor={a.estado} />) },
           { key: 'hallazgos_abiertos', label: t('cert.hallazgos_abiertos'), alinear: 'derecha' },
           { key: 'acciones', label: t('cert.acciones'), sortable: false, render: (_v, a) => (
@@ -81,12 +91,13 @@ export default function AuditoriasCert({ programaId }: PropsDePestana) {
           {hallazgos.map(h => (
             <Card key={h.id}>
               <div className="cert-acciones">
-                <strong>{h.codigo}</strong><Estado valor={h.tipo} /><Estado valor={h.estado} />
-                <span>{h.titulo}</span>
+                <Pulsable className="ficha-enlace" onClick={() => setHallazgo(h)}><strong>{h.codigo}</strong> {h.titulo}</Pulsable>
+                <Estado valor={h.tipo} /><Estado valor={h.estado} />{h.control && <span className="cert-apagado">{h.control}</span>}
                 {h.vencido && <span className="cert-aviso cert-aviso--peligro">{t('cert.vencido_el', { fecha: fmtDate(h.fecha_limite) })}</span>}
               </div>
               {h.descripcion && <p className="cert-texto">{h.descripcion}</p>}
               <Tabla<Accion> etiqueta={t('cert.acciones_correctivas')} filas={h.acciones ?? []} densidad="compacta"
+                onFila={a => setAccionAbierta({ hallazgo: h, accion: a })}
                 vacio={{ titulo: t('cert.sin_acciones') }}
                 columnas={[
                   { key: 'plan', label: t('cert.plan'), render: (_v, a) => (
@@ -94,7 +105,7 @@ export default function AuditoriasCert({ programaId }: PropsDePestana) {
                       {a.analisis_causa && <span className="cert-apagado">{t('cert.causa')}: {a.analisis_causa}</span>}</div>) },
                   { key: 'responsable', label: t('cert.responsable'), render: (_v, a) => a.responsable || '—' },
                   { key: 'fecha_limite', label: t('cert.fecha_limite'), render: (_v, a) => fmtDate(a.fecha_limite) },
-                  { key: 'tarea', label: t('cert.tarea'), render: (_v, a) => a.tarea?.code ?? '—' },
+                  { key: 'tarea', label: t('cert.tarea'), render: (_v, a) => <EnlaceAFicha tipo="tarea" id={a.tarea?.id} nombre={a.tarea?.code} /> },
                   { key: 'estado', label: t('cert.estado'), render: (_v, a) => <Estado valor={a.estado} /> },
                   { key: 'botones', label: t('cert.acciones'), sortable: false, render: (_v, a) => (
                     <div className="cert-acciones">
@@ -120,52 +131,25 @@ export default function AuditoriasCert({ programaId }: PropsDePestana) {
           ))}
         </div>
       </Card>
-      {nueva && <NuevaAuditoria programaId={programaId} onClose={() => setNueva(false)} />}
+      {nueva && (
+        <Modal open title={t('cert.auditoria_nueva')} onClose={() => setNueva(false)} size="lg">
+          <FormularioDeAuditoriaCert programaId={programaId} onHecho={() => setNueva(false)} onCancelar={() => setNueva(false)} />
+        </Modal>)}
+      {auditoria && !planDe && !hallazgo && (
+        <FichaDeAuditoriaCert auditoria={auditoria} hallazgos={hallazgos.filter(h => h.auditoria_id === auditoria.id)} editable={editaHallazgos}
+          onPlan={() => setPlanDe(auditoria)} onHallazgo={setHallazgo} onClose={cerrar} />)}
+      {hallazgo && !accionAbierta && (
+        <FichaDeHallazgo hallazgo={hallazgo} tipos={TIPOS_HALLAZGO} editable={editaHallazgos} onClose={() => setHallazgo(null)}
+          onAbrirAccion={accion => { setAccionAbierta({ hallazgo, accion }); setHallazgo(null) }} />)}
+      {accionAbierta && (
+        <FichaDeAccion {...accionAbierta} certificacion editable={editaAcciones} onClose={() => setAccionAbierta(null)} />)}
       {planDe && <PlanDeAuditoriaCert auditoria={planDe} editable={auditar} onClose={() => setPlanDe(null)} />}
       {hallazgoDe && <NuevoHallazgo auditoria={hallazgoDe} onClose={() => setHallazgoDe(null)} />}
-      {accionDe && <NuevaAccion hallazgo={accionDe} onClose={() => setAccionDe(null)} />}
+      {accionDe && (
+        <Modal open title={t('cert.accion_nueva')} subtitle={`${accionDe.codigo} · ${accionDe.titulo}`} onClose={() => setAccionDe(null)} size="lg">
+          <FormularioDeAccion hallazgo={accionDe} certificacion onHecho={() => setAccionDe(null)} onCancelar={() => setAccionDe(null)} />
+        </Modal>)}
     </div>
-  )
-}
-
-function NuevaAuditoria({ programaId, onClose }: { programaId: string; onClose: () => void }) {
-  const t = useAppT()
-  const toast = useToast()
-  const qc = useQueryClient()
-  const { data: marcos = [] } = useQuery({ queryKey: CLAVES_CERT.marcos, queryFn: certApi.marcos })
-  const { data: entidades = [] } = useQuery({ queryKey: CLAVES_CERT.entidades, queryFn: certApi.entidades })
-  const { data: auditores = [] } = useQuery({ queryKey: CLAVES_CERT.auditores, queryFn: certApi.auditores })
-  const vacia = { tipo: 'interna', marco: '', fecha_inicio: '', fecha_fin: '', entidad_id: '', auditor_id: '', plan: '' }
-  const [a, setA] = useState(vacia)
-  const set = (k: keyof typeof vacia, v: string) => setA(x => ({ ...x, [k]: v }))
-  const crear = useMutation({
-    mutationFn: () => certApi.crearAuditoria({ programa_id: programaId,
-      ...Object.fromEntries(Object.entries(a).filter(([, v]) => v !== '')) }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: CLAVES_CERT.todo }); onClose() },
-    onError: e => toast.error(extractErr(e)),
-  })
-  return (
-    <Modal open title={t('cert.auditoria_nueva')} onClose={onClose} size="lg" cambiosSinGuardar={!!a.plan}>
-      <div className="u-stack-12">
-        <div className="cert-rejilla">
-          <SelectRico label={t('cert.tipo')} valor={a.tipo} onChange={v => set('tipo', v)}
-            opciones={TIPOS.map(x => ({ valor: x, etiqueta: t(`cert.auditoria_${x}`) }))} />
-          <SelectRico label={t('cert.marco')} valor={a.marco} onChange={v => set('marco', v)} opciones={[
-            { valor: '', etiqueta: t('cert.todos_los_marcos') }, ...marcos.filter(m => m.activo).map(m => ({ valor: m.clave, etiqueta: m.nombre }))]} />
-          <DateInput label={t('cert.fecha_inicio')} value={a.fecha_inicio} onChange={e => set('fecha_inicio', e.target.value)} />
-          <DateInput label={t('cert.fecha_fin')} value={a.fecha_fin} onChange={e => set('fecha_fin', e.target.value)} />
-          <SelectRico label={t('cert.entidad')} valor={a.entidad_id} onChange={v => set('entidad_id', v)} opciones={[
-            { valor: '', etiqueta: t('cert.ninguna') }, ...entidades.map(e => ({ valor: e.id, etiqueta: e.nombre }))]} />
-          <SelectRico label={t('cert.auditor')} valor={a.auditor_id} onChange={v => set('auditor_id', v)} opciones={[
-            { valor: '', etiqueta: t('cert.ninguno') }, ...auditores.filter(x => x.activo).map(x => ({ valor: x.id, etiqueta: x.nombre }))]} />
-        </div>
-        <Textarea label={t('cert.plan_de_auditoria')} value={a.plan} onChange={e => set('plan', e.target.value)} rows={5} />
-        <PieDeModal>
-          <Button loading={crear.isPending} onClick={() => crear.mutate()}>{t('cert.crear')}</Button>
-          <Button variant="secondary" onClick={onClose}>{t('cert.cancelar')}</Button>
-        </PieDeModal>
-      </div>
-    </Modal>
   )
 }
 
@@ -198,40 +182,6 @@ function NuevoHallazgo({ auditoria, onClose }: { auditoria: Auditoria; onClose: 
         <Textarea label={t('cert.descripcion')} value={h.descripcion} onChange={e => set('descripcion', e.target.value)} rows={4} />
         <PieDeModal>
           <Button disabled={!h.titulo.trim()} loading={crear.isPending} onClick={() => crear.mutate()}>{t('cert.crear')}</Button>
-          <Button variant="secondary" onClick={onClose}>{t('cert.cancelar')}</Button>
-        </PieDeModal>
-      </div>
-    </Modal>
-  )
-}
-
-function NuevaAccion({ hallazgo, onClose }: { hallazgo: Hallazgo; onClose: () => void }) {
-  const t = useAppT()
-  const toast = useToast()
-  const qc = useQueryClient()
-  const { data: usuarios = [] } = useListaDeUsuarios()
-  const vacia = { analisis_causa: '', plan: '', responsable_id: '', fecha_limite: hallazgo.fecha_limite ?? '' }
-  const [a, setA] = useState(vacia)
-  const set = (k: keyof typeof vacia, v: string) => setA(x => ({ ...x, [k]: v }))
-  const crear = useMutation({
-    mutationFn: () => certApi.crearAccion(hallazgo.id, Object.fromEntries(Object.entries(a).filter(([, v]) => v !== ''))),
-    onSuccess: r => { qc.invalidateQueries({ queryKey: CLAVES_CERT.todo });
-      toast.success(r.tarea ? t('cert.accion_con_tarea', { tarea: r.tarea.code }) : t('cert.accion_sin_tarea')); onClose() },
-    onError: e => toast.error(extractErr(e)),
-  })
-  return (
-    <Modal open title={t('cert.accion_nueva')} subtitle={`${hallazgo.codigo} · ${hallazgo.titulo}`} onClose={onClose} size="lg"
-      cambiosSinGuardar={!!a.plan}>
-      <div className="u-stack-12">
-        <Textarea label={t('cert.analisis_causa')} value={a.analisis_causa} onChange={e => set('analisis_causa', e.target.value)} rows={3} />
-        <Textarea label={t('cert.plan')} value={a.plan} onChange={e => set('plan', e.target.value)} rows={3} required />
-        <div className="cert-rejilla">
-          <SelectRico label={t('cert.responsable')} valor={a.responsable_id} onChange={v => set('responsable_id', v)} opciones={[
-            { valor: '', etiqueta: t('cert.sin_asignar') }, ...usuarios.map(u => ({ valor: u.id, etiqueta: u.full_name }))]} />
-          <DateInput label={t('cert.fecha_limite')} value={a.fecha_limite} onChange={e => set('fecha_limite', e.target.value)} />
-        </div>
-        <PieDeModal>
-          <Button disabled={!a.plan.trim()} loading={crear.isPending} onClick={() => crear.mutate()}>{t('cert.crear')}</Button>
           <Button variant="secondary" onClick={onClose}>{t('cert.cancelar')}</Button>
         </PieDeModal>
       </div>

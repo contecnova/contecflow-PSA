@@ -19,7 +19,9 @@
  */
 import { type CSSProperties, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { changeRolloutApi } from '../../services/api'
+import { changeRolloutApi, changesApi } from '../../services/api'
+import { SELECTOR_LIST_SIZE } from '../../constants/pagination'
+import EnlaceARuta from '../fichas/EnlaceARuta'
 import type { FaseDeDespliegue, PlanDeDespliegue, SimulacionDeDespliegue } from '../../services/api/tipos-cambios'
 import { useAppT } from '../../i18n/AppLangContext'
 import { GitBranch, ChevronRight, CheckCircle, AlertTriangle, RotateCcw, Play, Plus, Search, Check, X } from 'lucide-react'
@@ -143,6 +145,12 @@ export default function ChangeRolloutPanel() {
     enabled: Boolean(changeRequestFilter.trim()),
   })
   const selectedPlan = plans.find(p => p.id === selectedId)
+  const { data: cambios = [] } = useQuery({
+    queryKey: ['sd-changes', 'selector'],
+    queryFn: () => changesApi.list({ page_size: SELECTOR_LIST_SIZE }).then(r => r.data),
+  })
+  const cambioDelPlan = cambios.find(c => c.id === selectedPlan?.change_request_id)
+  const opcionesDeCambio = cambios.map(c => <option key={c.id} value={c.id}>{c.number} · {c.title}</option>)
 
   const createMutation = useMutation({
     mutationFn: (data: RolloutForm) => {
@@ -232,14 +240,14 @@ export default function ChangeRolloutPanel() {
       </div>
 
       <div className="chropa-filtro">
-        <Input label={t('changerollout.filtrar_por_change_request')} id="chropa-filtro" type="text" placeholder={t('changerollout.id_cambio')} value={changeRequestFilter} onChange={e => setChangeRequestFilter(e.target.value)} />
+        <Select label={t('changerollout.filtrar_por_change_request')} id="chropa-filtro" placeholder={t('changerollout.filtra_por_change_request_id')} value={changeRequestFilter} onChange={e => setChangeRequestFilter(e.target.value)}>{opcionesDeCambio}</Select>
       </div>
 
       {showCreate && (
         <div className="ds-card ds-card--compacto chropa-box-8">
           <div className="chropa-fieldlabel">{t('changerollout.nuevo_plan_titulo')}</div>
           <div className="chropa-grid-1">
-            <Input aria-label={t('changerollout.id_cambio')} type="text" placeholder={t('changerollout.id_cambio')} value={form.change_request_id} onChange={e => setForm(f => ({ ...f, change_request_id: e.target.value }))} className="chropa-col-full" />
+            <Select suelto aria-label={t('changerollout.id_cambio')} placeholder={t('changerollout.filtra_por_change_request_id')} value={form.change_request_id} onChange={e => setForm(f => ({ ...f, change_request_id: e.target.value }))} className="chropa-col-full">{opcionesDeCambio}</Select>
             <Input aria-label={t('changerollout.nombre_del_plan_opcional')} type="text" placeholder={t('changerollout.nombre_del_plan_opcional')} value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
             <Select
               suelto
@@ -318,7 +326,7 @@ export default function ChangeRolloutPanel() {
               {selectedPlan.title || selectedPlan.name || t('legible.sin_nombre')}
             </div>
             <div className="chropa-box-4">
-              {selectedPlan.id}
+              <EnlaceARuta a={`/service-desk?tab=changes&cambio=${selectedPlan.change_request_id}`}>{cambioDelPlan ? `${cambioDelPlan.number} · ${cambioDelPlan.title}` : t('changerollout.ver_cambio')}</EnlaceARuta>
             </div>
 
             {/* Phases progress */}

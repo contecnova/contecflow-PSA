@@ -28,7 +28,7 @@ vi.mock('../services/api', () => ({
     summary: () => Promise.resolve({ data: respuestas['/profitability/summary'] }),
     projects: () => Promise.resolve({ data: respuestas['/profitability/projects'] }),
   },
-  invoicesApi: { list: () => Promise.resolve({ data: [] }) },
+  invoicesApi: { summary: () => Promise.resolve({ data: { by_status: { sent: { count: 2, total: 200 } }, total_paid: 300, total_pending: 100, overdue_amount: 0 } }) },
   // Auditoría 22-11-2026: la página pide el pipeline con `pipelineApi.list` (antes
   // `api.get('/pipeline')`); el mock lo sirve con la misma respuesta.
   pipelineApi: { list: () => Promise.resolve({ data: respuestas['/pipeline'] }) },

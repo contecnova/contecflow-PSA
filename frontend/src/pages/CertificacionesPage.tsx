@@ -61,6 +61,8 @@ export default function CertificacionesPage(): JSX.Element {
     const sig = new URLSearchParams(params)
     if (valor) sig.set(clave, valor)
     else sig.delete(clave)
+    // La ficha abierta y los filtros de llegada son de la pestaña (o del programa) que se deja.
+    for (const k of ['id', 'fila', 'estado', 'marco']) sig.delete(k)
     setParams(sig, { replace: true })
   }
   const props = { programaId }
@@ -75,7 +77,7 @@ export default function CertificacionesPage(): JSX.Element {
         items={PESTANAS.map(p => ({ id: p, label: t(`cert.tab_${p}`), icon: ICONOS[p] }))} />
       {tab === 'panel' && <PanelCert {...props} />}
       {tab === 'programas' && <ProgramasCert onElegir={id => { const sig = new URLSearchParams(params); sig.set('programa', id);
-        sig.set('tab', 'aplicabilidad'); setParams(sig, { replace: true }) }} />}
+        sig.set('tab', 'aplicabilidad'); sig.delete('id'); setParams(sig, { replace: true }) }} />}
       {tab === 'aplicabilidad' && <AplicabilidadCert {...props} />}
       {tab === 'matriz' && <MatrizCert {...props} />}
       {tab === 'evidencias' && <EvidenciasCert {...props} />}

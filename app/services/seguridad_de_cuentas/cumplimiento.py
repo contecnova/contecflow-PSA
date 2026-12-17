@@ -22,7 +22,8 @@ def controles(db, org: str, _control) -> list[dict]:
 
     # MFA por política: quién lo necesita y lo tiene.
     exigidos = [u for u in activos if mfa.motivo_de_exigencia(db, u, org, p)]
-    sin_factor = [u.email for u in exigidos if not mfa.factores(db, u, p)["alguno"]]
+    con_llave = mfa.con_passkey(db, [u.id for u in activos])
+    sin_factor = [u.email for u in exigidos if not mfa.factores(db, u, p, con_llave)["alguno"]]
     salida.append(_control("mfa_policy", "pass" if not sin_factor else "attention",
                            {"required_users": len(exigidos), "without_factor": len(sin_factor),
                             "without_factor_sample": sin_factor[:20], "org_wide": p.require_mfa,
@@ -67,7 +68,7 @@ def controles(db, org: str, _control) -> list[dict]:
             sens = set()
         if sens or u.is_superadmin:
             privilegiados.append((u, sens))
-    priv_sin_mfa = [u.email for u, _ in privilegiados if not mfa.factores(db, u, p)["alguno"]]
+    priv_sin_mfa = [u.email for u, _ in privilegiados if not mfa.factores(db, u, p, con_llave)["alguno"]]
     salida.append(_control("privileged_accounts", "pass" if not priv_sin_mfa else "attention",
                            {"privileged": len(privilegiados), "privileged_pct": round(100 * len(privilegiados) / len(activos), 1) if activos else 0.0,
                             "without_mfa": len(priv_sin_mfa), "without_mfa_sample": priv_sin_mfa[:20],

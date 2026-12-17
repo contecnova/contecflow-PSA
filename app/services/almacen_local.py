@@ -113,10 +113,11 @@ def _pedir_medida() -> None:
         _hilo.start()
 
 
-def uso_bytes() -> Optional[int]:
-    """Bytes ocupados según la última medida; `None` mientras no haya ninguna."""
+def uso_bytes(esperar: bool = True) -> Optional[int]:
+    """Bytes ocupados según la última medida; `None` mientras no haya ninguna. `esperar`: aguarda un poco la primera
+    (quien sube un fichero tiene que comprobar la cuota; quien solo mira, no)."""
     _pedir_medida()
-    if not _medida.is_set():
+    if esperar and not _medida.is_set():
         _medida.wait(_ESPERA_PRIMERA_S)
     with _cerrojo:
         return _cache["bytes"]
@@ -149,7 +150,7 @@ def estado() -> dict:
     from app.services.s3_service import LocalFileStorage, almacen_de_plataforma
     local = isinstance(almacen_de_plataforma, LocalFileStorage)
     cuota_mb = int(settings.ALMACEN_LOCAL_CUOTA_MB or 0)
-    usado = uso_bytes() if local else 0
+    usado = uso_bytes(esperar=False) if local else 0
     pct = round(100 * usado / (cuota_mb * _MB), 1) if local and cuota_mb and usado is not None else None
     aviso_pct = int(settings.ALMACEN_LOCAL_AVISO_PCT or 0)
     return {"local": local, "usado_mb": None if usado is None else round(usado / _MB, 1), "cuota_mb": cuota_mb or None, "pct": pct,

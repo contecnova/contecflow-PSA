@@ -40,6 +40,8 @@ Ana ha fallado la contraseña varias veces.
 
 En {{seguridad_cuentas.p_sesiones}} ves quién está dentro, desde qué dispositivo, y puedes cerrarle la sesión.
 
+Antes de aprobar un cambio de otra persona, mira qué valor había y cuál pide: salen los dos juntos.
+
 ## {{ajustes.s_recertificacion}}
 
 Dos veces al año conviene repasar quién tiene acceso a qué.
@@ -83,6 +85,8 @@ Para un litigio, crea un {{grc.bloqueo_titulo}}: escribe la referencia del caso,
 | {{grc.acceso_pestana}} | Por qué una persona puede o no puede hacer algo: elige a la persona, busca la acción por su nombre y pulsa {{grc.acceso_explicar}} |
 | {{grc.informe_pestana}} | {{grc.informe_regenerar}} y {{grc.informe_descargar}} para el auditor |
 | {{grc.evidencias_pestana}} | Pruebas de cada control: {{grc.evidencias_registrar}} |
+
+En {{pagina_grc.audit_log}}, {{grc.ver_detalle}} enseña qué ponía antes y qué pone después. En un conflicto, {{grc.ver_regla}} te lleva a la norma que se ha incumplido.
 
 ## {{ajustes.s_certificaciones}}
 
@@ -142,6 +146,8 @@ Está en [{{ajustes.s_chat_admin}}](app:/settings/chat-admin). Para borrar los m
 | {{chat_admin.tab_integrations}} y {{chat_admin.tab_webhooks}} | Unir el chat con otras herramientas. Para personal técnico |
 | {{chat_admin.tab_audit}} | Qué se ha hecho en la administración del chat. {{chat_admin.verify_chain}} comprueba que nadie lo ha tocado |
 | {{chat_admin.tab_ediscovery}} | Sacar mensajes de unas personas, por palabras y fechas, para un asunto legal: {{chat_admin.export_json}} |
+
+Una norma de borrado se puede limitar a un equipo o a un canal: elígelo por su nombre. También se edita, se apaga y se elimina. Un bloqueo legal no se modifica: abre otro y libera el primero.
 
 ## Si algo no sale
 

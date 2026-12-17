@@ -9,6 +9,7 @@ const STATUS_TONE: Record<string, string> = {
   approved: 'success', rejected: 'danger', passed: 'success', conditional: 'success',
   failed: 'danger', in_progress: 'accent', planned: 'default', delivered: 'accent',
   accepted: 'success', closed: 'default', resolved: 'success', cancelled: 'default',
+  open: 'danger', fixed: 'success', wontfix: 'default', deferred: 'warning', completed: 'success',
   paid: 'success', overdue: 'danger', sent: 'warning', draft: 'default',
 }
 
@@ -122,6 +123,7 @@ export interface RoadmapMilestone {
   due_date?: string | null
   is_completed?: boolean
   billing_pct?: number | null
+  completed_date?: string | null
 }
 
 export interface RoadmapDeliverable {
@@ -130,6 +132,10 @@ export interface RoadmapDeliverable {
   format?: string | null
   status: string
   planned_date?: string | null
+  code?: string | null
+  description?: string | null
+  delivered_date?: string | null
+  accepted_date?: string | null
 }
 
 /** `GET /portal/project` (panel.py), lo que pinta el roadmap. */

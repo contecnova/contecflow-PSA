@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app.models.user import User
 from app.models.enterprise import Notification
 from app.models.enterprise import NotificationType
-from app.models.epics import Mention
+from app.models.epics import Mention, ThreadedComment
 from app.core.errores import ErrorDeDominio
 from app.core.paginacion import Pagina, Paginacion, paginar
 
@@ -128,6 +128,14 @@ def get_new_notifications(db: Session, user_id: str, since: datetime) -> list:
 # MENTIONS
 # ═══════════════════════════════════════════════════════════════════════════════
 
+def paginas_de_comentarios_wiki(db: Session, comentarios: List[str]) -> dict:
+    """{comentario: página} de los comentarios de la wiki, en una consulta."""
+    if not comentarios:
+        return {}
+    return dict(db.query(ThreadedComment.id, ThreadedComment.entity_id).filter(
+        ThreadedComment.id.in_(comentarios), ThreadedComment.entity_type == "wiki_page").all())
+
+
 def my_mentions_payload(
     db: Session,
     current_user: User,
@@ -153,10 +161,20 @@ def my_mentions_payload(
     actor_ids = {m.mentioned_by for m in resultado.items if m.mentioned_by}
     actors = {u.id: u.full_name for u in db.query(User).filter(User.id.in_(actor_ids)).all()}
 
+    from app.services.etiquetas_legibles import anotar
+    paginas = paginas_de_comentarios_wiki(db, [m.entity_id for m in resultado.items if m.entity_type == "wiki_comment"])
+    fichas = {m.id: {"tipo": "wiki_page" if m.entity_id in paginas else m.entity_type,
+                     "ficha_id": paginas.get(m.entity_id, m.entity_id)} for m in resultado.items}
+    anotar(db, current_user.organization_id, list(fichas.values()), "ficha_id", campo_tipo="tipo", destino="rotulo")
+
     return resultado.mapear(lambda m: {
         "id": m.id,
         "entity_type": m.entity_type,
         "entity_id": m.entity_id,
+        # PENDIENTE 88: qué se abre (la página, si la mención está en un comentario de la wiki) y con qué nombre.
+        "entity_label": fichas[m.id]["rotulo"],
+        "page_id": paginas.get(m.entity_id),
+        "mentioned_by": m.mentioned_by,
         "mentioned_by_name": actors.get(m.mentioned_by, "—"),
         "context_text": m.context_text,
         "context": m.context_text,  # obsoleto: alias de `context_text`

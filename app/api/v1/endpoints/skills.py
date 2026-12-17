@@ -35,11 +35,12 @@ def get_catalog(
     current_user: User = Depends(get_current_user),
 ):
     skills = skill_service.get_catalog(db, category)
+    personas = skill_service.personas_por_skill(db)
     items = [{
         "id": s.id, "name": s.name, "category": s.category,
         "category_label": CAT_LABELS.get(s.category, s.category),
         "description": s.description,
-        "user_count": len(s.user_skills),
+        "user_count": personas.get(s.id, 0),
     } for s in skills]
     return APIListResponse.ok(items=items, page=page, page_size=page_size)
 

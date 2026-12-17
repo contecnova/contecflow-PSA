@@ -588,14 +588,13 @@ def resumen(db: Session, desde: date, hasta: date, agrupar: str = "holder", mone
             project_id: Optional[str] = None) -> dict:
     """Totales del periodo agrupados (``holder``, ``project``, ``cost_center``, ``client``,
     ``resource`` o ``kind``) y las líneas, en ``moneda``."""
-    from app.services.alm_asignaciones import nombre_de_titular
     if agrupar not in AGRUPACIONES:
         agrupar = "holder"
     moneda = (moneda or _pe.moneda_de_empresa(db)).upper()
     fx: dict = {}
     filas = lineas(db, desde, hasta, project_id=project_id)
     grupos: dict = {}
-    nombres = _Nombres(db)
+    nombres = _Nombres(db, filas)
     total = ocioso = refacturable = 0.0
     detalle = []
     for li in filas:
@@ -614,7 +613,7 @@ def resumen(db: Session, desde: date, hasta: date, agrupar: str = "holder", mone
         d.pop("extra", None)
         d["amount"] = round(importe, 2)
         d["currency"] = moneda
-        d["holder_name"] = nombre_de_titular(db, li.holder_type, li.holder_id)
+        d["holder_name"] = nombres.titular(li)
         d["project_name"] = nombres.proyecto(li.project_id)
         d["client_name"] = nombres.cliente(li.client_id)
         d["cost_center_name"] = nombres.centro(li.cost_center_id)
@@ -629,37 +628,39 @@ def resumen(db: Session, desde: date, hasta: date, agrupar: str = "holder", mone
 
 
 class _Nombres:
-    def __init__(self, db: Session):
-        self.db = db
-        self._c: dict = {}
+    """Los nombres de todo lo que citan las líneas, leídos de una vez (PENDIENTE 89: eran una consulta por línea)."""
 
-    def _uno(self, modelo, ident, campo="name"):
-        if not ident:
-            return None
-        k = (modelo.__name__, ident)
-        if k not in self._c:
-            obj = self.db.get(modelo, ident)
-            self._c[k] = getattr(obj, campo, None) if obj is not None else None
-        return self._c[k]
+    def __init__(self, db: Session, lineas_: list[Linea]):
+        from app.models.alm import ALMCostCenter
+        from app.models.clients import Client
+        from app.models.project import Project
+        from app.services.alm_asignaciones import nombres_de_titulares
+        self._titulares = nombres_de_titulares(db, {(li.holder_type, li.holder_id) for li in lineas_})
+
+        def leer(modelo, ids: set) -> dict:
+            ids.discard(None)
+            return dict(db.query(modelo.id, modelo.name).filter(modelo.id.in_(ids)).all()) if ids else {}
+        self._proyectos = leer(Project, {li.project_id for li in lineas_})
+        self._clientes = leer(Client, {li.client_id for li in lineas_})
+        self._centros = leer(ALMCostCenter, {li.cost_center_id for li in lineas_})
+
+    def titular(self, li: Linea) -> Optional[str]:
+        return self._titulares.get((li.holder_type, li.holder_id))
 
     def proyecto(self, i):
-        from app.models.project import Project
-        return self._uno(Project, i)
+        return self._proyectos.get(i)
 
     def cliente(self, i):
-        from app.models.clients import Client
-        return self._uno(Client, i)
+        return self._clientes.get(i)
 
     def centro(self, i):
-        from app.models.alm import ALMCostCenter
-        return self._uno(ALMCostCenter, i)
+        return self._centros.get(i)
 
     def grupo(self, agrupar: str, li: Linea) -> tuple[str, Optional[str]]:
-        from app.services.alm_asignaciones import nombre_de_titular
         if agrupar == "holder":
             if li.kind == "idle":
                 return ("idle", None)
-            return (f"{li.holder_type}:{li.holder_id}", nombre_de_titular(self.db, li.holder_type, li.holder_id))
+            return (f"{li.holder_type}:{li.holder_id}", self.titular(li))
         if agrupar == "project":
             return (li.project_id or "none", self.proyecto(li.project_id))
         if agrupar == "cost_center":

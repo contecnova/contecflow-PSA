@@ -19,7 +19,7 @@ import { Button, Checkbox, EmptyState, Modal, PieDeModal, Section, SelectorDePer
 import { usePeriodo } from '../../hooks/usePeriodo'
 import { CON_HORA, codigoDeErrorDePeriodo } from '../../utils/periodo'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
-import { cmdbApi } from '../../services/api'
+import SelectorDeCi from './SelectorDeCi'
 import { cmdbMercadoApi } from '../../services/api/serviceDeskMercado'
 import type { ClaseDeCi, ProveedorDeDescubrimiento } from '../../services/api/serviceDeskMercado'
 import {
@@ -153,10 +153,13 @@ function Reconciliacion() {
   const [minimo, setMinimo] = useState(0.9)
   const salud = useQuery({ queryKey: ['sdm-recon-health'], queryFn: cmdbMercadoApi.saludDeReconciliacion })
   const candidatos = useQuery({ queryKey: ['sdm-recon', minimo], queryFn: () => cmdbMercadoApi.candidatosDeReconciliacion(minimo) })
-  const fusionar = useMutation({
-    mutationFn: () => cmdbMercadoApi.fusionarDuplicados(minimo),
-    onSuccess: () => { toast.success(t('sd_mercado.fusionados')); qc.invalidateQueries({ queryKey: ['sdm-recon'] }); qc.invalidateQueries({ queryKey: ['sdm-recon-health'] }) },
-    onError: err,
+  const hecho = () => {
+    toast.success(t('sd_mercado.fusionados'))
+    for (const clave of ['sdm-recon', 'sdm-recon-health', 'cmdb-items']) qc.invalidateQueries({ queryKey: [clave] })
+  }
+  const fusionar = useMutation({ mutationFn: () => cmdbMercadoApi.fusionarDuplicados(minimo), onSuccess: hecho, onError: err })
+  const fusionarUno = useMutation({
+    mutationFn: (c: CandidatoADuplicado) => cmdbMercadoApi.fusionarEn(c.keeper.id, c.duplicate.id), onSuccess: hecho, onError: err,
   })
   return (
     <Section title={t('sd_mercado.reconciliacion')} subtitle={t('sd_mercado.reconciliacion_desc')}
@@ -167,7 +170,9 @@ function Reconciliacion() {
         {salud.data && <InformeSaludReconciliacion datos={salud.data as unknown as SaludDeReconciliacion} />}
         <Input label={t('sd_mercado.confianza_minima')} type="number" min={0.5} max={1} step={0.05} value={minimo} onChange={e => setMinimo(Math.min(1, Math.max(0.5, Number(e.target.value) || 0.9)))} />
         {candidatos.isLoading ? <Spinner size={16} /> : (candidatos.data?.items ?? []).length === 0
-          ? <EmptyState compacto title={t('sd_mercado.sin_duplicados_ci')} /> : <InformeCandidatos datos={(candidatos.data?.items ?? []) as unknown as CandidatoADuplicado[]} />}
+          ? <EmptyState compacto title={t('sd_mercado.sin_duplicados_ci')} /> : <InformeCandidatos datos={(candidatos.data?.items ?? []) as unknown as CandidatoADuplicado[]}
+              fusionando={fusionarUno.isPending ? fusionarUno.variables.duplicate.id : undefined}
+              onFusionar={async c => { if (await confirmar({ message: t('soporte88.fusionar_confirmar', { duplicado: c.duplicate.name, conserva: c.keeper.name }), danger: true })) fusionarUno.mutate(c) }} />}
       </div>
     </Section>
   )
@@ -199,18 +204,13 @@ function Deriva() {
 
 export function ImpactoTab() {
   const t = useAppT()
-  const [busqueda, setBusqueda] = useState('')
   const [ci, setCi] = useState<string | null>(null)
-  const cis = useQuery({ queryKey: ['sdm-ci-busca', busqueda], queryFn: () => cmdbApi.sdList({ q: busqueda, page: 1, page_size: 10 }).then(r => r.data), enabled: busqueda.trim().length >= 2 })
   const radio = useQuery({ queryKey: ['sdm-ci-radio', ci], queryFn: () => cmdbMercadoApi.radio(ci as string), enabled: !!ci, retry: false })
   const retirada = useQuery({ queryKey: ['sdm-ci-retirada', ci], queryFn: () => cmdbMercadoApi.retirada(ci as string), enabled: !!ci, retry: false })
   return (
     <Section title={t('sd_mercado.impacto_ci')} subtitle={t('sd_mercado.impacto_ci_desc')}>
       <div className="u-stack-12">
-        <Input label={t('sd_mercado.buscar_ci')} value={busqueda} onChange={e => setBusqueda(e.target.value)} />
-        <div className="u-wrap-6">{(cis.data ?? []).map(c => (
-          <Button key={c.id} size="sm" variant={ci === c.id ? 'primary' : 'secondary'} onClick={() => setCi(c.id)}><span className="u-mono">{c.code}</span> {c.name}</Button>
-        ))}</div>
+        <SelectorDeCi etiqueta={t('sd_mercado.buscar_ci')} elegido={ci} onElegir={c => setCi(c.id)} />
         {ci && (
           <div className="u-stack-12">
             <div className="ds-card ds-card--compacto sdm-card"><div className="sdm-card__head">{t('sd_mercado.radio_impacto')}</div>

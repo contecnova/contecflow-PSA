@@ -84,15 +84,26 @@ def create_contract(db: Session, organization_id: str, data: dict) -> RevenueCon
     return c
 
 
-def update_contract(db: Session, contract_id: str, data: dict) -> RevenueContract:
+def _aplicar_y_auditar(db: Session, usuario, tabla: str, fila, cambios: dict) -> None:
+    """Asigna lo que cambia de verdad y deja el antes y el después en la auditoría."""
+    from app.services.audit import audit_log
+    antes = {k: getattr(fila, k) for k, v in cambios.items() if getattr(fila, k) != v}
+    for k in antes:
+        setattr(fila, k, cambios[k])
+    if antes:
+        audit_log(db, usuario, "UPDATE", tabla, fila.id, fila.name, old_values={k: str(v) for k, v in antes.items()},
+                  new_values={k: str(cambios[k]) for k in antes})
+
+
+def update_contract(db: Session, contract_id: str, data: dict, usuario=None) -> RevenueContract:
     c = get_contract(db, contract_id)
     allowed = {
         "name", "contract_value", "currency", "method",
         "start_date", "end_date", "duration_months", "is_active", "notes",
     }
-    for k, v in data.items():
-        if k in allowed:
-            setattr(c, k, v)
+    obligatorios = {"name", "contract_value", "currency", "method", "is_active"}
+    _aplicar_y_auditar(db, usuario, "rev_contracts", c,
+                       {k: v for k, v in data.items() if k in allowed and (v is not None or k not in obligatorios)})
     db.commit()
     return c
 
@@ -169,12 +180,15 @@ def create_obligation(db: Session, contract_id: str, data: dict) -> RevenueOblig
     return ob
 
 
-def update_obligation(db: Session, obligation_id: str, data: dict) -> RevenueObligation:
+def update_obligation(db: Session, obligation_id: str, data: dict, usuario=None) -> RevenueObligation:
     ob = db.query(RevenueObligation).filter(RevenueObligation.id == obligation_id).first()
     if not ob:
         raise error(404, "no_encontrado", detail="Obligación no encontrada", que="obligacion")
-    for k, v in _datos_de_obligacion(data).items():
-        setattr(ob, k, v)
+    cambios = _datos_de_obligacion(data)
+    # Marcarla como cumplida sin decir cuándo es «hoy»; desmarcarla quita la fecha.
+    if "is_satisfied" in cambios and "satisfied_date" not in cambios:
+        cambios["satisfied_date"] = (ob.satisfied_date or timeutil.today()) if cambios["is_satisfied"] else None
+    _aplicar_y_auditar(db, usuario, "rev_obligations", ob, cambios)
     db.commit()
     return ob
 
@@ -890,6 +904,14 @@ def serialize_entries(db: Session, entries: list) -> list[dict]:
         fila["is_reversed"] = e.id in revertidas
         salida.append(fila)
     return salida
+
+
+def serialize_period_closes(db: Session, cierres: list) -> list[dict]:
+    """Los cierres con el nombre de quien los hizo."""
+    from app.models.user import User
+    ids = {pc.closed_by for pc in cierres if pc.closed_by}
+    nombres = dict(db.query(User.id, User.full_name).filter(User.id.in_(ids)).all()) if ids else {}
+    return [{**_serialize_period_close(pc), "closed_by_name": nombres.get(pc.closed_by)} for pc in cierres]
 
 
 def _serialize_period_close(pc: RevenuePeriodClose) -> dict:

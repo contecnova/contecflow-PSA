@@ -47,6 +47,10 @@ If your company has it switched on, the notice email carries a link to decide wi
 
 Every request follows a route set by management. A step can also come from a company rule: for example, a large amount that needs a second signature. The details show this on the step itself.
 
+### Seeing what has already been decided
+
+The {{approvals.tab_historial}} tab holds past requests, with their status and dates. With {{approvals.historial_de_quien}} you choose yours or everyone's. Press one to see who decided and what they wrote.
+
 ## If something goes wrong
 
 | What you see | What to do |

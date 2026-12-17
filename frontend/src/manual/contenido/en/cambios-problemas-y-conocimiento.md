@@ -35,6 +35,8 @@ Before setting the date, look at the {{sd_cfg.chg_calendar}} and the {{sd_cfg.ch
 4. On the day of the change, press {{changemanagement.act_iniciar}} and, when finished, {{changemanagement.act_implementado}}.
 5. Check that everything works and press {{changemanagement.act_cerrar_exito}} or {{changemanagement.act_cerrar_fallo}}.
 
+If in the end it is not done, management opens the change and presses {{soporte88.cancelar_cambio}}. It is not deleted: it stays on record as cancelled.
+
 ## Declaring a major incident
 
 It is for when something important has gone down and people need to be mobilised right away.
@@ -42,6 +44,10 @@ It is for when something important has gone down and people need to be mobilised
 1. In {{service_desk.tab_mi}}, press {{service_desk.mi_declare_btn}}.
 2. Enter the {{service_desk.mi_title_lbl}}, the {{service_desk.mi_severity_lbl}} and the {{service_desk.mi_impact_lbl}}: who it affects and what they cannot do.
 3. Save it. Whoever is on call is notified and it is under way, with the person leading it.
+
+### Following it until it is fixed
+
+Press the incident to see its impact, who is handling it and its tickets. Management corrects it and, when it is over, presses {{soporte88.mi_resolver}} and explains what happened. If the failure comes back, {{soporte88.mi_reabrir}}.
 
 ## Investigating a problem
 
@@ -52,7 +58,11 @@ An incident is a failure; a problem is the cause of several. If three clients co
 3. Press {{itsmknowledge.rca}} and follow the wizard, which keeps asking questions until it reaches the origin.
 4. If you know the cause but do not have the fix yet, write the temporary workaround and press {{itsmknowledge.promover_ke}}.
 
-The problem moves to {{service_desk.tab_kedb}}: whoever handles another identical ticket will know how to get by.
+The problem moves to {{service_desk.tab_kedb}}: whoever handles another identical ticket will know how to get by. It cannot be moved without a temporary workaround. If you correct the problem later, it is corrected there too.
+
+The whole company can see problems, whether or not someone is in charge of them. Do not write passwords or private data.
+
+If you linked a ticket that had nothing to do with it, press {{soporte88.desvincular}}. The ticket stays where it was.
 
 ## Writing an article
 
@@ -68,6 +78,10 @@ Public articles are suggested to clients when they are about to open a ticket. E
 ### Knowing what is still to be written
 
 In {{itsmknowledge.vista_calidad}} are the {{itsmknowledge.sin_respuesta}}: what someone searched for and did not find. Press {{itsmknowledge.responder}} if you know how to answer them, or {{itsmknowledge.descartar}}.
+
+### Going back to an earlier version
+
+Open the article and press {{soporte88.versiones}}. Read the one you are looking for and press {{soporte88.recuperar}}. The current one is not lost: it stays in the list.
 
 ## If something goes wrong
 

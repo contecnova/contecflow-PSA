@@ -275,8 +275,11 @@ def _limpio(v):
 
 
 def evaluar(db: Session, dominio_clave: str, entidad=None, *, contexto: Optional[dict] = None,
-            organization_id: Optional[str] = None) -> dict:
+            organization_id: Optional[str] = None, compiladas: Optional[tuple] = None) -> dict:
     """La función que llaman los dominios. Sin efectos.
+
+    `compiladas`: lo que devuelve `publicadas`, para evaluar muchas entidades seguidas sin
+    comprobar la firma en cada una (PENDIENTE 89).
 
     Devuelve {decision, resultado (combinado), explicacion, contexto}.
     `decision`: block | review | auto_approve | allow.
@@ -284,7 +287,7 @@ def evaluar(db: Session, dominio_clave: str, entidad=None, *, contexto: Optional
     dominio = catalogo.dominio(dominio_clave)
     ctx = contexto if contexto is not None else dominio.contexto(db, entidad)
     org = organization_id or getattr(entidad, "organization_id", None) or (db.info or {}).get("organization_id")
-    politicas, tablas = publicadas(db, org, dominio.clave)
+    politicas, tablas = compiladas if compiladas is not None else publicadas(db, org, dominio.clave)
     # 10-12-2026 (PENDIENTE 62): los tipos de cambio, los de la empresa evaluada (y los globales), no los de la
     # sesión: desde una tarea o una sesión sin empresa solo se veían los globales y el importe quedaba indeterminado.
     from app.services.currency_rates_service import tipos_de_la_empresa

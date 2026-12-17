@@ -7,13 +7,15 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
 import { changelogApi } from '../services/api'
 import { useListaDeProyectos } from '../hooks/useListas'
-import { EmptyState, Button, Modal, Tabs, IconButton, Select, useErroresDeCampo, Input, Textarea, SelectorDeContexto, Cargando } from '../components/ui'
+import { EmptyState, Button, Modal, Tabs, IconButton, Select, useErroresDeCampo, Input, Textarea, SelectorDeContexto, Cargando, Pulsable } from '../components/ui'
+import { DatosDeFicha } from '../components/ui/FichaLateral'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
-import { Bug, Flag, Plus, ScrollText, Sparkles, Trash2, TriangleAlert, Wand2, Zap, type LucideIcon } from 'lucide-react'
+import { Bug, Flag, Pencil, Plus, ScrollText, Sparkles, Trash2, TriangleAlert, Wand2, Zap, type LucideIcon } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
-import { extractErr, fmtDate } from '../utils/helpers'
+import { extractErr, fmtDate, fmtDateTime } from '../utils/helpers'
 import { useAppT } from '../i18n/AppLangContext'
 import { useFormValidation } from '../hooks/useFormValidation'
 import { openConfirmGlobal } from '../context/ConfirmContext'
@@ -25,6 +27,7 @@ type TFn = ReturnType<typeof useAppT>
 
 
 interface AuthorInfo {
+  id?: string
   full_name?: string
 }
 
@@ -37,6 +40,7 @@ interface ChangelogEntry {
   title?: string
   description?: string
   author?: AuthorInfo | null
+  created_at?: string | null
 }
 
 interface ChangelogResponse {
@@ -85,7 +89,9 @@ const generateSchema = (t: TFn) => z.object({
   version_tag: z.string().optional(),
 })
 
-function EntryCard({ entry, onDelete }: { entry: ChangelogEntry; onDelete?: (id: string | number) => void }) {
+function EntryCard({ entry, onAbrir, onEditar, onDelete }: {
+  entry: ChangelogEntry; onAbrir: () => void; onEditar?: () => void; onDelete?: (id: string | number) => void
+}) {
   const t = useAppT()
   const typeMeta = getTypeMeta(t)
   const tipo: EntryType = entry.entry_type && typeMeta[entry.entry_type] ? entry.entry_type : 'feature'
@@ -105,16 +111,17 @@ function EntryCard({ entry, onDelete }: { entry: ChangelogEntry; onDelete?: (id:
                 <span className="chl-auto">{t('changelog.auto')}</span>
               )}
             </div>
-            <div className="chl-card-title">{entry.title}</div>
+            <Pulsable className="chl-card-title" onClick={onAbrir}>{entry.title}</Pulsable>
           </div>
           <div className="chl-card-side">
             <span className="u-text3-xs">{entry.entry_date ? fmtDate(entry.entry_date) : ''}</span>
+            {onEditar && <IconButton variante="caja" onClick={onEditar} ariaLabel={t('changelog.edit_entry')}><Pencil /></IconButton>}
             {onDelete && <IconButton variante="caja" tono="peligro" onClick={() => onDelete(entry.id)}
               ariaLabel={t('changelog.delete_entry')}><Trash2 /></IconButton>}
           </div>
         </div>
         {entry.description && (
-          <div className="chl-card-desc">{entry.description}</div>
+          <div className="chl-card-desc chl-card-desc--corta">{entry.description}</div>
         )}
         {entry.author && (
           <div className="chl-card-author">{t('changelog.by_author', {author: entry.author.full_name})}</div>
@@ -124,13 +131,43 @@ function EntryCard({ entry, onDelete }: { entry: ChangelogEntry; onDelete?: (id:
   )
 }
 
-function ManualEntryModal({ projectId, onClose, onSaved }: { projectId: string; onClose: () => void; onSaved: () => void }) {
+/** La nota entera: texto completo, autor, cuándo se apuntó y, a quien puede, editar y borrar. */
+function FichaDeEntrada({ entry, onClose, onEditar, onBorrar }: { entry: ChangelogEntry; onClose: () => void; onEditar?: () => void; onBorrar?: () => void }) {
+  const t = useAppT()
+  const typeMeta = getTypeMeta(t)
+  const tipo: EntryType = entry.entry_type && typeMeta[entry.entry_type] ? entry.entry_type : 'feature'
+  return (
+    <Modal open title={entry.title ?? ''} subtitle={typeMeta[tipo].label} onClose={onClose}>
+      <div className="u-stack-14">
+        <DatosDeFicha datos={[
+          { clave: 'version', etiqueta: t('changelog.version_tag'), valor: entry.version_tag || '—' },
+          { clave: 'fecha', etiqueta: t('changelog.date'), valor: entry.entry_date ? fmtDate(entry.entry_date) : '—' },
+          { clave: 'autor', etiqueta: t('changelog.autor'), valor: <EnlaceAFicha tipo="persona" id={entry.author?.id} nombre={entry.author?.full_name} /> },
+          { clave: 'origen', etiqueta: t('changelog.origen'), valor: t(entry.is_auto_generated ? 'changelog.origen_auto' : 'changelog.origen_manual') },
+          ...(entry.created_at ? [{ clave: 'alta', etiqueta: t('changelog.apuntada_el'), valor: fmtDateTime(entry.created_at) }] : []),
+        ]} />
+        <div className="chl-card-desc">{entry.description || t('changelog.sin_descripcion')}</div>
+        {(onEditar || onBorrar) && (
+          <div className="u-actions-10">
+            {onBorrar && <Button variant="ghost" icon={<Trash2 />} onClick={onBorrar}>{t('changelog.delete_entry')}</Button>}
+            {onEditar && <Button icon={<Pencil />} onClick={onEditar}>{t('changelog.edit_entry')}</Button>}
+          </div>
+        )}
+      </div>
+    </Modal>
+  )
+}
+
+function ManualEntryModal({ projectId, entry, onClose, onSaved }: { projectId: string; entry?: ChangelogEntry; onClose: () => void; onSaved: () => void }) {
   const idCampo = useId()
   const t = useAppT()
   const toast = useToast()
   const typeMeta = getTypeMeta(t)
   const today = new Date().toISOString().split('T')[0]
-  const [form, setForm] = useState<ManualEntryPayload>({ version_tag: '', entry_date: today, entry_type: 'feature', title: '', description: '' })
+  const [form, setForm] = useState<ManualEntryPayload>({
+    version_tag: entry?.version_tag ?? '', entry_date: entry?.entry_date?.slice(0, 10) ?? today,
+    entry_type: entry?.entry_type ?? 'feature', title: entry?.title ?? '', description: entry?.description ?? '',
+  })
   const schema = useMemo(() => manualEntrySchema(t), [t])
   const validation = useFormValidation(schema)
 
@@ -138,7 +175,7 @@ function ManualEntryModal({ projectId, onClose, onSaved }: { projectId: string; 
   const msg = (k: string) => campos.de(k) ? <div className="u-field-error">{campos.de(k)}</div> : null
   const { mutate: save, isPending } = useMutation({
     onMutate: () => campos.limpiar(),
-    mutationFn: (data: ManualEntryPayload) => changelogApi.crear(projectId, data),
+    mutationFn: (data: ManualEntryPayload) => entry ? changelogApi.editar(projectId, entry.id, data) : changelogApi.crear(projectId, data),
     onSuccess: () => { validation.setErrors({}); onSaved(); onClose() },
     onError: (e: unknown) => { if (!campos.recoger(e)) toast.error(extractErr(e, t('changelog.err_save'))) },
   })
@@ -167,7 +204,7 @@ function ManualEntryModal({ projectId, onClose, onSaved }: { projectId: string; 
       </div>
       <div className="u-actions-10">
         <Button variant="secondary" onClick={onClose}>{t('changelog.cancel')}</Button>
-        <Button onClick={submit} disabled={isPending}>{isPending ? t('changelog.saving') : t('changelog.add_entry')}</Button>
+        <Button onClick={submit} disabled={isPending}>{isPending ? t('changelog.saving') : t(entry ? 'changelog.guardar_cambios' : 'changelog.add_entry')}</Button>
       </div>
     </div>
   )
@@ -231,6 +268,8 @@ export default function ChangelogPage(): JSX.Element {
   const [selectedProject, setSelectedProject] = useState('')
   const [typeFilter, setTypeFilter] = useState<'all' | EntryType>('all')
   const [showManual, setShowManual] = useState(false)
+  const [abierta, setAbierta] = useState<ChangelogEntry | null>(null)
+  const [editada, setEditada] = useState<ChangelogEntry | null>(null)
   const [showGenerate, setShowGenerate] = useState(false)
   // 15-12-2026: lo que la API reserva no se ofrece (antes el botón salía para todos y acababa en 403).
   const gestiona = useAuth().puede('proyectos.responsables')
@@ -251,6 +290,9 @@ export default function ChangelogPage(): JSX.Element {
     onError: (e: unknown) => toast.error(extractErr(e, t('changelog.err_delete'))),
   })
 
+  const pedirBorrado = (e: ChangelogEntry) => openConfirmGlobal({
+    message: t('changelog.confirm_delete', { title: e.title ?? '' }), danger: true, onConfirm: () => { setAbierta(null); deleteEntry(e.id) },
+  })
   const invalidate = () => qc.invalidateQueries({ queryKey: ['changelog', selectedProject] })
   const allEntries = changelog?.entries || []
   // El filtro por tipo es local: así los contadores de cada pestaña no se
@@ -304,7 +346,8 @@ export default function ChangelogPage(): JSX.Element {
           />
         ) : (
           <div data-export-table="changelog-list" className="u-stack-10">
-            {entries.map(e => <EntryCard key={e.id} entry={e} onDelete={gestiona ? (id) => openConfirmGlobal({ message: t('changelog.confirm_delete', { title: e.title ?? '' }), onConfirm: () => deleteEntry(id), danger: true }) : undefined} />)}
+            {entries.map(e => <EntryCard key={e.id} entry={e} onAbrir={() => setAbierta(e)} onEditar={gestiona ? () => setEditada(e) : undefined}
+              onDelete={gestiona ? () => pedirBorrado(e) : undefined} />)}
           </div>
         )}
       </div>
@@ -312,6 +355,17 @@ export default function ChangelogPage(): JSX.Element {
       {showManual && (
         <Modal open title={t('changelog.add_entry')} onClose={() => setShowManual(false)}>
           <ManualEntryModal projectId={selectedProject} onClose={() => setShowManual(false)} onSaved={invalidate} />
+        </Modal>
+      )}
+
+      {abierta && (
+        <FichaDeEntrada entry={abierta} onClose={() => setAbierta(null)} onBorrar={gestiona ? () => pedirBorrado(abierta) : undefined}
+          onEditar={gestiona ? () => { setEditada(abierta); setAbierta(null) } : undefined} />
+      )}
+
+      {editada && (
+        <Modal open title={t('changelog.edit_entry')} onClose={() => setEditada(null)}>
+          <ManualEntryModal projectId={selectedProject} entry={editada} onClose={() => setEditada(null)} onSaved={invalidate} />
         </Modal>
       )}
 

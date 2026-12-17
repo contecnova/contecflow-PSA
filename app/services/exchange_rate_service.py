@@ -50,6 +50,11 @@ def solo_de(q, org):
     return q.filter(ExchangeRate.organization_id == org) if org else q.filter(ExchangeRate.organization_id.is_(None))
 
 
+def es_propio(db: Session, tipo: ExchangeRate) -> bool:
+    """Lo puede borrar quien lo puede escribir: la empresa de la sesión (sin empresa, los comunes)."""
+    return tipo.organization_id == org_de_la_sesion(db)
+
+
 #: A igual fecha, el tipo propio de la empresa antes que el global.
 PROPIOS_PRIMERO = ExchangeRate.organization_id.is_(None)
 

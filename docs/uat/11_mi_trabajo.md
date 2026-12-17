@@ -28,8 +28,9 @@ Casos de aceptación del grupo «Mi trabajo» del menú lateral: panel de trabaj
 | Portal del proveedor (visto desde un operador interno) | `/supplier-portal` | UAT-MIT-233 a UAT-MIT-235 (3) |
 | Mi departamento (portal de la unidad interna) | `/mi-departamento` | UAT-MIT-236 a UAT-MIT-246, UAT-MIT-252 (12) |
 | Calendario y videollamada | `/calendar`, `/chat/call/:callId` | UAT-MIT-249 a UAT-MIT-251 (3) |
+| Todo se abre, se edita y se enlaza | varias | UAT-MIT-257 a UAT-MIT-261 (5) |
 
-Total: 248 casos.
+Total: 261 casos.
 
 ## Mi panel de trabajo («Mi día») (`/work-dashboard`)
 
@@ -452,6 +453,7 @@ En pantallas anchas (más de 1024 px) el tablero tiene flechas ◀ ▶ a los lad
   3. Cambiar un valor directamente en una celda.
 - **Esperado:**
   - La tabla permite editar en la propia fila y los cambios se guardan.
+  - Sin elegir proyecto sale por páginas de 200, con el total debajo, y sin el aviso «Mostrando 500 de…» (es del tablero y la lista).
   - Queda una entrada en la cadena de auditoría (Ajustes → Auditoría) con la acción, el usuario y la fecha.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
@@ -462,7 +464,7 @@ En pantallas anchas (más de 1024 px) el tablero tiene flechas ◀ ▶ a los lad
   1. Pulsar «Línea temporal» y mirar las barras.
   2. Activar «Línea base» si existe.
 - **Esperado:**
-  - Cada tarea es una barra entre su inicio y su fin; las críticas se marcan («crítica»). Sin fechas se lee «Ninguna tarea tiene fechas de inicio y fin».
+  - Cada tarea es una barra entre su inicio y su fin; las críticas se marcan («crítica»). Sin fechas se lee «Ninguna tarea tiene fechas de inicio y fin». Sin elegir proyecto sale por páginas de 200, de la más reciente a la más antigua y solo con las que tienen inicio y fin.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-MIT-037 · Vista «Calendario»
@@ -850,8 +852,9 @@ La pantalla «Tiempo» tiene tres pestañas: «Registrar», «Cronómetro» y «
 - **Precondición:** Un parte pendiente.
 - **Pasos:**
   1. Pulsar «Revisar», escribir las «Notas de revisión» y pulsar «Rechazar».
+  2. En otro parte pendiente, explicar qué hay que cambiar y pulsar «Devolver».
 - **Esperado:**
-  - El parte vuelve a la persona con las notas y puede corregirlo y reenviarlo.
+  - El parte vuelve a la persona con las notas y puede corregirlo y reenviarlo. El devuelto dice además que se devolvió para corregir.
   - Queda una entrada en la cadena de auditoría (Ajustes → Auditoría) con la acción, el usuario y la fecha.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
@@ -1400,8 +1403,11 @@ La pantalla «Tiempo» tiene tres pestañas: «Registrar», «Cronómetro» y «
 - **Precondición:** Varias PIR.
 - **Pasos:**
   1. Abrir la pestaña «Todas» y filtrar por estado (incluido «vencido»).
+  2. En el Service Desk, en los cambios, pulsar el indicador «Cerrados con PIR pendiente».
+  3. Desmarcar «Solo de cambios cerrados desde el {fecha}».
 - **Esperado:**
   - La lista muestra solo lo que el rol puede ver, con las vencidas marcadas.
+  - Desde el indicador se abre «Todas» ya filtrada: cambios, pendientes, obligatorias y cerrados desde la fecha de la cifra. Al desmarcar salen también los anteriores.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-MIT-121 · Informes de cumplimiento y de éxito
@@ -2807,7 +2813,7 @@ El portal del proveedor es para personas externas con acceso concedido; el detal
   3. Usar «Filtrar por tipo de evento».
   4. Cambiar el idioma a inglés y a chino.
 - **Esperado:**
-  - Cada tarea, hito, inicio y fin de sprint sale en su día; una ausencia ocupa todos sus días. El total del mes cuadra con lo pintado y cambia con el filtro.
+  - Pulsar un evento abre su origen y «+N» enseña el día entero. Cada tarea, hito, inicio y fin de sprint sale en su día; una ausencia ocupa todos sus días. El total del mes cuadra con lo pintado y cambia con el filtro.
   - El filtro y la leyenda solo tienen Tarea, Hito, Sprint y Ausencia (y Estancia para quien trabaja en clientes).
   - El mes y los días de la semana salen en el idioma elegido. Solo se ve lo que la persona puede ver en las pantallas de origen.
   - Si falla una de las consultas se avisa con botón de reintentar, no un mes vacío.
@@ -2848,4 +2854,77 @@ El portal del proveedor es para personas externas con acceso concedido; el detal
   1. Abrir la dirección de esa llamada.
 - **Esperado:**
   - No entra: se ve el motivo y no aparece ningún participante ni mensaje.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+## Todo se abre, se edita y se enlaza
+
+### UAT-MIT-257 · Avisos, menciones y panel llevan a su origen
+- **Ruta:** `/inbox` y `/work-dashboard` · **Rol:** employee (luis.vega) · **Tipo:** funcional
+- **Precondición:** Un aviso de tarea, una mención en un comentario y una mención en el chat.
+- **Pasos:**
+  1. En «Notificaciones» pulsar una cifra y después un aviso.
+  2. Volver, abrir «Menciones», leer una mención larga y pulsar «Ver la conversación».
+  3. Buscar una tarea por su código y por su título desde una mención.
+  4. En el panel pulsar una barra y una fila de las listas.
+- **Esperado:**
+  - La cifra filtra la lista; el aviso abre su elemento y queda leído.
+  - La mención se lee entera y su enlace abre la conversación.
+  - La búsqueda de tareas enseña código y título; sin resultado, «Sin coincidencias».
+  - Cada fila del panel abre su elemento. Nada que parezca pulsable se queda sin respuesta.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-MIT-258 · Ficha de la tarea: dónde encaja, avance y comentarios
+- **Ruta:** `/tasks` · **Rol:** employee (luis.vega) · **Tipo:** funcional
+- **Precondición:** Una tarea de Luis con proyecto, épica, sprint y un comentario suyo.
+- **Pasos:**
+  1. Abrir la tarea desde el tablero y después desde las vistas de tabla, línea temporal y calendario.
+  2. Pulsar el proyecto, la épica y el sprint.
+  3. Editar la tarea, cambiar «Fase» y «Avance (%)» y guardar.
+  4. Pulsar «Editar comentario» en el comentario propio y buscarlo en el de otra persona.
+- **Esperado:**
+  - Es la misma ficha desde todas las vistas.
+  - Los tres datos abren su pantalla.
+  - La fase y el avance se guardan y se ven al volver a abrirla.
+  - Solo se edita el comentario propio.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-MIT-259 · Corregir horas de otro día y revisar un parte línea a línea
+- **Ruta:** `/time` y `/timesheets` · **Rol:** employee (luis.vega) y pm (ana.torres) · **Tipo:** funcional
+- **Precondición:** Horas de Luis en varios días de la semana; un parte suyo enviado y otro ya aprobado.
+- **Pasos:**
+  1. Con Luis, en la semana pulsar un día anterior; editar una de sus horas y borrar otra.
+  2. Buscar una hora ya aprobada.
+  3. Con Ana, en `/timesheets` pulsar «Revisar» en el parte enviado.
+  4. Abrir también el parte ya aprobado.
+- **Esperado:**
+  - Se ven las horas del día elegido; las aprobadas dicen «Aprobada», las facturadas «Facturada», y no se editan.
+  - El parte enseña cada línea con su proyecto y su tarea, el total y tres botones: «Aprobar», «Rechazar» y «Devolver».
+  - El aprobado se abre en solo lectura con quién lo revisó y cuándo.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-MIT-260 · Historial de aprobaciones
+- **Ruta:** `/approvals` · **Rol:** pm (ana.torres) · **Tipo:** funcional
+- **Precondición:** Solicitudes ya aprobadas y rechazadas.
+- **Pasos:**
+  1. Abrir la pestaña «Historial».
+  2. Filtrar por estado y por «De quién».
+  3. Abrir una solicitud.
+- **Esperado:**
+  - Cada fila enseña la solicitud, cuándo se pidió y cuándo se resolvió; solo salen las que Ana puede ver.
+  - La ficha enseña el circuito con quién decidió y sus notas, sin botones de decidir.
+  - Sin resultados: «No hay solicitudes con este filtro».
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-MIT-261 · Reuniones, PIR, horas extra y equipos: editar y seguir los enlaces
+- **Ruta:** `/meetings-ai`, `/pir`, `/overtime`, `/my-equipment` · **Rol:** pm (ana.torres) · **Tipo:** funcional
+- **Precondición:** Una reunión con acciones, una PIR con una acción cerrada, una petición de horas extra aprobada y un ticket de equipo.
+- **Pasos:**
+  1. En la reunión pulsar «Editar el texto de la acción», guardar y abrir la tarea, el ticket y «Abrir el acta».
+  2. En la PIR cambiar responsable y fecha de una acción y pulsar «Reabrir acción» en la cerrada.
+  3. En horas extra abrir la petición propia y mirar su recorrido.
+  4. En «Mis equipos» abrir el ticket y la compra.
+- **Esperado:**
+  - Los cambios se guardan y quedan en la auditoría.
+  - La petición enseña cada paso con quién lo dio y su fecha.
+  - Los enlaces llevan código y nombre; si ya no se puede ver lo enlazado, se dice en lugar de fallar.
 - **Resultado:** ☐ OK ☐ KO — notas:

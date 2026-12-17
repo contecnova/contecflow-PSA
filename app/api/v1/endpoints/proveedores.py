@@ -354,6 +354,11 @@ def registrar_consumo(sub_id: str, payload: ConsumoIn, db: Session = Depends(get
     return APIResponse.ok(data=consumo.registrar(db, ficha.exigir(db, sub_id), payload.model_dump(), u))
 
 
+@router.patch("/usage/{uid}", summary="Corregir un consumo registrado")
+def editar_consumo(uid: str, payload: ConsumoIn, db: Session = Depends(get_db), u: User = Depends(requiere_capacidad("proveedores.gestionar"))):
+    return APIResponse.ok(data=consumo.editar(db, uid, payload.model_dump(), u))
+
+
 @router.delete("/usage/{uid}", summary="Borrar consumo registrado")
 def borrar_consumo(uid: str, db: Session = Depends(get_db), u: User = Depends(requiere_capacidad("proveedores.gestionar"))):
     enforce_abac(db, u, "supplier_usage_record", uid, action="delete")

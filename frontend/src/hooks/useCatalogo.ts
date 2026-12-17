@@ -38,7 +38,9 @@ export function useCatalogo(catalogo: NombreDeCatalogo) {
   // Clave de i18n si es un valor del sistema; si no, la etiqueta que guardó la empresa; si no, la clave.
   const etiqueta = (clave: string | null | undefined) => {
     if (!clave) return ''
-    const respaldo = porClave.get(clave)?.label || clave
+    const fila = porClave.get(clave)
+    if (fila?.organization_id) return fila.label // lo que escribió la empresa manda sobre la traducción del sistema
+    const respaldo = fila?.label || clave
     return /^[a-z0-9_]+$/.test(clave) ? (t as unknown as (k: string, r: string) => string)(`${prefijo}${clave}`, respaldo) : respaldo
   }
   const color = (clave: string | null | undefined) => (clave && porClave.get(clave)?.color) || 'var(--text-3)'

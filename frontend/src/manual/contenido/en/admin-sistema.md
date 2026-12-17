@@ -51,6 +51,8 @@ You can now choose it when creating an alert: for example, warn if it goes over 
 
 If you delete a metric, the alerts that use it stop working.
 
+A metric already created can be edited: there is no need to delete it to correct the formula.
+
 ## {{ajustes.s_runtime_flags}}: the fine settings
 
 Here are the operating values that have no screen of their own, by group. Example: support asks you to change one.

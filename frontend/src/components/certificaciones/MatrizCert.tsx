@@ -3,6 +3,7 @@
  * Una sede sin fila propia hereda la general.
  */
 import { useQuery } from '@tanstack/react-query'
+import { useSearchParams } from 'react-router-dom'
 import { Grid3x3 } from 'lucide-react'
 import { Card, Spinner, Tabla } from '../ui'
 import type { ColumnaTabla } from '../ui'
@@ -19,6 +20,9 @@ export default function MatrizCert({ programaId }: PropsDePestana) {
   const nombreMarco = useNombreDeMarco()
   const { data, isLoading } = useQuery({ queryKey: CLAVES_CERT.matriz(programaId), queryFn: () => certApi.matriz(programaId),
     enabled: !!programaId })
+  const [, setParams] = useSearchParams()
+  const abrir = (c: FilaMatriz) => setParams({ tab: 'aplicabilidad', programa: programaId, fila: c.fila_id })
+  const verNorma = (marco: string) => setParams({ tab: 'aplicabilidad', programa: programaId, marco })
   if (!programaId) return <p className="cert-apagado">{t('cert.elige_programa')}</p>
   if (isLoading || !data) return <Spinner />
   const nombreSede = (s: string) => (s ? s : t('cert.toda_la_organizacion'))
@@ -35,12 +39,12 @@ export default function MatrizCert({ programaId }: PropsDePestana) {
     <div className="u-stack-16">
       <Card>
         <h3 className="cert-bloque__titulo">{t('cert.totales_por_norma')}</h3>
-        <Tabla etiqueta={t('cert.totales_por_norma')} filas={totales} claveDeFila={f => f.id}
+        <Tabla etiqueta={t('cert.totales_por_norma')} filas={totales} claveDeFila={f => f.id} onFila={f => verNorma(f.marco)}
           columnas={[{ key: 'marco', label: t('cert.marco'), cabeceraDeFila: true, render: (_v, f) => nombreMarco(f.marco) },
             ...ESTADOS_MATRIZ.map(e => ({ key: e, label: t(`cert.estado_${e}`), alinear: 'derecha' as const }))]} />
       </Card>
       <div className="cert-matriz">
-        <Tabla<FilaMatriz> etiqueta={t('cert.matriz')} filas={data.controles} claveDeFila={c => c.control_id} cabeceraFija
+        <Tabla<FilaMatriz> etiqueta={t('cert.matriz')} filas={data.controles} claveDeFila={c => c.control_id} cabeceraFija onFila={abrir}
           densidad="compacta" vacio={{ icono: <Grid3x3 />, titulo: t('cert.sin_filas') }} columnas={columnas} />
       </div>
     </div>

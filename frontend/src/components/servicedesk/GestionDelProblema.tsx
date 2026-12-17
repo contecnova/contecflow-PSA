@@ -13,10 +13,13 @@
  */
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CheckCircle2, GitPullRequest, Link2, ListChecks, Lock, ShieldCheck } from 'lucide-react'
+import { CheckCircle2, GitPullRequest, Link2, ListChecks, Lock, ShieldCheck, Unlink } from 'lucide-react'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { useAuth } from '../../context/AuthContext'
+import { confirmar } from '../../context/ConfirmContext'
+import EnlaceAFicha from '../fichas/EnlaceAFicha'
+import EnlaceARuta from '../fichas/EnlaceARuta'
 import { extractErr, fmtDate } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import { Button, Checkbox, EmptyState, Modal, Select, Spinner, StatusBadge, Tabs, Input, Textarea } from '../ui'
@@ -81,6 +84,14 @@ function Incidentes({ problema, esAdmin }: { problema: SdProblema; esAdmin: bool
     onSuccess: () => { setElegidos([]); setBusqueda(''); qc.invalidateQueries({ queryKey: ['sdm-prob-inc', problema.id] }); toast.success(t('sd_mercado.vinculados')) },
     onError: err,
   })
+  const desvincular = useMutation({
+    mutationFn: (ticketId: string) => problemasApi.desvincular(String(problema.id), ticketId),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['sdm-prob-inc', problema.id] }); qc.invalidateQueries({ queryKey: ['sd-problems'] }) },
+    onError: err,
+  })
+  const pedirDesvincular = async (id: string, numero: string) => {
+    if (await confirmar({ message: t('soporte88.desvincular_confirmar', { n: numero }) })) desvincular.mutate(id)
+  }
   const yaVinculados = new Set(data.map(d => d.id))
   return (
     <div className="u-stack-12">
@@ -89,14 +100,16 @@ function Incidentes({ problema, esAdmin }: { problema: SdProblema; esAdmin: bool
           {data.map(i => (
             <li key={i.id} className="sdm-list__item">
               <div className="u-flex1-min0">
-                <div className="u-text1-sm-600 sdm-wrap"><span className="u-mono">{i.number}</span> {i.title}</div>
+                <div className="u-text1-sm-600 sdm-wrap"><EnlaceAFicha tipo="ticket" id={i.id} codigo={i.number} nombre={i.title} /></div>
                 <div className="u-wrap-6 u-text3-xs">
                   <StatusBadge caps={false}>{etiquetaCodigo(t, 'estado', i.status)}</StatusBadge>
                   <StatusBadge caps={false}>{etiquetaCodigo(t, 'estado', i.priority)}</StatusBadge>
                   {i.is_causal && <StatusBadge kind="warning" caps={false}>{t('sd_mercado.causal')}</StatusBadge>}
                   {i.linked_at && <span>{fmtDate(i.linked_at)}</span>}
                 </div>
+                {i.notes && <div className="u-text2-xs sdm-pre">{i.notes}</div>}
               </div>
+              {esAdmin && <Button size="sm" variant="ghost" icon={<Unlink />} disabled={desvincular.isPending} onClick={() => { void pedirDesvincular(i.id, i.number) }}>{t('soporte88.desvincular')}</Button>}
             </li>
           ))}
         </ul>
@@ -158,14 +171,14 @@ function CrearCambio({ problema, esAdmin }: { problema: SdProblema; esAdmin: boo
   const [tipo, setTipo] = useState('normal')
   const [inicio, setInicio] = useState('')
   const [fin, setFin] = useState('')
-  const [creado, setCreado] = useState<string | null>(null)
+  const [creado, setCreado] = useState<{ id: string; number: string } | null>(null)
   const crear = useMutation({
     mutationFn: () => problemasApi.crearCambio(String(problema.id), {
       change_type: tipo,
       planned_start: inicio ? new Date(inicio).toISOString() : undefined,
       planned_end: fin ? new Date(fin).toISOString() : undefined,
     }),
-    onSuccess: d => { setCreado(d.number || t('legible.sin_nombre')); toast.success(t('sd_mercado.cambio_creado')) },
+    onSuccess: d => { setCreado(d); toast.success(t('sd_mercado.cambio_creado')) },
     onError: err,
   })
   if (!esAdmin) return <EmptyState icon={<Lock />} title={t('sd_mercado.solo_admin')} />
@@ -179,7 +192,7 @@ function CrearCambio({ problema, esAdmin }: { problema: SdProblema; esAdmin: boo
         <DateInput label={t('sd_mercado.inicio_previsto')} withTime value={inicio} onChange={e => setInicio(e.target.value)} />
         <DateInput label={t('sd_mercado.fin_previsto')} withTime value={fin} onChange={e => setFin(e.target.value)} />
       </div>
-      {creado && <StatusBadge kind="success" caps={false}>{t('sd_mercado.cambio_creado_n', { n: creado })}</StatusBadge>}
+      {creado && <StatusBadge kind="success" caps={false}><EnlaceARuta a={`/service-desk?tab=changes&cambio=${encodeURIComponent(creado.id)}`}>{t('sd_mercado.cambio_creado_n', { n: creado.number || t('legible.sin_nombre') })}</EnlaceARuta></StatusBadge>}
       <div className="u-row-end"><Button onClick={() => crear.mutate()} loading={crear.isPending}>{t('sd_mercado.crear_cambio')}</Button></div>
     </div>
   )

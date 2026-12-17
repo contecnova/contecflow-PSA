@@ -192,6 +192,8 @@ export type EnvioDeFormulario = {
   description: string | null
   priority: string | null
   category: string | null
+  /** Las respuestas a las preguntas propias del formulario, por su clave. */
+  extra_fields?: Record<string, unknown>
   created_entity_id: string | null
   /** Número/código y título de lo creado (30-11-2026, sin ids a la vista). */
   created_entity_label?: string | null
@@ -464,6 +466,7 @@ export type Alerta = {
   unit: string | null
   user: UserPublic | null
   project: ProjectListItem | null
+  task?: { id: string; code: string | null; title: string } | null
   is_read: boolean
   is_resolved: boolean
   created_at: string

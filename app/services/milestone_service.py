@@ -75,9 +75,21 @@ def get_milestone_by_id(db: Session, milestone_id: str):
     ).first()
 
 
-def update_milestone_fields(db: Session, m, fields: dict):
-    for k, v in fields.items():
+def update_milestone_fields(db: Session, m, fields: dict, usuario=None):
+    from app.services.audit import audit_log
+    cambios = {k: v for k, v in fields.items()
+               if v != getattr(m, k) and (v is not None or k in ("description", "due_date", "billing_amount", "billing_pct"))}
+    if not cambios:
+        return m
+    # Lo que ya se pidió aprobar (o se aprobó o facturó) no cambia de importe por detrás.
+    if cambios.keys() & {"billing_amount", "billing_pct"} and m.billing_status in (
+            HITO_PENDIENTE_DE_APROBAR, HITO_APROBADO, HITO_FACTURADO):
+        raise error(400, "hito_importe_no_editable", estado=m.billing_status)
+    antes = {k: getattr(m, k) for k in cambios}
+    for k, v in cambios.items():
         setattr(m, k, v)
+    audit_log(db, usuario, "UPDATE", "project_milestones", m.id, m.name,
+              old_values={k: str(v) for k, v in antes.items()}, new_values={k: str(v) for k, v in cambios.items()})
     db.commit()
     return m
 

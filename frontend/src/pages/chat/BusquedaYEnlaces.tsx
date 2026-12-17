@@ -11,6 +11,7 @@ import { collabApi } from '../../services/collaborationApi'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { fmtDateTime } from '../../utils/helpers'
 import { Chip, Modal, Pulsable, Input, EmptyState } from '../../components/ui'
+import { rutaDeFicha } from '../../components/fichas/rutas'
 import { CHAT_SEARCH_LIMIT } from '../../constants/pagination'
 import { type LinkCandidate, type Msg, type SearchHit } from './compartido'
 
@@ -59,10 +60,10 @@ export function SearchModal({ onClose, onJump }: { onClose: () => void; onJump: 
 export function LinkedEntityChips({ msg }: { msg: Msg }) {
   const { t: traducir } = useAppLang()
   const chips: Array<{ icon: LucideIcon; label: string; href: string; color: string }> = []
-  if (msg.linked_task_id) chips.push({ icon: ListChecks, label: traducir('chat.entity_task'), href: `/tasks?id=${msg.linked_task_id}`, color: 'var(--success)' })
-  if (msg.linked_ticket_id) chips.push({ icon: Headphones, label: traducir('chat.entity_ticket'), href: `/service-desk?id=${msg.linked_ticket_id}`, color: 'var(--warning)' })
-  if (msg.linked_deliverable_id) chips.push({ icon: FileText, label: traducir('chat.entity_deliverable'), href: `/deliverables?id=${msg.linked_deliverable_id}`, color: 'var(--accent)' })
-  if (msg.linked_risk_id) chips.push({ icon: AlertCircle, label: traducir('chat.entity_risk'), href: `/risks?id=${msg.linked_risk_id}`, color: 'var(--danger)' })
+  if (msg.linked_task_id) chips.push({ icon: ListChecks, label: traducir('chat.entity_task'), href: rutaDeFicha('tarea', msg.linked_task_id), color: 'var(--success)' })
+  if (msg.linked_ticket_id) chips.push({ icon: Headphones, label: traducir('chat.entity_ticket'), href: rutaDeFicha('ticket', msg.linked_ticket_id), color: 'var(--warning)' })
+  if (msg.linked_deliverable_id) chips.push({ icon: FileText, label: traducir('chat.entity_deliverable'), href: rutaDeFicha('entregable', msg.linked_deliverable_id), color: 'var(--accent)' })
+  if (msg.linked_risk_id) chips.push({ icon: AlertCircle, label: traducir('chat.entity_risk'), href: rutaDeFicha('riesgo', msg.linked_risk_id), color: 'var(--danger)' })
   if (!chips.length) return null
   return (
     <div className="chat-linked">

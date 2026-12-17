@@ -35,6 +35,8 @@ Luis 要开始一项处于 {{tasks.status_todo}} 的任务。
 
 实际工时会根据您在[登记工时](manual:registrar-horas)中记录的内容自动生成。
 
+详情中还会说明任务属于哪个项目、史诗和冲刺。使用 {{common.edit}} 可以修改 {{tasks.fase}} 和 {{tasks.avance_pct}}。如果评论写错了，请在您的消息上点击 {{tasks.editar_comentario}}。
+
 ## 报告您被阻塞
 
 1. 在详情中点击 {{common.edit}}。
@@ -77,6 +79,8 @@ Luis 要开始一项处于 {{tasks.status_todo}} 的任务。
 | {{planificador.vista_workload}} | 了解谁工作量有余，谁忙不过来 |
 
 在后四种视图中，您可以通过 {{planificador.guardar_vista}} 保存筛选条件，以免重复设置。
+
+在任何一种视图中，点击任务即可打开。使用 {{planificador.renombrar_vista}} 可以更改您自己视图的名称。管理层和项目经理可以将其标记为 {{planificador.compartir_vista}}。
 
 ## 遇到问题时
 

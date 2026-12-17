@@ -278,6 +278,8 @@ function AprobacionesPanel() {
   const qc = useQueryClient()
   const toast = useToast()
   const q = useQuery({ queryKey: ['seguridad-solicitudes'], queryFn: seguridadApi.solicitudes })
+  const { data: politica } = useQuery({ queryKey: ['seguridad-politica'], queryFn: seguridadApi.politica })
+  const texto = (v: unknown) => textoDeValor(v as ValorDePolitica, t('seguridad_cuentas.si'), t('seguridad_cuentas.no'))
   const decidir = async (s: SolicitudDeSeguridad, aprobar: boolean) => {
     const comentario = await pedirTexto({ title: t(aprobar ? 'seguridad_cuentas.a_aprobar' : 'seguridad_cuentas.a_rechazar'),
       message: t('seguridad_cuentas.comentario_decision'), label: t('seguridad_cuentas.comentario') })
@@ -292,7 +294,16 @@ function AprobacionesPanel() {
   const columnas: ColumnaTabla<SolicitudDeSeguridad>[] = [
     { key: 'kind', label: t('seguridad_cuentas.col_tipo'), render: (_: never, s) => t(`seguridad_cuentas.tipo_${s.kind}`) },
     { key: 'detalle', label: t('seguridad_cuentas.col_detalle'),
-      render: (_: never, s) => s.kind === 'policy' ? Object.keys(s.payload).map(k => t(clave(k))).join(', ') : (s.target_user ?? '—') },
+      // El valor de hoy solo se compara mientras está pendiente: en una ya decidida, hoy puede haber cambiado otra vez.
+      render: (_: never, s) => (
+        <div className="u-stack-6">
+          {s.kind === 'policy' ? Object.entries(s.payload).map(([k, v]) => (
+            <div key={k}>{t(clave(k))}: {s.status === 'pending' && politica && k in politica.values && <>{texto(politica.values[k])} → </>}<strong>{texto(v)}</strong></div>
+          )) : <div>{s.target_user ?? '—'}</div>}
+          {s.reason && <div className="segc-tenue">{t('seguridad_cuentas.motivo_dado')}: {s.reason}</div>}
+          {s.decision_comment && <div className="segc-tenue">{t('seguridad_cuentas.comentario')}: {s.decision_comment}</div>}
+        </div>
+      ) },
     { key: 'requested_by_name', label: t('seguridad_cuentas.col_pedida_por') },
     { key: 'requested_at', label: t('seguridad_cuentas.col_fecha'), render: (_: never, s) => fmtDateTime(s.requested_at) },
     { key: 'status', label: t('seguridad_cuentas.col_estado'),

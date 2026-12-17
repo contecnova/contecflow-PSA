@@ -22,7 +22,7 @@ from app.schemas.service_desk import CIIn
 from app.services.service_desk.cmdb_service import (
     list_cmdb_items, serialize_cmdb_items, enforce_ci_org_constraints,
     build_ci, get_scoped_ci_or_404, apply_ci_update, get_ci_deprecation_impact_payload,
-    delete_ci, ci_changelog,
+    delete_ci, ci_changelog, ci_detail_payload,
 )
 from app.services.service_desk.cmdb_clases import campos as campos_de_clase, guardar_clase
 from app.services.service_desk.cmdb_relation_service import (
@@ -59,7 +59,7 @@ def _org(user: User) -> Optional[str]:
 
 
 from app.services.cmdb.parser import config_sin_secretos, load_config as cargar_config_del_proveedor  # noqa: E402
-from app.core.topes_de_texto import TextoCodigo, TextoLargo, TextoNombre, TextoSecreto, largo_de_columna
+from app.core.topes_de_texto import TextoCodigo, TextoId, TextoLargo, TextoNombre, TextoSecreto, largo_de_columna
 from pydantic import Field
 
 class DiscoveryProviderIn(BaseModel):
@@ -68,6 +68,10 @@ class DiscoveryProviderIn(BaseModel):
     config: dict | None = None
     is_active: bool = True
     scan_interval_minutes: int = 60
+
+
+class FusionDeCiIn(BaseModel):
+    duplicado_id: TextoId
 
 
 class DiscoveryProviderPatch(BaseModel):
@@ -158,6 +162,11 @@ def put_class_fields(ci_type: str, payload: list[dict] = Body(...), db: Session 
     datos = guardar_clase(db, current_user.organization_id, ci_type, payload)
     _commit_or_rollback(db)
     return APIResponse.ok(data=datos)
+
+
+@router.get("/cmdb/{ci_id}/detail", summary="Ficha del CI: datos, zona y tickets visibles")
+def get_ci_detail(ci_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    return APIResponse.ok(data=ci_detail_payload(db, current_user, ci_id))
 
 
 @router.get("/cmdb/{ci_id}/changelog", summary="Historial de cambios del CI")
@@ -352,9 +361,21 @@ def reconciliation_merge(
         min_confidence=min_confidence,
         limit=limit,
         org_id=_org(current_user),
+        usuario=current_user,
     )
     _commit_or_rollback(db)
     return APIResponse.ok(data={"ok": True, **result})
+
+
+@router.post('/cmdb/{ci_id}/merge', summary='Fusionar un CI duplicado en este, que se conserva')
+def fusionar_ci(
+    ci_id: str,
+    payload: FusionDeCiIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(requiere_capacidad("cmdb.administrar")),
+):
+    from app.services.cmdb.fusion import fusionar_por_id
+    return APIResponse.ok(data=fusionar_por_id(db, current_user, ci_id, payload.duplicado_id))
 
 
 # ── Dependency mapping + Blast Radius ────────────────────────────────────────

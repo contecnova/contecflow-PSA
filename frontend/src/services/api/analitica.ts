@@ -624,8 +624,7 @@ export interface BloqueDeInforme {
   metrica: string; dimensiones: string[]; periodo: PeriodoDeInforme; grano?: typeof GRANOS[number] | null
   /** 0 = el máximo de la empresa. */
   limite: number
-  /** Filtros guardados (`FiltroDeConsulta`); la pantalla los conserva sin editarlos. */
-  filtros?: Datos[]
+  filtros?: FiltroDeConsulta[]
 }
 
 export interface Informe {

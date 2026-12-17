@@ -8,17 +8,19 @@
  *   tarea por su código.
  */
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { GitPullRequest, Layers, Lightbulb, Plus, X } from 'lucide-react'
-import { AccionesDeFila, BarraDeFiltros, Button, Card, Checkbox, EmptyState, EpicSelect, IconButton, Input, Modal, PieDeModal, ProjectSelect, Section, Segmentado, Select, Spinner, Switch, Tabla, Textarea } from '../ui'
+import { Link } from 'react-router-dom'
+import { GitPullRequest, Layers, Lightbulb, Pencil, Plus, X } from 'lucide-react'
+import { AccionesDeFila, BarraDeFiltros, Button, Card, Checkbox, EmptyState, EpicSelect, IconButton, Input, Modal, PieDeModal, ProjectSelect, Pulsable, Section, Segmentado, Select, Spinner, Switch, Tabla, Textarea } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
 import { fmtDate, fmtNumber } from '../../utils/helpers'
 import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
-import { CLAVES_FDE, ESTADOS_DE_NECESIDAD, PRIORIDADES, URGENCIAS, fdeApi } from '../../services/api/fde'
-import type { DecisionIn, EstadoNecesidad, Necesidad, Peticion, PeticionIn, Urgencia } from '../../services/api/fde'
+import { CLAVES_FDE, ESTADOS_DE_NECESIDAD, PRIORIDADES, fdeApi } from '../../services/api/fde'
+import type { DecisionIn, EstadoNecesidad, Necesidad, Peticion, PeticionIn } from '../../services/api/fde'
+import EnlaceAFicha from '../fichas/EnlaceAFicha'
+import { CamposDeNecesidad, EditarNecesidad, FichaDePeticion, type DatosDeNecesidad } from './FichasDeCampo'
 import { EstadoFde, SelectorDeCuenta, useAvisoDeError, useEtiquetaFde, useOpcionesFde } from './comun'
 
 function NuevaPeticion({ cuenta, onClose }: { cuenta: string; onClose: () => void }) {
@@ -58,12 +60,11 @@ function NuevaPeticion({ cuenta, onClose }: { cuenta: string; onClose: () => voi
 /** Crear una necesidad con las peticiones elegidas o añadirlas a una existente (gestión). */
 function AgruparPeticiones({ codigos, necesidades, onClose }: { codigos: string[]; necesidades: Necesidad[]; onClose: () => void }) {
   const t = useAppT()
-  const op = useOpcionesFde()
   const toast = useToast()
   const aviso = useAvisoDeError()
   const qc = useQueryClient()
   const [destino, setDestino] = useState('')
-  const [n, setN] = useState<{ titulo: string; descripcion: string; urgencia: Urgencia }>({ titulo: '', descripcion: '', urgencia: 'media' })
+  const [n, setN] = useState<DatosDeNecesidad>({ titulo: '', descripcion: '', urgencia: 'media' })
   const guardar = useMutation({
     mutationFn: () => {
       if (destino) {
@@ -82,11 +83,7 @@ function AgruparPeticiones({ codigos, necesidades, onClose }: { codigos: string[
           <Select className="ui-rejilla-campos__ancho" label={t('fde.anadir_a')} value={destino} placeholder={t('fde.necesidad_nueva')}
             options={necesidades.filter(x => x.estado === 'abierta').map(x => ({ value: x.codigo, label: `${x.codigo} · ${x.titulo}` }))}
             onChange={ev => setDestino(ev.target.value)} />
-          {!destino && <>
-            <Input className="ui-rejilla-campos__ancho" label={t('fde.titulo')} required maxLength={255} value={n.titulo} onChange={ev => setN(x => ({ ...x, titulo: ev.target.value }))} />
-            <Textarea className="ui-rejilla-campos__ancho" label={t('fde.descripcion')} rows={3} maxLength={10000} value={n.descripcion} onChange={ev => setN(x => ({ ...x, descripcion: ev.target.value }))} />
-            <Select label={t('fde.urgencia')} placeholder={false} value={n.urgencia} options={op('urgencia', URGENCIAS)} onChange={ev => setN(x => ({ ...x, urgencia: ev.target.value as Urgencia }))} />
-          </>}
+          {!destino && <CamposDeNecesidad valor={n} onChange={setN} />}
         </div>
         <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
@@ -159,6 +156,8 @@ function Necesidades({ gestiona }: { gestiona: boolean }) {
   const qc = useQueryClient()
   const [estado, setEstado] = useState('')
   const [decidir, setDecidir] = useState<Necesidad | null>(null)
+  const [editar, setEditar] = useState<Necesidad | null>(null)
+  const [peticion, setPeticion] = useState<Peticion | null>(null)
   const { data = [], isLoading } = useQuery({ queryKey: CLAVES_FDE.necesidades(estado), queryFn: () => fdeApi.necesidades(estado || undefined) })
   const quitar = useMutation({
     mutationFn: ({ n, p }: { n: string; p: string }) => fdeApi.quitarPeticion(n, p),
@@ -178,6 +177,7 @@ function Necesidades({ gestiona }: { gestiona: boolean }) {
                 <AccionesDeFila>
                   <EstadoFde catalogo="urgencia" valor={n.urgencia} />
                   <EstadoFde catalogo="estado_necesidad" valor={n.estado} />
+                  {gestiona && <Button variant="ghost" icon={<Pencil />} onClick={() => setEditar(n)}>{t('common.edit')}</Button>}
                   {gestiona && <Button variant="secondary" onClick={() => setDecidir(n)}>{t('fde.decidir')}</Button>}
                 </AccionesDeFila>
               </div>
@@ -185,12 +185,12 @@ function Necesidades({ gestiona }: { gestiona: boolean }) {
               <p className="u-text3-sm">
                 {t('fde.peso_resumen', { peso: fmtNumber(n.peso.valor, 1), clientes: n.peso.clientes, ingresos: moneda(n.peso.ingresos_12m, { decimales: 0 }), factor: fmtNumber(n.peso.factor_urgencia, 2) })}
               </p>
-              {n.epica && <p className="u-text2-sm">{t('fde.epica')}: <Link to={n.epica.ruta}>{n.epica.proyecto} · {n.epica.titulo}</Link></p>}
+              {n.epica && <p className="u-text2-sm">{t('fde.epica')}: <EnlaceAFicha tipo="epica" id={n.epica.id} nombre={`${n.epica.proyecto} · ${n.epica.titulo}`} /></p>}
               {n.peticiones.length > 0 && (
                 <ul className="fde-lista">
                   {n.peticiones.map(p => (
                     <li key={p.codigo} className="u-row-center-8">
-                      <span>{p.codigo} · {p.titulo}{p.cliente ? ` (${p.cliente})` : ''}</span>
+                      <Pulsable type="button" className="ficha-enlace" onClick={() => setPeticion(p)}>{p.codigo} · {p.titulo}{p.cliente ? ` (${p.cliente})` : ''}</Pulsable>
                       {gestiona && n.estado === 'abierta' && (
                         <IconButton ariaLabel={t('fde.quitar_peticion', { codigo: p.codigo })} onClick={() => quitar.mutate({ n: n.codigo, p: p.codigo })}><X size={14} /></IconButton>
                       )}
@@ -203,6 +203,8 @@ function Necesidades({ gestiona }: { gestiona: boolean }) {
         </div>
       )}
       {decidir && <Decidir necesidad={decidir} onClose={() => setDecidir(null)} />}
+      {editar && <EditarNecesidad necesidad={editar} onClose={() => setEditar(null)} />}
+      {peticion && <FichaDePeticion peticion={peticion} onClose={() => setPeticion(null)} />}
     </Section>
   )
 }
@@ -265,6 +267,7 @@ export default function CampoFde({ cuenta, onCuenta }: { cuenta: string; onCuent
   const [nueva, setNueva] = useState(false)
   const [sel, setSel] = useState<string[]>([])
   const [agrupar, setAgrupar] = useState(false)
+  const [abierta, setAbierta] = useState<Peticion | null>(null)
   const { data: peticiones = [], isLoading } = useQuery({
     queryKey: [...CLAVES_FDE.peticiones(cuenta, origen), sinNecesidad],
     queryFn: () => fdeApi.peticiones({ client_id: cuenta || undefined, origen: origen || undefined, sin_necesidad: sinNecesidad || undefined }),
@@ -284,13 +287,13 @@ export default function CampoFde({ cuenta, onCuenta }: { cuenta: string; onCuent
             opciones={[{ valor: '', etiqueta: t('fde.todas') }, { valor: 'campo', etiqueta: t('fde.origen_campo') }, { valor: 'portal', etiqueta: t('fde.origen_portal') }]} />
           <Checkbox label={t('fde.sin_necesidad')} checked={sinNecesidad} onChange={setSinNecesidad} />
         </BarraDeFiltros>
-        <Tabla<Peticion> etiqueta={t('fde.peticiones')} filas={peticiones} claveDeFila={p => p.codigo} cargando={isLoading} ordenable
+        <Tabla<Peticion> etiqueta={t('fde.peticiones')} filas={peticiones} claveDeFila={p => p.codigo} cargando={isLoading} ordenable onFila={setAbierta}
           seleccion={gestiona ? sel : undefined} onSeleccion={gestiona ? (c => setSel(c.map(String))) : undefined}
           vacio={{ icono: <Lightbulb size={28} />, titulo: t('fde.sin_peticiones') }}
           columnas={[
             { key: 'codigo', label: t('fde.peticion'), cabeceraDeFila: true, render: (_, p) => `${p.codigo} · ${p.titulo}`, valorOrden: p => p.codigo },
-            { key: 'cliente', label: t('fde.cuenta'), render: (_, p) => p.cliente ?? '—' },
-            { key: 'proyecto', label: t('fde.proyecto'), render: (_, p) => (p.proyecto ? `${p.proyecto} · ${p.proyecto_nombre ?? ''}` : '—') },
+            { key: 'cliente', label: t('fde.cuenta'), render: (_, p) => <EnlaceAFicha tipo="cliente" id={p.client_id} nombre={p.cliente} /> },
+            { key: 'proyecto', label: t('fde.proyecto'), render: (_, p) => <EnlaceAFicha tipo="proyecto" id={p.project_id} codigo={p.proyecto} nombre={p.proyecto_nombre} /> },
             { key: 'prioridad', label: t('fde.prioridad'), render: (_, p) => <EstadoFde catalogo="prioridad" valor={p.prioridad} /> },
             { key: 'estado', label: t('fde.estado'), render: (_, p) => <EstadoFde catalogo="estado_peticion" valor={p.estado} /> },
             { key: 'origen', label: t('fde.origen'), render: (_, p) => (p.origen ? t(`fde.origen_${p.origen}`) : '—') },
@@ -300,6 +303,7 @@ export default function CampoFde({ cuenta, onCuenta }: { cuenta: string; onCuent
       <Necesidades gestiona={gestiona} />
       <Parches cuenta={cuenta} onCuenta={onCuenta} />
       {nueva && <NuevaPeticion cuenta={cuenta} onClose={() => setNueva(false)} />}
+      {abierta && <FichaDePeticion peticion={abierta} onClose={() => setAbierta(null)} />}
       {agrupar && (necesidades.isLoading ? <Spinner /> : (
         <AgruparPeticiones codigos={sel} necesidades={necesidades.data ?? []} onClose={() => { setAgrupar(false); setSel([]) }} />
       ))}

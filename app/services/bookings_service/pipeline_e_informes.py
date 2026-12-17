@@ -88,15 +88,16 @@ def get_pipeline_revenue_forecast(db) -> dict:
     total_weighted = 0
     total_pipeline = 0
     for opp in opps:
-        if not opp.expected_close_date or not opp.amount: continue
-        prob     = (opp.probability_pct or 0) / 100
-        weighted = round(opp.amount * prob, 2)
+        importe = float(opp.expected_revenue or 0)
+        if not opp.expected_close_date or not importe:
+            continue
+        weighted = round(importe * (opp.probability or 0) / 100, 2)
         total_weighted += weighted
-        total_pipeline += opp.amount or 0
+        total_pipeline += importe
         month_key = opp.expected_close_date.strftime("%Y-%m")
         if month_key not in by_month:
             by_month[month_key] = {"month": month_key, "pipeline": 0, "weighted": 0, "count": 0}
-        by_month[month_key]["pipeline"] += opp.amount or 0
+        by_month[month_key]["pipeline"] += importe
         by_month[month_key]["weighted"] += weighted
         by_month[month_key]["count"]    += 1
     return {
@@ -104,7 +105,7 @@ def get_pipeline_revenue_forecast(db) -> dict:
         "total_weighted": round(total_weighted, 2),
         "by_month": sorted(by_month.values(), key=lambda x: x["month"]),
         "opportunities": len(opps),
-        "avg_probability": round(sum(o.probability_pct or 0 for o in opps) / max(len(opps), 1), 1),
+        "avg_probability": round(sum(o.probability or 0 for o in opps) / max(len(opps), 1), 1),
     }
 
 

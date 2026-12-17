@@ -780,3 +780,91 @@ anterior sobre la base de la demo (342 proyectos, 328.000 imputaciones): ninguna
 
 El primer cálculo sigue por encima de 300 ms; las visitas siguientes salen de la caché del panel (`PANEL_CACHE_TTL_S`),
 igual que el valor ganado de la cartera. Prueba: `test_sumar_por_mes_da_lo_mismo_que_dia_a_dia`.
+
+### Barrido de todas las lecturas (PENDIENTE 89, 17-12-2026)
+
+Se llamó a las 756 rutas de lectura que no piden un registro concreto, con la demo de 10 años y sin la caché del panel:
+128 pasaban de 300 ms. Para cada arreglo se guardó la respuesta anterior y se comparó entera con la nueva. «Antes» es la
+medida de esa comparación; valen para comparar entre sí (API fuera de Docker, máquina compartida).
+
+| Ruta | Antes | Ahora |
+|---|---:|---:|
+| `/certificaciones/evidencias` | 61,8 s, 2.790 consultas | 0,49 s, 11 |
+| `/alm/uso/recuperaciones/simulacion` | 21,3 s, 4.485 | 0,52 s, 16 |
+| `/bookings/conflicts` | 16,2 s, 2.100 | 0,38 s, 19 |
+| `/cmdb/software/risk/controls` | 13,2 s, 3.127 | 0,31 s, 13 |
+| `/sd/predictive/stats` | 12,1 s, 2.217 | 0,68 s, 33 |
+| `/auditorias/hallazgos` | 9,6 s, 1.750 | 0,36 s, 10 |
+| `/cmdb/software/exceptions` | 9,1 s, 2.460 | 0,44 s, 12 |
+| `/sd/releases` | 5,9 s, 998 | 0,34 s, 8 |
+| `/auditorias/acciones` | 5,5 s, 897 | 0,18 s, 6 |
+| `/auditorias` | 5,1 s, 803 | 0,33 s, 8 |
+| `/demand/requests` | 2,6 s, 367 | 0,44 s, 9 |
+| `/auditorias/escalados` | 1,4 s, 193 | 0,15 s, 7 |
+| `/overtime/budgets` | 1,3 s, 195 | 0,15 s, 17 |
+| `/security/users` | 1,1 s, 281 | 0,28 s, 8 |
+| `/expenses` | 0,73 s, 109 | 0,22 s, 7 |
+
+**Cómo.** Las listas cargan de una vez lo que nombra cada fila (`app/db/precarga.py`) o sus columnas sueltas, y el
+serializador no cambia. Los cálculos de horario guardan las horas netas y la resta de tramos ya hechas
+(`horario/efectivo.py`, `horario/tramos.py`).
+
+**Lo que cambia en la respuesta:**
+
+- `/bookings/conflicts` sin fechas cuenta desde hoy; con `start_date` se ve el pasado. Además, el cálculo anterior
+  perdía los conflictos de las personas con reservas de más de 1.100 días (tope de `horarios`): comparado desde el año
+  2000 salen todos los de antes y los que faltaban.
+- `/sd/releases` tiene un orden fijo cuando dos versiones coinciden en fecha.
+- La previsión por Prophet de BI ajusta con L-BFGS y un límite de 10 s (`AJUSTE_DE_PROPHET`). El método que Prophet usa
+  por defecto con series cortas tardaba de 30 a 40 s y calcaba la historia. La previsión cambia: con la serie de la
+  demo, de 2,04 a 2,10 millones el primer mes. Solo afecta a las instalaciones con `requirements-ml.txt`.
+
+**Paneles que se recargaban solos.** Los indicadores del catálogo se consultan con `POST …/consultar`, y
+`refrescoTrasEscritura.ts` lo tomaba por una escritura: refrescaba la pantalla, que volvía a consultar. El freno solo
+cortaba el bucle si el servidor contestaba en menos de 1,5 s. Ahora cuenta cuándo salió la petición, no cuándo llegó la
+respuesta, y las lecturas con POST están declaradas en `SIN_REFRESCO`. En el navegador, con la copia de 10 años:
+
+| Pantalla | Antes | Ahora |
+|---|---:|---:|
+| `/finance-dashboard` | más de 60 s (no paraba; 18 vueltas en un minuto) | 2,8 s |
+| `/team-dashboard` | 61 s (bajaba todas las ausencias, más de 20 páginas de 200) | 5,2 s |
+| `/evm` | 22 s | 4,7 s |
+
+El servidor de desarrollo (Vite) y la primera carga pesan en esas cifras. `/evm` y los paneles de márgenes necesitan el
+resumen de imputaciones construido: `setup` lo hace tras la demo y `scripts/e2e.py --historia` también desde ahora. El
+panel financiero pide además los totales de facturas al servidor en vez de bajar todas las facturas.
+
+**Peticiones de licencias y equipos** (`/alm/integracion/peticiones`). La primera apertura daba de alta las peticiones que
+faltaban, ticket a ticket: 323 s y 31.569 consultas con 5.261 peticiones, y un 409 a quien entraba a la vez. Ahora van en
+lotes: 10,7 s y 22 consultas esa única vez, y 1,7 s y 7 consultas después. Devuelve la lista entera: paginarla va en el 87.
+
+**Siguen por encima de 300 ms.** Son cálculos, no consultas repetidas: cumplimiento (`/governance/compliance/controls/status`,
+2,8 s y 161 consultas, un informe de todos los controles), el plan de riesgo de software (2,2 s), los saldos y horarios
+de ausencias de toda la empresa (1–3 s, 0,8–2,5 MB de respuesta), el mapa de ocupación (1,1 s) y los indicadores de BI
+(0,4–1,1 s).
+
+Prueba: `tests/test_rendimiento_89_servicios.py` (el número de consultas no crece con las filas y cada fila dice lo
+mismo que antes).
+
+**Finanzas y planificación.** Mejor pasada, con la máquina tranquila:
+
+| Ruta | Antes | Ahora |
+|---|---:|---:|
+| `/budgets` sin año (514 presupuestos) | 30,5 s, 296 consultas | 9,3 s, 37 |
+| `/profitability/summary` | 6,7 s, 38 | 1,5 s, 34 |
+| `/profitability/projects` | 6,8 s, 41 | 1,3 s, 34 |
+| `/dashboard/profitability` | 4,9 s, 31 | 0,9 s, 31 |
+| `/sd/cmdb/discovery/reconciliation-candidates` | 4,8 s, 7 | 0,23 s, 7 |
+| `/resource-forecast/weeks` | 3,1 s, 28 | 1,1 s, 23 |
+| `/timesheets/team` (2 MB de respuesta) | 3,0 s, 10 | 0,77 s, 10 |
+| `/resource-forecast/utilization-trend` | 2,4 s, 24 | 0,63 s, 24 |
+| `/settings/almacen` | 2,2 s, 16 | 0,27 s, 16 |
+| `/projects/evm/portfolio` | 1,4 s, 28 | 0,54 s, 28 |
+| `/resource-forecast/summary` | 1,3 s, 23 | 0,51 s, 23 |
+| `/planning/gantt` (2 MB de respuesta) | 1,2 s, 11 | 0,72 s, 11 |
+
+Las imputaciones las suma la base (`app/services/imputaciones_sumadas.py`). En 18 de 295 proyectos el ingreso y el margen
+varían un céntimo: son empates exactos de medio céntimo, que ya dependían del orden de la suma. Almacenamiento puede
+enseñar «midiendo» la primera vez en lugar de hacer esperar. Lo que falta para bajar de 300 ms pide guardar resúmenes
+(horas facturables por mes y real mensual de cada presupuesto) y va en el PENDIENTE 87.
+Prueba: `tests/test_rendimiento_89_finanzas.py`.

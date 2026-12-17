@@ -158,6 +158,7 @@ def create_policy(
         max_prompt_tokens   = body.max_prompt_tokens,
         priority            = body.priority,
         is_active           = body.is_active,
+        actor               = current_user,
     )
     return APIResponse.ok(data=PolicyOut.model_validate(policy))
 
@@ -196,7 +197,9 @@ def update_policy(
     p = svc_get_policy(db, policy_id=policy_id, org_id=_org(current_user))
     if not p:
         raise error_http(404, "no_encontrado", detail="Policy not found", que="politica")
-    p = svc_update_policy(db, p, body.model_dump(exclude_unset=True))
+    _validate_policy(body)
+    p = svc_update_policy(db, p, {k: v for k, v in body.model_dump(exclude_unset=True).items()
+                                  if v is not None or k == "description"}, actor=current_user)
     return APIResponse.ok(data=PolicyOut.model_validate(p))
 
 
@@ -211,7 +214,7 @@ def deactivate_policy(
     p = svc_get_policy(db, policy_id=policy_id, org_id=_org(current_user))
     if not p:
         raise error_http(404, "no_encontrado", detail="Policy not found", que="politica")
-    svc_deactivate_policy(db, p)
+    svc_deactivate_policy(db, p, actor=current_user)
     return APIResponse.ok(data={"ok": True, "deactivated": policy_id})
 
 
@@ -238,8 +241,10 @@ def get_audit_log(
         was_blocked=was_blocked, user_id=user_id,
         page=page, page_size=page_size,
     )
+    personas = {i for i in (r.user_id for r in items) if i}
+    nombres = dict(db.query(User.id, User.full_name).filter(User.id.in_(personas)).all()) if personas else {}
     return APIListResponse.ok(
-        items=[AuditLogOut.model_validate(r).model_dump() for r in items],
+        items=[{**AuditLogOut.model_validate(r).model_dump(), "user_name": nombres.get(r.user_id)} for r in items],
         total=total,
         page=page,
         page_size=page_size,
@@ -316,18 +321,19 @@ def pii_types():
 
 # ── Validation helper ─────────────────────────────────────────────────────────
 
-def _validate_policy(body: PolicyIn) -> None:
+def _validate_policy(body: PolicyIn | PolicyUpdate) -> None:
+    """Valores admitidos; en un cambio parcial, lo que no viene no se mira."""
     valid_scopes   = {"prompt", "output", "both"}
     valid_actions  = {"block", "redact", "warn", "log"}
     valid_strats   = {"mask", "hash", "partial", "remove"}
     valid_pii      = {label for label, _ in _PII_PATTERNS}
 
-    if body.scope not in valid_scopes:
+    if body.scope is not None and body.scope not in valid_scopes:
         raise error_http(422, "campo_no_valido_opciones", detail=f"scope must be one of {valid_scopes}", campo="scope", opciones=valid_scopes)
-    if body.action not in valid_actions:
+    if body.action is not None and body.action not in valid_actions:
         raise error_http(422, "campo_no_valido_opciones", detail=f"action must be one of {valid_actions}", campo="action", opciones=valid_actions)
-    if body.redact_strategy not in valid_strats:
+    if body.redact_strategy is not None and body.redact_strategy not in valid_strats:
         raise error_http(422, "campo_no_valido_opciones", detail=f"redact_strategy must be one of {valid_strats}", campo="redact_strategy", opciones=valid_strats)
-    for et in body.pii_entity_types:
+    for et in body.pii_entity_types or []:
         if et not in valid_pii:
             raise error_http(422, "ia_gobierno_pii_desconocido", detail=f"Unknown PII entity type: '{et}'", tipo=et)

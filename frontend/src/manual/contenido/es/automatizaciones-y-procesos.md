@@ -38,6 +38,10 @@ Elige el disparador programado y, en {{automations.cron_preset}}, cada cuánto. 
 
 Con {{automations.pause_btn}} la detienes sin borrarla.
 
+### Combinar condiciones
+
+Con {{automations.anadir_grupo}} juntas varias: por ejemplo, que el importe pase de 5.000 € **y** que el cliente sea Acme **o** Globex. Al editar la regla puedes cambiar cada grupo.
+
 ## Hacer tu paso en un proceso
 
 Luis tiene que revisar el alta de un proveedor.
@@ -76,6 +80,10 @@ Los procesos que vienen de otra pantalla, como los de aprobaciones o del Service
 ### Encontrar dónde se atasca
 
 En {{bpm.metricas}} mira {{bpm.cuellos_de_botella}} y {{bpm.instancias_atascadas}}. Si un paso espera siempre, ponle a más personas o quítalo.
+
+### Cambiar los datos o partir de una copia
+
+{{bpm.editar_datos}} cambia el nombre, el responsable o el plazo sin tocar el dibujo. {{bpm.duplicar}} crea otro proceso igual, para adaptarlo.
 
 ## Si algo no sale
 

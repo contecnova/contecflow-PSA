@@ -43,6 +43,12 @@ def listar(db: Session = Depends(get_db), current_user: User = Depends(requiere_
     return APIResponse.ok(data=zonas.listar(db, current_user.organization_id))
 
 
+@router.get("/{codigo}/cis", summary="Los CI de una zona")
+def cis_de_la_zona(codigo: str, db: Session = Depends(get_db),
+                   current_user: User = Depends(requiere_capacidad("cmdb.zonas"))):
+    return APIResponse.ok(data=zonas.cis_de_la_zona(db, current_user.organization_id, codigo))
+
+
 @router.put("/conductos/{codigo}", summary="Crear o cambiar un conducto entre dos zonas")
 def guardar_conducto(codigo: str, payload: ConductoIn, db: Session = Depends(get_db),
                      current_user: User = Depends(requiere_capacidad("cmdb.zonas"))):

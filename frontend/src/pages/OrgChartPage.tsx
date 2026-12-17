@@ -33,6 +33,8 @@ import { STALE_LIVE_MS, STALE_SHORT_MS } from '../constants/timings'
 import './OrgChartPage.css'
 import { px } from '../utils/estilos'
 import { useListaDeUsuarios } from '../hooks/useListas'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
+import { abrirFicha } from '../components/fichas/abrirFicha'
 
 // ── Colores por rol ───────────────────────────────────────────────────────────
 const ROLE_COLOR: Record<string, string> = {
@@ -205,7 +207,7 @@ function UserNode({ node, depth = 0, onEdit, isAdmin }: {
         }
         <Inicial nombre={node.full_name} role={node.role} />
         <div className="u-flex1-min0">
-          <div className="orgc-nodo__nombre">{node.full_name}</div>
+          <div className="orgc-nodo__nombre"><EnlaceAFicha tipo="persona" id={node.id} nombre={node.full_name} /></div>
           {(node.job_title || node.department) && (
             <div className="orgc-nodo__meta">
               {[node.job_title, node.department].filter(Boolean).join(' · ')}
@@ -231,10 +233,11 @@ function UserNode({ node, depth = 0, onEdit, isAdmin }: {
   )
 }
 
-function ArbolTab({ nodes, allUsers, isAdmin }: {
+function ArbolTab({ nodes, allUsers, isAdmin, onDepartamento }: {
   nodes: OrgUser[]
   allUsers: OrgUser[]
   isAdmin: boolean
+  onDepartamento: (dept: string) => void
 }) {
   const t = useAppT()
   const [search, setSearch] = useState('')
@@ -278,10 +281,9 @@ function ArbolTab({ nodes, allUsers, isAdmin }: {
                     <span className="orgc-resultado__nombre">{u.full_name}</span>
                     <span className="orgc-resultado__meta">{[u.job_title || getRoleLabel(u.role, t), u.department].filter(Boolean).join(' · ')}</span>
                   </>
-                  // 15-12-2026: solo quien puede guardar abre «Editar posición»; el resto ve el dato.
-                  return isAdmin
-                    ? <Pulsable key={u.id} onClick={() => { setSearch(''); setEditing(u) }} className="orgc-resultado">{datos}</Pulsable>
-                    : <div key={u.id} className="orgc-resultado orgc-resultado--fijo">{datos}</div>
+                  // 15-12-2026: solo quien puede guardar abre «Editar posición»; el resto abre la ficha de la persona.
+                  return <Pulsable key={u.id} className="orgc-resultado"
+                    onClick={() => { if (isAdmin) { setSearch(''); setEditing(u) } else abrirFicha('persona', u.id) }}>{datos}</Pulsable>
                 })}
               </div>
             )}
@@ -294,7 +296,7 @@ function ArbolTab({ nodes, allUsers, isAdmin }: {
               <ul className="orgc-lista">
                 {deptCounts.map(([dept, count]) => (
                   <li key={dept} className="orgc-lista__fila">
-                    <span className="u-text1">{dept}</span>
+                    <Pulsable className="ficha-enlace" onClick={() => onDepartamento(dept)}>{dept}</Pulsable>
                     <span className="orgc-lista__num">{count}</span>
                   </li>
                 ))}
@@ -349,10 +351,11 @@ function ArbolTab({ nodes, allUsers, isAdmin }: {
 }
 
 // ── Pestaña 2: Tabla de posiciones ────────────────────────────────────────────
-function PosicionesTab({ allUsers, isAdmin }: { allUsers: OrgUser[]; isAdmin: boolean }) {
+function PosicionesTab({ allUsers, isAdmin, filterDept, setFilterDept }: {
+  allUsers: OrgUser[]; isAdmin: boolean; filterDept: string; setFilterDept: (dept: string) => void
+}) {
   const t = useAppT()
   const [editing, setEditing]   = useState<OrgUser | null>(null)
-  const [filterDept, setFilterDept] = useState('')
   const [search, setSearch]     = useState('')
   const qc = useQueryClient()
 
@@ -398,7 +401,7 @@ function PosicionesTab({ allUsers, isAdmin }: { allUsers: OrgUser[]; isAdmin: bo
               <div className="orgc-celda-persona">
                 <Inicial nombre={u.full_name} role={u.role} />
                 <div className="u-min0">
-                  <div className="orgc-celda-persona__nombre">{u.full_name}</div>
+                  <div className="orgc-celda-persona__nombre"><EnlaceAFicha tipo="persona" id={u.id} nombre={u.full_name} /></div>
                   {u.email && <div className="orgc-celda-persona__email">{u.email}</div>}
                 </div>
               </div>
@@ -412,7 +415,7 @@ function PosicionesTab({ allUsers, isAdmin }: { allUsers: OrgUser[]; isAdmin: bo
                 <div className="orgc-celda-persona">
                   <Inicial nombre={managerUser.full_name} role={managerUser.role} />
                   <div className="u-min0">
-                    <div className="orgc-celda-persona__nombre">{managerUser.full_name}</div>
+                    <div className="orgc-celda-persona__nombre"><EnlaceAFicha tipo="persona" id={managerUser.id} nombre={managerUser.full_name} /></div>
                     <div className="orgc-celda-persona__email">{managerUser.job_title || getRoleLabel(managerUser.role, t)}</div>
                   </div>
                 </div>
@@ -559,7 +562,7 @@ function AprobacionesTab({ allUsers }: { allUsers: OrgUser[] }) {
                             <Inicial nombre={approver.full_name} role={approver.role} grande />
                             <div className="u-flex1-min0">
                               <div className="orgc-eslabon__nombre">
-                                <span>{approver.full_name}</span>
+                                <EnlaceAFicha tipo="persona" id={approver.id} nombre={approver.full_name} />
                                 {idx === 0 && <StatusBadge kind="success">{t('pagina_orgc.aprobador_directo')}</StatusBadge>}
                               </div>
                               <div className="orgc-eslabon__meta">
@@ -599,6 +602,7 @@ export default function OrgChartPage() {
   const t = useAppT()
   const { puede } = useAuth()
   const [tab, setTab] = useState('arbol')
+  const [depto, setDepto] = useState('')
   const isAdmin = puede('personas.administrar')  // la guarda de `PATCH /users/{id}/manager`
 
   const { data: chartData, isLoading: loadingChart } = useQuery<OrgChartData>({
@@ -638,9 +642,9 @@ export default function OrgChartPage() {
         {loadingChart && tab === 'arbol'
           ? <Spinner />
           : tab === 'arbol'
-            ? <ArbolTab nodes={nodes} allUsers={allUsers} isAdmin={isAdmin} />
+            ? <ArbolTab nodes={nodes} allUsers={allUsers} isAdmin={isAdmin} onDepartamento={d => { setDepto(d); setTab('posiciones') }} />
             : tab === 'posiciones'
-              ? <PosicionesTab allUsers={allUsers} isAdmin={isAdmin} />
+              ? <PosicionesTab allUsers={allUsers} isAdmin={isAdmin} filterDept={depto} setFilterDept={setDepto} />
               : <AprobacionesTab allUsers={allUsers} />
         }
       </div>

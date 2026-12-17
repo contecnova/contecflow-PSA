@@ -47,6 +47,8 @@ from app.schemas.projects import (
     ProjectOut,
     ProjectPhaseBase,
     ProjectPhaseCreate,
+    ProjectPhaseUpdate,
+    ProjectMemberUpdate,
     ProjectPhaseOut,
     ProjectSummary,
     ProjectUpdate,

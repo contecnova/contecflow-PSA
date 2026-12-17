@@ -18,6 +18,7 @@ import { useConfirm } from '../../context/ConfirmContext'
 import { extractErr } from '../../utils/helpers'
 import { CLAVES_AUD, audApi } from '../../services/api/auditorias'
 import type { AmbitoGestion } from '../../services/api/auditorias'
+import SoloLectura from '../fichas/SoloLectura'
 import { useOpcionesDePersonas } from './comun'
 
 /** Niveles del árbol (los mismos que `NIVELES_DE_AMBITO` del servidor). */
@@ -58,6 +59,7 @@ export default function Ambitos() {
       </div>
       <Tabla<AmbitoGestion> etiqueta={t('aud.amb_titulo')} filas={data} cargando={isLoading} claveDeFila={a => a.id}
         vacio={{ icono: <MapPinned />, titulo: t('aud.amb_vacio'), descripcion: administra ? t('aud.amb_vacio_ayuda') : undefined }}
+        onFila={setEditando}
         columnas={[
           { key: 'nombre', label: t('aud.amb_nombre'), cabeceraDeFila: true,
             render: (_v, a) => `${'· '.repeat(a.profundidad)}${a.codigo ? `${a.codigo} · ` : ''}${a.nombre}` },
@@ -67,7 +69,7 @@ export default function Ambitos() {
             <StatusBadge kind={a.activo ? 'success' : 'neutral'} caps={false}>{t(a.activo ? 'aud.amb_activo' : 'aud.amb_inactivo')}</StatusBadge>) },
           { key: 'tiene_qr', label: t('aud.qr_del_ambito'), render: (_v, a) => (
             <span className="frm-fila">
-              <IconButton variante="caja" ariaLabel={t('aud.amb_imprimir_qr')} disabled={!a.tiene_qr} onClick={() => { void imprimir(a) }}><Printer /></IconButton>
+              <IconButton variante="caja" ariaLabel={t('aud.amb_imprimir_qr')} disabled={!a.tiene_qr} title={t(a.tiene_qr ? 'aud.amb_imprimir_qr' : 'aud.amb_sin_qr')} onClick={() => { void imprimir(a) }}><Printer /></IconButton>
               {administra && <IconButton variante="caja" ariaLabel={t('aud.amb_qr_nuevo')} onClick={() => { void pedirNuevoQr(a) }}><RefreshCw /></IconButton>}
             </span>) },
           ...(administra ? [{ key: 'id', label: t('aud.amb_editar'), render: (_v: unknown, a: AmbitoGestion) => (
@@ -84,16 +86,25 @@ function Editor({ ambito, padres, onClose, onHecho }: {
 }) {
   const t = useAppT()
   const toast = useToast()
+  const editable = useAuth().puede('auditorias.administrar')
   const personas = useOpcionesDePersonas(t('aud.sin_asignar'))
+  // Un ámbito no puede colgar de sí mismo ni de algo que cuelga de él.
+  const porId = new Map(padres.map(p => [p.id, p]))
+  const cuelgaDeEste = (a: AmbitoGestion): boolean => {
+    if (a.id === ambito?.id) return true
+    const padre = a.padre_id ? porId.get(a.padre_id) : undefined
+    return !!padre && cuelgaDeEste(padre)
+  }
+  const posibles = ambito ? padres.filter(a => !cuelgaDeEste(a)) : padres
   const [d, setD] = useState({
     nombre: ambito?.nombre ?? '', codigo: ambito?.codigo ?? '', nivel: ambito?.nivel ?? 'area',
-    responsable_id: ambito?.responsable_id ?? '', padre_id: '', activo: ambito?.activo ?? true,
+    responsable_id: ambito?.responsable_id ?? '', padre_id: ambito?.padre_id ?? '', activo: ambito?.activo ?? true,
   })
   const set = <K extends keyof typeof d>(k: K, v: (typeof d)[K]) => setD(x => ({ ...x, [k]: v }))
   const guardar = useMutation({
     mutationFn: () => {
       const comun = { nombre: d.nombre.trim(), codigo: d.codigo.trim() || null, nivel: d.nivel, responsable_id: d.responsable_id || null }
-      return ambito ? audApi.editarAmbito(ambito.id, { ...comun, activo: d.activo })
+      return ambito ? audApi.editarAmbito(ambito.id, { ...comun, activo: d.activo, padre_id: d.padre_id || null })
         : audApi.crearAmbito({ ...comun, ...(d.padre_id ? { padre_id: d.padre_id } : {}) })
     },
     onSuccess: () => { toast.success(t('aud.guardado')); onHecho() },
@@ -101,22 +112,23 @@ function Editor({ ambito, padres, onClose, onHecho }: {
   })
   const cambiado = !!d.nombre && d.nombre !== (ambito?.nombre ?? '')
   return (
-    <Modal open title={ambito ? t('aud.amb_editar') : t('aud.amb_nuevo')} subtitle={ambito?.nombre} onClose={onClose} size="md"
+    <Modal open title={ambito ? (editable ? t('aud.amb_editar') : ambito.nombre) : t('aud.amb_nuevo')} subtitle={editable ? ambito?.nombre : undefined} onClose={onClose} size="md"
       cambiosSinGuardar={cambiado}>
       <div className="u-stack-12">
+        <SoloLectura si={!editable} className="u-stack-12">
         <Input label={t('aud.amb_nombre')} value={d.nombre} required maxLength={200} onChange={e => set('nombre', e.target.value)} />
         <Input label={t('aud.amb_codigo')} value={d.codigo} maxLength={60} onChange={e => set('codigo', e.target.value)} />
         <Select label={t('aud.amb_nivel')} value={d.nivel} placeholder={false} onChange={e => set('nivel', e.target.value)}
           options={NIVELES_DE_AMBITO.map(n => ({ value: n, label: t(`aud.nivel_${n}`) }))} />
-        {!ambito && (
-          <Select label={t('aud.amb_padre')} value={d.padre_id} placeholder={t('aud.amb_sin_padre')} onChange={e => set('padre_id', e.target.value)}
-            options={padres.map(a => ({ value: a.id, label: `${'· '.repeat(a.profundidad)}${a.codigo ? `${a.codigo} · ` : ''}${a.nombre}` }))} />)}
+        <Select label={t('aud.amb_padre')} value={d.padre_id} placeholder={t('aud.amb_sin_padre')} onChange={e => set('padre_id', e.target.value)}
+            options={posibles.map(a => ({ value: a.id, label: `${'· '.repeat(a.profundidad)}${a.codigo ? `${a.codigo} · ` : ''}${a.nombre}` }))} />
         <SelectRico label={t('aud.responsable')} valor={d.responsable_id} onChange={v => set('responsable_id', v)} opciones={personas} />
         {ambito && <Checkbox label={t('aud.amb_activo')} checked={d.activo} onChange={m => set('activo', m)} />}
+        </SoloLectura>
         {!ambito && <p className="frm-apagado"><QrCode size={14} aria-hidden="true" /> {t('aud.amb_nace_con_qr')}</p>}
         <PieDeModal>
-          <Button disabled={!d.nombre.trim()} loading={guardar.isPending} onClick={() => guardar.mutate()}>{t('aud.guardar')}</Button>
-          <Button variant="secondary" onClick={onClose}>{t('aud.cancelar')}</Button>
+          {editable && <Button disabled={!d.nombre.trim()} loading={guardar.isPending} onClick={() => guardar.mutate()}>{t('aud.guardar')}</Button>}
+          <Button variant="secondary" onClick={onClose}>{t(editable ? 'aud.cancelar' : 'common.close')}</Button>
         </PieDeModal>
       </div>
     </Modal>

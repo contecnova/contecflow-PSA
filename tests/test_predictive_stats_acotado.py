@@ -12,8 +12,7 @@ Exactamente **12 consultas por ticket**, y lineal. Con 500 tickets abiertos
 —una cifra normal en un service desk con tráfico— son **6.000 consultas en una
 sola petición**, más 500 objetos del ORM en memoria.
 
-El tope no arregla el N+1; lo acota, que es lo que se puede hacer sin rediseñar
-los dos predictores. Y la respuesta dice cuántos analizó de cuántos hay, para
+El tope lo acotó; el PENDIENTE 89 (17-12-2026) quitó las consultas por ticket. La respuesta dice cuántos analizó de cuántos hay, para
 que un número truncado no se lea como completo.
 
 ## Y el `except Exception` que se tragaba la mitad
@@ -119,13 +118,8 @@ def test_un_sujeto_sin_organizacion_no_analiza_los_de_todos(db):
 
 # -- El tope y el coste ------------------------------------------------------
 
-def test_EL_HALLAZGO_el_coste_por_ticket_es_lineal_y_alto(db):
-    """Deja medido el N+1, que el tope acota pero no elimina.
-
-    Si alguien rediseña los predictores para que hagan una sola consulta, este
-    test se pondrá en rojo — y entonces habrá que subir el tope, que es
-    exactamente la conversación que hay que tener.
-    """
+def test_el_coste_no_crece_con_los_tickets(db):
+    """PENDIENTE 89 (17-12-2026): los predictores comparten lo que leen (`memoria_de`). Antes, 12 consultas por ticket."""
     from app.services.service_desk import predictive_analytics_service as svc
 
     _tickets(db, ORG, 1)
@@ -136,13 +130,7 @@ def test_EL_HALLAZGO_el_coste_por_ticket_es_lineal_y_alto(db):
     _, con_cinco = _contar_consultas(
         db, lambda: svc.estadisticas_predictivas(db, _Usuario(ORG)))
 
-    # Dos consultas fijas (el `count` y el `SELECT` acotado) más las de cada
-    # ticket. La pendiente es lo que importa.
-    por_ticket = (con_cinco - con_uno) / 4
-    assert por_ticket > 5, (
-        f"el coste por ticket ha bajado a {por_ticket:.1f} consultas: si los "
-        "predictores ya no hacen N+1, el tope de tickets analizados se puede "
-        "subir")
+    assert con_cinco <= con_uno
 
 
 def test_el_tope_acota_lo_que_se_analiza_y_lo_dice(db, monkeypatch):

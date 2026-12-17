@@ -8,13 +8,14 @@ import { useToast } from '../../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { advancedConfigApi } from '../../services/api/settings'
 import { biSmartAlertsApi } from '../../services/api'
-import type { MetricasDeAlertaBi } from '../../services/api/tipos-bi'
+import type { MetricaPersonalizadaBi, MetricasDeAlertaBi, ReglaDeAlertaBi } from '../../services/api/tipos-bi'
 import { Button, Checkbox, Input, Modal, PieDeModal, Select, Spinner, EmptyState } from '../../components/ui'
 import { Plus, Bell, BarChart3 } from 'lucide-react'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { extractErr } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import SeccionDeAjustes from './SeccionDeAjustes'
+import EditarReglaDeAlerta from '../../components/bi/EditarReglaDeAlerta'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
 import { etiquetaMetricaBi } from '../../i18n/catalogoMetricas'
 import { type AlertConfig, type InputChange, type MetricForm, type NotifyKey, type RuleForm } from './tiposDeAjustes'
@@ -43,6 +44,7 @@ export function AlertConfigSection() {
   const { data: rulesData } = useQuery({ queryKey: ['bi-alert-rules'], queryFn: () => biSmartAlertsApi.listRules().then(r => r.data) })
   const { data: metricsData } = useQuery<MetricasDeAlertaBi>({ queryKey: ['bi-alert-metrics'], queryFn: () => biSmartAlertsApi.supportedMetrics().then(r => r.data) })
   const rules = rulesData?.items ?? []
+  const [editando, setEditando] = useState<ReglaDeAlertaBi | null>(null)
   const metrics = metricsData?.metrics ?? []
 
   const { mutate: createRule, isPending: isCreating } = useMutation({
@@ -132,11 +134,12 @@ export function AlertConfigSection() {
                     <span className="set-sev">{etiquetaDeCodigo(t, 'legible.severidad', rule.severity)}</span>
                   </div>
                   <div className="u-text2-xs">
-                    {etiquetaMetricaBi(t, rule.metric_key, metrics.find(m => m.key === rule.metric_key)?.label ?? rule.metric_key)} · {condLabel(rule.condition)}{rule.threshold != null ? ` · ${t('settings_sections.umbral_valor', { valor: rule.threshold })}` : ''}
+                    {etiquetaMetricaBi(t, rule.metric_key, metrics.find(m => m.key === rule.metric_key)?.label ?? rule.metric_key)} · {condLabel(rule.condition)}{rule.threshold != null ? ` · ${t('settings_sections.umbral_valor', { valor: rule.threshold })}` : ''} · {t('smartalerts.enfriamiento', { n: rule.cooldown_minutes })}
                   </div>
                 </div>
                 <div className="set-rule-actions">
                   <Checkbox className="set-notify" aria-label={rule.name} label={rule.enabled ? t('settings_sections.activa') : t('settings_sections.inactiva')} checked={!!rule.enabled} onChange={m => toggleRule({ id: rule.id, enabled: m })} />
+                  <Button variant="secondary" size="sm" onClick={() => setEditando(rule)}>{t('common.edit')}</Button>
                   <Button variant="danger" size="sm" onClick={() => openConfirmGlobal({ title: t('settings_sections.eliminar_regla'), message: t('settings_sections.confirmar_eliminar_x', { nombre: rule.name }), onConfirm: () => deleteRule(rule.id) })}>{t('common.delete')}</Button>
                 </div>
               </div>
@@ -175,6 +178,8 @@ export function AlertConfigSection() {
           </div>
         </Modal>
       )}
+      {editando && <EditarReglaDeAlerta regla={editando} condicion={condLabel(editando.condition)} onClose={() => setEditando(null)}
+        metrica={etiquetaMetricaBi(t, editando.metric_key, metrics.find(m => m.key === editando.metric_key)?.label ?? editando.metric_key)} />}
     </SeccionDeAjustes>
   )
 }
@@ -195,9 +200,12 @@ export function MetricsSection() {
   const builtinMetrics = (metricsData?.metrics ?? []).filter(m => !m.is_custom)
   const customMetrics = customData?.items ?? []
 
-  const { mutate: createMetric, isPending: isCreating } = useMutation({
-    mutationFn: biSmartAlertsApi.createCustomMetric,
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['bi-custom-metrics'] }); qc.invalidateQueries({ queryKey: ['bi-alert-metrics'] }); setShowCreate(false); setForm(EMPTY_METRIC) },
+  const [editKey, setEditKey] = useState<string | null>(null)
+  const cerrar = () => { setShowCreate(false); setForm(EMPTY_METRIC); setEditKey(null) }
+  const editar = (m: MetricaPersonalizadaBi) => { setForm({ label: m.label, description: m.description, ...m.formula }); setEditKey(m.key); setShowCreate(true) }
+  const { mutate: guardarMetrica, isPending: isCreating } = useMutation({
+    mutationFn: (d: MetricForm) => (editKey ? biSmartAlertsApi.updateCustomMetric(editKey, d) : biSmartAlertsApi.createCustomMetric(d)),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['bi-custom-metrics'] }); qc.invalidateQueries({ queryKey: ['bi-alert-metrics'] }); cerrar() },
     onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
   const { mutate: deleteMetric } = useMutation({
@@ -225,7 +233,7 @@ export function MetricsSection() {
   const submit = () => {
     if (!form.label.trim() || !form.operand_a) { toast.error(t('settings_sections.err_nombre_operando')); return }
     if (form.operand_b_type === 'metric' && !form.operand_b) { toast.error(t('settings_sections.err_selecciona_metrica_b')); return }
-    createMetric({ ...form, scale: parseFloat(String(form.scale)) || 1 })
+    guardarMetrica({ ...form, scale: parseFloat(String(form.scale)) || 1 })
   }
 
   return (
@@ -237,7 +245,6 @@ export function MetricsSection() {
           {builtinMetrics.map(m => (
             <div key={m.key} className="ds-card ds-card--compacto">
               <div className="u-text1-sm-600">{etiquetaMetricaBi(t, m.key, m.label)}</div>
-              <div className="ds-codigo set-metric-key">{m.key}</div>
             </div>
           ))}
         </div>
@@ -266,7 +273,7 @@ export function MetricsSection() {
                     {cm.description && <div className="u-text3-xs-mt2">{cm.description}</div>}
                   </div>
                   <div className="set-rule-actions set-rule-actions--8">
-                    <span className="ds-codigo set-metric-id">{cm.key}</span>
+                    <Button variant="secondary" size="sm" onClick={() => editar(cm)}>{t('common.edit')}</Button>
                     <Button variant="danger" size="sm" onClick={() => openConfirmGlobal({ title: t('settings_sections.eliminar_metrica'), message: t('settings_sections.confirmar_eliminar_metrica', { nombre: cm.label }), onConfirm: () => deleteMetric(cm.key) })}>{t('common.delete')}</Button>
                   </div>
                 </div>
@@ -277,7 +284,7 @@ export function MetricsSection() {
       </div>
 
       {showCreate && (
-        <Modal open title={t('settings.nueva_metrica_personalizada')} onClose={() => { setShowCreate(false); setForm(EMPTY_METRIC) }} size="sm">
+        <Modal open title={t(editKey ? 'settings_sections.editar_metrica' : 'settings.nueva_metrica_personalizada')} onClose={cerrar} size="sm">
           <div className="u-stack-14">
             <Input label={t('common.name')} id={`${idCampo}-1`} value={form.label} onChange={setF('label')} placeholder={t('settings_sections.ej_ratio')} />
             <Input label={t('settings.descripcion_opcional')} id={`${idCampo}-2`} value={form.description} onChange={setF('description')} placeholder={t('settings.para_que_sirve_esta_metrica')} />
@@ -312,8 +319,8 @@ export function MetricsSection() {
               )}
             </div>
             <PieDeModal>
-              <Button variant="secondary" onClick={() => { setShowCreate(false); setForm(EMPTY_METRIC) }}>{t('common.cancel')}</Button>
-              <Button onClick={submit} disabled={isCreating}>{isCreating ? t('settings_sections.creando') : t('settings_sections.crear_metrica')}</Button>
+              <Button variant="secondary" onClick={cerrar}>{t('common.cancel')}</Button>
+              <Button onClick={submit} disabled={isCreating}>{editKey ? t('common.save') : isCreating ? t('settings_sections.creando') : t('settings_sections.crear_metrica')}</Button>
             </PieDeModal>
           </div>
         </Modal>

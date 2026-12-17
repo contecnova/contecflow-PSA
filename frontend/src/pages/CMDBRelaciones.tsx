@@ -10,6 +10,9 @@ import { Button, Spinner, Modal, PieDeModal, EmptyState, IconButton, Select } fr
 import { History, Link2, Trash2 } from 'lucide-react'
 import { IconoCi } from '../components/cmdb/iconosCi'
 import { useAppT } from '../i18n/AppLangContext'
+import { etiquetaCodigo } from '../i18n/etiquetaCodigo'
+import { useAuth } from '../context/AuthContext'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
 import { STALE_SHORT_MS } from '../constants/timings'
 import { type CI, REL_TYPES, chip, useEtiqueta } from './CMDBComun'
 
@@ -21,11 +24,12 @@ export function RelLinea({ r, ciId }: { r: Rel; ciId: string }) {
   const etiqueta = useEtiqueta()
   const sale = r.source.id === ciId
   const otro = sale ? r.target : r.source
+  const enlace = <strong className="u-text1 cmdb-ci-ref"><IconoCi tipo={otro.type} size={13} /><EnlaceAFicha tipo="ci" id={otro.id} nombre={otro.name} /></strong>
   return (
     <span className="cmdb-rel-text">
       {sale
-        ? <>{etiqueta('rel_', r.relation_type)} <strong className="u-text1 cmdb-ci-ref"><IconoCi tipo={otro.type} size={13} />{otro.name}</strong></>
-        : <><strong className="u-text1 cmdb-ci-ref"><IconoCi tipo={otro.type} size={13} />{otro.name}</strong> {etiqueta('rel_', r.relation_type)} {t('cmdb.this_ci')}</>}
+        ? <>{etiqueta('rel_', r.relation_type)} {enlace}</>
+        : <>{enlace} {etiqueta('rel_', r.relation_type)} {t('cmdb.this_ci')}</>}
     </span>
   )
 }
@@ -43,6 +47,7 @@ export function RelationsModal({ item, allItems, onClose }: { item: CI; allItems
   const etiqueta = useEtiqueta()
   const toast = useToast()
   const qc = useQueryClient()
+  const gestiona = useAuth().puede('cmdb.gestionar')
   const [toId, setToId] = useState('')
   const [relType, setRelType] = useState('depends_on')
   const { data: rels = [], isLoading } = useRelaciones(item.id)
@@ -69,13 +74,13 @@ export function RelationsModal({ item, allItems, onClose }: { item: CI; allItems
             {rels.map(r => (
               <div key={r.id} className="cmdb-rel-row">
                 <RelLinea r={r} ciId={item.id} />
-                <IconButton variante="caja" tono="peligro" ariaLabel={t('cmdb.delete_relation')}
-                  onClick={() => openConfirmGlobal({ message: t('cmdb.delete_relation_q'), onConfirm: () => deleteRel(r.id), danger: true })}><Trash2 /></IconButton>
+                {gestiona && <IconButton variante="caja" tono="peligro" ariaLabel={t('cmdb.delete_relation')}
+                  onClick={() => openConfirmGlobal({ message: t('cmdb.delete_relation_q'), onConfirm: () => deleteRel(r.id), danger: true })}><Trash2 /></IconButton>}
               </div>
             ))}
           </div>
         )}
-        <div className="cmdb-rel-add">
+        {gestiona && <div className="cmdb-rel-add">
           <div className="cmdb-rel-add__title">{t('cmdb.anadir_relacion')}</div>
           <div className="cmdb-rel-add__grid">
             <Select suelto placeholder={false} aria-label={t('cmdb.relation_type')} className="cmdb-input cmdb-input--w180" value={relType} onChange={e => setRelType(e.target.value)}>
@@ -91,7 +96,7 @@ export function RelationsModal({ item, allItems, onClose }: { item: CI; allItems
           <div className="cmdb-mt10">
             <Button onClick={() => createRel()} disabled={isPending || !toId} loading={isPending}>{t('cmdb.add_relation')}</Button>
           </div>
-        </div>
+        </div>}
         <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('cmdb.close')}</Button>
         </PieDeModal>
@@ -167,10 +172,10 @@ export function CILinkedAssets({ ciId }: { ciId: string }) {
           {assets.map(a => (
             <div key={a.id} className="cmdb-asset">
               <div className="u-flex1-min0">
-                <div className="cmdb-asset__name" title={a.name}>{a.name}</div>
+                <div className="cmdb-asset__name" title={a.name}><EnlaceAFicha tipo="activo" id={a.id} nombre={a.name} /></div>
                 {a.serial_number ? <div className="u-text2-2xs">{t('cmdb.serial_number', { sn: String(a.serial_number) })}</div> : null}
               </div>
-              {a.status ? <span className="cmdb-asset__status">{String(a.status)}</span> : null}
+              {a.status ? <span className="cmdb-asset__status">{etiquetaCodigo(t, 'sd_informes.estado_activo', String(a.status))}</span> : null}
             </div>
           ))}
         </div>

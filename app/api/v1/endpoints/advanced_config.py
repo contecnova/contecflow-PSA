@@ -74,6 +74,18 @@ class CustomFieldIn(BaseModel):
     visible_to_roles: Optional[list] = None
     sort_order: int = 0
 
+
+class CustomFieldUpdate(BaseModel):
+    """Lo que se puede cambiar de un campo: ni la entidad, ni la clave, ni el tipo (hay valores guardados con ellos)."""
+    name: Optional[str] = Field(None, min_length=1, max_length=largo_de_columna("custom_fields.name"))
+    options: Optional[list[TextoNombre]] = Field(None, max_length=200)
+    is_required: Optional[bool] = None
+    placeholder: Optional[str] = Field(None, max_length=largo_de_columna("custom_fields.placeholder"))
+    default_value: Optional[str] = Field(None, max_length=largo_de_columna("custom_fields.default_value"))
+    visible_to_roles: Optional[list[TextoCodigo]] = Field(None, max_length=100)
+    sort_order: Optional[int] = None
+
+
 class TemplatePhaseIn(BaseModel):
     name: str = Field(max_length=largo_de_columna("template_phases.name"))
     description: Optional[TextoLargo] = None
@@ -220,9 +232,9 @@ def create_custom_field(payload: CustomFieldIn, db: Session = Depends(get_db), _
         raise desde_valor(400, e)
 
 @router.patch("/custom-fields/{field_id}", summary="Actualizar campo")
-def update_custom_field(field_id: str, payload: CustomFieldIn, db: Session = Depends(get_db), _: User = Depends(requiere_capacidad("org.administrar"))):
+def update_custom_field(field_id: str, payload: CustomFieldUpdate, db: Session = Depends(get_db), user: User = Depends(requiere_capacidad("org.administrar"))):
     try:
-        return APIResponse.ok(data=_svc.update_custom_field(field_id, payload.model_dump(), db))
+        return APIResponse.ok(data=_svc.update_custom_field(field_id, payload.model_dump(exclude_unset=True), db, user))
     except _svc.NotFoundError as e:
         raise desde_valor(404, e)
 

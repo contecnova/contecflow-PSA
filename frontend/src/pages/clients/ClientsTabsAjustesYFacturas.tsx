@@ -8,6 +8,7 @@ import { Button, Spinner, EmptyState, Select, TablaSimple, Checkbox, Input, Stat
 import Pagination from '../../components/ui/Pagination'
 import { fmtDate, extractErr } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
+import EnlaceAFicha from '../../components/fichas/EnlaceAFicha'
 import { useAppLang } from '../../i18n/AppLangContext'
 import type { FacturaDeCliente } from '../../services/api/tipos-alm'
 import { alpha } from '../../constants/theme'
@@ -192,8 +193,8 @@ export function InvoicesTab({ cid }: { cid: string }) {
           <tbody>
             {facturas.map(f => (
               <tr key={f.id}>
-                <td className="clifac-numero">{f.number ?? '—'}</td>
-                <td>{f.project_name ?? '—'}</td>
+                <td className="clifac-numero"><EnlaceAFicha tipo="factura" id={f.id} nombre={f.number} /></td>
+                <td><EnlaceAFicha tipo="proyecto" id={f.project_id} nombre={f.project_name} /></td>
                 <td>{f.issue_date ? fmtDate(f.issue_date) : '—'}</td>
                 <td>{f.due_date ? fmtDate(f.due_date) : '—'}</td>
                 <td className="clifac-num">{f.total_amount == null ? '—' : dinero(f.total_amount)}</td>

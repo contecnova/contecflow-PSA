@@ -116,7 +116,7 @@ def _estado_tarea(db: Session, usuario, oid: str) -> Optional[dict]:
     from app.services.cab_service import busqueda
     t = busqueda.consulta_de_tareas(db, usuario, "%").filter(Task.id == oid).first()
     return t and {"label": f"{t.code or ''} {t.title}".strip(), "status": t.status,
-                  "url": f"/tasks?task={t.id}", "due_date": t.due_date.isoformat() if t.due_date else None}
+                  "url": f"/tasks?id={t.id}", "due_date": t.due_date.isoformat() if t.due_date else None}
 
 
 def _estado_ticket(db: Session, usuario, oid: str) -> Optional[dict]:
@@ -141,7 +141,7 @@ def _estado_cliente(db: Session, usuario, oid: str) -> Optional[dict]:
     from app.models.clients import Client
     c = consulta.filter(Client.id == oid).first()
     return c and {"label": c.name, "status": str(getattr(c.status, "value", c.status) or "") or None,
-                  "url": f"/clients?client={c.id}"}
+                  "url": f"/clients?id={c.id}"}
 
 
 def _estado_persona(db: Session, usuario, oid: str) -> Optional[dict]:
@@ -159,7 +159,7 @@ def _estado_demanda(db: Session, usuario, oid: str) -> Optional[dict]:
     if r.requester_user_id != usuario.id and r.created_by_user_id != usuario.id \
             and not _puede(db, usuario, "demanda.ver"):
         return None
-    return {"label": f"{r.code} {r.title}", "status": r.status, "url": f"/demand?request={r.id}"}
+    return {"label": f"{r.code} {r.title}", "status": r.status, "url": f"/demand?id={r.id}"}
 
 
 def _estado_propuesta(db: Session, usuario, oid: str) -> Optional[dict]:

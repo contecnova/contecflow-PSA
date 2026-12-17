@@ -203,6 +203,8 @@ export interface LlamadaDeWebhook {
   error: string | null
   received_at: string
   payload_preview: string
+  /** El cuerpo recibido (hasta 20 000 caracteres). */
+  payload?: string
   /** D-17: intentos de proceso (los reintentos propios del sitio común). */
   intentos?: number
 }
@@ -269,6 +271,9 @@ export interface PlantillaDeCorreo {
   subject: string
   category: string
   variables: string[]
+  /** Solo en las propias. */
+  body_html?: string
+  body_text?: string | null
   is_system: boolean
   created_by?: string | null
 }
@@ -281,6 +286,8 @@ export interface EnvioDeCorreo {
   subject: string
   status: string
   source: string | null
+  cc?: string[]
+  body_preview?: string | null
   sent_at: string | null
   created_at: string | null
 }

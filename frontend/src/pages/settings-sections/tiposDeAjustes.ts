@@ -62,11 +62,12 @@ export type VacationBalance = { user_id: string; user_name: string; department?:
 
 export type NumberingSeq = { entity: string; prefix: string; separator: string; padding: number; include_year: boolean; current_value: number; next_preview: string }
 
-export type CustomField = { id: string; entity: string; name: string; field_key: string; field_type: string; is_required: boolean; placeholder?: string | null }
+export type CustomField = { id: string; entity: string; name: string; field_key: string; field_type: string; is_required: boolean; placeholder?: string | null; options?: string[] | null; default_value?: string | null }
 
-export type CustomFieldEdit = { name: string; is_required: boolean; placeholder: string }
+/** `opciones`: una por línea; `default_value`: lo que sale ya puesto. */
+export type CustomFieldEdit = { name: string; is_required: boolean; placeholder: string; opciones: string; default_value: string }
 
-export type CustomFieldForm = { entity: string; name: string; field_key: string; field_type: string; is_required: boolean; placeholder: string }
+export type CustomFieldForm = { entity: string; name: string; field_key: string; field_type: string; is_required: boolean; placeholder: string; opciones: string }
 
 export type Office = { id: string; name: string; country?: string | null; city?: string | null; timezone?: string | null }
 

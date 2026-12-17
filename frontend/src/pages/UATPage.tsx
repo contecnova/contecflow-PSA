@@ -13,13 +13,15 @@ import { useId, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { uatApi, tasksApi } from '../services/api'
 import type { CasoUat, InformeUat } from '../services/api/tipos-proyectos'
-import { Spinner, EmptyState, Button, Modal, PieDeModal, KpiCard, IconButton, StatusBadge, Select, Input, Textarea, SelectorDeContexto } from '../components/ui'
+import { Spinner, EmptyState, Button, Modal, PieDeModal, KpiCard, IconButton, Pulsable, StatusBadge, Select, Input, Textarea, SelectorDeContexto } from '../components/ui'
 import type { StatusBadgeKind } from '../components/ui/StatusBadge'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
-import { extractErr } from '../utils/helpers'
+import { DatosDeFicha, SeccionDeFicha } from '../components/ui/FichaLateral'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
+import { extractErr, fmtDate } from '../utils/helpers'
 import { Ban, Check, CheckCircle2, ClipboardCheck, Clock, Copy, Download, ListChecks, Lock, Pencil, Plus, SkipForward, Trash2, X, XCircle } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useAppT } from '../i18n/AppLangContext'
@@ -131,6 +133,30 @@ function CaseFormModal({ open, onClose, onSave, initial, tasks = [] }: { open: b
   )
 }
 
+/** El caso entero para quien solo lo lee (o antes de ejecutarlo): pasos, resultado y notas. */
+function FichaDeCaso({ caso: c, onClose, onEditar }: { caso: UATCase; onClose: () => void; onEditar?: () => void }) {
+  const t = useAppT()
+  return (
+    <Modal open onClose={onClose} title={c.title} footer={onEditar && <Button icon={<Pencil />} onClick={onEditar}>{t('common.edit')}</Button>}>
+      <div className="u-stack-14">
+        <DatosDeFicha datos={[
+          { clave: 'estado', etiqueta: t('uat.estado'), valor: t((STATUS_META[c.status] ?? STATUS_META.pending).label) },
+          { clave: 'prioridad', etiqueta: t('uat.prioridad'), valor: t((PRIORITY_META[c.priority] ?? PRIORITY_META.medium).label) },
+          { clave: 'tarea', etiqueta: t('uat.tarea_vinculada'), valor: c.task_title && <EnlaceAFicha tipo="tarea" id={c.task_id} nombre={c.task_title} /> },
+          { clave: 'persona', etiqueta: t('uat.asignado_a'), valor: c.assigned_to && <EnlaceAFicha tipo="persona" id={c.assigned_to.id} nombre={c.assigned_to.full_name} /> },
+          { clave: 'ejecutado', etiqueta: t('uat.ejecutado_el'), valor: c.executed_at && fmtDate(c.executed_at) },
+        ].filter(d => d.valor)} />
+        {[
+          { titulo: t('uat.pasos_para_ejecutar_el_test'), texto: c.description },
+          { titulo: t('uat.resultado_esperado'), texto: c.expected_result },
+          { titulo: t('uat.resultado_obtenido'), texto: c.actual_result },
+          { titulo: t('uat.notas_internas'), texto: c.notes },
+        ].filter(x => x.texto).map(x => <SeccionDeFicha key={x.titulo} titulo={x.titulo}><p className="ds-ficha__texto">{x.texto}</p></SeccionDeFicha>)}
+      </div>
+    </Modal>
+  )
+}
+
 function ExportModal({ open, onClose, report }: { open: boolean; onClose: () => void; report: InformeUat }) {
   const traducir = useAppT()
   const toast = useToast()
@@ -168,6 +194,8 @@ export default function UATPage({ projectId }: { projectId?: string } = {}) {
   const [selectedProject, setSelectedProject] = useState(projectId ?? '')
   const [statusFilter, setStatusFilter] = useState('')
   const [showCreate, setShowCreate] = useState(false)
+  const [abierto, setAbierto] = useState<UATCase | null>(null)
+  const filtrar = (s: UATStatus) => () => setStatusFilter(v => (v === s ? '' : s))
   const [editCase, setEditCase] = useState<UATCase | null>(null)
   const [exportReport, setExportReport] = useState<InformeUat | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<UATCase | null>(null)
@@ -272,11 +300,11 @@ export default function UATPage({ projectId }: { projectId?: string } = {}) {
 
       {selectedProject && stats.total > 0 && (
         <div className="ds-grid-stats">
-          <KpiCard icon={<ListChecks />} label={t('uat.kpi_total')} value={stats.total} />
-          <KpiCard icon={<Clock />} label={t('uat.kpi_pendientes')} value={stats.pending} />
-          <KpiCard icon={<CheckCircle2 />} label={t('uat.kpi_pasados')} value={stats.passed} />
-          <KpiCard icon={<XCircle />} label={t('uat.kpi_fallidos')} value={stats.failed} danger={stats.failed > 0} />
-          <KpiCard icon={<Ban />} label={t('uat.kpi_bloqueados')} value={stats.blocked} warning={stats.blocked > 0} />
+          <KpiCard icon={<ListChecks />} label={t('uat.kpi_total')} value={stats.total} onClick={() => setStatusFilter('')} />
+          <KpiCard icon={<Clock />} label={t('uat.kpi_pendientes')} value={stats.pending} accent={statusFilter === 'pending'} onClick={filtrar('pending')} />
+          <KpiCard icon={<CheckCircle2 />} label={t('uat.kpi_pasados')} value={stats.passed} accent={statusFilter === 'passed'} onClick={filtrar('passed')} />
+          <KpiCard icon={<XCircle />} label={t('uat.kpi_fallidos')} value={stats.failed} danger={stats.failed > 0} onClick={filtrar('failed')} />
+          <KpiCard icon={<Ban />} label={t('uat.kpi_bloqueados')} value={stats.blocked} warning={stats.blocked > 0} onClick={filtrar('blocked')} />
         </div>
       )}
 
@@ -309,11 +337,11 @@ export default function UATPage({ projectId }: { projectId?: string } = {}) {
                       <span className="uat-case__icon" style={{ '--uat-c': st.color } as CSSProperties} role="img" aria-label={traducir(st.label)} title={traducir(st.label)}>
                         <StIcon size={16} aria-hidden="true" />
                       </span>
-                      <span className="uat-case__title">{c.title}</span>
+                      <Pulsable className="uat-case__title ficha-enlace" onClick={() => setAbierto(c)}>{c.title}</Pulsable>
                       <StatusBadge kind={pr.kind} caps={false}>{traducir(pr.label)}</StatusBadge>
                       {c.task_title && (
                         <span className="uat-task">
-                          <ListChecks size={12} aria-hidden="true" /> {c.task_title}
+                          <ListChecks size={12} aria-hidden="true" /> <EnlaceAFicha tipo="tarea" id={c.task_id} nombre={c.task_title} />
                         </span>
                       )}
                     </div>
@@ -352,6 +380,7 @@ export default function UATPage({ projectId }: { projectId?: string } = {}) {
       </div>
 
       {/* Modals */}
+      {abierto && <FichaDeCaso caso={abierto} onClose={() => setAbierto(null)} onEditar={gestiona ? () => { setEditCase(abierto); setAbierto(null) } : undefined} />}
       {showCreate && (
         <CaseFormModal
           open

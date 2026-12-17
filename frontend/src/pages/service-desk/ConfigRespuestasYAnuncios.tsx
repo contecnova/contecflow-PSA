@@ -73,7 +73,7 @@ export function CannedResponsesManager() {
                   {r.shortcut && <span className="ds-codigo sdcfg-shortcut">{r.shortcut}</span>}
                   {r.category && <span className="sdcfg-category">{r.category}</span>}
                 </div>
-                <div className="sdcfg-canned-body">{r.body?.slice(0,100)}</div>
+                <div className="sdcfg-canned-body">{r.body}</div>
               </div>
               <div className="sdcfg-row-actions">
                 <IconButton variante="caja" ariaLabel={`${t('common.edit')} ${r.title}`} onClick={() => { setEditing(r.id); setEditForm({title:r.title,body:r.body,category:r.category||'',shortcut:r.shortcut||''}) }}><Pencil /></IconButton>

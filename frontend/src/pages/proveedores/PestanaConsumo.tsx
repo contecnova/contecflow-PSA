@@ -21,22 +21,22 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Calculator, CheckCircle2, Gauge, Lock, Plus, Scale, Trash2 } from 'lucide-react'
+import { Calculator, CheckCircle2, Gauge, Lock, Pencil, Plus, Scale, Trash2 } from 'lucide-react'
 import { Button, Card, EmptyState, IconButton, Input, Modal, PieDeModal, Select, Spinner, TablaSimple, useErroresDeCampo, Aviso } from '../../components/ui'
 import StatusBadge from '../../components/ui/StatusBadge'
 import { openConfirmGlobal, pedirTexto } from '../../context/ConfirmContext'
 import { useToast } from '../../context/ToastContext'
 import { proveedoresApi } from '../../services/api/proveedores'
-import type { ConsumoIn, ContratoDeProveedor, EstadoDeCuenta } from '../../services/api/tipos-proveedores'
+import type { ConsumoDeProveedor, ConsumoIn, ContratoDeProveedor, EstadoDeCuenta } from '../../services/api/tipos-proveedores'
 import type { SubFactura, Subcontratista } from '../../services/api/tipos-alm'
 import { useCatalogo } from '../../hooks/useCatalogo'
 import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
 import { extractErr, fmtDate, fmtNumber } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
-import { TONO_CUENTA, accionesDeEstado, conRespaldo, enBandeja, mesDe, numeroONull, textoONull } from './logica'
+import { TONO_CUENTA, accionesDeEstado, conRespaldo, enBandeja, mesDe, numeroONull, texto, textoONull } from './logica'
 import { etiquetaDe, useProyectosActivos, usePermisosDeProveedores, useT } from './comunes'
 
-function RegistrarConsumo({ sub, contratos, onClose }: { sub: Subcontratista; contratos: ContratoDeProveedor[]; onClose: () => void }) {
+function RegistrarConsumo({ sub, contratos, consumo: u, onClose }: { sub: Subcontratista; contratos: ContratoDeProveedor[]; consumo?: ConsumoDeProveedor; onClose: () => void }) {
   const t = useT()
   const toast = useToast()
   const qc = useQueryClient()
@@ -44,7 +44,11 @@ function RegistrarConsumo({ sub, contratos, onClose }: { sub: Subcontratista; co
   const unidades = useCatalogo('supplier-billing-units')
   const proyectos = useProyectosActivos()
   const mes = mesDe()
-  const [f, setF] = useState({ contract_id: contratos[0]?.id || '', pricing_line_id: '', project_id: '', period_start: mes.desde, period_end: mes.hasta, unit: '', quantity: '', amount: '', description: '' })
+  const [f, setF] = useState({
+    contract_id: u ? texto(u.contract_id) : contratos[0]?.id || '', pricing_line_id: texto(u?.pricing_line_id), project_id: texto(u?.project_id),
+    period_start: u?.period_start ?? mes.desde, period_end: u?.period_end ?? mes.hasta, unit: texto(u?.unit), quantity: texto(u?.quantity),
+    amount: texto(u?.amount), description: texto(u?.description),
+  })
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => { campos.limpiar(k); setF(x => ({ ...x, [k]: e.target.value })) }
   const lineas = contratos.find(c => c.id === f.contract_id)?.lines || []
   const linea = lineas.find(l => l.id === f.pricing_line_id)
@@ -53,17 +57,17 @@ function RegistrarConsumo({ sub, contratos, onClose }: { sub: Subcontratista; co
     onMutate: () => campos.limpiar(),
     mutationFn: () => {
       const d: ConsumoIn = {
-        contract_id: f.contract_id || null, pricing_line_id: f.pricing_line_id || null, service_id: linea?.service_id || null,
+        contract_id: f.contract_id || null, pricing_line_id: f.pricing_line_id || null, service_id: linea?.service_id || (u && u.pricing_line_id === (f.pricing_line_id || null) ? u.service_id : null),
         project_id: f.project_id || null, period_start: f.period_start, period_end: f.period_end, unit: f.unit || null,
         quantity: numeroONull(f.quantity) ?? 0, amount: numeroONull(f.amount), source: 'manual', description: textoONull(f.description),
       }
-      return proveedoresApi.crearConsumo(sub.id, d)
+      return u ? proveedoresApi.editarConsumo(u.id, d) : proveedoresApi.crearConsumo(sub.id, d)
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['suppliers'] }); toast.success(t('proveedores.consumo_registrado')); onClose() },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['suppliers'] }); toast.success(u ? t('prov88.consumo_guardado') : t('proveedores.consumo_registrado')); onClose() },
     onError: (e: unknown) => { if (!campos.recoger(e)) toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) },
   })
   return (
-    <Modal open title={t('proveedores.registrar_consumo')} onClose={onClose}>
+    <Modal open title={u ? t('prov88.editar_consumo') : t('proveedores.registrar_consumo')} onClose={onClose}>
       <div className="u-stack-8">
         <p className="u-text2-sm">{t('proveedores.registrar_consumo_d')}</p>
         <div className="ui-rejilla-campos">
@@ -83,7 +87,7 @@ function RegistrarConsumo({ sub, contratos, onClose }: { sub: Subcontratista; co
         <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={() => guardar.mutate()} loading={guardar.isPending}
-            disabled={guardar.isPending || !f.period_start || !f.period_end || (!f.quantity && !f.amount)}>{t('proveedores.registrar')}</Button>
+            disabled={guardar.isPending || !f.period_start || !f.period_end || (!f.quantity && !f.amount)}>{u ? t('common.save') : t('proveedores.registrar')}</Button>
         </PieDeModal>
       </div>
     </Modal>
@@ -132,7 +136,7 @@ export default function PestanaConsumo({ sub, facturas }: { sub: Subcontratista;
   const [contratoId, setContratoId] = useState('')
   const [desde, setDesde] = useState(mes.desde)
   const [hasta, setHasta] = useState(mes.hasta)
-  const [registrando, setRegistrando] = useState(false)
+  const [registrando, setRegistrando] = useState<ConsumoDeProveedor | 'nuevo' | null>(null)
   const [conciliando, setConciliando] = useState<EstadoDeCuenta | null>(null)
 
   const { data: contratos = [], isLoading } = useQuery({ queryKey: ['suppliers', 'contracts', sub.id], queryFn: () => proveedoresApi.contratos(sub.id).then(r => r.data) })
@@ -238,7 +242,7 @@ export default function PestanaConsumo({ sub, facturas }: { sub: Subcontratista;
       <Card className="prv-bloque">
         <div className="prv-cabecera-item">
           <div className="prv-bloque-titulo"><Gauge size={16} aria-hidden />{t('proveedores.consumo')}</div>
-          {gestionar && <Button size="sm" icon={<Plus />} onClick={() => setRegistrando(true)}>{t('proveedores.registrar_consumo')}</Button>}
+          {gestionar && <Button size="sm" icon={<Plus />} onClick={() => setRegistrando('nuevo')}>{t('proveedores.registrar_consumo')}</Button>}
         </div>
         {consumos.length === 0 ? <EmptyState compacto title={t('proveedores.sin_consumo')} /> : (
           <div className="u-scroll-x">
@@ -269,6 +273,10 @@ export default function PestanaConsumo({ sub, facturas }: { sub: Subcontratista;
                       ) : null}
                     </td>
                     <td className="sub-td">
+                      {u.statement_id && <span className="u-text3-xs">{t('prov88.consumo_cerrado')}</span>}
+                      {gestionar && !u.statement_id && (u.source === 'manual' || u.source === 'import') && (
+                        <IconButton variante="caja" onClick={() => setRegistrando(u)} ariaLabel={t('prov88.editar_consumo')}><Pencil aria-hidden /></IconButton>
+                      )}
                       {gestionar && !u.statement_id && (
                         <IconButton variante="caja" tono="peligro" onClick={() => openConfirmGlobal({ message: t('proveedores.borrar_consumo_confirmar'), danger: true, onConfirm: () => borrarConsumo.mutate(u.id) })}
                           ariaLabel={t('proveedores.borrar_consumo')} title={t('proveedores.borrar_consumo')}><Trash2 aria-hidden /></IconButton>
@@ -348,7 +356,7 @@ export default function PestanaConsumo({ sub, facturas }: { sub: Subcontratista;
         )}
       </Card>
 
-      {registrando && <RegistrarConsumo sub={sub} contratos={contratos} onClose={() => setRegistrando(false)} />}
+      {registrando && <RegistrarConsumo sub={sub} contratos={contratos} consumo={registrando === 'nuevo' ? undefined : registrando} onClose={() => setRegistrando(null)} />}
       {conciliando && <Conciliar estado={conciliando} facturas={facturas} onClose={() => setConciliando(null)} />}
     </div>
   )

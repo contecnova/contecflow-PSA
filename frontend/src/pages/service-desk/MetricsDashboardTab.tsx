@@ -16,6 +16,8 @@
  */
 import type { CSSProperties } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { useNavigate } from 'react-router-dom'
+import EnlaceARuta from '../../components/fichas/EnlaceARuta'
 import { AlertTriangle, BarChart3, CheckCircle2, FolderOpen, Star, Ticket, Timer, Users } from 'lucide-react'
 import { sdMetricsApi } from '../../services/api'
 import type { SdRendimientoDeAgente } from '../../services/api/tipos-sd'
@@ -90,6 +92,7 @@ type AgentPerf = SdRendimientoDeAgente
 export default function MetricsDashboardTab() {
   const { t } = useAppLang()
   const { puede } = useAuth()
+  const navigate = useNavigate()
   const tono = useTono()
   // Periodo libre (16-11-2026): antes 7/30/90 propio con date_from/date_to.
   // Los tickets tienen instante: admite agrupación por hora.
@@ -165,6 +168,9 @@ export default function MetricsDashboardTab() {
   const open = metrics.volume?.open ?? 0
   // Ventana de las teselas del catálogo: el mismo `[desde, hasta)` que el panel.
   const ventana = { desde: periodoSel.rango.desde.toISOString(), hasta: periodoSel.rango.hasta.toISOString() }
+  // PENDIENTE 88: cada cifra lleva a la lista de la mesa con ese filtro y el mismo periodo.
+  const aTickets = (filtro: Record<string, string>) => `/service-desk?${new URLSearchParams({ tab: 'all', ...filtro, ...ventana })}`
+  const abrir = (filtro: Record<string, string>) => (puede('sd.ver') ? () => navigate(aTickets(filtro)) : undefined)
   const breached = metrics.volume?.breached_sla ?? 0
   const csat = metrics.avg_csat != null ? Number(metrics.avg_csat) : null
 
@@ -192,10 +198,10 @@ export default function MetricsDashboardTab() {
       <div className="ds-grid-stats">
         {/* D4: total y CSAT del catálogo (`tickets_creados`, `satisfaccion_media` en el mismo periodo). */}
         <KpiDelCatalogo icon={<Ticket />} label={t('metricsdashboard.tickets_totales')} respaldo={total}
-          metrica={{ clave: 'tickets_creados', origen: 'service_desk/metricas/tickets', ...ventana }} />
+          metrica={{ clave: 'tickets_creados', origen: 'service_desk/metricas/tickets', ...ventana }} onClick={abrir({})} />
         {/* F5b (30-11-2026): abiertos, resueltos, MTTR y brechas también del catálogo, mismo `[desde, hasta)`. */}
         <KpiDelCatalogo icon={<FolderOpen />} label={t('metricsdashboard.abiertos')} respaldo={open}
-          metrica={{ clave: 'tickets_en_curso', origen: 'service_desk/metricas/abiertos', ...ventana }}
+          metrica={{ clave: 'tickets_en_curso', origen: 'service_desk/metricas/abiertos', ...ventana }} onClick={abrir({ abiertos: '1' })}
           tono={v => ({ warning: v != null && v > 20 })} />
         <KpiDelCatalogo icon={<CheckCircle2 />} label={t('metricsdashboard.resueltos')} respaldo={metrics.volume?.resolved ?? 0}
           metrica={{ clave: 'tickets_resueltos', origen: 'service_desk/metricas/resueltos', ...ventana }} />
@@ -207,7 +213,7 @@ export default function MetricsDashboardTab() {
           formato={v => (v ? `${v.toFixed(1)}/5` : '—')}
           tono={v => ({ danger: v != null && v > 0 && v < 3, warning: v != null && v >= 3 && v < 4 })} />
         <KpiDelCatalogo icon={<AlertTriangle />} label={t('metricsdashboard.brechas_sla')} respaldo={breached}
-          metrica={{ clave: 'sla_brechas_resolucion', origen: 'service_desk/metricas/brechas_sla', ...ventana }}
+          metrica={{ clave: 'sla_brechas_resolucion', origen: 'service_desk/metricas/brechas_sla', ...ventana }} onClick={abrir({ incumplido: '1' })}
           tono={v => ({ danger: v != null && v > 0 })} />
       </div>
 
@@ -232,7 +238,7 @@ export default function MetricsDashboardTab() {
             {typeEntries.length === 0 ? (
               <EmptyState icon={<BarChart3 />} title={t('metricsdashboard.sin_datos')} description={t('metricsdashboard.sin_tickets_periodo')} />
             ) : typeEntries.map(([type, count], i) => (
-              <BarRow key={type} label={nombreDeTipo(type)} count={count} total={totalTickets} color={typePalette[i % typePalette.length]} />
+              <BarRow key={type} label={<EnlaceARuta a={aTickets({ type })}>{nombreDeTipo(type)}</EnlaceARuta>} count={count} total={totalTickets} color={typePalette[i % typePalette.length]} />
             ))}
           </Section>
         </Card>
@@ -242,7 +248,7 @@ export default function MetricsDashboardTab() {
             {priorityEntries.length === 0 ? (
               <EmptyState icon={<BarChart3 />} title={t('metricsdashboard.sin_datos')} description={t('metricsdashboard.sin_tickets_periodo')} />
             ) : priorityEntries.map(([prio, count]) => (
-              <BarRow key={prio} label={nombreDePrioridad(prio)} count={count} total={totalTickets} color={PRIORIDADES[prio] ?? COLOR.text3} />
+              <BarRow key={prio} label={<EnlaceARuta a={aTickets({ priority: prio })}>{nombreDePrioridad(prio)}</EnlaceARuta>} count={count} total={totalTickets} color={PRIORIDADES[prio] ?? COLOR.text3} />
             ))}
           </Section>
         </Card>
@@ -275,10 +281,10 @@ export default function MetricsDashboardTab() {
                       <td className="medata-sp-1">
                         <div className="u-row-center-10">
                           <Avatar name={a.agent_name} size={32} />
-                          <span className="medata-txt-2">{a.agent_name}</span>
+                          <span className="medata-txt-2"><EnlaceARuta a={`/agent-dashboard?id=${a.agent_id}`}>{a.agent_name}</EnlaceARuta></span>
                         </div>
                       </td>
-                      <td className="medata-box-14"><span className="medata-txt-3">{a.total}</span></td>
+                      <td className="medata-box-14"><span className="medata-txt-3"><EnlaceARuta a={aTickets({ assigned_to: a.agent_id })}>{a.total}</EnlaceARuta></span></td>
                       <td className="medata-box-15">
                         <div className="medata-row-7"><ResolutionBar resolved={a.resolved} total={a.total} /></div>
                       </td>
@@ -287,7 +293,7 @@ export default function MetricsDashboardTab() {
                         <div className="medata-row-8"><StarRating value={a.avg_csat ? Number(a.avg_csat) : null} /></div>
                       </td>
                       <td className="medata-box-14">
-                        <StatusBadge kind={a.sla_breaches > 0 ? 'danger' : 'success'} caps={false}>{a.sla_breaches}</StatusBadge>
+                        <StatusBadge kind={a.sla_breaches > 0 ? 'danger' : 'success'} caps={false}>{a.sla_breaches > 0 ? <EnlaceARuta a={aTickets({ assigned_to: a.agent_id, incumplido: '1' })}>{a.sla_breaches}</EnlaceARuta> : 0}</StatusBadge>
                       </td>
                     </tr>
                   ))}

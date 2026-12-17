@@ -17,6 +17,8 @@ Ana wants to tell energy-audit projects apart.
 
 The type now appears when creating a project and in filters. Client sectors and expense categories are here too. Values marked {{catalogos_ajustes.del_sistema}} can't be changed.
 
+In {{catalogos_ajustes.project_statuses}} and {{catalogos_ajustes.task_statuses}} you change the name, the colour and the order, but you cannot add new statuses. {{catalogos_ajustes.volver_al_original}} undoes the change.
+
 ## {{ajustes.s_project_templates}}: not starting from scratch
 
 If you do the same kind of project several times, keep its skeleton.
@@ -30,6 +32,8 @@ If you do the same kind of project several times, keep its skeleton.
 To use it: {{project_templates.create_from_template}}, type the name, choose the client and date, and press {{project_templates.create_project}}. The project starts with everything in it.
 
 ![The project templates](captura:admin-proyectos-plantillas)
+
+Press a template to see all of it, correct it or delete it. Projects already created from it do not change.
 
 ## {{ajustes.s_issue_types}}
 
@@ -65,6 +69,8 @@ In [{{ajustes.s_custom_fields}}](app:/settings/custom-fields) there are two tabs
 
 The field appears on the record as soon as you save. If you mark it required, a task can't be saved without it. Deleting a field loses what had been written in it.
 
+A field already created can be changed: its name, its {{settings_sections.valor_por_defecto}} and, if it is a list, its {{settings_sections.opciones_del_selector}}, one per line.
+
 ## {{ajustes.s_project_permissions}}: who gets into each project
 
 Luis isn't on the project, but needs to follow how it is going.
@@ -91,6 +97,8 @@ What you decide here overrides the person's role. {{permisos_proyecto_ui.revocar
 4. Save. Proposals are scored with the new weights.
 
 How it is used: [Project portfolio](manual:cartera).
+
+To change an existing criterion or phase, press the pencil on its row.
 
 ## {{ajustes.s_pir}}
 

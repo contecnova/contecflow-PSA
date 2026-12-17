@@ -21,6 +21,8 @@ export const collabApi = {
   // Channels
   listChannels:    (team_id?: PathId) => api.get(`${root}/channels`, { params: { team_id } }).then(unwrapList),
   createChannel:   (d: Record<string, unknown>) => api.post(`${root}/channels`, d).then(r => r.data),
+  updateChannel:   (id: PathId, d: Record<string, unknown>) => api.patch(`${root}/channels/${id}`, d).then(r => r.data),
+  addChannelMembers: (id: PathId, body: { user_ids: string[] }) => api.post(`${root}/channels/${id}/members`, body).then(r => r.data),
   listChannelMembers: (id: PathId) => api.get(`${root}/channels/${id}/members`).then(unwrapList),
 
   // Conversations
@@ -41,8 +43,10 @@ export const collabApi = {
 
   // Pins / saved
   pinMessage:   (cid: PathId, message_id: PathId) => api.post(`${root}/conversations/${cid}/pins`, { message_id }).then(r => r.data),
+  unpinMessage: (cid: PathId, message_id: PathId) => api.delete(`${root}/conversations/${cid}/pins/${message_id}`).then(r => r.data),
   listPins:     (cid: PathId) => api.get(`${root}/conversations/${cid}/pins`).then(unwrapList),
   saveMessage:  (message_id: PathId, note?: string) => api.post(`${root}/saved`, { message_id, note }).then(r => r.data),
+  unsaveMessage: (message_id: PathId) => api.delete(`${root}/saved/${message_id}`).then(r => r.data),
   listSaved:    () => api.get(`${root}/saved`).then(unwrapList),
   listMyMentions: () => api.get(`${root}/mentions`).then(unwrapList),
 
@@ -73,6 +77,7 @@ export const collabApi = {
   leaveCall: (id: PathId) => api.post(`${root}/calls/${id}/leave`).then(r => r.data),
   endCall:   (id: PathId) => api.post(`${root}/calls/${id}/end`).then(r => r.data),
   startRecording: (id: PathId) => api.post(`${root}/calls/${id}/recording/start`).then(r => r.data),
+  getCall:   (id: PathId) => api.get(`${root}/calls/${id}`).then(r => r.data),
   listCalls: (cid: PathId) => api.get(`${root}/conversations/${cid}/calls`).then(unwrapList),
   /** Subtítulos: un trozo de audio (multipart) → `{ text }`. */
   transcribeChunk: (id: PathId, fd: FormData) => api.post(`${root}/calls/${id}/transcribe-chunk`, fd).then(r => r.data),
@@ -84,9 +89,12 @@ export const collabApi = {
   // Integrations / webhooks
   listIntegrations: () => api.get(`${root}/integrations`).then(unwrapList),
   createIntegration: (d: Record<string, unknown>) => api.post(`${root}/integrations`, d).then(r => r.data),
+  updateIntegration: (id: PathId, d: Record<string, unknown>) => api.patch(`${root}/integrations/${id}`, d).then(r => r.data),
   deleteIntegration: (id: PathId) => api.delete(`${root}/integrations/${id}`).then(r => r.data),
   listWebhooks:     () => api.get(`${root}/webhooks`).then(unwrapList),
   createWebhook:    (d: Record<string, unknown>) => api.post(`${root}/webhooks`, d).then(r => r.data),
+  updateWebhook:    (id: PathId, d: Record<string, unknown>) => api.patch(`${root}/webhooks/${id}`, d).then(r => r.data),
+  deleteWebhook:    (id: PathId) => api.delete(`${root}/webhooks/${id}`).then(r => r.data),
 
   // Calendar
   calendarEvents: (days = 7) => api.get(`${root}/calendar/events`, { params: { days } }).then(unwrapList),
@@ -97,6 +105,8 @@ export const collabApi = {
   // Compliance
   listRetention:     () => api.get(`${root}/retention`).then(unwrapList),
   createRetention:   (d: Record<string, unknown>) => api.post(`${root}/retention`, d).then(r => r.data),
+  updateRetention:   (id: PathId, d: Record<string, unknown>) => api.patch(`${root}/retention/${id}`, d).then(r => r.data),
+  deleteRetention:   (id: PathId) => api.delete(`${root}/retention/${id}`).then(r => r.data),
   runRetention:      () => api.post(`${root}/retention/run`).then(r => r.data),
   listLegalHolds:    () => api.get(`${root}/legal-holds`).then(unwrapList),
   createLegalHold:   (d: Record<string, unknown>) => api.post(`${root}/legal-holds`, d).then(r => r.data),

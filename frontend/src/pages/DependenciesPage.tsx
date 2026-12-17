@@ -11,7 +11,8 @@ import type { DependenciaDeTarea } from '../services/api/tipos-proyectos'
 import { Button, Spinner, EmptyState, Modal, KpiCard, IconButton, Tabs, Pulsable, Select, TablaSimple, useErroresDeCampo, Input, EstadoDeError, SelectorDeContexto } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
-import { ArrowLeft, ArrowRight, Check, FolderKanban, GitMerge, List, Network, Plus, Trash2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, FolderKanban, GitMerge, List, Network, Pencil, Plus, Trash2 } from 'lucide-react'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
 import { etiquetaCodigo } from '../i18n/etiquetaCodigo'
 import { useAppT } from '../i18n/AppLangContext'
 import { alpha } from '../constants/theme'
@@ -25,6 +26,7 @@ type TaskStatus = 'todo' | 'in_progress' | 'done' | 'blocked' | 'in_review' | st
 
 type TaskItem = {
   id: string | number
+  code?: string
   title?: string
   status?: TaskStatus
 }
@@ -59,40 +61,40 @@ const DEP_TYPES: Array<{ value: DependencyType; label: string; color: string; de
 
 const STATUS_COLOR: Record<string, string> = {todo:'var(--text-2)',in_progress:'var(--accent)',done:'var(--success)',blocked:'var(--danger)',in_review:'var(--warning)'}
 
-function DepForm({ projectId, tasks, onClose }: { projectId: string; tasks: TaskItem[]; onClose: () => void }) {
+/** Alta y corrección. Las tareas de una dependencia no cambian: con otras tareas es otra dependencia. */
+function DepForm({ projectId, tasks, dep, onClose }: { projectId: string; tasks: TaskItem[]; dep?: DependencyItem | null; onClose: () => void }) {
+  const nombre = (tk?: TaskItem) => [tk?.code, tk?.title].filter(Boolean).join(' — ')
   const idCampo = useId()
   const t = useAppT();
   const qc = useQueryClient();
   const toast = useToast();
-  const [form, setForm] = useState<DepFormState>({ predecessor_id:'', successor_id:'', dependency_type:'FS', lag_days:0 });
+  const [form, setForm] = useState<DepFormState>({ predecessor_id: dep?.predecessor_id ?? '', successor_id: dep?.successor_id ?? '', dependency_type: dep?.dependency_type ?? 'FS', lag_days: dep?.lag_days ?? 0 });
   const set = <K extends keyof DepFormState>(k: K) => (v: DepFormState[K]) => setForm(f => ({...f, [k]: v}));
   const selType = DEP_TYPES.find(d => d.value === form.dependency_type);
 
   const campos = useErroresDeCampo()
   const { mutate, isPending } = useMutation({
     onMutate: () => campos.limpiar(),
-    mutationFn: () => taskDependenciesApi.create({
-      predecessor_id: form.predecessor_id,
-      successor_id: form.successor_id,
-      dependency_type: form.dependency_type,
-      lag_days: form.lag_days,
-    }).then(r => r.data),
+    mutationFn: () => {
+      const { dependency_type, lag_days } = form
+      return (dep ? taskDependenciesApi.update(dep.id, { dependency_type, lag_days }) : taskDependenciesApi.create(form)).then(r => r.data)
+    },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['task-deps', projectId] }); onClose(); },
     onError: (e: unknown) => { if (!campos.recoger(e)) toast.error(extractErr(e, t('dependencies.error_create'))) },
   });
 
   return (
-    <Modal open onClose={onClose} title={t('dependencies.nueva_dependencia')}>
+    <Modal open onClose={onClose} title={t(dep ? 'dependencies.editar_dependencia' : 'dependencies.nueva_dependencia')}>
       <div className="u-stack-14">
         <div className="ui-rejilla-campos">
-          <Select error={campos.de('predecessor_id')} label={t('dependencies.from_task')} placeholder={false} id={`${idCampo}-1`} value={form.predecessor_id} onChange={e => set('predecessor_id')(e.target.value)}>
+          <Select error={campos.de('predecessor_id')} label={t('dependencies.from_task')} placeholder={false} id={`${idCampo}-1`} disabled={!!dep} value={form.predecessor_id} onChange={e => set('predecessor_id')(e.target.value)}>
             <option value="">{t('dependencies.select')}</option>
-            {tasks.map(tk => <option key={tk.id} value={String(tk.id)}>{tk.title?.slice(0,45)}</option>)}
+            {tasks.map(tk => <option key={tk.id} value={String(tk.id)}>{nombre(tk)}</option>)}
           </Select>
-          <Select error={campos.de('successor_id')} label={t('dependencies.to_task')} placeholder={false} id={`${idCampo}-2`} value={form.successor_id} onChange={e => set('successor_id')(e.target.value)}>
+          <Select error={campos.de('successor_id')} label={t('dependencies.to_task')} placeholder={false} id={`${idCampo}-2`} disabled={!!dep} value={form.successor_id} onChange={e => set('successor_id')(e.target.value)}>
             <option value="">{t('dependencies.select')}</option>
             {tasks.filter(tk => String(tk.id) !== form.predecessor_id).map(tk => (
-              <option key={tk.id} value={String(tk.id)}>{tk.title?.slice(0,45)}</option>))}
+              <option key={tk.id} value={String(tk.id)}>{nombre(tk)}</option>))}
           </Select>
         </div>
 
@@ -120,11 +122,11 @@ function DepForm({ projectId, tasks, onClose }: { projectId: string; tasks: Task
         {form.predecessor_id && form.successor_id && (
           <div className="ds-card ds-card--compacto deps-card">
             <span className="u-600 dependencies-page-e3" style={{ '--dependencies-page-color': selType?.color } as CSSProperties}>
-              &quot;{tasks.find(task=>String(task.id)===form.predecessor_id)?.title?.slice(0,30)}&quot;
+              &quot;{nombre(tasks.find(task=>String(task.id)===form.predecessor_id))}&quot;
             </span>
             <span className="u-text2"> {selType && t(selType.label).toLowerCase()} </span>
             <span className="deps-label">
-              &quot;{tasks.find(task=>String(task.id)===form.successor_id)?.title?.slice(0,30)}&quot;
+              &quot;{nombre(tasks.find(task=>String(task.id)===form.successor_id))}&quot;
             </span>
             {form.lag_days > 0 && <span className="u-text2"> + {form.lag_days}d</span>}
           </div>
@@ -133,7 +135,7 @@ function DepForm({ projectId, tasks, onClose }: { projectId: string; tasks: Task
         <div className="deps-row">
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={() => mutate()} disabled={isPending || !form.predecessor_id || !form.successor_id} loading={isPending}>
-            {isPending ? t('pagina_deps.creando') : t('pagina_deps.crear_dependencia')}
+            {dep ? t('common.save') : isPending ? t('pagina_deps.creando') : t('pagina_deps.crear_dependencia')}
           </Button>
         </div>
       </div>
@@ -168,7 +170,7 @@ function GanttDepsView({ nodes, edges }: { nodes: TaskItem[]; edges: EdgeItem[] 
           return (
             <div key={node.id} className={`deps-grid-2 ${isBlocked ? 'dependen-sx6' : 'dependen-sx7'}`}>
               <div className="deps-box-5">
-                {node.title}
+                <EnlaceAFicha tipo="tarea" id={String(node.id)} codigo={node.code} nombre={node.title} />
               </div>
               <div>
                 <span className="deps-label-2 dependencies-page-e4" style={{ '--dependencies-page-background': alpha(sc, '20'), '--dependencies-page-color': sc } as CSSProperties}>{etiquetaCodigo(t, 'estado', node.status)}</span>
@@ -181,7 +183,7 @@ function GanttDepsView({ nodes, edges }: { nodes: TaskItem[]; edges: EdgeItem[] 
                     <div key={e.id} className="deps-row-2">
                       <span className="u-600 dependencies-page-e3 deps-flecha" style={{ '--dependencies-page-color': dt?.color || 'var(--text-2)' } as CSSProperties}><ArrowRight size={12} aria-hidden /></span>
                       <span className="deps-label-3">
-                        {target?.title}
+                        <EnlaceAFicha tipo="tarea" id={e.successor_id} codigo={target?.code} nombre={target?.title ?? t('legible.tarea_no_disponible')} />
                       </span>
                       {(e.lag_days ?? 0) > 0 && <span className="u-text3">+{e.lag_days}d</span>}
                     </div>
@@ -194,7 +196,7 @@ function GanttDepsView({ nodes, edges }: { nodes: TaskItem[]; edges: EdgeItem[] 
                     <div key={e.id} className="deps-row-3">
                       <span className="dependen-sx9 deps-flecha" style={{ '--dependen-v8': dt?.color || 'var(--text-2)' } as CSSProperties}><ArrowLeft size={12} aria-hidden /></span>
                       <span className="deps-label-4">
-                        {source?.title}
+                        <EnlaceAFicha tipo="tarea" id={e.predecessor_id} codigo={source?.code} nombre={source?.title ?? t('legible.tarea_no_disponible')} />
                       </span>
                     </div>
                   )
@@ -223,6 +225,7 @@ export default function DependenciesPage(): JSX.Element {
   const [project, setProject] = useState('')
   const [view,    setView]    = useState<'list' | 'visual'>('list')
   const [showForm,setShowForm]= useState(false)
+  const [editando, setEditando] = useState<DependencyItem | null>(null)
   // 15-12-2026: lo que la API reserva no se ofrece (antes el botón salía para todos y acababa en 403).
   const dirige = useAuth().puede('tareas.dirigir')
 
@@ -281,7 +284,7 @@ export default function DependenciesPage(): JSX.Element {
       <SelectorDeContexto>
         <Select label={t('pagina_deps.proyecto')} placeholder={false} id={`${idCampo}-1`} value={project} onChange={e => setProject(e.target.value)}>
           <option value="">{t('dependencies.selecciona_un_proyecto')}</option>
-          {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+          {projects.map(p => <option key={p.id} value={p.id}>{p.code} — {p.name}</option>)}
         </Select>
       </SelectorDeContexto>
 
@@ -339,7 +342,7 @@ export default function DependenciesPage(): JSX.Element {
                         <tr key={e.id} className={`u-border-b ${i%2===0 ? 'dependen-sx7' : 'dependen-sx12'}`}>
                           <td className="deps-td">
                             <div className="deps-box-10">
-                              {e.from_task_title}
+                              <EnlaceAFicha tipo="tarea" id={e.predecessor_id} codigo={taskMap[e.predecessor_id]?.code} nombre={String(e.from_task_title)} />
                             </div>
                             <div className="u-xs dependencies-page-e3" style={{ '--dependencies-page-color': STATUS_COLOR[e.from_task_status ?? '']||'var(--text-2)' } as CSSProperties}>
                               {etiquetaCodigo(t, 'estado', e.from_task_status)}
@@ -352,7 +355,7 @@ export default function DependenciesPage(): JSX.Element {
                           </td>
                           <td className="deps-td">
                             <div className="deps-box-10">
-                              {e.to_task_title}
+                              <EnlaceAFicha tipo="tarea" id={e.successor_id} codigo={taskMap[e.successor_id]?.code} nombre={String(e.to_task_title)} />
                             </div>
                             <div className="u-xs dependencies-page-e3" style={{ '--dependencies-page-color': STATUS_COLOR[e.to_task_status ?? '']||'var(--text-2)' } as CSSProperties}>
                               {etiquetaCodigo(t, 'estado', e.to_task_status)}
@@ -362,6 +365,7 @@ export default function DependenciesPage(): JSX.Element {
                             {(e.lag_days ?? 0) > 0 ? t('pagina_deps.d', { lag_days: e.lag_days }) : '—'}
                           </td>
                           <td className="u-pad-10-12">
+                            {dirige && <IconButton variante="caja" ariaLabel={t('dependencies.editar_dependencia')} onClick={() => setEditando(e)}><Pencil aria-hidden /></IconButton>}
                             {dirige && <IconButton variante="caja" tono="peligro" ariaLabel={t('pagina_deps.eliminar_esta_dependencia')}
                               onClick={() => { openConfirmGlobal({ message: t('pagina_deps.eliminar_esta_dependencia'), onConfirm: () => deleteEdge(e.id), danger: true }) }}>
                               <Trash2 aria-hidden />
@@ -382,6 +386,7 @@ export default function DependenciesPage(): JSX.Element {
         <DepForm projectId={project} tasks={tasks}
           onClose={() => setShowForm(false)} />
       )}
+      {editando && <DepForm projectId={project} tasks={tasks} dep={editando} onClose={() => setEditando(null)} />}
     </PageShell>
   )
 }

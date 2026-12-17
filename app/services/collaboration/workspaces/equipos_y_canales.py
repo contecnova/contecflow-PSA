@@ -488,8 +488,14 @@ def update_channel(db: Session, user, channel_id: str, cambios: dict) -> Collabo
         raise error(404, "no_encontrado", detail="Canal no encontrado", que="canal")
     if not is_team_member(db, user, ch.team_id):
         raise error(403, "no_eres_miembro_equipo", detail="No eres miembro del equipo")
+    antes = {k: getattr(ch, k) for k in cambios}
     for k, v in cambios.items():
         setattr(ch, k, v)
+    audit_log.write(
+        db, organization_id=ch.organization_id, actor_user_id=user.id, actor_client_id=None,
+        action="channel.updated", entity_type="channel", entity_id=channel_id,
+        payload={"antes": antes, "despues": dict(cambios)},
+    )
     db.commit()
     return ch
 

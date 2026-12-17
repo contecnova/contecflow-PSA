@@ -16,7 +16,7 @@ import { useTono } from '../../hooks/useOrgSettings'
 import { PROJECT_STATUSES } from './compartido'
 import type { ProjectSummary } from './compartido'
 
-export function StatusDropdown({ project, onUpdate }: { project: Pick<ProjectSummary, 'status'>; onUpdate: (s: string) => void }) {
+function StatusDropdown({ project, onUpdate }: { project: Pick<ProjectSummary, 'status'>; onUpdate: (s: string) => void }) {
   const traducir = useAppT()
   const [open, setOpen] = useState(false)
   const cfg: Record<string, { color: string }> = {
@@ -65,10 +65,15 @@ function EstadoDeProyecto({ estado }: { estado: string }) {
   return <Badge label={estado} display={etiqueta ? traducir(etiqueta.label) : undefined} _color={undefined} />
 }
 
+/** El estado, con su desplegable para quien dirige proyectos y en solo lectura para los demás. */
+export function EstadoEditable({ project, onUpdate }: { project: Pick<ProjectSummary, 'status'>; onUpdate: (s: string) => void }) {
+  return useAuth().puede('proyectos.dirigir') ? <StatusDropdown project={project} onUpdate={onUpdate} /> : <EstadoDeProyecto estado={project.status} />
+}
+
 export function ProjectCard({ project, onClick, onStatusChange, onEdit }: { project: ProjectSummary; onClick: (p: ProjectSummary) => void; onStatusChange: (id: string, s: string) => void; onEdit: (p: ProjectSummary) => void }) {
   const traducir = useAppT()
   const tono = useTono()
-  const gestiona = useAuth().puede('proyectos.gestionar')
+  const gestiona = useAuth().puede('proyectos.dirigir')
   return (
     <div className="ds-card prj-tarjeta"
     >
@@ -81,9 +86,7 @@ export function ProjectCard({ project, onClick, onStatusChange, onEdit }: { proj
           {project.client_name && <div className="ds-muted">{traducir('proyectos_ui.cliente_nombre', { nombre: project.client_name })}</div>}
         </Pulsable>
         <div className="prj-stack">
-          {gestiona
-            ? <StatusDropdown project={project} onUpdate={status => onStatusChange(project.id, status)} />
-            : <EstadoDeProyecto estado={project.status} />}
+          <EstadoEditable project={project} onUpdate={status => onStatusChange(project.id, status)} />
           <Badge label={project.risk_level} display={undefined} _color={undefined} />
           <ProjectRiskBadge projectId={project.id} hasData={(project.task_count ?? project.team_size ?? 1) > 0} />
         </div>

@@ -29,8 +29,8 @@ router = APIRouter()
 
 
 @router.get("/ticket-templates", summary="Plantillas de tickets por tipo/servicio")
-def list_ticket_templates(ticket_type: Optional[str] = Query(None), db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
-    return APIListResponse.ok(items=list_ticket_templates_payload(db, ticket_type))
+def list_ticket_templates(ticket_type: Optional[str] = Query(None), incluir_inactivas: bool = Query(False), db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    return APIListResponse.ok(items=list_ticket_templates_payload(db, ticket_type, incluir_inactivas))
 
 
 @router.post("/ticket-templates", summary="Crear plantilla de ticket")

@@ -25,6 +25,8 @@ Las horas desde esa fecha se valoran con ella. Para subir precios en enero, {{ra
 
 ![Las tablas de tarifas](captura:admin-finanzas-tarifas)
 
+Para cambiar el nombre o a qué se aplica, pulsa {{tarifas_ui.editar_tabla}}. Si un cliente o un proyecto tiene un precio especial, añádelo con {{tarifas_ui.nueva_excepcion}}: manda sobre la tabla.
+
 ## {{ajustes.s_user_costs}}: lo que te cuesta
 
 1. Abre [{{ajustes.s_user_costs}}](app:/settings/user-costs). Si no hay países, pulsa {{usercosts.cargar_predefinidos}}.
@@ -37,6 +39,8 @@ Cuando haya una subida de sueldo, crea otra versión: los meses pasados conserva
 
 > [!importante] Son datos de salarios. Cada cambio queda registrado con quién lo hizo.
 
+Si te equivocaste en una versión, edítala o usa {{usercosts.borrar_version}}. Al borrarla, la anterior pasa a cubrir sus fechas.
+
 ## {{ajustes.s_divisas}}: facturar en otra moneda
 
 La aplicación usa los tipos oficiales del Banco Central Europeo, cada importe con el de su fecha.
@@ -46,6 +50,8 @@ La aplicación usa los tipos oficiales del Banco Central Europeo, cada importe c
 3. Si vas a cargar facturas antiguas, pon la fecha en {{divisas.cargar_desde}} y pulsa {{divisas.cargar_historico}}.
 
 En la tabla de abajo buscas el tipo de una moneda en un día. Si los datos se quedan viejos, sale un aviso.
+
+Los que hayas puesto tú a mano se corrigen y se borran en el [{{nav.finance_dashboard}}](app:/finance-dashboard). Los oficiales no se borran.
 
 ## {{ajustes.s_cierre_de_periodos}}: que nadie cambie el pasado
 
@@ -83,6 +89,17 @@ Ejemplo: el correo cuesta 2.000 € al mes y lo usan tres departamentos.
 4. Pulsa {{common.save}} y luego {{internos.vista_previa}} para ver cuánto toca a cada una.
 
 Los cargos del mes lo incluirán. Más en [Clientes internos](manual:clientes-internos). La cuenta contable de esta pantalla solo hace falta si pasas los cargos a vuestro programa de contabilidad.
+
+## {{ajustes.s_propuestas}}: el texto de vuestras ofertas
+
+Lo usan dirección y los jefes de proyecto.
+
+1. Abre [{{ajustes.s_propuestas}}](app:/settings/propuestas) y pulsa {{oportunidad88.nueva_plantilla}}.
+2. Ponle nombre, «Oferta de mantenimiento», y escribe el {{oportunidad88.texto}}.
+3. Debajo salen los datos que se rellenan solos, como el cliente o el importe. Cópialos donde quieras que aparezcan.
+4. Pulsa {{common.save}}.
+
+Se elige en la ficha de cada oportunidad. Cambiarla no afecta a las propuestas ya generadas.
 
 ## Si algo no sale
 

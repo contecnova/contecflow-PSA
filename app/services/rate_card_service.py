@@ -349,15 +349,31 @@ def serialize_rate_entry(e) -> dict:
     }
 
 
-def serialize_rate_override(o) -> dict:
+def nombres_de_excepciones(db: Session, excepciones) -> dict:
+    """{id de cliente o de proyecto: «código · nombre»} de las excepciones, en dos consultas."""
+    from app.models.clients import Client
+    from app.models.project import Project
+    nombres: dict = {}
+    for modelo, ids in ((Client, {o.client_id for o in excepciones if o.client_id}),
+                        (Project, {o.project_id for o in excepciones if o.project_id})):
+        if ids:
+            for id_, codigo, nombre in db.query(modelo.id, getattr(modelo, "code", modelo.name), modelo.name).filter(
+                    modelo.id.in_(ids)):
+                nombres[id_] = f"{codigo} · {nombre}" if codigo and codigo != nombre else nombre
+    return nombres
+
+
+def serialize_rate_override(o, nombres: Optional[dict] = None) -> dict:
+    nombres = nombres or {}
     return {
+        "client_name": nombres.get(o.client_id), "project_name": nombres.get(o.project_id),
         "id": o.id, "client_id": o.client_id, "project_id": o.project_id,
         "role_label": o.role_label, "billing_rate": o.billing_rate,
         "valid_from": o.valid_from, "valid_to": o.valid_to, "notes": o.notes,
     }
 
 
-def serialize_rate_table(t, include_entries: bool = False) -> dict:
+def serialize_rate_table(t, include_entries: bool = False, db: Optional[Session] = None) -> dict:
     d = {
         "id": t.id, "name": t.name, "description": t.description,
         "applies_to": t.applies_to, "is_default": t.is_default,
@@ -366,7 +382,9 @@ def serialize_rate_table(t, include_entries: bool = False) -> dict:
     }
     if include_entries:
         d["entries"]   = [serialize_rate_entry(e) for e in (t.entries or []) if e.is_active]
-        d["overrides"] = [serialize_rate_override(o) for o in getattr(t, "overrides", []) if getattr(o, "is_active", True)]
+        excepciones = [o for o in getattr(t, "overrides", []) if getattr(o, "is_active", True)]
+        nombres = nombres_de_excepciones(db, excepciones) if db is not None else {}
+        d["overrides"] = [serialize_rate_override(o, nombres) for o in excepciones]
     else:
         d["entry_count"] = len([e for e in (t.entries or []) if e.is_active])
     return d
@@ -413,6 +431,9 @@ class TarifasPrecargadas:
         pids = {p.id for p in proyectos}
         cids = {getattr(p, "client_id", None) for p in proyectos} - {None}
         orgs = {p.organization_id for p in proyectos}
+        self._de_cliente: dict = {}
+        for p in proyectos:
+            self._de_cliente.setdefault(getattr(p, "client_id", None), set()).add(p.id)
         self._exc: dict = {}
         if pids or cids:
             conds = [RateOverride.project_id.in_(pids)] if pids else []
@@ -438,19 +459,27 @@ class TarifasPrecargadas:
     def _cortes(self) -> list:
         """Los días, en orden, en que alguna tarifa empieza o deja de valer: entre dos seguidos, y dentro del mismo año
         (el escalado anual cambia el 1 de enero), la de una persona en un proyecto es la misma."""
-        from datetime import timedelta
-        cortes: set = set()
-        for x in [o for lista in self._exc.values() for o in lista] + [e for t in self._tablas for e in t.entries or []]:
-            if x.valid_from:
-                cortes.add(_fecha(x.valid_from))
-            if x.valid_to:
-                cortes.add(_fecha(x.valid_to) + timedelta(days=1))
-        return sorted(cortes)
+        return sorted(self.cambios)
 
-    def meses_partidos(self) -> set:
-        """``{(año, mes)}`` en los que alguna tarifa empieza o acaba a mitad: fuera de ellos, la de una persona en un
-        proyecto es la misma todo el mes."""
-        return {(c.year, c.month) for c in self._cortes if c.day != 1}
+    @cached_property
+    def cambios(self) -> dict:
+        """``{día: ids de proyectos, o None si todos}``: los días de `_cortes` y a quién le cambia la tarifa (una
+        excepción, solo a su proyecto o a los de su cliente)."""
+        from datetime import timedelta
+        cambios: dict = {}
+
+        def anotar(x, pids: Optional[set]) -> None:
+            for dia in ([_fecha(x.valid_from)] if x.valid_from else []) + (
+                    [_fecha(x.valid_to) + timedelta(days=1)] if x.valid_to else []):
+                antes = cambios.get(dia, set())
+                cambios[dia] = None if pids is None or antes is None else antes | pids
+        for (columna, ident, _), excepciones in self._exc.items():
+            pids = {ident} if columna == "project_id" else self._de_cliente.get(ident, set())
+            for o in excepciones:
+                anotar(o, pids)
+        for e in (e for t in self._tablas for e in t.entries or []):
+            anotar(e, None)
+        return cambios
 
     def hay_tarifas(self, org_id) -> bool:
         """Como `profitability_service._hay_tarifas`: alguna tabla activa de esa empresa."""

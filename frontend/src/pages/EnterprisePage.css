@@ -715,3 +715,4 @@
 .ent-catalogo { border: 1px solid var(--surface-4); text-align: left; color: var(--text-1); font-family: inherit; }
 .ent-catalogo:hover { border-color: var(--accent-glow); }
 .ent-catalogo[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-muted); }
+.ent-plantilla { display: block; width: 100%; text-align: left; color: inherit; font-family: inherit; }

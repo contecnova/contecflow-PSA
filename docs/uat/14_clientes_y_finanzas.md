@@ -29,8 +29,9 @@
 | Escenarios what-if (/scenarios) | UAT-CLI-127 a UAT-CLI-129 |
 | NPS y salud del cliente (/nps) | UAT-CLI-130 a UAT-CLI-133 |
 | Idioma y rendimiento del grupo | UAT-CLI-134 a UAT-CLI-135 |
+| Todo se abre, se edita y se enlaza | UAT-CLI-136 a UAT-CLI-147 |
 
-Total de casos: 135.
+Total de casos: 147.
 
 ## Resumen financiero (/finance-dashboard)
 
@@ -43,7 +44,8 @@ Total de casos: 135.
   3. Mirar las tarjetas «Principales clientes por ingresos», «Pipeline por etapa» y «Rentabilidad por proyecto».
 - **Esperado:**
   - Aparecen las cifras «Ingresos», «Costes», «Margen bruto» (con «% de margen»), «Clientes activos», «Pipeline» (con las oportunidades abiertas) y «Facturas pendientes» (con las vencidas si las hay).
-  - Aparecen los indicadores «Margen bruto», «Cobrado vs facturado» y «Pipeline / ingresos» con su frase («Rentabilidad excelente», «Rentabilidad aceptable» o «Margen bajo — revisar costes» según el margen).
+  - Aparecen los indicadores «Margen bruto», «Cobrado vs facturado» y «Pipeline / ingresos» con su frase («Rentabilidad excelente», «Rentabilidad aceptable» o «Margen bajo — revisar costes» según el margen). «Cobrado vs facturado» es lo cobrado sobre lo emitido, entre 0 y 100 %, y sale en ámbar si hay facturas vencidas.
+  - Con la pantalla quieta un minuto, en la pestaña de red del navegador no se repiten las peticiones en bucle.
   - La tabla de proyectos muestra las columnas «Proyecto», «Ingresos», «Costes», «Margen» y «%». Ninguna cifra muestra «NaN» ni identificadores.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
@@ -546,6 +548,7 @@ Total de casos: 135.
   3. Filtrar por «Curso» y pulsar «Quitar» en una asignación.
 - **Esperado:**
   - Aviso «Asignada: N inscripciones»; al quitar, «Asignación quitada (el avance se conserva)». Sin cursos publicados: «Todavía no hay cursos publicados: solo se asigna lo publicado».
+  - En una obligatoria, «Cambiar plazo» cambia los días o la fecha también de quien no la ha terminado, y dice a cuántas personas. Los días cuentan desde que se asignó. Quien ya la terminó no cambia. Queda auditoría con el plazo anterior.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-CLI-047 · Reglas de asignación automática
@@ -700,7 +703,7 @@ Total de casos: 135.
 - **Ruta:** `/pipeline` · **Rol:** pm · **Tipo:** funcional
 - **Precondición:** oportunidad abierta.
 - **Pasos:**
-  1. Pulsar «Ver detalles y gestionar propuesta».
+  1. Pulsar «Ver detalles y gestionar propuesta», o la tarjeta en el tablero.
   2. Comprobar «Cliente», «Código», «Responsable», «Valor esperado», «Probabilidad», «Ponderado», «Etapa», «Cierre estimado», «Tipo contrato», «Tarifa/h» e «Inicio previsto».
   3. Pulsar «Editar», cambiar el valor y guardar; repetir vaciando el nombre.
 - **Esperado:**
@@ -801,7 +804,7 @@ Total de casos: 135.
   2. Revisar «Cliente», «Importe», «Tarifa», «Inicio», «Fin», «Firma», «Bolsa horas» («usadas / total (%)») y «Pago».
   3. Pulsar «Editar», cambiar «Notas» y guardar; abrir de nuevo y pulsar «Cerrar».
 - **Esperado:**
-  - Los datos coinciden con los del alta; el cambio se refleja. Auditoría con la modificación.
+  - Los datos coinciden con los del alta; el cambio se refleja. Auditoría con la modificación. Cliente, tipo e inicio solo se editan en borrador (UAT-CLI-139).
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-CLI-071 · Órdenes de trabajo del contrato
@@ -1314,7 +1317,7 @@ Total de casos: 135.
 - **Precondición:** persona dada de alta en el subcontratista.
 - **Pasos:**
   1. En «Asignaciones» crear una asignación (deshabilitado sin personas: «Da de alta antes a una persona…»), registrar horas con «Registrar horas» y pulsar «Terminar asignación».
-  2. En «Consumo y facturación» pulsar «Registrar factura», luego «Aprobar» y después «Marcar pagada».
+  2. En «Consumo y facturación» pulsar «Registrar factura», luego «Aprobar» y después «Marcar pagada» (pagos parciales, rechazo y reapertura: UAT-CLI-143).
 - **Esperado:**
   - Avisos «Asignación creada», «Horas registradas», «Factura registrada», «Asignación terminada»; la factura pasa de recibida a aprobada y a pagada; quien aprobó la factura no puede registrar su pago (segregación de funciones). La tabla de horas tiene columnas «Fecha», «Persona», «Horas», «Descripción», «Ref. tarea», «Coste» y «Proyecto». Auditoría de cada paso.
 - **Resultado:** ☐ OK ☐ KO — notas:
@@ -1514,4 +1517,184 @@ Total de casos: 135.
   1. Abrir cada pantalla con la herramienta de red del navegador abierta.
 - **Esperado:**
   - Cada pantalla carga en menos de 300 ms de servidor por consulta principal y con menos de 30 consultas a la base, sin recarga innecesaria de datos; la lista de facturas pagina sin bloquear la pantalla.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+## Todo se abre, se edita y se enlaza
+
+### UAT-CLI-136 · Del cliente a todo lo suyo
+- **Ruta:** `/clients` · **Rol:** pm (ana.torres) · **Tipo:** funcional
+- **Precondición:** Cliente con proyectos, tickets, facturas, contratos, licencias y teléfono.
+- **Pasos:**
+  1. Abrir el cliente y pulsar las pastillas de arriba.
+  2. Abrir un proyecto, un ticket, una factura, un contrato y una licencia, volviendo cada vez.
+  3. Pulsar el teléfono, el correo y la web.
+  4. Copiar la dirección del navegador con la ficha abierta y abrirla en otra pestaña.
+- **Esperado:**
+  - Cada pastilla cambia de pestaña y cada enlace abre la ficha exacta, con su código y su nombre.
+  - El correo y el teléfono abren la aplicación del equipo; la web, su página.
+  - La dirección copiada abre la misma ficha.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CLI-137 · Oportunidad: actividades, proyecto y motivo de no editar
+- **Ruta:** `/pipeline` · **Rol:** pm (ana.torres) · **Tipo:** funcional
+- **Precondición:** Una oportunidad abierta y otra ya convertida en proyecto.
+- **Pasos:**
+  1. Abrir la tarjeta desde el tablero.
+  2. En «Actividades» elegir «Llamada», escribir qué ha pasado y pulsar «Apuntar».
+  3. Generar la propuesta eligiendo «Plantilla de la propuesta».
+  4. Abrir la convertida y pulsar su proyecto.
+- **Esperado:**
+  - La actividad queda en la lista; sin ninguna: «Sin actividades apuntadas».
+  - La propuesta usa la plantilla elegida.
+  - La convertida no se edita y dice por qué: «Ya es un proyecto: sus datos se cambian en el proyecto, no aquí».
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CLI-138 · Plantillas de propuesta
+- **Ruta:** `/settings/propuestas` · **Rol:** pm (ana.torres) y employee (luis.vega) · **Tipo:** funcional
+- **Precondición:** Ninguna plantilla propia.
+- **Pasos:**
+  1. Abrir Configuración › Finanzas › «Plantillas de propuesta».
+  2. Pulsar «Nueva plantilla», escribir nombre y texto con alguna de las variables indicadas y guardar.
+  3. Editarla y borrarla.
+  4. Con Luis, abrir la dirección.
+- **Esperado:**
+  - Sin ninguna: «Sin plantillas propias». La nueva se puede elegir al generar una propuesta, con las variables rellenas.
+  - Borrarla no cambia las propuestas ya generadas.
+  - Luis recibe acceso denegado.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CLI-139 · Contrato: qué se edita en borrador y qué no
+- **Ruta:** `/contracts` · **Rol:** pm (ana.torres) y admin · **Tipo:** negativo
+- **Precondición:** Un contrato en borrador sin órdenes y otro activo con órdenes.
+- **Pasos:**
+  1. En el borrador pulsar «Editar» y cambiar cliente, tipo e inicio.
+  2. En el activo pulsar «Editar».
+  3. Editar una orden de trabajo entera: nombre, importe, horas y fechas.
+  4. Pulsar el proyecto y el cliente.
+  5. Con `admin`, eliminar el borrador; intentarlo en el activo.
+- **Esperado:**
+  - El borrador guarda los tres datos.
+  - En el activo no se cambian: «El contrato ya no es un borrador: su cliente, su tipo y su inicio no se cambian. Para cambiarlos, cancélalo y crea otro».
+  - La orden muestra «Orden de trabajo guardada» y la ficha se pone al día sin cerrarla.
+  - El activo no se elimina: «No se elimina: tiene órdenes de trabajo. Puedes cancelarlo desde «Editar»».
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CLI-140 · Hito: editar, borrar e importe fijo
+- **Ruta:** `/milestone-billing` · **Rol:** pm (ana.torres) · **Tipo:** negativo
+- **Precondición:** Dos hitos pendientes, otro con la aprobación pedida y otro facturado.
+- **Pasos:**
+  1. Editar un pendiente: nombre, fecha e importe.
+  2. Editar el que tiene la aprobación pedida.
+  3. Borrar el otro pendiente y confirmar.
+  4. Pulsar una insignia de estado.
+  5. En el facturado pulsar la factura generada.
+- **Esperado:**
+  - Aparece «Hito guardado» y queda en la auditoría con el antes y el después.
+  - En el que espera aprobación se cambian nombre y fecha, pero no el importe: «El importe no se puede cambiar: ya se ha pedido su aprobación, está aprobado o está facturado».
+  - La insignia filtra la lista. La factura se abre en su ficha.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CLI-141 · Factura: proyecto, cliente y enlace de pago
+- **Ruta:** `/invoices` · **Rol:** pm (ana.torres) · **Tipo:** funcional
+- **Precondición:** Una factura enviada y la pasarela de pago configurada.
+- **Pasos:**
+  1. Abrir la factura y pulsar su proyecto y su cliente.
+  2. Pulsar «Enlace de pago», copiarlo y abrirlo.
+  3. Terminar el pago de prueba.
+- **Esperado:**
+  - Cada enlace abre su ficha.
+  - «Enlace de pago copiado». Al volver de pagar se abre esa misma factura.
+  - Sin pasarela configurada, el botón da un aviso que dice qué falta.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CLI-142 · Ingresos: contrato, obligaciones y cierres
+- **Ruta:** `/revenue` · **Rol:** admin · **Tipo:** auditoría
+- **Precondición:** Un contrato de ingresos con una obligación pendiente y un mes cerrado con notas.
+- **Pasos:**
+  1. Abrir el contrato, editarlo y pulsar su proyecto.
+  2. Marcar la obligación como cumplida sin fecha y después desmarcarla.
+  3. Abrir un cierre.
+  4. Borrar un contrato de prueba.
+- **Esperado:**
+  - Cumplida sin fecha, toma la de hoy; al desmarcarla se quita.
+  - El cierre enseña quién lo hizo, cuándo y sus notas.
+  - Cada edición queda en la auditoría con el antes y el después.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CLI-143 · Factura recibida: pagos parciales, rechazo y reapertura
+- **Ruta:** `/subcontractors` · **Rol:** pm (ana.torres) y admin · **Tipo:** funcional
+- **Precondición:** Una factura recibida de un proveedor, aprobada por Ana, y otra sin aprobar.
+- **Pasos:**
+  1. Abrir la factura y cambiar su descripción.
+  2. Con `admin`, pulsar «Registrar pago» por la mitad y después por el resto.
+  3. En la otra pulsar «Rechazar» y después «Volver a recibida».
+  4. Con Ana, intentar pagar una que ella aprobó.
+- **Esperado:**
+  - El importe no se edita: «El importe es el del documento del proveedor: si está mal, rechaza la factura y registra la correcta».
+  - Con medio pago, la ficha enseña lo pagado y lo pendiente; completa, pasa a pagada.
+  - La rechazada vuelve a recibida al reabrirla.
+  - Quien aprobó no puede pagarla.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CLI-144 · Proveedor: asignación, parte, tarifa, paquete y consumo
+- **Ruta:** `/subcontractors` · **Rol:** admin · **Tipo:** funcional
+- **Precondición:** Proveedor con una asignación viva, un parte manual, otro facturado, un paquete con tareas y un consumo escrito a mano.
+- **Pasos:**
+  1. Pulsar «Editar asignación», cambiar la fecha de fin y guardar.
+  2. Corregir el parte manual; buscar el botón en el facturado.
+  3. En «Tarifas por hora» dar de alta una tarifa y borrarla.
+  4. Abrir el paquete y una de sus tareas.
+  5. Pulsar «Corregir consumo» y cambiar la cantidad.
+- **Esperado:**
+  - El coste del parte se recalcula con la tarifa vigente. El facturado dice «Facturado: no se cambia».
+  - Una tarifa en uso no se borra.
+  - El paquete enseña alcance, fechas, precio, criterios y tareas.
+  - Un consumo ya liquidado dice «En un estado de cuenta: no se cambia».
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CLI-145 · Presupuestos: datos, campaña y plantilla
+- **Ruta:** `/budgets` · **Rol:** pm (ana.torres) y admin · **Tipo:** funcional
+- **Precondición:** Un presupuesto en borrador, otro aprobado, una campaña abierta y una plantilla.
+- **Pasos:**
+  1. En el borrador pulsar «Editar datos» y cambiar nombre y responsable.
+  2. Buscar el botón en el aprobado.
+  3. Con `admin`, editar la campaña y ampliar su plazo.
+  4. Abrir la plantilla, pulsar «Añadir partida» y guardar.
+  5. En el seguimiento, pulsar un gasto y un pedido del real.
+- **Esperado:**
+  - El aprobado no se edita: hace falta una versión nueva.
+  - El plazo nuevo se ve en la campaña.
+  - Los presupuestos ya creados con la plantilla no cambian.
+  - El apunte abre su gasto o su pedido; las horas salen en texto.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CLI-146 · Portal por dentro: sesión de prueba, documento, respuesta y enlace
+- **Ruta:** `/client-portal` · **Rol:** pm (ana.torres) · **Tipo:** negativo
+- **Precondición:** Una sesión de prueba sin firmar y otra firmada, un documento sin firmar y otro firmado, y una petición respondida sin decisión del cliente.
+- **Pasos:**
+  1. Editar la sesión sin firmar y reabrir una incidencia cerrada; abrir la firmada.
+  2. Pulsar «Editar el documento» y después «Retirar del portal» en el documento sin firmar; abrir el firmado.
+  3. Leer la petición entera y pulsar «Corregir la respuesta».
+  4. En «Enlaces de seguimiento» pulsar «Crear enlace», copiarlo y abrirlo en una ventana privada.
+  5. Pulsar «Revocar», confirmar y recargar la ventana privada.
+- **Esperado:**
+  - Lo firmado no se cambia: «El cliente ya firmó esta sesión: es evidencia y no se edita. Crea otra para volver a probar»; «El cliente ya lo firmó: es evidencia y no se cambia ni se retira».
+  - El documento retirado desaparece del portal del cliente y «Volver a publicar» lo devuelve.
+  - La respuesta no se puede corregir cuando el cliente ya decidió.
+  - El enlace enseña el proyecto sin datos internos y, revocado, deja de abrirse.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CLI-147 · Resumen, rentabilidad, NPS y escenarios: abrir y corregir
+- **Ruta:** `/finance-dashboard`, `/profitability`, `/nps`, `/scenarios` · **Rol:** admin · **Tipo:** funcional
+- **Precondición:** Más de 8 proyectos con datos, un tipo de cambio, respuestas de NPS y un escenario calculado.
+- **Pasos:**
+  1. En el resumen pulsar «Ver todos» en los proyectos y abrir uno.
+  2. Editar un tipo de cambio en su fila, con su fecha; borrar uno puesto a mano y buscar la misma acción en uno oficial (no la tiene).
+  3. En rentabilidad abrir el proyecto y ver a todas las personas.
+  4. En NPS filtrar las «Respuestas» por categoría y leer un comentario.
+  5. En el escenario pulsar «Editar escenario», quitar un proyecto y guardar.
+- **Esperado:**
+  - Salen todos los proyectos. El tipo de cambio se corrige. El puesto a mano se borra, con auditoría; el oficial no tiene esa acción.
+  - Las respuestas se leen enteras; las anónimas dicen «Sin nombre».
+  - El escenario pierde su resultado y pide calcularlo otra vez.
 - **Resultado:** ☐ OK ☐ KO — notas:

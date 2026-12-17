@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react'
 import type { CSSProperties } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { useFichaEnUrl } from '../hooks/useFichaEnUrl'
 import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { projectsApi, tasksApi } from '../services/api'
@@ -20,7 +21,7 @@ import { useAppT } from '../i18n/AppLangContext'
 import { useTono } from '../hooks/useOrgSettings'
 import { PROJ_COLS, PROJECT_STATUSES } from './proyectos/compartido'
 import type { ProjectSummary, ProjectDetail } from './proyectos/compartido'
-import { StatusDropdown, ProjectCard } from './proyectos/TarjetaDeProyecto'
+import { EstadoEditable, ProjectCard } from './proyectos/TarjetaDeProyecto'
 import { ProjectFormModal } from './proyectos/FormularioDeProyecto'
 import { ProjectDetailModal } from './proyectos/DetalleDeProyecto'
 import { TemplatesTab } from './proyectos/PlantillasDeProyecto'
@@ -49,7 +50,7 @@ export default function ProjectsPage() {
   const setTypeFilter = (v: string) => setParam('type', v)
   const setArchivo = (v: string) => setParam('archivo', v === ARCHIVO_POR_DEFECTO ? '' : v)
   const setView = (v: string) => setParam('view', v)
-  const [showCreate, setShowCreate] = useState(false)
+  const [crear, abrirAlta, cerrarAlta] = useFichaEnUrl('create')   // `/projects?create=1` (menú «Crear»)
   const [editTarget, setEditTarget] = useState<ProjectSummary | null>(null)
   const [selected, setSelected] = useState<ProjectSummary | null>(null)
   const [ganttMode, setGanttMode] = useState('portfolio')  // portfolio | project
@@ -83,15 +84,28 @@ export default function ProjectsPage() {
     onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
 
-  const filtered = projects.filter(p => !typeFilter || p.project_type === typeFilter)
+  // Las cifras de riesgo y presupuesto no tienen filtro en el servidor: se filtra lo cargado.
+  const cifra = searchParams.get('cifra')
+  const enRiesgo = (p: ProjectSummary) => p.risk_level === 'high' || p.risk_level === 'critical'
+  const excedido = (p: ProjectSummary) => tono('presupuesto', p.budget_used_pct) === 'danger'
+  const filtered = projects.filter(p => (!typeFilter || p.project_type === typeFilter)
+    && (cifra !== 'riesgo' || enRiesgo(p)) && (cifra !== 'presupuesto' || excedido(p)))
   const { sort: projSort, setSort: setProjSort, sortedData: sortedProjects } = useSort(filtered, 'name')
 
   const stats = {
     total: projects.length,
     active: projects.filter(p => p.status === 'active').length,
-    atRisk: projects.filter(p => p.risk_level === 'high' || p.risk_level === 'critical').length,
-    overBudget: projects.filter(p => tono('presupuesto', p.budget_used_pct) === 'danger').length,
+    atRisk: projects.filter(enRiesgo).length,
+    overBudget: projects.filter(excedido).length,
   }
+
+  const filtrarPor = (filtro: { status?: string; cifra?: string }) => setSearchParams(previos => {
+    const n = new URLSearchParams(previos)
+    for (const k of ['status', 'cifra', 'type'] as const) n.delete(k)
+    for (const [k, v] of Object.entries(filtro)) n.set(k, v)
+    return n
+  }, { replace: true })
+  const esFiltroActual = (f: { status?: string; cifra?: string }) => (f.status ?? '') === statusFilter && (f.cifra ?? null) === cifra
 
   return (
     <PageShell>
@@ -116,8 +130,8 @@ export default function ProjectsPage() {
                 </Pulsable>
               ))}
             </div>
-            {puede('proyectos.gestionar') && (
-              <Button onClick={() => setShowCreate(true)}>
+            {puede('proyectos.dirigir') && (
+              <Button onClick={() => abrirAlta('1')}>
                 <Plus /> {traducir('projects.nuevo_proyecto')}
               </Button>
             )}
@@ -128,15 +142,15 @@ export default function ProjectsPage() {
       {/* Stats strip */}
       <div className="ds-grid-stats prj-text-2">
         {[
-          { label: traducir('proyectos_ui.stat_total'), value: stats.total, color: 'var(--text-1)' },
-          { label: traducir('proyectos_ui.stat_activos'), value: stats.active, color: 'var(--accent)' },
-          { label: traducir('proyectos_ui.stat_en_riesgo'), value: stats.atRisk, color: 'var(--warning)' },
-          { label: traducir('proyectos_ui.stat_sobre_presupuesto'), value: stats.overBudget, color: 'var(--danger)' },
+          { label: traducir('proyectos_ui.stat_total'), value: stats.total, color: 'var(--text-1)', filtro: {} },
+          { label: traducir('proyectos_ui.stat_activos'), value: stats.active, color: 'var(--accent)', filtro: { status: 'active' } },
+          { label: traducir('proyectos_ui.stat_en_riesgo'), value: stats.atRisk, color: 'var(--warning)', filtro: { cifra: 'riesgo' } },
+          { label: traducir('proyectos_ui.stat_sobre_presupuesto'), value: stats.overBudget, color: 'var(--danger)', filtro: { cifra: 'presupuesto' } },
         ].map(s => (
-          <div key={s.label} className="ds-card ds-card--compacto prj-box-9">
+          <Pulsable key={s.label} className="ds-card ds-card--compacto prj-box-9" aria-pressed={esFiltroActual(s.filtro)} onClick={() => filtrarPor(s.filtro)}>
             <div className="prj-text-2xl-strong prj-text-4" style={{ '--prj-text-4-color': s.color } as CSSProperties}>{s.value}</div>
             <div className="ds-eyebrow">{s.label}</div>
-          </div>
+          </Pulsable>
         ))}
       </div>
 
@@ -158,7 +172,7 @@ export default function ProjectsPage() {
       {isLoading ? (
         <SkeletonProjects />
       ) : filtered.length === 0 && view !== 'templates' ? (
-        <EmptyState icon="folder" title={traducir('projects.sin_proyectos')} description={traducir('proyectos_ui.sin_proyectos_desc')} ctaLabel={traducir('proyectos_ui.crear_proyecto')} onCta={() => setShowCreate(true)} />
+        <EmptyState icon="folder" title={traducir('projects.sin_proyectos')} description={traducir('proyectos_ui.sin_proyectos_desc')} ctaLabel={puede('proyectos.dirigir') ? traducir('proyectos_ui.crear_proyecto') : undefined} onCta={puede('proyectos.dirigir') ? () => abrirAlta('1') : undefined} />
       ) : view === 'grid' ? (
         <div className="ds-grid-cards">
           {sortedProjects.map(p => (
@@ -193,7 +207,7 @@ export default function ProjectsPage() {
               )}
               {visCols.includes('type') && <span className="u-text2-sm"><EtiquetaDeCatalogo catalogo="project-types" clave={p.project_type} /></span>}
               {visCols.includes('pm') && <span className="u-sm">{p.pm_name || '—'}</span>}
-              {visCols.includes('status') && <StatusDropdown project={p} onUpdate={status => updateStatus({ id: p.id, status })} />}
+              {visCols.includes('status') && <EstadoEditable project={p} onUpdate={status => updateStatus({ id: p.id, status })} />}
               {visCols.includes('budget') && <span className="prj-text-sm-mono" style={{ '--prj-text-sm-mono-color': tono('presupuesto', p.budget_used_pct ?? 0) === 'danger' ? 'var(--danger)' : 'var(--text-2)' } as CSSProperties}>{p.budget_used_pct?.toFixed(0) ?? 0}%</span>}
               {visCols.includes('progress') && <span className="u-text2-sm">{p.progress_pct?.toFixed(0) ?? 0}%</span>}
               {visCols.includes('risk') && <Badge label={p.risk_level} display={undefined} _color={undefined} />}
@@ -225,6 +239,7 @@ export default function ProjectsPage() {
           {ganttMode === 'portfolio' && (
             <GanttChart
               mode="portfolio"
+              abre="proyecto"
               projects={filtered.map(p => ({
                 id: p.id, code: p.code, name: p.name, status: p.status,
                 start_date: p.start_date, end_date_planned: p.end_date_planned,
@@ -252,8 +267,8 @@ export default function ProjectsPage() {
       )}
 
 
-      <ProjectDetailModal project={selected} detail={projectDetail} open={!!selected} onClose={() => setSelected(null)} onEdit={setEditTarget} />
-      <ProjectFormModal open={showCreate} onClose={() => setShowCreate(false)} />
+      <ProjectDetailModal project={selected} detail={projectDetail} open={!!selected && view !== 'gantt'} onClose={() => setSelected(null)} onEdit={setEditTarget} />
+      <ProjectFormModal open={!!crear} onClose={cerrarAlta} />
       {editTarget && <ProjectFormModal key={editTarget.id} open={!!editTarget} onClose={() => setEditTarget(null)} project={editTarget} />}
     </PageShell>
   )

@@ -14,18 +14,11 @@ import type { LimitacionRgpd, SolicitudRgpd } from '../services/api/tipos'
 import { Button, Modal, PieDeModal, Spinner, EmptyState, IconButton, Select, Input, Textarea } from '../components/ui'
 import Pagination from '../components/ui/Pagination'
 import type { AxiosResponse } from 'axios'
-import { History, Mail, Plus, ShieldCheck, Trash2, Webhook } from 'lucide-react'
-import { type AltaProps, GDPR_POR_PAGINA, type GdprForm, type NewTemplateForm, type SendEmailForm, type WebhookForm, etiq } from './EnterpriseComun'
-
-/** Estado de una llamada recibida (sitio común de webhooks entrantes, D-17) → su texto. */
-const ETIQUETA_DE_LLAMADA: Record<string, string> = {
-  ok: 'pagina_ent.llamada_ok',
-  pendiente: 'pagina_ent.llamada_pendiente',
-  rechazada: 'pagina_ent.llamada_rechazada',
-  unauthorized: 'pagina_ent.llamada_rechazada',
-  agotada: 'pagina_ent.llamada_agotada',
-  error: 'pagina_ent.llamada_error',
-}
+import { History, Plus, RefreshCw, ShieldCheck, Trash2, Webhook } from 'lucide-react'
+import { type AltaProps, GDPR_POR_PAGINA, type GdprForm, type SendEmailForm, type WebhookForm } from './EnterpriseComun'
+import LlamadasDelWebhook from '../components/enterprise/LlamadasDelWebhook'
+import EnviosDeCorreo from '../components/enterprise/EnviosDeCorreo'
+import PlantillasDeCorreo, { FormularioDePlantillaDeCorreo } from '../components/enterprise/PlantillasDeCorreo'
 
 export function WebhooksTab({ showCreate, setShowCreate }: AltaProps) {
   const { t } = useAppLang()
@@ -35,14 +28,15 @@ export function WebhooksTab({ showCreate, setShowCreate }: AltaProps) {
   const toast = useToast()
   const [showLogs, setShowLogs] = useState<string|null>(null)
   const [form, setForm] = useState({ name:'', slug:'', workflow_id:'' })
+  // El secreto con el que el otro sistema firma sus llamadas: el servidor solo lo da al crearlo.
+  const [secreto, setSecreto] = useState<string | null>(null)
 
   const { data: triggers = [], isLoading } = useQuery({ queryKey:['wh-triggers'], queryFn:() => webhooksApi.list().then(r => r.data) })
   const { data: workflows = [] } = useQuery({ queryKey:['workflows-ent'], queryFn:() => autoWorkflowsApi.list().then(r => r.data) })
-  const { data: logs = [] } = useQuery({ queryKey:['wh-logs', showLogs], queryFn:() => webhooksApi.logs(showLogs).then(r => r.data), enabled:!!showLogs })
 
   const { mutate: create, isPending } = useMutation({
     mutationFn: (d: WebhookForm) => webhooksApi.create(d),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['wh-triggers'] }); setShowCreate(false) },
+    onSuccess: r => { qc.invalidateQueries({ queryKey: ['wh-triggers'] }); setShowCreate(false); setSecreto(r.data.secret) },
     onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
   const { mutate: del } = useMutation({
@@ -51,8 +45,21 @@ export function WebhooksTab({ showCreate, setShowCreate }: AltaProps) {
     onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
 
+  const { mutate: rotar } = useMutation({
+    mutationFn: (id: string) => webhooksApi.rotate(id),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['wh-triggers'] }); toast.success(t('pagina_ent.direccion_rotada')) },
+    onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
+  })
+
   return (
     <div>
+      {secreto && (
+        <div className="ent-card-9">
+          <div className="ent-box-22">{t('pagina_ent.secreto_del_webhook')}</div>
+          <code className="ds-codigo ent-card-10">{secreto}</code>
+          <div className="ent-cerrar-clave"><Button size="sm" variant="secondary" onClick={() => setSecreto(null)}>{t('pagina_ent.cerrar')}</Button></div>
+        </div>
+      )}
       <div className="ent-card">
         {traducir('enterprise.los_webhooks_entrantes_permiten_que_sistemas_externos')}
       </div>
@@ -66,26 +73,22 @@ export function WebhooksTab({ showCreate, setShowCreate }: AltaProps) {
               <div className="ent-box">{trg.name}</div>
               <code className="ds-codigo ent-card-2">POST {apiUrl(trg.endpoint)}</code>
               <span className="ent-label">{t('pagina_ent.disparos', { n: trg.fire_count })}</span>
+              <div className="u-text2-sm">
+                {t('pagina_ent.workflow')}: {workflows.find(w => w.id === trg.workflow_id)?.name ?? traducir('enterprise.sin_workflow')}
+                {trg.last_fired_at && ` · ${t('pagina_ent.ultima_llamada', { fecha: fmtDateTime(trg.last_fired_at) })}`}
+                {trg.slug_expires_at && ` · ${t('pagina_ent.direccion_caduca', { fecha: fmtDateTime(trg.slug_expires_at) })}`}
+              </div>
             </div>
             <div className="u-row-8">
               <Button size="sm" variant="secondary" icon={<History />} onClick={() => setShowLogs(showLogs === trg.id ? null : trg.id)}>
                 {showLogs === trg.id ? t('pagina_ent.ocultar') : t('pagina_ent.logs')}
               </Button>
+              <Button size="sm" variant="secondary" icon={<RefreshCw />} onClick={() => openConfirmGlobal({ message: t('pagina_ent.rotar_direccion_aviso', { nombre: trg.name }), confirmLabel: t('pagina_ent.rotar_direccion'), onConfirm: () => rotar(trg.id), danger: true })}>{t('pagina_ent.rotar_direccion')}</Button>
               <IconButton variante="caja" tono="peligro" onClick={() => { openConfirmGlobal({ message: t('pagina_ent.eliminar_webhook'), confirmLabel: t('pagina_ent.eliminar_boton'), onConfirm: () => del(trg.id), danger: true }) }} ariaLabel={t('pagina_ent.eliminar_webhook_aria', { name: trg.name })}><Trash2 aria-hidden /></IconButton>
             </div>
           </div>
           {showLogs === trg.id && (
-            <div className="ent-box-2">
-              {logs.length === 0 ? <EmptyState compacto title={traducir('enterprise.sin_llamadas_aun')} /> :
-                logs.slice(0,5).map(l => (
-                  <div key={l.id} className="ent-row-3">
-                    <span className={`${l.status === 'ok' || l.status === 'pendiente' ? 'enterpri-sx1' : 'enterpri-sx2'}`}>{t(ETIQUETA_DE_LLAMADA[l.status] ?? 'pagina_ent.llamada_error')}</span>
-                    <span className="u-text2">{fmtDateTime(l.received_at)}</span>
-                    <span className="ent-label-2">{l.payload_preview}</span>
-                  </div>
-                ))
-              }
-            </div>
+            <LlamadasDelWebhook id={trg.id} />
           )}
         </div>
       ))}
@@ -258,22 +261,14 @@ export function EmailTab({ showSend, setShowSend, showCreate, setShowCreate }: A
   const toast = useToast()
   const qc = useQueryClient()
   const [sendForm, setSendForm] = useState<SendEmailForm>({ to:'', subject:'', body_html:'', template_id:'' })
-  const [newTpl, setNewTpl] = useState<NewTemplateForm>({ name:'', subject:'', body_html:'', category:'automation' })
 
   const { data: catalog } = useQuery({ queryKey:['email-tpl'], queryFn:() => emailApi.catalog().then(r => r.data) })
-  const { data: logs = [] } = useQuery({ queryKey:['email-logs'], queryFn:() => emailApi.logs().then(r => r.data) })
 
   const { mutate: send, isPending:sending } = useMutation({
     mutationFn: (d: SendEmailForm) => emailApi.send({...d, to:[d.to]}),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['email-logs'] }); setShowSend(false) },
     onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
-  const { mutate: createTpl } = useMutation({
-    mutationFn: (d: NewTemplateForm) => emailApi.createTemplate(d),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['email-tpl'] }); setShowCreate(false) },
-    onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
-  })
-
   const allTpl = [...(catalog?.system || []), ...(catalog?.custom || [])]
 
   return (
@@ -281,33 +276,11 @@ export function EmailTab({ showSend, setShowSend, showCreate, setShowCreate }: A
       <div className="ent-grid-2">
         <div className="u-min0">
           <div className="ent-box-4">{t('pagina_ent.plantillas')}{allTpl.length})</div>
-          {allTpl.map(tpl => (
-            <div key={tpl.id} className="ds-card ds-card--compacto enterprise-page-e5">
-              <div className="ent-row-5">
-                <span className="ent-card-5">{etiq(t, 'pagina_ent.tpl_cat', tpl.category)}</span>
-                {tpl.is_system && <span className="ent-card-6">{t('pagina_ent.sistema')}</span>}
-              </div>
-              <div className="ent-box-3">{tpl.name}</div>
-              <div className="ent-box-5">{tpl.subject}</div>
-            </div>
-          ))}
+          <PlantillasDeCorreo plantillas={allTpl} />
         </div>
         <div>
           <div className="ent-box-4">{traducir('enterprise.historial_de_envios')}</div>
-          {logs.length === 0 ? <EmptyState icon={<Mail />} title={traducir('enterprise.sin_historial_de_envios')} description={t('pagina_ent.todavia_no_se_han_enviado_correos')} /> : (
-            <div className="ds-card ds-card--plano enterprise-page-e6">
-              {logs.slice(0,15).map(l => (
-                <div key={l.id} className="ent-grid-3">
-                  <span className={`ent-label-4 ${l.status === 'sent' ? 'enterpri-sx3' : 'enterpri-sx4'}`}>{etiq(t, 'pagina_ent.envio', l.status)}</span>
-                  <div>
-                    <div className="ent-label-4">{l.to}</div>
-                    <div className="u-text2-xs">{l.subject}</div>
-                  </div>
-                  <span className="ent-label-5">{fmtDateTime(l.sent_at || l.created_at)}</span>
-                </div>
-              ))}
-            </div>
-          )}
+          <EnviosDeCorreo />
         </div>
       </div>
       {showSend && (
@@ -330,20 +303,7 @@ export function EmailTab({ showSend, setShowSend, showCreate, setShowCreate }: A
         </Modal>
       )}
       {showCreate && (
-        <Modal open title={traducir('enterprise.nueva_plantilla_de_email')} onClose={() => setShowCreate(false)}>
-          <div className="u-stack-14">
-            <Input label={t('pagina_ent.nombre')} id={`${idCampo}-4`} value={newTpl.name} onChange={e => setNewTpl(f => ({...f, name:e.target.value}))} />
-            <Input label={<>{t('pagina_ent.asunto_usa')}{' '}{'{{variable}}'})</>} id={`${idCampo}-5`} value={newTpl.subject} onChange={e => setNewTpl(f => ({...f, subject:e.target.value}))} />
-            <Select label={traducir('enterprise.categoria')} placeholder={false} id={`${idCampo}-6`} value={newTpl.category} onChange={e => setNewTpl(f => ({...f, category:e.target.value}))}>
-                {['automation','alert','report','invoice'].map((c: string) => <option key={c} value={c}>{t(`pagina_ent.tpl_cat_${c}`)}</option>)}
-              </Select>
-            <Textarea label={traducir('enterprise.html_del_cuerpo')} id={`${idCampo}-7`} value={newTpl.body_html} onChange={e => setNewTpl(f => ({...f, body_html:e.target.value}))} rows={5} />
-            <PieDeModal>
-              <Button variant="secondary" onClick={() => setShowCreate(false)}>{t('pagina_ent.cancelar')}</Button>
-              <Button onClick={() => createTpl(newTpl)} disabled={!newTpl.name || !newTpl.subject || !newTpl.body_html}>{t('pagina_ent.crear')}</Button>
-            </PieDeModal>
-          </div>
-        </Modal>
+        <FormularioDePlantillaDeCorreo onClose={() => setShowCreate(false)} />
       )}
     </div>
   )

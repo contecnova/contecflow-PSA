@@ -11,7 +11,7 @@ import { useQuery, useMutation } from '@tanstack/react-query'
 import { approvalsApi } from '../../services/api'
 import { settingsApi } from '../../services/api/settings'
 import { Clock as ClockIcon, BarChart3, Layers, RefreshCw, AlertTriangle, Download } from 'lucide-react'
-import { Button, EmptyState, FormField, KpiCard, SelectorDePeriodo, Select, Input, Cargando } from '../../components/ui'
+import { Button, EmptyState, FormField, KpiCard, SelectorDePeriodo, Select, Input, Cargando, Pulsable } from '../../components/ui'
 import { usePeriodo } from '../../hooks/usePeriodo'
 import { CON_HORA, codigoDeErrorDePeriodo, formatearTramo } from '../../utils/periodo'
 import { useAppT } from '../../i18n/AppLangContext'
@@ -126,13 +126,14 @@ function exportBottlenecksCSV(t: T, items: BottleneckItem[], recommendations: Re
   descargarCsv(content, `bottlenecks_${new Date().toISOString().slice(0, 10)}.csv`)
 }
 
-export function WorkflowBottlenecksTab() {
+export function WorkflowBottlenecksTab({ onAbrirFlujo }: { onAbrirFlujo: (id: string) => void }) {
   const t = useAppT()
   const tono = useTono()
   const idCampo = useId()
   // Periodo libre (16-11-2026): antes 30/60/90/180 días propios y tendencia semanal fija.
   const periodo = usePeriodo({ defecto: '90d', granularidades: CON_HORA, prefijo: 'cb_' })
   const [workflowFilter, setWorkflowFilter] = useState('')
+  const [soloCriticos, setSoloCriticos] = useState(false)
 
   const { data: workflowsData = [] } = useQuery<ApprovalWorkflow[]>({
     queryKey: ['approval-workflows'],
@@ -154,6 +155,7 @@ export function WorkflowBottlenecksTab() {
     pending_total: items.reduce((acc: number, it) => acc + (it.pending_count || 0), 0),
     avg_decision_time_hours: items.length ? Number((items.reduce((acc: number, it) => acc + (it.avg_decision_time_hours || 0), 0) / items.length).toFixed(2)) : 0,
   }
+  const visibles = soloCriticos ? items.filter(it => it.is_critical) : items
   const topWorkflows: WorkflowAtRisk[] = data?.top_workflows || []
   // Serie completa del periodo: se listan los últimos tramos con decisiones.
   const weeklyTrend: WeeklyRejection[] = (data?.trend || []).filter(row => row.decisions > 0)
@@ -193,8 +195,8 @@ export function WorkflowBottlenecksTab() {
       ) : (
         <>
           <div className="ds-grid-stats">
-            <KpiCard icon={<Layers />} label={t('approvals.cb_pasos_analizados')} value={summary.steps_analyzed} />
-            <KpiCard icon={<AlertTriangle />} label={t('approvals.cb_pasos_criticos')} value={summary.critical_steps} danger={summary.critical_steps > 0} />
+            <KpiCard icon={<Layers />} label={t('approvals.cb_pasos_analizados')} value={summary.steps_analyzed} onClick={() => setSoloCriticos(false)} ariaLabel={t('approvals.filtrar_por', { que: t('approvals.cb_pasos_analizados') })} />
+            <KpiCard icon={<AlertTriangle />} label={t('approvals.cb_pasos_criticos')} value={summary.critical_steps} danger={summary.critical_steps > 0} onClick={() => setSoloCriticos(v => !v)} ariaLabel={t('approvals.filtrar_por', { que: t('approvals.cb_pasos_criticos') })} />
             <KpiCard icon={<ClockIcon />} label={t('approvals.cb_pendientes_total')} value={summary.pending_total} warning={summary.pending_total > 0} />
             <KpiCard icon={<BarChart3 />} label={t('approvals.cb_decision_media')} value={summary.avg_decision_time_hours} />
           </div>
@@ -206,7 +208,9 @@ export function WorkflowBottlenecksTab() {
                 <div className="u-stack-8">
                   {topWorkflows.map((wf, idx) => (
                     <div key={wf.workflow_id || idx} className="ds-card ds-card--inset apv-riesgo">
-                      <span className="u-sm-700">{wf.workflow_name}</span>
+                      {wf.workflow_id
+                        ? <Pulsable className="ficha-enlace u-sm-700" onClick={() => onAbrirFlujo(wf.workflow_id)}>{wf.workflow_name}</Pulsable>
+                        : <span className="u-sm-700">{wf.workflow_name}</span>}
                       <span className="u-text2-xs">{t('approvals.cb_puntuacion_n', { n: wf.avg_bottleneck_score })}</span>
                       <span className={`apv-xs ${nivel(tono('aprobacion_riesgo_sla', wf.max_sla_risk_pct))}`}>{t('approvals.cb_sla_n', { n: wf.max_sla_risk_pct })}</span>
                       <span className="apv-xs apv-nivel--medio">{t('approvals.cb_pend_n', { n: wf.pending_total })}</span>
@@ -259,10 +263,10 @@ export function WorkflowBottlenecksTab() {
                 <span key={k} role="columnheader">{t(`approvals.${k}`)}</span>
               ))}
             </div>
-            {items.slice(0, 30).map((it) => (
+            {visibles.map((it) => (
               <div key={`${it.workflow_id}-${it.step_order}`} className="apv-tabla__fila" role="row">
                 <div role="cell">
-                  <div className="u-sm-700">{it.workflow_name}</div>
+                  <Pulsable className="ficha-enlace u-sm-700" onClick={() => onAbrirFlujo(it.workflow_id)} aria-label={t('approvals.workflow_open_aria', { name: it.workflow_name })}>{it.workflow_name}</Pulsable>
                   <div className="u-text3-xs">{t('approvals.step_n', { order: it.step_order })}: {it.step_name}</div>
                 </div>
                 <span className="u-sm" role="cell">{it.decisions_total}</span>

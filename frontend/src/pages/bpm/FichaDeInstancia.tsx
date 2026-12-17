@@ -120,11 +120,26 @@ function lineaDeTiempo(t: Traducir, lang: string, inst: InstanciaBpmn): PasoDeLi
   return [...hechos, ...quedan]
 }
 
+/** Los datos del proceso y su recorrido con lo que dejó cada paso; también en la ficha del gestor (`BpmRunPanel`). */
+export function DatosYRecorrido({ inst }: { inst: InstanciaBpmn }) {
+  const { t, lang } = useAppLang()
+  const datos = inst.data ?? []
+  return (
+    <>
+      <SeccionDeFicha titulo={t('bpm.ficha_datos')}>
+        {datos.length ? <Datos datos={datos} /> : <p className="ds-muted">{t('bpm.ficha_sin_datos')}</p>}
+      </SeccionDeFicha>
+      <SeccionDeFicha titulo={t('bpm.ficha_pasos')}>
+        <LineaDeTiempo pasos={lineaDeTiempo(t, lang, inst)} ariaLabel={t('bpm.ficha_linea')} />
+      </SeccionDeFicha>
+    </>
+  )
+}
+
 function Contenido({ inst, paso, onCompletar }: { inst: InstanciaBpmn; paso: PasoDeBandejaBpmn; onCompletar: () => void }) {
   const { t, lang } = useAppLang()
   const motivo = textoErrorDeInstancia(t, inst)
   const sigue = inst.status === 'running' && (inst.steps ?? []).some(s => s.id === paso.id && s.status === 'active')
-  const datos = inst.data ?? []
   return (
     <>
       <div>
@@ -146,13 +161,7 @@ function Contenido({ inst, paso, onCompletar }: { inst: InstanciaBpmn; paso: Pas
         </section>
       )}
 
-      <SeccionDeFicha titulo={t('bpm.ficha_datos')}>
-        {datos.length ? <Datos datos={datos} /> : <p className="ds-muted">{t('bpm.ficha_sin_datos')}</p>}
-      </SeccionDeFicha>
-
-      <SeccionDeFicha titulo={t('bpm.ficha_pasos')}>
-        <LineaDeTiempo pasos={lineaDeTiempo(t, lang, inst)} ariaLabel={t('bpm.ficha_linea')} />
-      </SeccionDeFicha>
+      <DatosYRecorrido inst={inst} />
     </>
   )
 }

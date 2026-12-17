@@ -32,6 +32,7 @@ import type {
   BeneficioPir, CambiosPir, CumplimientoPir, KpiPir, PirDetalle, ResultadoPir, SatisfaccionPir,
 } from '../../services/api/pir'
 import { EstadoDePir, OrigenDePir, RESULTADOS_PIR } from './comun'
+import EnlaceAFicha from '../fichas/EnlaceAFicha'
 import RellenarFormulario from '../formularios/RellenarFormulario'
 import RespuestasConIa from '../formularios/RespuestasConIa'
 import { iaRespuestasApi } from '../../services/api/formulariosIa'
@@ -295,7 +296,7 @@ function Incidencias({ pir, ids, editable, onChange }: { pir: PirDetalle; ids: s
   const [vistos, setVistos] = useState<Record<string, { number?: string | null; title?: string | null }>>({})
   const etiqueta = (tid: string) => {
     const i = conocidas.get(tid) ?? vistos[tid]
-    return i ? [i.number, i.title].filter(Boolean).join(' · ') : tid
+    return i ? [i.number, i.title].filter(Boolean).join(' · ') : t('pir.incidencia_no_disponible')
   }
   return (
     <section className="pir-bloque" aria-label={t('pir.incidencias')}>
@@ -303,7 +304,7 @@ function Incidencias({ pir, ids, editable, onChange }: { pir: PirDetalle; ids: s
       {ids.length === 0 ? <EmptyState compacto title={t('pir.sin_incidencias')} /> : (
         <ul className="pir-lista-simple">
           {ids.map(tid => (
-            <li key={tid}>{etiqueta(tid)}{editable && (
+            <li key={tid}><EnlaceAFicha tipo="ticket" id={tid}>{etiqueta(tid)}</EnlaceAFicha>{editable && (
               <IconButton variante="caja" tamano="xs" tono="peligro" ariaLabel={t('pir.quitar_incidencia', { ticket: etiqueta(tid) })}
                 onClick={() => onChange(ids.filter(x => x !== tid))}><X /></IconButton>)}</li>
           ))}
@@ -420,9 +421,10 @@ function Acciones({ pir, puede, opcionesUsuario, onHecho }: {
     },
     onError: e => toast.error(extractErr(e)),
   })
+  const [enEdicion, setEnEdicion] = useState<{ id: string; responsable_id: string; fecha_limite: string } | null>(null)
   const editar = useMutation({
-    mutationFn: ({ aid, estado }: { aid: string; estado: 'hecha' | 'descartada' | 'abierta' }) => pirApi.editarAccion(pir.id, aid, { estado }),
-    onSuccess: () => onHecho(),
+    mutationFn: ({ aid, cambios }: { aid: string; cambios: Parameters<typeof pirApi.editarAccion>[2] }) => pirApi.editarAccion(pir.id, aid, cambios),
+    onSuccess: () => { setEnEdicion(null); onHecho() },
     onError: e => toast.error(extractErr(e)),
   })
   return (
@@ -434,9 +436,27 @@ function Acciones({ pir, puede, opcionesUsuario, onHecho }: {
             <li key={a.id}>
               <StatusBadge kind={a.estado === 'hecha' ? 'success' : a.vencida ? 'danger' : 'neutral'}>{t(`pir.accion_${a.estado}`)}</StatusBadge>
               <span>{a.descripcion}</span>
-              <span className="pir-apagado">{[a.responsable, a.fecha_limite && fmtDate(a.fecha_limite), a.task_code].filter(Boolean).join(' · ')}</span>
-              {puede && a.estado === 'abierta' && (
-                <Button size="sm" variant="ghost" onClick={() => editar.mutate({ aid: a.id, estado: 'hecha' })}>{t('pir.marcar_hecha')}</Button>
+              {a.responsable && <EnlaceAFicha tipo="persona" id={a.responsable_id} nombre={a.responsable} className="pir-apagado" />}
+              {a.fecha_limite && <span className="pir-apagado">{fmtDate(a.fecha_limite)}</span>}
+              {a.task_code && <EnlaceAFicha tipo="tarea" id={a.task_id} codigo={a.task_code} className="pir-apagado" />}
+              {puede && a.estado === 'abierta' && (<>
+                <Button size="sm" variant="ghost" onClick={() => editar.mutate({ aid: a.id, cambios: { estado: 'hecha' } })}>{t('pir.marcar_hecha')}</Button>
+                <Button size="sm" variant="ghost" onClick={() => setEnEdicion({ id: a.id, responsable_id: a.responsable_id ?? '', fecha_limite: a.fecha_limite ?? '' })}>{t('common.edit')}</Button>
+                <Button size="sm" variant="ghost" onClick={() => editar.mutate({ aid: a.id, cambios: { estado: 'descartada' } })}>{t('pir.descartar_accion')}</Button>
+              </>)}
+              {puede && a.estado !== 'abierta' && (
+                <Button size="sm" variant="ghost" onClick={() => editar.mutate({ aid: a.id, cambios: { estado: 'abierta' } })}>{t('pir.reabrir_accion')}</Button>
+              )}
+              {enEdicion?.id === a.id && (
+                <div className="ui-rejilla-campos">
+                  <SelectRico label={t('pir.responsable')} valor={enEdicion.responsable_id} onChange={v => setEnEdicion(x => x && { ...x, responsable_id: v })}
+                    opciones={[{ valor: '', etiqueta: t('pir.sin_responsable') }, ...opcionesUsuario]} />
+                  <DateInput label={t('pir.fecha_limite')} value={enEdicion.fecha_limite} onChange={e => setEnEdicion(x => x && { ...x, fecha_limite: e.target.value })} />
+                  <div className="pir-acciones-pie">
+                    <Button variant="secondary" onClick={() => setEnEdicion(null)}>{t('pir.cancelar')}</Button>
+                    <Button loading={editar.isPending} onClick={() => editar.mutate({ aid: a.id, cambios: { responsable_id: enEdicion.responsable_id || null, fecha_limite: enEdicion.fecha_limite || null } })}>{t('common.save')}</Button>
+                  </div>
+                </div>
               )}
             </li>
           ))}
@@ -475,7 +495,7 @@ function Lecciones({ pir, onHecho }: { pir: PirDetalle; onHecho: () => void }) {
       <h3 className="pir-bloque__titulo"><Lightbulb size={16} aria-hidden />{t('pir.lecciones')}</h3>
       {pir.lecciones.length === 0 ? <EmptyState compacto title={t('pir.sin_lecciones')} /> : (
         <ul className="pir-lista-simple">
-          {pir.lecciones.map(l => <li key={l.id}><span>{l.codigo}</span><span>{l.titulo}</span><StatusBadge kind="neutral">{l.estado}</StatusBadge></li>)}
+          {pir.lecciones.map(l => <li key={l.id}><EnlaceAFicha tipo="leccion" id={l.id} codigo={l.codigo} nombre={l.titulo} /><StatusBadge kind="neutral">{t(`lec.estado_${l.estado}`)}</StatusBadge></li>)}
         </ul>
       )}
       {!abierta ? (

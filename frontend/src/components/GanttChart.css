@@ -237,7 +237,7 @@
   cursor: grab;
 }
 .gantt-chart-m18 {
-  cursor: default;
+  cursor: inherit;
 }
 .gantt-chart-m19 {
   opacity: 0.65;

@@ -83,6 +83,12 @@ def arima(valores: list[float], horizonte: int) -> tuple[list[float], str]:
         return holt(valores, horizonte), "holt"
 
 
+#: Con menos de 100 puntos Prophet ajusta por Newton: con una serie mensual corta tardaba de 30 a 40 s y calcaba la
+#: historia (error 0, sobreajuste). L-BFGS tarda 1 s y no la calca; la previsión puede variar entre los dos
+#: (PENDIENTE 89). Pasado el límite de segundos, sale por Holt.
+AJUSTE_DE_PROPHET = {"algorithm": "LBFGS", "iter": 2000, "timeout": 10}
+
+
 def prophet(fechas: list[str], valores: list[float], horizonte: int, freq: str = "M") -> tuple[list[float], str]:
     if not PROPHET_DISPONIBLE or len(fechas) != len(valores):
         return holt(valores, horizonte), "holt"
@@ -91,7 +97,7 @@ def prophet(fechas: list[str], valores: list[float], horizonte: int, freq: str =
         return holt(valores, horizonte), "holt"
     try:
         modelo = mod.Prophet(yearly_seasonality=True, weekly_seasonality=False, daily_seasonality=False)
-        modelo.fit(pd.DataFrame({"ds": pd.to_datetime(fechas), "y": valores}))
+        modelo.fit(pd.DataFrame({"ds": pd.to_datetime(fechas), "y": valores}), **AJUSTE_DE_PROPHET)
         futuro = modelo.make_future_dataframe(periods=horizonte, freq=freq)
         return list(modelo.predict(futuro)["yhat"].tail(horizonte)), "prophet"
     except Exception:  # noqa: BLE001

@@ -57,6 +57,10 @@ class ESignEnvelope(Base):
     created_by  = relationship("User",           back_populates=None, foreign_keys=[created_by_id])
     signers     = relationship("ESignSigner",    back_populates="envelope", cascade="all, delete-orphan")
 
+    @property
+    def document_title(self):
+        return self.document.title if self.document else None
+
 
 class ESignSigner(Base):
     """A signer on an e-sign envelope."""

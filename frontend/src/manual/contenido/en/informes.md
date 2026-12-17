@@ -43,6 +43,8 @@ Management, project managers, team leads and HR can do this.
 
 The report appears in the list with its next send. {{reportes_ui.enviar_ahora}} sends it right away and {{reportes_ui.pausar}} stops it without deleting it.
 
+To change the day, the {{reportes_ui.hora_de_envio}} or the email addresses, press {{common.edit}} on that report. If it says {{reportes_ui.ultimo_envio_fallo}}, the reason is explained below.
+
 ## Building a report with several figures
 
 The [Report Builder](app:/informes) works with the company's metrics. Each block is one metric.
@@ -59,6 +61,8 @@ Each block shows its chart, its table and {{analitica.origen_del_dato}}. With {{
 ### Changing a built-in report
 
 Reports with the {{constructorinformes.origen_sistema}} source can't be edited. Open one and press {{constructorinformes.personalizar}}: your company then uses the changed version. With {{constructorinformes.restaurar}} you go back to the original.
+
+Each block can have its own filters, for example a single client or a single project, chosen by name.
 
 ## Downloading the data to Excel
 

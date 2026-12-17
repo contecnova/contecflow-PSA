@@ -44,6 +44,8 @@ Para cambiar los datos de la empresa, pulsa {{clientspage.editar}}, corrige y pu
 
 Solo aparecen los proyectos sin cliente: un proyecto pertenece a uno solo.
 
+Casi todo en la ficha se pulsa: un proyecto, un contrato, una licencia, una factura o un ticket abren la suya. El teléfono, el correo y la web del cliente sirven para llamarle, escribirle o visitarla.
+
 ## Dar acceso al portal a una persona
 
 Ejemplo: en Acme Industries quieren seguir su proyecto y abrir tickets por su cuenta.
@@ -82,6 +84,8 @@ Lo demás del portal (pruebas, solicitudes, avisos y formación) está en [Gesti
 ![Salud de los clientes](captura:clientes-salud)
 
 Si el cliente te da su nota por teléfono o en una reunión, apúntala en {{nps.register_nps}}: elige la puntuación, escribe quién la ha dado y pulsa {{nps.submit_nps}}. De 0 a 6 cuenta como descontento; 9 y 10, como recomendación.
+
+En {{nps88.respuestas}} lees cada opinión entera. Puedes quedarte solo con las de los descontentos: empieza por esas.
 
 ## Si algo no sale
 

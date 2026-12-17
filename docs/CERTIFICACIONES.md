@@ -190,6 +190,10 @@ sistema). Estado: `valida`, `caducada` (por `caduca_el` o alta + `caducidad_evid
 `pendiente` (tarea sin hacer). Una evidencia manual sin documento necesita enlace, contenido o tarea; la huella
 SHA-256 se valida. Los documentos de las plantillas nacen en Documentos con `requires_approval = True`.
 
+Cada evidencia abre su ficha (17-12-2026, PENDIENTE 88). Las registradas a mano se corrigen (título, enlace, validez) con
+`PATCH /evidencias/{id}`, auditado con antes y después; las que miden la plataforma, una tarea o el GRC no se editan
+(409 `cert_evidencia_no_editable`), y una manual no puede quedarse sin soporte (422).
+
 ## 6. Generación desde plantilla (§4)
 
 `POST /programas/desde-plantilla` (`generacion.generar`):
@@ -241,6 +245,10 @@ queda creado (se ve en la auditoría `GENERATE` que no llegó).
 - **Panel y paquete** (§3.9): el paquete (declaración, matriz, pruebas, evidencias con huella, auditorías,
   hallazgos, acciones, certificados) se firma con Ed25519 (`informe_de_cumplimiento.firmar`, la clave publicada de la
   cadena de auditoría) y deja traza en `cert_paquetes`.
+
+- **Fichas en pantalla (17-12-2026, PENDIENTE 88)**: programa, auditoría, hallazgo, acción, incidente, certificado y
+  proveedor se abren y se editan en su ficha; quien solo tiene `certificaciones.ver` las lee. Los KPI y las tablas del
+  panel y las celdas de la matriz llevan a su control o a su lista. Un control se puede vincular a una tarea existente.
 
 ## 8. Configuración
 
@@ -313,7 +321,7 @@ Procesos sembrados (lineales, categoría `admin`, textos en `frontend/src/pages/
 | `PATCH /aplicabilidad/{id}`, `POST /aplicabilidad/{id}/sedes`, `POST /aplicabilidad/{id}/tareas` | gestionar |
 | `GET /aplicabilidad/{id}/tareas`, `GET /aplicabilidad/{id}/pruebas`, `GET /aplicabilidad/{id}/evidencias` | ver |
 | `POST /aplicabilidad/{id}/eficacia`, `POST /aplicabilidad/{id}/pruebas` | auditar |
-| `GET /evidencias` · `POST /evidencias` · `DELETE /evidencias/{id}` | ver · gestionar · administrar |
+| `GET /evidencias` · `POST /evidencias`, `PATCH /evidencias/{id}` · `DELETE /evidencias/{id}` | ver · gestionar · administrar |
 | `GET /auditorias`, `GET /auditorias/{id}`, `GET /hallazgos`, `GET /acciones` | ver |
 | `POST /auditorias`, `PATCH /auditorias/{id}`, `POST /auditorias/{id}/hallazgos`, `PATCH /hallazgos/{id}`, `POST /hallazgos/{id}/cerrar`, `POST /acciones/{id}/verificar` | auditar |
 | `POST /hallazgos/{id}/corregido`, `POST /hallazgos/{id}/acciones`, `PATCH /acciones/{id}`, `POST /acciones/{id}/hecha` | gestionar |

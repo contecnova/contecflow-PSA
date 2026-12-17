@@ -17,6 +17,7 @@ import { Download, ArrowRight } from 'lucide-react'
 import { presupuestosApi } from '../../services/api'
 import type { FichaPresupuesto, MetodoPrevision, PedidoDePresupuesto as Pedido, TraspasoDePresupuesto as Traspaso } from '../../services/api'
 import { Button, Spinner, Select, TablaSimple, Pulsable, EmptyState } from '../ui'
+import EnlaceAFicha from '../fichas/EnlaceAFicha'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { downloadBlob, extractErr, localeActivo } from '../../utils/helpers'
@@ -115,7 +116,9 @@ export function ControlDelPresupuesto({ p, dinero, accion, ocupado }: { p: Ficha
 
 // ── Cierre mensual, desviaciones y detalle del real ───────────────────────────
 
-export function CierreDelPresupuesto({ p, dinero, accion, ocupado }: { p: FichaPresupuesto; dinero: Dinero; accion: Accion; ocupado: string | null }) {
+export function CierreDelPresupuesto({ p, dinero, accion, ocupado, onVerPedidos }: {
+  p: FichaPresupuesto; dinero: Dinero; accion: Accion; ocupado: string | null; onVerPedidos?: () => void
+}) {
   const t = useAppT()
   const toast = useToast()
   const s = p.seguir!
@@ -189,8 +192,12 @@ export function CierreDelPresupuesto({ p, dinero, accion, ocupado }: { p: FichaP
               <tbody>{(detalle.data ?? []).map(a => (
                 <tr key={`${a.origen}-${a.id}`}>
                   <td className="segupres-box-8">
-                    {a.concepto || '—'}
-                    <div className="u-text3-xs">{a.fecha} · {t(`pres.origen_${a.origen}`)} · {t(`pres.tipo_${a.tipo}`, a.tipo)}{a.quien ? ` · ${a.quien}` : ''}{a.horas ? ` · ${a.horas} h` : ''}</div>
+                    {a.origen === 'gasto'
+                      ? <EnlaceAFicha tipo="gasto" id={a.id} nombre={a.concepto || t('pres.origen_gasto')} />
+                      : a.origen === 'pedido' && onVerPedidos
+                        ? <Pulsable className="ficha-enlace" onClick={onVerPedidos}>{a.concepto || '—'}</Pulsable>
+                        : a.concepto || '—'}
+                    <div className="u-text3-xs">{a.fecha} · {t(`pres.origen_${a.origen}`)} · {t(`pres.tipo_${a.tipo}`, a.tipo)}{a.quien && <> · <EnlaceAFicha tipo={a.origen === 'subcontrata' ? 'proveedor' : 'persona'} id={a.quien_id} nombre={a.quien} /></>}{a.horas ? ` · ${a.horas} h` : ''}</div>
                   </td>
                   <td className="seguir-presupuesto-e7">{dinero(a.importe)}</td>
                 </tr>))}</tbody>

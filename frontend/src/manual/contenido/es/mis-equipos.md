@@ -47,6 +47,8 @@ Con una licencia, pulsa {{almint.ya_no_la_necesito}} y después {{almint.liberar
 
 Lo que ya no tienes se guarda en {{almint.tab_historial}}, con sus fechas.
 
+Los tickets y las compras que salen en esta pantalla se abren al pulsarlos. Las cifras de arriba te llevan a su pestaña.
+
 ## Si algo no sale
 
 | Qué ves | Qué hacer |

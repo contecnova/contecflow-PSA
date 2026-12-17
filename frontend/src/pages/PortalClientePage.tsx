@@ -138,10 +138,11 @@ function PortalAppContenido({ changeLang }: { changeLang: ChangeLangFn }) {
     const q = new URLSearchParams(window.location.search)
     // PENDIENTE 76: `?seccion=` de los avisos del portal de valor (informes, aprobaciones, facturas, votaciones…).
     const seccion = q.get('seccion')
+    if (q.has('documento')) return 'documents'
     return q.has('ticket') ? 'support' : seccion && SECCIONES_POR_ENLACE.has(seccion) ? seccion : 'dashboard'
   })
   // F5 (gestor documental): documento que abre una cita de «Preguntar a la documentación» (Wiki → Documentos).
-  const [docCitado, setDocCitado] = useState<string | null>(null)
+  const [docCitado, setDocCitado] = useState(() => new URLSearchParams(window.location.search).get('documento'))
   useEffect(() => { if (section !== 'documents') setDocCitado(null) }, [section])
 
   const { data: branding } = useQuery({
@@ -246,7 +247,7 @@ function PortalAppContenido({ changeLang }: { changeLang: ChangeLangFn }) {
       {section === 'invoices'   && <PortalFacturas />}
       {section === 'valor'      && <PortalValor onNavigate={setSection} />}
       {section === 'aprobaciones' && <PortalAprobaciones />}
-      {section === 'estado'     && <PortalEstado />}
+      {section === 'estado'     && <PortalEstado onNavigate={setSection} />}
       {section === 'proyecto'   && <PortalProyectoEnVivo />}
       {section === 'asistente_cuenta' && <PortalAsistenteCuenta />}
       {section === 'votaciones' && <PortalVotaciones />}

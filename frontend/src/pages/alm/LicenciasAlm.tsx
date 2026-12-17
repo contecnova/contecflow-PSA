@@ -26,7 +26,9 @@ import {
 } from 'lucide-react'
 import { ICONO_LICENCIA_DEFECTO, METRICAS } from '../../components/alm/almFases'
 import AsignarModal from '../../components/alm/AsignarModal'
-import FichaLicencia from '../../components/alm/FichaLicencia'
+import EnlaceAFicha from '../../components/fichas/EnlaceAFicha'
+import EnlaceAlm, { PARAMETRO_DE_FICHA } from '../../components/alm/EnlaceAlm'
+import { useFichaEnUrl } from '../../hooks/useFichaEnUrl'
 import { fmtCurrency, fmtDate, extractErr, fmtSumaPorMoneda } from '../../utils/helpers'
 import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
 import { useAppT } from '../../i18n/AppLangContext'
@@ -181,6 +183,14 @@ function LicenseModal({ license, vendors, contracts, costCenters, onClose }: { l
   )
 }
 
+/** El formulario del alta, abierto desde la ficha. */
+export function EditarLicencia({ license, onClose }: { license: Partial<License>; onClose: () => void }) {
+  const { data: vendors = [] } = useQuery<Vendor[]>({ queryKey: ['alm-vendors'], queryFn: () => vendorsApi.list(undefined).then(r => r.data) })
+  const { data: contracts = [] } = useQuery<AlmContract[]>({ queryKey: ['alm-contracts'], queryFn: () => almExtApi.contracts().then(r => r.data) })
+  const { data: costCenters = [] } = useQuery<CostCenter[]>({ queryKey: ['alm-cost-centers'], queryFn: () => almExtApi.costCenters().then(r => r.data) })
+  return <LicenseModal license={license} vendors={vendors} contracts={contracts} costCenters={costCenters} onClose={onClose} />
+}
+
 export function LicensesTab() {
   const t = useAppT()
   const monedaEmpresa = useFormatoMoneda().moneda
@@ -189,7 +199,7 @@ export function LicensesTab() {
   const qc = useQueryClient()
   const [modal, setModal] = useState<Partial<License> | null>(null)
   const [assignModal, setAssignModal] = useState<License | null>(null)
-  const [ficha, setFicha] = useState<string | null>(null)
+  const [, setFicha] = useFichaEnUrl(PARAMETRO_DE_FICHA.licencia)
   const [search, setSearch] = useState('')
   const [typeFilter, setTypeFilter] = useState('')
   const [statusFilter, setStatusFilter] = useState('')
@@ -279,13 +289,13 @@ export function LicensesTab() {
                       )}
                     </div>
                     <div className="alm-row-item__meta">
-                      {lic.vendor_name && <span className="alm-meta-ico"><Building2 size={14} aria-hidden="true" />{lic.vendor_name}</span>}
+                      {lic.vendor_name && <span className="alm-meta-ico"><Building2 size={14} aria-hidden="true" /><EnlaceAlm tipo="proveedor" id={lic.vendor_id} nombre={lic.vendor_name} /></span>}
                       {lic.annual_cost && <span className="alm-meta-ico"><Coins size={14} aria-hidden="true" />{fmtCurrency(lic.annual_cost, lic.currency || monedaEmpresa)}{t('alm.ano')}</span>}
                       {lic.expiry_date && <span className="alm-meta-ico"><CalendarClock size={14} aria-hidden="true" />{t('alm.licenses_expires_on', { date: fmtDate(lic.expiry_date) })}</span>}
                       <span>{etiquetaDe(t, 'license_type', LICENSE_TYPES, lic.type)}</span>
                       <span>{t(`alm.metric_${lic.metric}`)}</span>
                       {lic.linked_clients?.map(cl => (
-                        <span key={cl.id} className="alm-client-chip alm-meta-ico"><Briefcase size={12} aria-hidden="true" />{cl.name}</span>
+                        <span key={cl.id} className="alm-client-chip alm-meta-ico"><Briefcase size={12} aria-hidden="true" /><EnlaceAFicha tipo="cliente" id={cl.id} nombre={cl.name} /></span>
                       ))}
                       {lic.environment !== 'all' && <span className="alm-meta-ico"><Globe size={14} aria-hidden="true" />{ENTORNO_KEY[lic.environment] ? t(ENTORNO_KEY[lic.environment]) : lic.environment}</span>}
                     </div>
@@ -324,7 +334,6 @@ export function LicensesTab() {
       {modal !== null && <LicenseModal license={Object.keys(modal).length ? modal : null} vendors={vendors} contracts={contracts} costCenters={costCenters} onClose={() => setModal(null)} />}
       {assignModal && <AsignarModal onClose={() => setAssignModal(null)}
         recurso={{ tipo: 'license', id: assignModal.id, nombre: assignModal.name, metric: assignModal.metric, totalSeats: assignModal.total_seats, usedSeats: assignModal.used_seats }} />}
-      {ficha && <FichaLicencia licenseId={ficha} onClose={() => setFicha(null)} />}
     </div>
   )
 }

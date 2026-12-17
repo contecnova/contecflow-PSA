@@ -67,6 +67,8 @@ Los tickets nuevos salen ya con su fecha límite; los que estaban abiertos conse
 
 Cada pestaña se guarda por separado y se aplica a lo que ocurra desde entonces.
 
+En {{sd_cfg.tab_status_page}}, abre un servicio para contar cómo va una avería: elige la {{sd_cfg.sp_fase}}, escribe el texto y pulsa {{sd_cfg.sp_publicar_novedad}}. Las plantillas que apagaste vuelven con {{sd_cfg.ver_inactivas}} y {{sd_cfg.reactivar}}. Un turno de guardia no se edita: quítalo y pon otro.
+
 ## Lo que se hace solo
 
 ### {{ajustes.s_sd_workflows}}

@@ -26,6 +26,8 @@ resumen: 谁有空、谁负荷过重，以及如何分配未来几周的工作�
 
 {{resources_page.tab_burnout}} 选项卡会提醒您：谁已经连续数周负载过重。刚修改过分配时，请点击 {{resources_page.recalcular}}。
 
+在此页面或其他页面点击某人的姓名，可以打开其资料：职位、本周负荷、项目和技能。{{fichas.ver_tareas}} 会带您查看其手头的工作。
+
 ## 预留某个人
 
 示例：Ana 为一个项目每天预留 Luis 4 小时。
@@ -57,6 +59,8 @@ resumen: 谁有空、谁负荷过重，以及如何分配未来几周的工作�
 4. 要把它换到其他周或其他人，把它拖到另一个单元格。
 
 ![按人员和周的排产](captura:equipo-y-capacidad-semanas)
+
+要更正工时或项目，请点击该分配：会打开 {{capacity.editar_asignacion}}。在已有分配的单元格中也可以再添加一个。
 
 ## 分摊项目的过载
 

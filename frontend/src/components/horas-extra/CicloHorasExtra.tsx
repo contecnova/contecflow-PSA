@@ -14,6 +14,7 @@ import { useAuth } from '../../context/AuthContext'
 import { pedirTexto } from '../../context/ConfirmContext'
 import { useToast } from '../../context/ToastContext'
 import { extractErr } from '../../utils/helpers'
+import EnlaceAFicha from '../fichas/EnlaceAFicha'
 import { lineaPorDia, paresDeDatos } from './logica'
 import {
   Aviso, AvisoDeError, Datos, EstadoHeBadge, fecha, fechaHora, franja, horas, textoDeTramos, useTh, type Th,
@@ -57,7 +58,7 @@ function Contenido({ d, th }: { d: DetalleHe; th: Th }) {
   const autorizadasDia = d.dia.autorizadas_del_dia
   const exceso = d.dia.exceso_real
   const columnasImp: Array<ColumnaTabla<DetalleHe['imputaciones'][number]>> = [
-    { key: 'proyecto', label: th('proyecto'), render: (_, i) => i.proyecto ?? '—' },
+    { key: 'proyecto', label: th('proyecto'), render: (_, i) => <EnlaceAFicha tipo="proyecto" id={i.project_id} nombre={i.proyecto} /> },
     { key: 'horas', label: th('horas'), alinear: 'derecha', render: (_, i) => horas(i.horas) },
     { key: 'descripcion', label: th('descripcion'), render: (_, i) => i.descripcion ?? '—' },
     { key: 'aprobada', label: th('aprobada'), render: (_, i) => (i.aprobada ? th('si') : th('no')) },
@@ -66,7 +67,7 @@ function Contenido({ d, th }: { d: DetalleHe; th: Th }) {
     <>
       <section>
         <div className="hext-fila hext-fila--ancha">
-          <strong>{p.persona}</strong><EstadoHeBadge p={p} />
+          <strong><EnlaceAFicha tipo="persona" id={p.user_id} nombre={p.persona} /></strong><EstadoHeBadge p={p} />
           {p.en_aprobacion && <StatusBadge kind="accent">{th('en_aprobacion')}</StatusBadge>}
         </div>
         <Datos filas={[
@@ -78,10 +79,10 @@ function Contenido({ d, th }: { d: DetalleHe; th: Th }) {
           [th('horas_pedidas'), horas(p.horas)],
           [th('autorizadas'), horas(p.horas_autorizadas)],
           [th('reales'), horas(p.horas_reales)],
-          p.proyecto && [th('proyecto'), p.proyecto],
-          p.ticket_id && [th('ticket'), p.ticket_id],
-          p.sustituto && [th('sustituto'), p.sustituto],
-          p.solicitante_id !== p.user_id && [th('pedida_por'), p.solicitante],
+          p.proyecto && [th('proyecto'), <EnlaceAFicha key="pr" tipo="proyecto" id={p.project_id} nombre={p.proyecto} />],
+          p.ticket_id && [th('ticket'), <EnlaceAFicha key="tk" tipo="ticket" id={p.ticket ? p.ticket_id : null} nombre={p.ticket ?? th('ticket_no_disponible')} />],
+          p.sustituto && [th('sustituto'), <EnlaceAFicha key="su" tipo="persona" id={p.sustituto_id} nombre={p.sustituto} />],
+          p.solicitante_id !== p.user_id && [th('pedida_por'), <EnlaceAFicha key="so" tipo="persona" id={p.solicitante_id} nombre={p.solicitante} />],
           p.motivo && [th('motivo'), p.motivo],
           p.decidido_por && [th('decidida_por'), `${p.decidido_por} · ${fechaHora(p.decidido_en)}`],
           p.motivo_rechazo && [th('motivo_rechazo'), p.motivo_rechazo],

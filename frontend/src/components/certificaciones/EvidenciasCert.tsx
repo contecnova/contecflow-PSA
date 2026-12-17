@@ -6,6 +6,7 @@
  */
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useSearchParams } from 'react-router-dom'
 import { FileCheck2, Plus, Trash2 } from 'lucide-react'
 import { Button, DateInput, DocumentoSelect, IconButton, Input, Modal, PieDeModal, SelectRico, Tabla } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
@@ -15,6 +16,7 @@ import { confirmar } from '../../context/ConfirmContext'
 import { extractErr, fmtDate } from '../../utils/helpers'
 import { CLAVES_CERT, certApi } from '../../services/api/certificaciones'
 import type { Evidencia } from '../../services/api/certificaciones'
+import FichaDeEvidencia from './FichaDeEvidencia'
 import { Estado } from './comun'
 import type { PropsDePestana } from './comun'
 
@@ -25,8 +27,10 @@ export default function EvidenciasCert({ programaId }: PropsDePestana) {
   const toast = useToast()
   const qc = useQueryClient()
   const { puede } = useAuth()
-  const [estado, setEstado] = useState('')
+  const [params] = useSearchParams()
+  const [estado, setEstado] = useState(params.get('estado') ?? '')
   const [nueva, setNueva] = useState(false)
+  const [abierta, setAbierta] = useState<Evidencia | null>(null)
   const filtros = { programa_id: programaId || undefined, estado: estado || undefined }
   const { data: filas = [], isLoading } = useQuery({ queryKey: CLAVES_CERT.evidencias(filtros), queryFn: () => certApi.evidencias(filtros) })
   const borrar = useMutation({
@@ -41,7 +45,7 @@ export default function EvidenciasCert({ programaId }: PropsDePestana) {
         {puede('certificaciones.gestionar') && programaId && (
           <Button icon={<Plus />} onClick={() => setNueva(true)}>{t('cert.evidencia_nueva')}</Button>)}
       </div>
-      <Tabla<Evidencia> etiqueta={t('cert.evidencias')} filas={filas} cargando={isLoading} ordenable
+      <Tabla<Evidencia> etiqueta={t('cert.evidencias')} filas={filas} cargando={isLoading} ordenable onFila={setAbierta}
         vacio={{ icono: <FileCheck2 />, titulo: t('cert.sin_evidencias') }}
         columnas={[
           { key: 'titulo', label: t('cert.titulo'), cabeceraDeFila: true, render: (_v, e) => (
@@ -57,6 +61,7 @@ export default function EvidenciasCert({ programaId }: PropsDePestana) {
                 onClick={async () => { if (await confirmar({ message: t('cert.confirmar_borrar_evidencia'), danger: true })) borrar.mutate(e.id) }}>
                 <Trash2 /></IconButton>) }] : []),
         ]} />
+      {abierta && <FichaDeEvidencia evidencia={abierta} onClose={() => setAbierta(null)} />}
       {nueva && <NuevaEvidencia programaId={programaId} onClose={() => setNueva(false)} />}
     </div>
   )

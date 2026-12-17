@@ -48,6 +48,8 @@ Under {{approvals.tab_simulador}}, choose expenses, a department and an amount, 
 
 To change a flow that is already in use, press {{approvals.clonar_version}}, edit the copy and publish it.
 
+The name and description of a workflow are corrected with {{approvals.editar_flujo}}, without making another version. In {{approvals.tab_plantillas}}, {{approvals.ver_pasos}} shows the route before you use it.
+
 ## Setting a rule
 
 From €25, expenses need a supporting document.

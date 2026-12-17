@@ -1,11 +1,11 @@
 // Pestañas del portal del cliente en la ficha de cliente (configuracion, UAT, solicitudes, mensajes, documentos). 23-11-2026: troceado de ClientsPageTabs sin cambio de comportamiento.
 import { type CSSProperties, useState, useEffect, useId } from 'react'
-import { Check, Download, FileText, FlaskConical, FolderOpen, Lightbulb, MessageSquare, PenLine, Rocket, TriangleAlert } from 'lucide-react'
+import { Check, FlaskConical, FolderOpen, Lightbulb, MessageSquare, Pencil, Rocket, TriangleAlert } from 'lucide-react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useToast } from '../../context/ToastContext'
 import { useAuth } from '../../context/AuthContext'
 import { portalApi, wsApi, apiWsUrl } from '../../services/api'
-import { Button, Spinner, EmptyState, Modal, PieDeModal, Tabs, Select, Input, Textarea, SelectorDeContexto } from '../../components/ui'
+import { Button, Spinner, EmptyState, Pulsable, Tabs, Select, SelectorDeContexto } from '../../components/ui'
 import { BadgeWithTooltip } from '../../components/ui/BadgeWithTooltip'
 import { IconFR, IconCR } from '../../components/ui/FRCRIcons'
 import { fmtDate, fmtDateTime, extractErr } from '../../utils/helpers'
@@ -17,8 +17,13 @@ import { alpha } from '../../constants/theme'
 import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
 import { WS_RECONNECT_DELAY_MS } from '../../constants/timings'
 import { isSafeUrl, sanitizeUrl } from '../../utils/security'
-import { CR_FECHAS, type ClientDetail, type ClientProjectRef, DOC_ICON, type FeatureRequestResponseForm, type TeamFeatureRequest, type TeamPortalDocument, type TeamUatSession } from './ClientsTabsComun'
+import { type ClientDetail, type ClientProjectRef, type TeamFeatureRequest, type TeamUatSession } from './ClientsTabsComun'
 import { PortalSettingsTab } from './ClientsTabsAjustesYFacturas'
+import EnlaceAFicha from '../../components/fichas/EnlaceAFicha'
+import DetalleDeUat from '../../components/portal/DetalleDeUat'
+import DocumentosDelPortal from '../../components/portal/DocumentosDelPortal'
+import FichaDePeticionDelPortal from '../../components/portal/FichaDePeticionDelPortal'
+import RespuestaDePeticion, { seCorrige, seResponde } from '../../components/portal/RespuestaDePeticion'
 
 export function PortalConfigTab({ cid, clientDetail }: { cid: string; clientDetail?: ClientDetail | null }) {
   const { t: traducir } = useAppLang()
@@ -43,7 +48,7 @@ export function PortalConfigTab({ cid, clientDetail }: { cid: string; clientDeta
       {sub === 'uat' && <PortalUATTab _cid={cid} projects={proyectos} />}
       {sub === 'solicitudes' && <PortalSolicitudesTab cid={cid} projects={proyectos} />}
       {sub === 'mensajes' && <PortalMensajesTab cid={cid} projects={proyectos} />}
-      {sub === 'documentos' && <PortalDocumentosTab cid={cid} projects={proyectos} />}
+      {sub === 'documentos' && <PortalDocumentosTab projects={proyectos} />}
       {sub === 'config' && <PortalSettingsTab cid={cid} />}
     </div>
   )
@@ -59,6 +64,9 @@ export function PortalUATTab({ _cid, projects }: { _cid?: string; projects: Clie
     queryFn: () => portalApi.uat({ project_id: selectedProject }).then(r => r.data),
     enabled: !!selectedProject,
   })
+
+  const [abierta, setAbierta] = useState<string | null>(null)
+  const sesion = sessions.find(s => s.id === abierta)
 
   const statusColor: Record<string, string> = {
     pending: 'var(--text-2)', in_progress: 'var(--accent)', passed: 'var(--success)',
@@ -94,9 +102,9 @@ export function PortalUATTab({ _cid, projects }: { _cid?: string; projects: Clie
                   <div>
                     <div className="clpata-row-8">
                       <span className="u-text2-mono-xs">{s.code}</span>
-                      <span className="u-md-700">{s.title}</span>
+                      <Pulsable className="ficha-enlace u-md-700" onClick={() => setAbierta(s.id)}>{s.title}</Pulsable>
                     </div>
-                    {s.description && <div className="u-text2-sm">{s.description.slice(0, 120)}</div>}
+                    {s.description && <p className="u-text2-sm u-prewrap">{s.description}</p>}
                     <div className="u-hint">
                       {s.available_from && traducir('clientstabs.disponible_desde', { fecha: fmtDate(s.available_from) })}
                       {s.deadline && ` · ${traducir('clientstabs.limite', { fecha: fmtDate(s.deadline) })}`}
@@ -115,22 +123,22 @@ export function PortalUATTab({ _cid, projects }: { _cid?: string; projects: Clie
                   </div>
                 )}
                 {s.issues_count > 0 && (
-                  <div className="clpata-box-12 clpata-ico">
+                  <Pulsable className="clpata-box-12 clpata-ico" onClick={() => setAbierta(s.id)}>
                     <TriangleAlert size={14} aria-hidden="true" />{traducir('clientstabs.n_incidencias', { n: s.issues_count })}
-                  </div>
+                  </Pulsable>
                 )}
               </div>
             ))
           )}
         </>
       )}
+      {sesion && <DetalleDeUat session={sesion} onClose={() => setAbierta(null)} />}
     </div>
   )
 }
 
 export function PortalSolicitudesTab({ cid }: { cid: string; projects?: ClientProjectRef[] }) {
   const fmtMoneda = useFormatoMoneda()
-  const idCampo = useId()
   const { t: traducir } = useAppLang()
   const toast = useToast()
   const qc = useQueryClient()
@@ -185,21 +193,14 @@ export function PortalSolicitudesTab({ cid }: { cid: string; projects?: ClientPr
     }
   }, [cid, loading, qc, toast, user, traducir])
 
-  const [responding, setResponding] = useState<TeamFeatureRequest | null>(null)
-  const [responseForm, setResponseForm] = useState<FeatureRequestResponseForm>({ pm_response: '', estimated_hours: '', estimated_cost: '', estimated_delivery_weeks: '', status: 'estimated' })
-  const [crDetail, setCrDetail] = useState<TeamFeatureRequest | null>(null)
+  const [abierta, setAbierta] = useState<TeamFeatureRequest | null>(null)
+  const [respondiendo, setRespondiendo] = useState<TeamFeatureRequest | null>(null)
   const [crFilter, setCrFilter] = useState('all')
 
   const { data: frs = [], isLoading } = useQuery<TeamFeatureRequest[]>({
     queryKey: ['portal-frs-client', cid],
     queryFn: () => portalApi.featureRequests({ client_org_id: cid }).then(r => r.data),
     enabled: !!cid,
-  })
-
-  const { mutate: respond, isPending } = useMutation({
-    mutationFn: ({ id, data }: { id: string; data: FeatureRequestResponseForm }) => portalApi.respondFeatureRequest(id, data),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['portal-frs-client', cid] }); setResponding(null) },
-    onError: e => toast.error(extractErr(e, traducir('clientstabs.error_responder'))),
   })
 
   const { mutate: updateStatus } = useMutation({
@@ -246,9 +247,9 @@ export function PortalSolicitudesTab({ cid }: { cid: string; projects?: ClientPr
               <div className="clpata-row-8">
                 <IconFR />
                 <span className="u-text2-mono-xs">{fr.code}</span>
-                <span className="u-md-700">{fr.title}</span>
+                <Pulsable className="ficha-enlace u-md-700" onClick={() => setAbierta(fr)}>{fr.title}</Pulsable>
               </div>
-              {fr.project_name && <div className="clpata-box-13 clpata-ico"><FolderOpen size={14} aria-hidden="true" />{fr.project_name}</div>}
+              {fr.project_name && <div className="clpata-box-13 clpata-ico"><FolderOpen size={14} aria-hidden="true" /><EnlaceAFicha tipo="proyecto" id={fr.project_id} nombre={fr.project_name} /></div>}
             </div>
             <div className="clpata-row-10">
               <span className="clpata-box-33 clients-page-tabs-e1" style={{ '--clients-page-tabs-background': alpha((prioColor[fr.priority] || 'var(--text-2)'), '20'), '--clients-page-tabs-color': prioColor[fr.priority] || 'var(--text-2)' } as CSSProperties}>{etiquetaCodigo(traducir, 'estado', fr.priority)}</span>
@@ -259,7 +260,7 @@ export function PortalSolicitudesTab({ cid }: { cid: string; projects?: ClientPr
                   color={fr.cr_status_color || 'var(--text-3)'}
                   tooltip={traducir('clientstabs.tooltip_cr')}
                   icon={<IconCR />}
-                  onClick={() => setCrDetail(fr)}
+                  onClick={() => setAbierta(fr)}
                 />
               ) : (
                 <BadgeWithTooltip
@@ -267,11 +268,12 @@ export function PortalSolicitudesTab({ cid }: { cid: string; projects?: ClientPr
                   color="var(--text-3)"
                   tooltip={traducir('clientstabs.tooltip_sin_cr')}
                   icon={<IconCR />}
+                  onClick={() => setAbierta(fr)}
                 />
               )}
             </div>
           </div>
-          <div className="clpata-txt-2">{fr.description?.slice(0, 200)}</div>
+          <p className="clpata-txt-2 u-prewrap">{fr.description}</p>
           {fr.pm_response && (
             <div className="clpata-box-14">
               <strong className="u-success">{traducir('clients.respuesta_del_equipo')}</strong> {fr.pm_response}
@@ -282,11 +284,8 @@ export function PortalSolicitudesTab({ cid }: { cid: string; projects?: ClientPr
           {fr.client_approved === true && <div className="clpata-box-17">{traducir('clients.cliente_aprobo_el')} {fmtDate(fr.client_approved_at)}</div>}
           {fr.client_approved === false && <div className="clpata-box-18">{traducir('clients.cliente_rechazo')}</div>}
           <div className="clpata-row-11">
-            {['new', 'reviewing'].includes(fr.status) && (
-              <Button size="sm" icon={<MessageSquare />} onClick={() => { setResponding(fr); setResponseForm({ pm_response: '', estimated_hours: '', estimated_cost: '', estimated_delivery_weeks: '', status: 'estimated' }) }}>
-                {traducir('clientstabs.responder')}
-              </Button>
-            )}
+            {seResponde(fr) && <Button size="sm" icon={<MessageSquare />} onClick={() => setRespondiendo(fr)}>{traducir('clientstabs.responder')}</Button>}
+            {seCorrige(fr) && <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setRespondiendo(fr)}>{traducir('portaleq.corregir_respuesta')}</Button>}
             {fr.status === 'approved' && (
               <Button size="sm" variant="secondary" icon={<Rocket />} onClick={() => updateStatus({ id: fr.id, status: 'in_development' })}>
                 {traducir('clientstabs.iniciar_desarrollo')}
@@ -302,47 +301,8 @@ export function PortalSolicitudesTab({ cid }: { cid: string; projects?: ClientPr
         </div>
       ))}
 
-      {responding && (
-        <Modal open title={traducir('clientstabs.responder_a', { titulo: responding.title })} onClose={() => setResponding(null)}>
-          <div className="u-stack-14">
-            <Textarea label={traducir('clients.respuesta_analisis')} value={responseForm.pm_response} onChange={e => setResponseForm(f => ({ ...f, pm_response: e.target.value }))} rows={3} placeholder={traducir('clients.respuesta_del_equipo_2')} aria-label={traducir('clients.respuesta_del_equipo_2')} />
-            <div className="ui-rejilla-campos">
-              <Input label={traducir('clientstabs.horas_estimadas')} id={`${idCampo}-horas`} type="number" value={responseForm.estimated_hours} onChange={e => setResponseForm(f => ({ ...f, estimated_hours: e.target.value }))} placeholder={traducir('clientstabs.horas')} />
-              <Input label={<>{traducir('clientstabs.coste_estimado')}({fmtMoneda.simbolo})</>} id={`${idCampo}-coste`} type="number" value={responseForm.estimated_cost} onChange={e => setResponseForm(f => ({ ...f, estimated_cost: e.target.value }))} placeholder={traducir('clientstabs.coste')} />
-              <Input label={traducir('clientstabs.semanas_entrega')} id={`${idCampo}-semanas`} type="number" value={responseForm.estimated_delivery_weeks} onChange={e => setResponseForm(f => ({ ...f, estimated_delivery_weeks: e.target.value }))} placeholder={traducir('clientstabs.semanas')} />
-            </div>
-            <Select label={traducir('common.status')} placeholder={false} id={`${idCampo}-1`} value={responseForm.status} onChange={e => setResponseForm(f => ({ ...f, status: e.target.value }))}>
-                <option value="estimated">{traducir('clients.presupuestada_pendiente_aprobacion_cliente')}</option>
-                <option value="rejected">{traducir('clients.rechazada_no_factible')}</option>
-              </Select>
-            <PieDeModal>
-              <Button variant="secondary" onClick={() => setResponding(null)}>{traducir('common.cancel')}</Button>
-              <Button onClick={() => respond({ id: responding.id, data: responseForm })} disabled={isPending || !responseForm.pm_response}>{traducir('clientstabs.enviar_respuesta')}</Button>
-            </PieDeModal>
-          </div>
-        </Modal>
-      )}
-
-      {crDetail && (
-        <Modal open title={traducir('clientstabs.detalle_cr')} onClose={() => setCrDetail(null)}>
-          {crDetail.cr_status ? (
-            <div className="u-stack-12">
-              <div className="clpata-txt-5 clients-page-tabs-e7" style={{ '--clients-page-tabs-color': crDetail.cr_status_color } as CSSProperties}>
-                <IconCR /> {traducir('clientstabs.estado_valor', { estado: crDetail.cr_status_label || crDetail.cr_status })}
-              </div>
-              <div><b>{traducir('clients.titulo')}</b> {crDetail.title}</div>
-              <div><b>{traducir('clients.descripcion')}</b> {crDetail.description}</div>
-              <div><b>{traducir('clientstabs.impacto')}</b> {crDetail.impact_label || crDetail.impact || '—'}</div>
-              <div><b>{traducir('clientstabs.coste_impacto')}</b> {crDetail.cost_impact != null ? fmtMoneda(crDetail.cost_impact) : '—'}</div>
-              <div><b>{traducir('clientstabs.impacto_plazo')}</b> {crDetail.schedule_impact_days != null ? traducir('clientstabs.n_dias', { n: crDetail.schedule_impact_days }) : '—'}</div>
-              <div><b>{traducir('clients.notas_resolucion')}</b> {crDetail.resolution_notes || '—'}</div>
-              <div><b>{traducir('clientstabs.fechas')}</b> {CR_FECHAS.map(f => crDetail[f] && (<span key={f} className="clpata-sp-1">{etiquetaCodigo(traducir, 'estado', f.replace('_at', ''))}: {fmtDateTime(crDetail[f])}</span>))}</div>
-            </div>
-          ) : (
-            <div>{traducir('clients.no_hay_change_request_vinculada_aun_se')}</div>
-          )}
-        </Modal>
-      )}
+      {abierta && !respondiendo && <FichaDePeticionDelPortal peticion={abierta} onClose={() => setAbierta(null)} onResponder={() => setRespondiendo(abierta)} />}
+      {respondiendo && <RespuestaDePeticion peticion={respondiendo} onClose={() => { setRespondiendo(null); setAbierta(null) }} />}
     </div>
   )
 }
@@ -364,18 +324,10 @@ export function PortalMensajesTab({ cid, projects }: { cid: string; projects: Cl
   )
 }
 
-export function PortalDocumentosTab({ cid, projects }: { cid: string; projects: ClientProjectRef[] }) {
+export function PortalDocumentosTab({ projects }: { projects: ClientProjectRef[] }) {
   const idCampo = useId()
   const { t: traducir } = useAppLang()
   const [selectedProject, setSelectedProject] = useState(projects[0]?.id || '')
-  const { data: docs = [], isLoading } = useQuery<TeamPortalDocument[]>({
-    queryKey: ['portal-docs-team', cid, selectedProject],
-    queryFn: () => selectedProject
-      ? portalApi.documents({ project_id: selectedProject }).then(r => r.data)
-      : Promise.resolve([]),
-    enabled: !!selectedProject,
-  })
-  if (isLoading) return <Spinner />
   return (
     <div>
       {projects.length > 1 && (
@@ -385,30 +337,8 @@ export function PortalDocumentosTab({ cid, projects }: { cid: string; projects: 
           </Select>
         </SelectorDeContexto>
       )}
-      {!selectedProject
-        ? <EmptyState icon={<FolderOpen />} title={traducir('clients.selecciona_un_proyecto')} description={traducir('clientstabs.elige_proyecto_docs')} />
-        : <div className="clpata-box-20">{traducir('clientstabs.n_documentos', { n: docs.length })}</div>}
-      {docs.length === 0
-        ? <EmptyState icon={<FileText />} title={traducir('clients.sin_documentos')} description={traducir('clientstabs.sin_docs_proyecto')} />
-        : docs.map(d => (
-          <div key={d.id} className="ds-card ds-card--compacto clpata-panel3">
-            <div className="u-row-center-12">
-              {(() => { const DocIcon = DOC_ICON[d.category] ?? FileText; return <span className="clpata-txt-3" aria-hidden="true"><DocIcon size={18} /></span> })()}
-              <div>
-                <div className="u-md-700">{d.title}</div>
-                <div className="u-text2-xs">
-                  {d.file_name && `${d.file_name} · `}{d.created_at ? fmtDate(d.created_at) : ''}
-                  {d.requires_signature && <span className="clpata-box-15 clpata-ico"><PenLine size={12} aria-hidden="true" />{traducir('clientstabs.requiere_firma')}</span>}
-                </div>
-              </div>
-            </div>
-            {d.file_url && isSafeUrl(d.file_url) && (
-              <a href={sanitizeUrl(d.file_url)} target="_blank" rel="noopener noreferrer" className="clpata-box-21 clpata-ico">
-                <Download size={14} aria-hidden="true" />{traducir('clientstabs.descargar')}
-              </a>
-            )}
-          </div>
-        ))}
+      {!selectedProject && <EmptyState icon={<FolderOpen />} title={traducir('clients.selecciona_un_proyecto')} description={traducir('clientstabs.elige_proyecto_docs')} />}
+      {selectedProject && <DocumentosDelPortal projectId={selectedProject} />}
     </div>
   )
 }

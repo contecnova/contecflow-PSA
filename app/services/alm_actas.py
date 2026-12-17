@@ -43,7 +43,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Optional
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.core import timeutil
 from app.core.errores import ErrorDeDominio
@@ -262,20 +262,25 @@ def guardar_documento(db: Session, actor, contenido: bytes, nombre: str, mime: s
     return doc.id
 
 
-def url_de_documento(db: Session, document_id: Optional[str]) -> Optional[str]:
-    """URL de descarga temporal de la última versión (quien llama ya comprobó el permiso)."""
-    if not document_id:
-        return None
+def _ultimas_versiones(db: Session, document_ids) -> dict:
+    """{documento: su última versión} de muchos documentos, en una consulta."""
     from app.models.documents import DocumentVersion
+    ids = {i for i in document_ids if i}
+    if not ids:
+        return {}
+    return {v.document_id: v for v in db.query(DocumentVersion).filter(DocumentVersion.document_id.in_(ids))
+            .order_by(DocumentVersion.version_num)}
+
+
+def _url_de_version(v) -> Optional[str]:
+    """URL de descarga temporal de una versión (quien llama ya comprobó el permiso)."""
     from app.services.s3_service import file_storage
-    v = (db.query(DocumentVersion).filter(DocumentVersion.document_id == document_id)
-         .order_by(DocumentVersion.version_num.desc()).first())
     if v is None or not v.file_key:
         return None
     try:
         return file_storage.generate_presigned_url(v.file_key)
     except Exception:
-        logger.warning("sin URL para el documento %s", document_id, exc_info=True)
+        logger.warning("sin URL para el documento %s", v.document_id, exc_info=True)
         return None
 
 
@@ -546,7 +551,7 @@ def adjuntar(db: Session, actor, contenido: bytes, nombre: str, mime: str, *, ki
 
 def adjuntos(db: Session, *, asset_id=None, act_id=None, invoice_id=None) -> list[dict]:
     """Los adjuntos de un activo, un acta o una factura (D-27: los documentos enlazados con esa ficha)."""
-    from app.models.documents import DocumentVersion, DocumentoEnlace
+    from app.models.documents import DocumentoEnlace
     filtro = {"asset_id": asset_id, "act_id": act_id, "invoice_id": invoice_id}
     docs = None
     for campo, entidad in ENLACES_DE_ADJUNTO:
@@ -566,15 +571,15 @@ def adjuntos(db: Session, *, asset_id=None, act_id=None, invoice_id=None) -> lis
         filas.append((primero, doc_id, enlaces))
     filas.sort(key=lambda f: (f[0].created_at is None, f[0].created_at), reverse=True)
     salida = []
+    versiones = _ultimas_versiones(db, por_doc)
     for primero, doc_id, enlaces in filas:
-        v = (db.query(DocumentVersion).filter(DocumentVersion.document_id == doc_id)
-             .order_by(DocumentVersion.version_num.desc()).first())
+        v = versiones.get(doc_id)
         fichas = {campo: (enlaces[entidad].entidad_id if entidad in enlaces else None)
                   for campo, entidad in ENLACES_DE_ADJUNTO}
         salida.append({"id": primero.id, "kind": primero.rol or "photo", "act_id": fichas["act_id"],
                        "asset_id": fichas["asset_id"], "invoice_id": fichas["invoice_id"], "document_id": doc_id,
                        "file_name": v.file_name if v else None, "mime": v.file_mime_type if v else None,
-                       "url": url_de_documento(db, doc_id),
+                       "url": _url_de_version(v),
                        "created_at": primero.created_at.isoformat() if primero.created_at else None})
     return salida
 
@@ -582,26 +587,57 @@ def adjuntos(db: Session, *, asset_id=None, act_id=None, invoice_id=None) -> lis
 # ── Lectura ───────────────────────────────────────────────────────────────────
 
 def serializar(db: Session, acta: ALMActa, con_url: bool = True) -> dict:
-    sincronizar(db, acta, confirmar=False)   # M90: una lectura no confirma
-    from app.services.alm_asignaciones import nombre_de_titular
+    return _serializar_varias(db, [acta], con_url)[0]
+
+
+def _actas_con_adjuntos(db: Session, act_ids: list[str]) -> set:
+    from app.models.documents import DocumentoEnlace
+    return {i for (i,) in db.query(DocumentoEnlace.entidad_id).filter(
+        DocumentoEnlace.entidad == "alm_acta", DocumentoEnlace.entidad_id.in_(act_ids)).distinct()}
+
+
+def _serializar_varias(db: Session, actas: list[ALMActa], con_url: bool = True) -> list[dict]:
+    """Las fichas de varias actas leyendo sobres, nombres, checklists y documentos de una vez (PENDIENTE 89)."""
+    if not actas:
+        return []
+    from app.models.esign import ESignEnvelope
+    from app.services.alm_asignaciones import nombres_de_titulares
+    from app.services.formularios import adaptadores, modulos
+    sobres = {s.id: s for s in db.query(ESignEnvelope).filter(
+        ESignEnvelope.id.in_({a.envelope_id for a in actas if a.envelope_id} or {""}))}
+    for acta in actas:
+        sincronizar(db, acta, confirmar=False)   # M90: una lectura no confirma
+    titulares = nombres_de_titulares(db, [(a.assignment.holder_type, a.assignment.holder_id) for a in actas if a.assignment])
+    envios = modulos.envios(db, ORIGEN_FRM, [a.id for a in actas])
+    definiciones = modulos.definiciones(db, [e.version_id for e in envios.values()])
+    versiones = _ultimas_versiones(db, [a.document_id for a in actas]) if con_url else {}
+    con_adjuntos = _actas_con_adjuntos(db, [a.id for a in actas]) if con_url else set()
+    salida = []
+    for acta in actas:
+        e = envios.get(acta.id)
+        checklist = [] if e is None else adaptadores.acta_desde_motor(
+            definiciones.get(e.version_id) or {"secciones": []}, e.respuestas)
+        salida.append(_ficha(acta, checklist, sobres.get(acta.envelope_id), titulares,
+                             _url_de_version(versiones.get(acta.document_id)) if con_url else None,
+                             adjuntos(db, act_id=acta.id) if acta.id in con_adjuntos else []))
+    return salida
+
+
+def _ficha(acta: ALMActa, checklist: list[dict], sobre, titulares: dict, pdf_url: Optional[str],
+           anexos: list[dict]) -> dict:
     a = acta.assignment
-    checklist = checklist_del_acta(db, acta)
-    proveedor = None
-    if acta.envelope_id:
-        from app.models.esign import ESignEnvelope
-        sobre = db.get(ESignEnvelope, acta.envelope_id)
-        proveedor = getattr(sobre.provider, "value", sobre.provider) if sobre else None
+    proveedor = getattr(sobre.provider, "value", sobre.provider) if sobre else None
     return {
         "id": acta.id, "kind": acta.kind, "status": acta.status, "assignment_id": acta.assignment_id,
         "asset_id": acta.asset_id, "asset_name": acta.asset.name if acta.asset else None,
         "holder_type": a.holder_type if a else None,
-        "holder_name": nombre_de_titular(db, a.holder_type, a.holder_id) if a else None,
+        "holder_name": titulares.get((a.holder_type, a.holder_id)) if a else None,
         "signer_user_id": acta.signer_user_id, "signer_name": acta.signer.full_name if acta.signer else None,
         "checklist": checklist, "condition": acta.condition, "observations": acta.observations,
-        "document_id": acta.document_id, "pdf_url": url_de_documento(db, acta.document_id) if con_url else None,
+        "document_id": acta.document_id, "pdf_url": pdf_url,
         "esign_provider": proveedor, "signed_at": acta.signed_at.isoformat() if acta.signed_at else None,
         "created_at": acta.created_at.isoformat() if acta.created_at else None,
-        "attachments": adjuntos(db, act_id=acta.id) if con_url else [],
+        "attachments": anexos,
     }
 
 
@@ -615,7 +651,8 @@ def listar(db: Session, *, asset_id=None, assignment_id=None, signer_user_id=Non
         q = q.filter(ALMActa.signer_user_id == signer_user_id)
     if status:
         q = q.filter(ALMActa.status == status)
-    return [serializar(db, a) for a in q.order_by(ALMActa.created_at.desc()).all()]
+    q = q.options(joinedload(ALMActa.assignment), joinedload(ALMActa.asset), joinedload(ALMActa.signer))
+    return _serializar_varias(db, q.order_by(ALMActa.created_at.desc()).all())
 
 
 def acta_para(db: Session, acta_id: str, usuario, es_gestor: bool) -> ALMActa:

@@ -6,7 +6,7 @@
 import { useState } from 'react'
 import type { CSSProperties } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Eye, Plus, Split, X, UserMinus, Activity } from 'lucide-react'
+import { Eye, Pencil, Plus, Split, X, UserMinus, Activity } from 'lucide-react'
 import { Button, Drawer, Spinner, Tabs, Input, IconButton, EmptyState, Aviso } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
@@ -19,6 +19,9 @@ import AsignarModal from './AsignarModal'
 import CerrarAsignacionModal from './CerrarAsignacionModal'
 import HistorialAlm from './HistorialAlm'
 import { TicketsDelRecurso } from './EnlaceTicketRecurso'
+import EnlaceAlm, { TitularAlm } from './EnlaceAlm'
+import EnlaceAFicha from '../fichas/EnlaceAFicha'
+import type { AlmLicenciaDetalle } from '../../services/api/tipos-alm'
 import { Dato, EstadoAlm, ICONO_LICENCIA, ICONO_LICENCIA_DEFECTO, ICONO_TITULAR, errorAlm, textoDeTitular } from './almFases'
 
 function FilaDeAsignacion({ a, hija, onRepartir, onCerrar }: {
@@ -30,7 +33,7 @@ function FilaDeAsignacion({ a, hija, onRepartir, onCerrar }: {
       <div className="almf-fila__principal">
         <span className="almf-fila__nombre">
           {ICONO_TITULAR[a.holder_type]}
-          {a.holder_name ?? textoDeTitular(t, a.holder_type)}
+          <TitularAlm tipo={a.holder_type} id={a.holder_id} nombre={a.holder_name ?? textoDeTitular(t, a.holder_type)} />
           <EstadoAlm t={t} codigo={a.status} />
           {a.mode === 'pool' && <span className="alm-compliance-tag">{t('alm.pool_badge', { used: a.used_in_pool ?? 0, total: a.quantity })}</span>}
           {a.mode !== 'pool' && a.quantity > 1 && <span className="alm-compliance-tag">{t('alm.quantity_n', { n: a.quantity })}</span>}
@@ -56,7 +59,7 @@ function FilaDeAsignacion({ a, hija, onRepartir, onCerrar }: {
   )
 }
 
-export default function FichaLicencia({ licenseId, onClose }: { licenseId: string; onClose: () => void }) {
+export default function FichaLicencia({ licenseId, onClose, onEditar }: { licenseId: string; onClose: () => void; onEditar?: (l: AlmLicenciaDetalle) => void }) {
   const t = useAppT()
   const monedaEmpresa = useFormatoMoneda().moneda
   const toast = useToast()
@@ -113,6 +116,7 @@ export default function FichaLicencia({ licenseId, onClose }: { licenseId: strin
           <div className="almf-ficha__cuerpo">
             <div className="almf-ficha__acciones">
               <Button icon={<Plus />} onClick={() => setAsignar({ bolsa: null })}>{t('alm.assign_action')}</Button>
+              {onEditar && <Button variant="secondary" icon={<Pencil />} onClick={() => onEditar(lic)}>{t('common.edit')}</Button>}
               {lic.has_key && (
                 <Button variant="secondary" icon={<Eye />} onClick={() => verClave.mutate()} loading={verClave.isPending}>
                   {t('alm.key_show')}
@@ -145,7 +149,8 @@ export default function FichaLicencia({ licenseId, onClose }: { licenseId: strin
               {(lic.sku || lic.tier) && <Dato etiqueta={t('alm.tier_sku')}>{[lic.tier, lic.sku].filter(Boolean).join(' · ')}</Dato>}
               <Dato etiqueta={t('alm.contracts_label_annual_cost')}>{lic.annual_cost != null ? fmtCurrency(lic.annual_cost, lic.currency || monedaEmpresa) : '—'}</Dato>
               <Dato etiqueta={t('alm.licenses_label_expiry_date')}>{fmtDate(lic.expiry_date)}</Dato>
-              <Dato etiqueta={t('alm.licenses_label_contract')}>{lic.contract_title ?? '—'}</Dato>
+              <Dato etiqueta={t('alm.licenses_label_contract')}><EnlaceAlm tipo="contrato" id={lic.contract_id} nombre={lic.contract_title} /></Dato>
+              {lic.vendor_id && <Dato etiqueta={t('alm88.proveedor')}><EnlaceAlm tipo="proveedor" id={lic.vendor_id} nombre={lic.vendor_name} /></Dato>}
               {lic.has_key && <Dato etiqueta={t('alm.licenses_label_key')}><span className="ds-codigo almf-mono">•••• {lic.license_key_hint}</span></Dato>}
               <Dato etiqueta={t('alm.rebillable')}>{lic.rebillable ? t('common.yes') : t('common.no')}</Dato>
             </dl>
@@ -207,7 +212,7 @@ export default function FichaLicencia({ licenseId, onClose }: { licenseId: strin
               <ul className="almf-lista">
                 {lic.installs.map(i => (
                   <li key={i.id} className="ds-card ds-card--inset almf-fila">
-                    <span className="almf-fila__nombre">{i.asset_name ?? '—'}</span>
+                    <span className="almf-fila__nombre"><EnlaceAFicha tipo="activo" id={i.asset_id} nombre={i.asset_name} /></span>
                     <span className="almf-fila__meta">{i.version ?? ''} {i.installed_at ? fmtDate(i.installed_at) : ''}</span>
                   </li>
                 ))}

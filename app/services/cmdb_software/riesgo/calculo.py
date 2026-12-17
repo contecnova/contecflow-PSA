@@ -36,7 +36,7 @@ import math
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from app.core import timeutil
-from typing import Optional
+from typing import Iterable, Optional
 
 from sqlalchemy.orm import Session
 
@@ -584,25 +584,46 @@ def _objetivo(objetivo, conf: dict) -> float:
     return objetivo
 
 
-def _mejor_paso(candidatos: dict, p: dict, activos: dict, conf: dict):
+def _aporte(h: Hallazgo, conf: dict) -> tuple[float, float, set]:
+    """Lo que quita del índice corregir el hallazgo: vulnerabilidad, explotación y activos expuestos."""
+    return h.r / 100.0, puntos_de_exploit(h, conf), activos_expuestos(h)
+
+
+def _en_cabeza(por_riesgo: list, vivos: dict, activos: dict, aportes: dict):
+    """De los hallazgos de más a menos riesgo, el primero de cada (explotación, activos que dejaría de exponer): con
+    esos dos iguales, el que más baja el índice es siempre el de más riesgo, y basta probar uno por grupo."""
+    vistos = set()
+    for h in por_riesgo:
+        if h.f.id not in vivos:
+            continue
+        _r, exploit, expuestos = aportes[h.f.id]
+        unicos = sum(1 for a in expuestos if activos.get(a, 0) == 1) if expuestos else 0
+        if (exploit, unicos) not in vistos:
+            vistos.add((exploit, unicos))
+            yield h
+
+
+def _mejor_paso(candidatos: Iterable, p: dict, activos: dict, conf: dict, aportes: dict):
     """El hallazgo cuya corrección más baja el índice (a igualdad, el de más riesgo) y el índice resultante."""
     mejor, mejor_idx = None, None
-    for h in candidatos.values():
+    for h in candidatos:
         q = dict(p)
-        q["vulnerabilities"] -= h.r / 100.0
-        q["exploitation"] -= puntos_de_exploit(h, conf)
-        q["exposure"] -= sum(1 for a in activos_expuestos(h) if activos.get(a, 0) == 1)
+        riesgo, exploit, expuestos = aportes[h.f.id]
+        q["vulnerabilities"] -= riesgo
+        q["exploitation"] -= exploit
+        q["exposure"] -= sum(1 for a in expuestos if activos.get(a, 0) == 1)
         idx = indice_de_puntos(q, conf)
         if mejor is None or idx < mejor_idx or (idx == mejor_idx and h.r > mejor.r):
             mejor, mejor_idx = h, idx
     return mejor, mejor_idx
 
 
-def _descontar(h, p: dict, activos: dict, conf: dict) -> None:
+def _descontar(aporte: tuple, p: dict, activos: dict) -> None:
     """Quita de los puntos lo que aporta el hallazgo (un activo deja de contar al quedarse sin hallazgos)."""
-    p["vulnerabilities"] -= h.r / 100.0
-    p["exploitation"] -= puntos_de_exploit(h, conf)
-    for a in activos_expuestos(h):
+    riesgo, exploit, expuestos = aporte
+    p["vulnerabilities"] -= riesgo
+    p["exploitation"] -= exploit
+    for a in expuestos:
         activos[a] -= 1
         if activos[a] == 0:
             p["exposure"] -= 1
@@ -610,7 +631,7 @@ def _descontar(h, p: dict, activos: dict, conf: dict) -> None:
 
 def plan(db: Session, org, tipo: Optional[str], id_: Optional[str], objetivo: Optional[float] = None,
          maximo: int = 200) -> dict:
-    from app.services.cmdb_software.gestion import serializar
+    from app.services.cmdb_software.gestion import serializar_varios
     tipo, id_ = comprobar_ambito(tipo, id_)
     ctx = contexto(db, org)
     conf = ctx.conf
@@ -619,18 +640,24 @@ def plan(db: Session, org, tipo: Optional[str], id_: Optional[str], objetivo: Op
     p = puntos(sub, conf)
     actual = indice_de_puntos(p, conf)
     candidatos = {h.f.id: h for h in sub.hallazgos if not h.aceptado}
+    # PENDIENTE 89: lo que aporta cada hallazgo se calcula una vez (no en cada paso) y sus fichas se leen juntas al final.
+    aportes = {fid: _aporte(h, conf) for fid, h in candidatos.items()}
     activos: dict = {}
-    for h in candidatos.values():
-        for a in activos_expuestos(h):
+    for _r, _e, expuestos in aportes.values():
+        for a in expuestos:
             activos[a] = activos.get(a, 0) + 1
-    pasos, ahora_idx = [], actual
-    while ahora_idx > objetivo and candidatos and len(pasos) < maximo:
-        h, mejor_idx = _mejor_paso(candidatos, p, activos, conf)
-        _descontar(h, p, activos, conf)
+    por_riesgo = sorted(candidatos.values(), key=lambda h: -h.r)   # estable: a igual riesgo, el orden de siempre
+    elegidos, ahora_idx = [], actual
+    while ahora_idx > objetivo and candidatos and len(elegidos) < maximo:
+        h, mejor_idx = _mejor_paso(_en_cabeza(por_riesgo, candidatos, activos, aportes), p, activos, conf, aportes)
+        _descontar(aportes[h.f.id], p, activos)
         del candidatos[h.f.id]
         impacto = round(ahora_idx - mejor_idx, 2)
         ahora_idx = mejor_idx
-        datos = serializar(db, h.f, v=h.v, org=org)
+        elegidos.append((h, impacto, mejor_idx))
+    pasos = []
+    for (h, impacto, mejor_idx), datos in zip(elegidos, serializar_varios(db, [h.f for h, _i, _m in elegidos], org),
+                                              strict=True):
         datos["risk_points"] = h.r
         pasos.append({"finding": datos, "impact": impacto, "score_after": mejor_idx, "actions": _acciones(ctx, h),
                       "remediation": {"ticket_id": h.f.ticket_id, "change_id": h.f.change_id,

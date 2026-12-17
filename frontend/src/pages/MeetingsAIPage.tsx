@@ -151,9 +151,10 @@ export default function MeetingsAIPage() {
 
         {reuniones.length > 0 && (
           <div className="ds-grid-stats">
-            <KpiCard icon={<Mic />} label={t('reuniones.kpi.reuniones')} value={kpis.total} />
+            <KpiCard icon={<Mic />} label={t('reuniones.kpi.reuniones')} value={kpis.total} onClick={estado ? () => setEstado('') : undefined} />
             <KpiCard icon={<Loader2 />} label={t('reuniones.kpi.en_curso')} value={kpis.enCurso} accent={kpis.enCurso > 0} />
-            <KpiCard icon={<ShieldAlert />} label={t('reuniones.kpi.consentimiento')} value={kpis.consentimiento} warning={kpis.consentimiento > 0} />
+            <KpiCard icon={<ShieldAlert />} label={t('reuniones.kpi.consentimiento')} value={kpis.consentimiento} warning={kpis.consentimiento > 0}
+              onClick={reuniones.some(r => r.status === 'esperando_consentimiento') ? () => setEstado('esperando_consentimiento') : undefined} />
             <KpiCard icon={<ListChecks />} label={t('reuniones.kpi.acciones')} value={kpis.acciones}
               sub={t('reuniones.kpi.tareas_creadas', { n: kpis.creadas })} />
           </div>

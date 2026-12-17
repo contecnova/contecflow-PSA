@@ -26,6 +26,8 @@ La capacidad de cada persona sale de su jornada semanal, y las ausencias aprobad
 
 La pestaña {{resources_page.tab_burnout}} avisa de quien lleva varias semanas seguidas con demasiada carga. Pulsa {{resources_page.recalcular}} si acabas de cambiar asignaciones.
 
+Pulsa el nombre de una persona, en esta o en otra pantalla, para abrir su ficha: su puesto, su carga de la semana, sus proyectos y sus habilidades. {{fichas.ver_tareas}} te lleva a lo que tiene entre manos.
+
 ## Reservar a una persona
 
 Ejemplo: Ana reserva a Luis 4 horas al día para un proyecto.
@@ -57,6 +59,8 @@ Salen las personas ordenadas por encaje, con sus horas libres y las habilidades 
 4. Para cambiarla de semana o de persona, arrástrala a otra casilla.
 
 ![Asignaciones por persona y semana](captura:equipo-y-capacidad-semanas)
+
+Para corregir las horas o el proyecto, pulsa la asignación: se abre {{capacity.editar_asignacion}}. En una casilla ocupada también puedes añadir otra.
 
 ## Repartir la sobrecarga de un proyecto
 

@@ -9,6 +9,7 @@
  */
 import { lazy, Suspense, useState } from 'react'
 import type { CSSProperties, FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   AlertTriangle, Boxes, CheckCircle2, Download, FileUp, GitMerge, Network, Package, Plus, RefreshCw, Search,
@@ -43,7 +44,7 @@ const hoy = () => new Date().toISOString().slice(0, 10)
 
 // ── Software: cuadro de mando y catálogo ─────────────────────────────────────
 
-export function SoftwareTab() {
+export function SoftwareTab({ onVerVulnerabilidades }: { onVerVulnerabilidades: (filtros: Record<string, string>) => void }) {
   const t = useAppT()
   const e = useEtiquetaSw()
   const toast = useToast()
@@ -84,10 +85,10 @@ export function SoftwareTab() {
           <KpiCard label={t('sw.kpi_productos')} value={c.products} icon={<Package />} sub={t('sw.kpi_aplicaciones', { n: c.applications })} />
           <KpiCard label={t('sw.kpi_instancias')} value={c.instances} icon={<Boxes />} sub={t('sw.kpi_componentes', { n: c.components })} />
           <KpiCard label={t('sw.kpi_maquinas')} value={c.machines} icon={<Server />} />
-          <KpiCard label={t('sw.kpi_hallazgos')} value={c.findings_live} icon={<ShieldAlert />} danger={c.findings_live > 0}
+          <KpiCard label={t('sw.kpi_hallazgos')} value={c.findings_live} icon={<ShieldAlert />} danger={c.findings_live > 0} onClick={() => onVerVulnerabilidades({})}
             sub={t('sw.kpi_criticos', { n: (c.findings_by_severity.critical ?? 0) + (c.findings_by_severity.high ?? 0) })} />
-          <KpiCard label={t('sw.kpi_fuera_sla')} value={c.findings_out_of_sla} danger={c.findings_out_of_sla > 0} />
-          <KpiCard label={t('sw.kpi_kev')} value={c.findings_kev} danger={c.findings_kev > 0} />
+          <KpiCard label={t('sw.kpi_fuera_sla')} value={c.findings_out_of_sla} danger={c.findings_out_of_sla > 0} onClick={() => onVerVulnerabilidades({ sla: '1' })} />
+          <KpiCard label={t('sw.kpi_kev')} value={c.findings_kev} danger={c.findings_kev > 0} onClick={() => onVerVulnerabilidades({ kev: '1' })} />
           <KpiCard label={t('sw.kpi_eol_prod')} value={c.eol_in_production} warning={c.eol_in_production > 0}
             sub={t('sw.kpi_eol_detalle', { eol: c.eol.eol, soon: c.eol.soon })} />
           <KpiCard label={t('sw.kpi_deriva')} value={c.drift.drift + c.drift.violations} warning={c.drift.drift + c.drift.violations > 0} />
@@ -469,8 +470,9 @@ export function VulnerabilidadesTab() {
   const avisoImportacion = useAvisoDeImportacion()
   const [estado, setEstado] = useState(ESTADOS_ABIERTOS)
   const [severidad, setSeveridad] = useState('')
-  const [kev, setKev] = useState(false)
-  const [fueraSla, setFueraSla] = useState(false)
+  const [enlace] = useSearchParams()
+  const [kev, setKev] = useState(enlace.get('kev') === '1')
+  const [fueraSla, setFueraSla] = useState(enlace.get('sla') === '1')
   const [posible, setPosible] = useState('')
   const [sinFuentes, setSinFuentes] = useState(false)
   const [q, setQ] = useState('')

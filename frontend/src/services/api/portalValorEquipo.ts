@@ -26,7 +26,7 @@ export interface InformeDelEquipo {
   datos: Record<string, unknown>; texto?: string; cliente?: string
 }
 export interface AprobacionDelEquipo {
-  codigo: string; tipo: string; titulo: string; descripcion: string | null; importe: number | null; moneda: string | null
+  id: string; codigo: string; tipo: string; titulo: string; descripcion: string | null; importe: number | null; moneda: string | null
   estado: string; fecha_limite: string | null; creada: string | null; decidida: string | null; nota: string | null
   firma: { nombre?: string; cargo?: string; fecha?: string } | null; proyecto: { codigo: string; nombre: string } | null; cliente: string | null
 }

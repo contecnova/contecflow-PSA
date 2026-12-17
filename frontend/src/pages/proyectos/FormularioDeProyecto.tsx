@@ -10,7 +10,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { projectsApi } from '../../services/api'
 import type { ProjectCreatePayload } from '../../services/api'
 import { settingsApi } from '../../services/api/settings'
-import { Button, Modal, PieDeModal, FormField, ClientSelect, Select, useErroresDeCampo, Input, Textarea, Checkbox } from '../../components/ui'
+import { Button, Modal, PieDeModal, FormField, ClientSelect, UserSelect, Select, useErroresDeCampo, Input, Textarea, Checkbox } from '../../components/ui'
 import { extractErr } from '../../utils/helpers'
 import { OpcionesDeCatalogo } from '../../components/catalogos/Catalogo'
 import { BILLING_TYPES } from '../../constants/api'
@@ -50,6 +50,7 @@ export function ProjectFormModal({ open, onClose, project = null }: { open: bool
     start_date: '', end_date_planned: '',
     client_id: '', is_billable: false, billing_type: '',
     retainer_amount: '', retainer_day: '',
+    pm_id: '', budget_hours: '', billing_rate: '', tags: '', end_date_real: '',
   })
   const [errors, setErrors] = useState<Record<string, string>>({})
   const campos = useErroresDeCampo()
@@ -75,6 +76,11 @@ export function ProjectFormModal({ open, onClose, project = null }: { open: bool
         billing_type: src.billing_type || '',
         retainer_amount: src.retainer_amount || '',
         retainer_day: src.retainer_day || '',
+        pm_id: src.pm_id || '',
+        budget_hours: src.budget_hours ?? '',
+        billing_rate: src.billing_rate ?? '',
+        tags: src.tags || '',
+        end_date_real: src.end_date_real?.split('T')[0] || '',
       })
     }
   }, [src, src?.id, fullProject])
@@ -120,6 +126,7 @@ export function ProjectFormModal({ open, onClose, project = null }: { open: bool
       if (isEdit && project?.id) {
         qc.invalidateQueries({ queryKey: ['project', project.id] })
       }
+      toast.success(t(isEdit ? 'project_detail.project_updated' : 'proyectos_ui.proyecto_creado'))
       onClose()
     },
     onError: e => { if (!campos.recoger(e)) toast.error(extractErr(e, t('proyectos_ui.error_guardar'))) },
@@ -157,6 +164,7 @@ export function ProjectFormModal({ open, onClose, project = null }: { open: bool
             placeholder={traducir('projects.selecciona_un_cliente')}
           />
         </FormField>
+        <UserSelect label={t('proyectos_ui.col_pm')} value={form.pm_id} placeholder={t('proyectos_ui.sin_pm')} onChange={id => { campos.limpiar('pm_id'); setForm(f => ({ ...f, pm_id: id })) }} />
         <Select error={err('department')} label={t('proyectos_ui.departamento')} placeholder={false} id={`${idCampo}-4`} value={form.department} onChange={set('department')}>
           <option value="">{traducir('projects.no_department')}</option>
           {departments.map(d => <option key={d.id} value={d.name}>{d.name}</option>)}
@@ -168,6 +176,8 @@ export function ProjectFormModal({ open, onClose, project = null }: { open: bool
         <Checkbox label={t('proyectos_ui.facturable')} ayuda={t('proyectos_ui.facturable_ayuda')} checked={form.is_billable} onChange={v => setForm(f => ({ ...f, is_billable: v }))} />
         <Input error={err('budget_amount')} label={t('proyectos_ui.presupuesto_moneda', { moneda: fmtMoneda.simbolo })} id={`${idCampo}-presupuesto`} type="number" value={form.budget_amount} onChange={set('budget_amount')} placeholder={t('proyectos_ui.presupuesto_total')} aria-label={t('proyectos_ui.presupuesto_total')} />
         <Input error={err('contract_amount')} label={t('proyectos_ui.contrato_moneda', { moneda: fmtMoneda.simbolo })} id={`${idCampo}-contrato`} type="number" min="0" step="0.01" value={form.contract_amount} onChange={set('contract_amount')} placeholder={t('proyectos_ui.contrato_ayuda')} aria-label={t('proyectos_ui.contrato_ayuda')} />
+        <Input error={err('budget_hours')} label={t('proyectos_ui.horas_presupuestadas')} type="number" min="0" value={form.budget_hours} onChange={set('budget_hours')} />
+        <Input error={err('billing_rate')} label={t('proyectos_ui.tarifa_hora', { moneda: fmtMoneda.simbolo })} type="number" min="0" step="0.01" value={form.billing_rate} onChange={set('billing_rate')} />
         {form.billing_type === 'recurring_retainer' && (
           <>
             <Input error={err('retainer_amount')} label={t('proyectos_ui.retainer_moneda', { moneda: fmtMoneda.simbolo })} id={`${idCampo}-retainer`} type="number" value={form.retainer_amount} onChange={set('retainer_amount')} placeholder={t('proyectos_ui.importe_mensual')} aria-label={t('proyectos_ui.importe_mensual')} />
@@ -176,6 +186,8 @@ export function ProjectFormModal({ open, onClose, project = null }: { open: bool
         )}
         <DateInput error={err('start_date')} label={t('proyectos_ui.fecha_inicio')} id={`${idCampo}-6`} value={form.start_date} onChange={set('start_date')} />
         <DateInput error={err('end_date_planned')} label={t('proyectos_ui.fecha_fin_planificada')} id={`${idCampo}-7`} value={form.end_date_planned} onChange={set('end_date_planned')} />
+        {isEdit && <DateInput error={err('end_date_real')} label={t('proyectos_ui.fecha_fin_real')} value={form.end_date_real} onChange={set('end_date_real')} />}
+        <Input className={isEdit ? undefined : 'ui-rejilla-campos__ancho'} error={err('tags')} label={t('proyectos_ui.etiquetas')} value={form.tags} onChange={set('tags')} placeholder={t('proyectos_ui.etiquetas_ayuda')} />
         <Textarea className="ui-rejilla-campos__ancho" error={err('description')} label={traducir('projects.label_description')} value={form.description} onChange={set('description')} rows={3} placeholder={traducir('projects.descripcion_del_proyecto')} aria-label={traducir('projects.descripcion_del_proyecto')} />
         {/* Revisión 2026-11: antes de crear, lo que aprendimos en proyectos parecidos. */}
         {!isEdit && (form.client_id || form.project_type) && (

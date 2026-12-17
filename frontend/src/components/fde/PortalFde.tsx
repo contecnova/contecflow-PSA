@@ -15,6 +15,8 @@ import {
   Select, Spinner, StatusBadge, Switch, Tabla, Textarea,
 } from '../ui'
 import type { StatusBadgeKind } from '../ui'
+import { DatosDeFicha, SeccionDeFicha } from '../ui/FichaLateral'
+import { useFichaEnUrl } from '../../hooks/useFichaEnUrl'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { downloadBlob, fmtDate, fmtDateTime } from '../../utils/helpers'
@@ -157,18 +159,42 @@ function PedirAprobacion({ cuenta, onClose }: { cuenta: string; onClose: () => v
   )
 }
 
+/** La solicitud entera, tal y como se le mandó al cliente, con su respuesta. */
+function FichaDeAprobacion({ a, onClose }: { a: AprobacionDelEquipo; onClose: () => void }) {
+  const t = useAppT()
+  const moneda = useFormatoMoneda()
+  return (
+    <Modal open onClose={onClose} size="md" title={`${a.codigo} · ${a.titulo}`}>
+      <div className="u-stack-16">
+        <DatosDeFicha datos={[
+          { clave: 'estado', etiqueta: t('pve.estado'), valor: <Estado valor={a.estado} /> },
+          { clave: 'tipo', etiqueta: t('pve.tipo'), valor: t(`pve.tipo_${a.tipo}`) },
+          { clave: 'proyecto', etiqueta: t('pve.proyecto'), valor: a.proyecto ? `${a.proyecto.codigo} · ${a.proyecto.nombre}` : '—' },
+          { clave: 'importe', etiqueta: t('pve.importe_col'), valor: a.importe == null ? '—' : moneda(a.importe, { moneda: a.moneda }) },
+          { clave: 'limite', etiqueta: t('pve.fecha_limite'), valor: fmtDate(a.fecha_limite) },
+          { clave: 'firma', etiqueta: t('pve.firma'), valor: a.firma?.nombre ? `${a.firma.nombre} · ${fmtDateTime(a.decidida)}` : '—' },
+        ]} />
+        <SeccionDeFicha titulo={t('pve.descripcion')}><p className="ds-ficha__texto">{a.descripcion || '—'}</p></SeccionDeFicha>
+        {a.nota && <SeccionDeFicha titulo={t('pve.nota')}><p className="ds-ficha__texto">{a.nota}</p></SeccionDeFicha>}
+      </div>
+    </Modal>
+  )
+}
+
 function Aprobaciones({ cuenta }: { cuenta: string }) {
   const t = useAppT()
   const aviso = useAvisoDeError()
   const qc = useQueryClient()
   const moneda = useFormatoMoneda()
   const [nueva, setNueva] = useState(false)
+  const [idAbierta, abrir, cerrar] = useFichaEnUrl('aprobacion')
   const { data = [], isLoading } = useQuery({ queryKey: CLAVES_PVE.aprobaciones(cuenta), queryFn: () => portalValorEquipoApi.aprobaciones(cuenta) })
+  const abierta = data.find(a => a.id === idAbierta)
   const retirar = useMutation({ mutationFn: (codigo: string) => portalValorEquipoApi.retirarAprobacion(codigo), onSuccess: () => qc.invalidateQueries({ queryKey: ['portal-valor-equipo'] }), onError: aviso })
   return (
     <div className="u-stack-12">
       <div className="u-row-end"><Button icon={<Plus />} onClick={() => setNueva(true)}>{t('pve.pedir_aprobacion')}</Button></div>
-      <Tabla<AprobacionDelEquipo> etiqueta={t('pve.aprobaciones')} filas={data} cargando={isLoading} claveDeFila={a => a.codigo}
+      <Tabla<AprobacionDelEquipo> etiqueta={t('pve.aprobaciones')} filas={data} cargando={isLoading} claveDeFila={a => a.codigo} onFila={a => abrir(a.id)}
         vacio={{ icono: <PenLine />, titulo: t('pve.sin_aprobaciones') }}
         columnas={[
           { key: 'titulo', label: t('pve.solicitud'), cabeceraDeFila: true, render: (_v, a) => `${a.codigo} · ${a.titulo}` },
@@ -182,6 +208,7 @@ function Aprobaciones({ cuenta }: { cuenta: string }) {
           ) : null) },
         ]} />
       {nueva && <PedirAprobacion cuenta={cuenta} onClose={() => setNueva(false)} />}
+      {abierta && <FichaDeAprobacion a={abierta} onClose={cerrar} />}
     </div>
   )
 }
@@ -335,7 +362,8 @@ const VISTAS = ['informes', 'aprobaciones', 'cliente'] as const
 
 export default function PortalFde({ cuenta, onCuenta }: { cuenta: string; onCuenta: (clientId: string) => void }) {
   const t = useAppT()
-  const [vista, setVista] = useState<typeof VISTAS[number]>('informes')
+  const [aprobacion] = useFichaEnUrl('aprobacion')
+  const [vista, setVista] = useState<typeof VISTAS[number]>(aprobacion ? 'aprobaciones' : 'informes')
   return (
     <div className="u-stack-16">
       <BarraDeFiltros>
@@ -343,7 +371,7 @@ export default function PortalFde({ cuenta, onCuenta }: { cuenta: string; onCuen
         <Segmentado aria-label={t('fde.pestana_portal')} valor={vista} onChange={v => setVista(v as typeof VISTAS[number])}
           opciones={VISTAS.map(v => ({ valor: v, etiqueta: t(`pve.vista_${v}`) }))} />
       </BarraDeFiltros>
-      {!cuenta ? <EmptyState icon={<Download />} title={t('fde.elige_cuenta')} description={t('pve.elige_cuenta')} />
+      {!cuenta && !(aprobacion && vista === 'aprobaciones') ? <EmptyState icon={<Download />} title={t('fde.elige_cuenta')} description={t('pve.elige_cuenta')} />
         : vista === 'informes' ? <Informes cuenta={cuenta} />
           : vista === 'aprobaciones' ? <Aprobaciones cuenta={cuenta} /> : <LoQueVeElCliente cuenta={cuenta} />}
     </div>

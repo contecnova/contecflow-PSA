@@ -6,7 +6,7 @@ from __future__ import annotations
 from datetime import date
 from typing import Optional
 
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, lazyload
 
 from app.models.resources import Absence, AbsenceStatus
 from app.models.settings import Holiday
@@ -15,6 +15,7 @@ from app.models.user import UserRole
 from datetime import timedelta
 import logging
 from app.core.codigos_de_error import error
+from app.db.precarga import precargar
 
 logger = logging.getLogger(__name__)
 
@@ -299,11 +300,14 @@ def _idioma_de(viewer, db):
 def serialize_absences(absences, viewer=None, db=None) -> list[dict]:
     """Una lista con `serialize_absence`, leyendo una sola vez el idioma de quien mira
     (PENDIENTE 78, 13-12-2026: antes, dos consultas por ausencia; 164 en «Mis ausencias»)."""
-    idioma = _idioma_de(viewer, db)
-    return [serialize_absence(a, viewer, db, idioma=idioma) for a in absences]
+    idioma, memo = _idioma_de(viewer, db), {}
+    # PENDIENTE 89: las personas que nombra cada fila, de una vez (la lista se guarda mientras se serializa).
+    _personas = precargar(db, User, (i for a in absences for i in (a.user_id, a.substitute_id, a.approved_by)),
+                          lazyload("*")) if db is not None else []
+    return [serialize_absence(a, viewer, db, idioma=idioma, memo=memo) for a in absences]
 
 
-def serialize_absence(a, viewer=None, db=None, idioma=_SIN_CALCULAR) -> dict:
+def serialize_absence(a, viewer=None, db=None, idioma=_SIN_CALCULAR, memo: Optional[dict] = None) -> dict:
     """Formato de siempre más lo de la revisión 167 (tipo configurable, turno,
     sustituto, cantidad y unidad). Con `viewer`, un tipo privado (p. ej. baja
     médica) se enseña como «Ausencia» a quien no es la persona, RRHH o tiene
@@ -319,7 +323,7 @@ def serialize_absence(a, viewer=None, db=None, idioma=_SIN_CALCULAR) -> dict:
     if viewer is None or db is None:
         oculto = getattr(t, "visibilidad", "equipo") != "todos"
     else:
-        oculto = not puede_ver_tipo(db, viewer, a)
+        oculto = not puede_ver_tipo(db, viewer, a, memo)
     # El MOTIVO (texto libre, puede llevar el diagnóstico) solo lo ven la persona,
     # RR. HH., administración y el acceso especial; no el PM ni el team lead.
     motivo_visible = not oculto and viewer is not None and db is not None and puede_ver_motivo(db, viewer, a)
@@ -367,9 +371,10 @@ def puede_ver_motivo(db: Session, viewer, a) -> bool:
     return tiene_acceso_especial(db, viewer)
 
 
-def puede_ver_tipo(db: Session, viewer, a) -> bool:
+def puede_ver_tipo(db: Session, viewer, a, memo: Optional[dict] = None) -> bool:
     """Visibilidad del tipo: `todos`; `equipo` (su equipo y quien gestiona); `privada`
-    (la persona, RRHH y el acceso especial)."""
+    (la persona, RRHH y el acceso especial). `memo`: para no preguntar por el acceso especial en cada ausencia
+    de una lista."""
     if viewer.id == a.user_id or getattr(viewer, "is_superadmin", False):
         return True
     t = getattr(a, "absence_type", None)
@@ -379,7 +384,11 @@ def puede_ver_tipo(db: Session, viewer, a) -> bool:
         return True
     if vis == "privada":
         from app.services.ausencias.catalogo import tiene_acceso_especial
-        return tiene_acceso_especial(db, viewer)
+        if memo is None:
+            return tiene_acceso_especial(db, viewer)
+        if "acceso_especial" not in memo:
+            memo["acceso_especial"] = tiene_acceso_especial(db, viewer)
+        return memo["acceso_especial"]
     if rol in ("admin", "hr", "pm", "team_lead"):
         return True
     return bool(viewer.team) and a.user is not None and a.user.team == viewer.team

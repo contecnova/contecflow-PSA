@@ -138,6 +138,35 @@ def usuarios_del_cliente(db, org: str, client_id: str, permiso: Optional[str] = 
     return q.all()
 
 
+def ultima_entrada_por_cliente(db, org: str, client_ids: list[str]) -> dict:
+    """{cliente: {usuario activo del portal: su última entrada}} de muchos clientes: las mismas personas que
+    `usuarios_del_cliente` (por su empresa, su proyecto o sus proyectos), en tres consultas (PENDIENTE 89)."""
+    from datetime import timezone
+    from app.models.client_portal import ClientUser, client_user_projects
+    from app.models.project import Project
+    ids = [c for c in set(client_ids) if c]
+    if not ids:
+        return {}
+    vivos = (ClientUser.organization_id == org, ClientUser.is_active.isnot(False), ClientUser.archived_at.is_(None))
+    del_proyecto = (Project.organization_id == org, Project.client_id.in_(ids))
+    cup = client_user_projects.c
+    consultas = (
+        db.query(ClientUser.client_org_id, ClientUser.id, ClientUser.last_login)
+        .filter(*vivos, ClientUser.client_org_id.in_(ids)),
+        db.query(Project.client_id, ClientUser.id, ClientUser.last_login)
+        .join(ClientUser, ClientUser.project_id == Project.id).filter(*vivos, *del_proyecto),
+        db.query(Project.client_id, ClientUser.id, ClientUser.last_login)
+        .join(client_user_projects, cup.project_id == Project.id)
+        .join(ClientUser, ClientUser.id == cup.client_user_id).filter(*vivos, *del_proyecto))
+    salida: dict = {}
+    for q in consultas:
+        for cliente, usuario, ultima in q.distinct():
+            if ultima is not None and ultima.tzinfo is None:
+                ultima = ultima.replace(tzinfo=timezone.utc)
+            salida.setdefault(cliente, {})[usuario] = ultima
+    return salida
+
+
 def avisar(db, org: str, client_id: str, clave: str, seccion: str, permiso: Optional[str] = None, **datos) -> int:
     """Aviso en la campana del portal a los usuarios de la empresa cliente, cada uno en su idioma."""
     from app.services.avisos_del_portal import avisar_al_cliente

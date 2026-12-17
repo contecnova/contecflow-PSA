@@ -9,7 +9,7 @@
  */
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Columns3, Globe, Radar, Save, ShieldCheck, Trash2 } from 'lucide-react'
+import { Columns3, Globe, Pencil, Radar, Save, ShieldCheck, Trash2 } from 'lucide-react'
 import { useAppT } from '../../../../i18n/AppLangContext'
 import { useToast } from '../../../../context/ToastContext'
 import { useAuth } from '../../../../context/AuthContext'
@@ -20,6 +20,7 @@ import { Buscador, Button, Checkbox, EmptyState, IconButton, Input, Modal, PieDe
 import Pagination from '../../../ui/Pagination'
 import { ESTADO_KIND, Opciones, Semaforo, SeveridadBadge, VersionTexto, useErr, useEtiquetaSw, useMetaSw } from '../comun'
 import DetalleDeHallazgo from '../DetalleDeHallazgo'
+import EnlaceAFicha from '../../../fichas/EnlaceAFicha'
 import { ControlModal } from './Controles'
 import type { HallazgoBreve } from './Controles'
 import { redondeo, useEtiquetaSwr } from './comunRiesgo'
@@ -31,7 +32,9 @@ type Columna = typeof COLUMNAS[number]
 const POR_DEFECTO: Columna[] = ['riesgo', 'aviso', 'severidad', 'cvss', 'sla', 'software', 'maquina', 'superficie', 'detectado_por', 'estado']
 const EXPOSICIONES: Exposicion[] = ['internet', 'internal', 'isolated']
 
-export default function Superficies() {
+export interface FiltroInicial { superficie?: Superficie; kev?: boolean }
+
+export default function Superficies({ inicial }: { inicial?: FiltroInicial }) {
   const t = useAppT()
   const e = useEtiquetaSwr()
   const es = useEtiquetaSw()
@@ -41,17 +44,17 @@ export default function Superficies() {
   const { puede } = useAuth()
   const gestiona = puede('software.gestionar')
   const metaSw = useMetaSw()
-  const [superficie, setSuperficie] = useState('')
+  const [superficie, setSuperficie] = useState<string>(inicial?.superficie ?? '')
   const [agrupar, setAgrupar] = useState<Agrupacion>('none')
   const [severidad, setSeveridad] = useState('')
   const [estado, setEstado] = useState('live')
-  const [kev, setKev] = useState(false)
+  const [kev, setKev] = useState(!!inicial?.kev)
   const [q, setQ] = useState('')
   const [pagina, setPagina] = useState(1)
   const [columnas, setColumnas] = useState<Columna[]>(POR_DEFECTO)
   const [verColumnas, setVerColumnas] = useState(false)
   const [vistaId, setVistaId] = useState('')
-  const [guardando, setGuardando] = useState(false)
+  const [guardando, setGuardando] = useState<'nueva' | 'cambiar' | null>(null)
   const [elegidos, setElegidos] = useState<Record<string, HallazgoBreve>>({})
   const [control, setControl] = useState(false)
   const [abierto, setAbierto] = useState<string | null>(null)
@@ -92,6 +95,8 @@ export default function Superficies() {
     setColumnas(cols.length ? cols : POR_DEFECTO)
     setPagina(1)
   }
+  /** De un grupo (aviso o activo) a sus hallazgos, uno por fila. */
+  const verHallazgosDe = (texto: string) => { setQ(texto); setAgrupar('none'); setPagina(1) }
   const vistaActual = (vistas.data ?? []).find(v => v.id === vistaId)
   const ver = (c: Columna) => columnas.includes(c)
   const actual = agrupar === 'none' ? lista : agrupar === 'cve' ? porCve : porActivo
@@ -152,7 +157,8 @@ export default function Superficies() {
               <option value="">{t('swr.vista_elige')}</option>
               {(vistas.data ?? []).map(v => <option key={v.id} value={v.id}>{v.name}{v.shared ? ` · ${t('swr.compartida')}` : ''}</option>)}
             </Select>
-            {gestiona && <Button size="sm" variant="secondary" icon={<Save />} onClick={() => setGuardando(true)}>{t('swr.guardar_vista')}</Button>}
+            {gestiona && <Button size="sm" variant="secondary" icon={<Save />} onClick={() => setGuardando('nueva')}>{t('swr.guardar_vista')}</Button>}
+            {gestiona && vistaActual?.mine && <IconButton variante="caja" ariaLabel={t('cmdb88.editar_vista')} onClick={() => setGuardando('cambiar')}><Pencil /></IconButton>}
             {vistaActual?.mine && <IconButton variante="caja" tono="peligro" ariaLabel={t('swr.borrar_vista')} onClick={async () => { if (await confirmar({ message: t('swr.borrar_vista_confirmar', { nombre: vistaActual.name }), danger: true })) borrarVista.mutate(vistaActual.id) }}><Trash2 /></IconButton>}
           </div>
           {verColumnas && agrupar === 'none' && (
@@ -211,7 +217,7 @@ export default function Superficies() {
               </tr></thead>
               <tbody>{(porCve.data?.items ?? []).map(g => (
                 <tr key={g.vulnerability_id}>
-                  <td><span className="u-mono">{g.vuln_id ?? '—'}</span>{g.kev && <> <StatusBadge kind="danger" caps={false}>KEV</StatusBadge></>}
+                  <td>{g.vuln_id ? <Button variant="link" className="sw-enlace u-mono" onClick={() => verHallazgosDe(g.vuln_id ?? '')}>{g.vuln_id}</Button> : '—'}{g.kev && <> <StatusBadge kind="danger" caps={false}>KEV</StatusBadge></>}
                     {g.title && <div className="u-text3-xs sw-recorte" title={g.title}>{g.title}</div>}</td>
                   <td><SeveridadBadge s={g.severity} /></td>
                   <td className="sw-num">{g.cvss_score != null ? g.cvss_score.toFixed(1) : '—'}</td>
@@ -230,7 +236,7 @@ export default function Superficies() {
               </tr></thead>
               <tbody>{(porActivo.data?.items ?? []).map(g => (
                 <tr key={g.ci_id}>
-                  <td>{g.ci_name ?? '—'}{g.ci_hostname && <div className="u-text3-xs u-mono">{g.ci_hostname}</div>}</td>
+                  <td><EnlaceAFicha tipo="ci" id={g.ci_id} nombre={g.ci_name} />{g.ci_hostname && <div className="u-text3-xs u-mono">{g.ci_hostname}</div>}</td>
                   <td>{e('superficie', g.surface)}</td>
                   <td>{gestiona ? (
                     <Select suelto placeholder={false} tamano="sm" aria-label={t('swr.exposicion_de', { nombre: g.ci_name ?? '' })} value={g.exposure ?? ''}
@@ -239,7 +245,7 @@ export default function Superficies() {
                       {EXPOSICIONES.map(x => <option key={x} value={x}>{e('exposicion', x)}</option>)}
                     </Select>
                   ) : e('exposicion', g.exposure)}</td>
-                  <td className="sw-num">{g.findings}</td><td className="sw-num">{g.critical}</td><td className="sw-num">{g.high}</td>
+                  <td className="sw-num">{g.ci_name ? <Button variant="link" className="sw-enlace" aria-label={t('cmdb88.hallazgos_de', { n: g.findings, nombre: g.ci_name })} onClick={() => verHallazgosDe(g.ci_name ?? '')}>{g.findings}</Button> : g.findings}</td><td className="sw-num">{g.critical}</td><td className="sw-num">{g.high}</td>
                   <td className="sw-num u-600">{redondeo(g.max_risk)}</td>
                 </tr>
               ))}</tbody>
@@ -249,7 +255,7 @@ export default function Superficies() {
         </div>
       </Section>
 
-      {guardando && <GuardarVistaModal onClose={() => setGuardando(false)} onSaved={v => { setGuardando(false); setVistaId(v.id) }}
+      {guardando && <GuardarVistaModal vista={guardando === 'cambiar' ? vistaActual : undefined} onClose={() => setGuardando(null)} onSaved={v => { setGuardando(null); setVistaId(v.id) }}
         datos={{ surface: superficie || null, group_by: agrupar, columns: columnas,
           filters: Object.fromEntries(Object.entries({ severity: severidad, status: estado, kev: kev ? 'true' : '', q: q.trim() }).filter(([, v]) => v)) }} />}
       {control && <ControlModal inicial={Object.values(elegidos)} onClose={() => setControl(false)} onSaved={() => { setControl(false); setElegidos({}) }} />}
@@ -258,7 +264,9 @@ export default function Superficies() {
   )
 }
 
-function GuardarVistaModal({ datos, onClose, onSaved }: {
+function GuardarVistaModal({ vista, datos, onClose, onSaved }: {
+  /** La vista propia que se cambia; sin ella se guarda una nueva. */
+  vista?: VistaGuardada
   datos: { surface: string | null; group_by: Agrupacion; columns: string[]; filters: Record<string, string> }
   onClose: () => void; onSaved: (v: VistaGuardada) => void
 }) {
@@ -266,16 +274,20 @@ function GuardarVistaModal({ datos, onClose, onSaved }: {
   const toast = useToast()
   const qc = useQueryClient()
   const err = useErr()
-  const [nombre, setNombre] = useState('')
-  const [compartida, setCompartida] = useState(false)
+  const [nombre, setNombre] = useState(vista?.name ?? '')
+  const [compartida, setCompartida] = useState(!!vista?.shared)
   const guardar = useMutation({
-    mutationFn: () => cmdbRiesgoApi.crearVista({ name: nombre.trim(), shared: compartida, ...datos }),
+    mutationFn: () => {
+      const d = { name: nombre.trim(), shared: compartida, ...datos }
+      return vista ? cmdbRiesgoApi.editarVista(vista.id, d) : cmdbRiesgoApi.crearVista(d)
+    },
     onSuccess: v => { toast.success(t('swr.vista_guardada')); qc.invalidateQueries({ queryKey: ['swr', 'vistas'] }); onSaved(v) },
     onError: err,
   })
   return (
-    <Modal open onClose={onClose} title={t('swr.guardar_vista')}>
+    <Modal open onClose={onClose} title={vista ? t('cmdb88.editar_vista') : t('swr.guardar_vista')}>
       <div className="u-stack-12">
+        {vista && <p className="u-text2-sm">{t('cmdb88.editar_vista_ayuda')}</p>}
         <Input label={t('swr.col_nombre')} value={nombre} autoFocus onChange={ev => setNombre(ev.target.value)} />
         <Checkbox checked={compartida} onChange={setCompartida} label={t('swr.compartir_vista')} ayuda={t('swr.compartir_vista_ayuda')} />
         <PieDeModal>

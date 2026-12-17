@@ -48,6 +48,8 @@ resumen: 决定谁来批准每件事、有哪些限额，以及有人绕过限�
 
 要修改已在使用的流程，请点击 {{approvals.clonar_version}}，编辑副本并发布。
 
+流程的名称和说明使用 {{approvals.editar_flujo}} 更正，无需新建版本。在 {{approvals.tab_plantillas}} 中，{{approvals.ver_pasos}} 可以在使用前显示其步骤。
+
 ## 设定规则
 
 从 25 € 起，费用必须附带凭证。

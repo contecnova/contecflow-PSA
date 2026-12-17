@@ -145,8 +145,7 @@ def create_proposal(payload: PropuestaIn, db: Session = Depends(get_db),
 @router.get("/proposals/{proposal_id}", summary="Detalle de propuesta")
 def get_proposal(proposal_id: str, db: Session = Depends(get_db),
                  current_user: User = Depends(get_current_user)):
-    p = svc.obtener(db, current_user, proposal_id)
-    return APIResponse.ok(data=svc.propuesta_dict(db, p, svc.fases(db, current_user)))
+    return APIResponse.ok(data=svc.ficha_de_propuesta(db, current_user, proposal_id))
 
 
 @router.patch("/proposals/{proposal_id}", summary="Cambiar propuesta o su puntuación")

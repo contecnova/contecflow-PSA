@@ -7,7 +7,7 @@
  */
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Bell, Check, Plus, Play, Trash2, ListChecks, Link2 } from 'lucide-react'
+import { Bell, Check, Plus, Play, Trash2, Pencil, ListChecks, Link2 } from 'lucide-react'
 import { biSmartAlertsApi } from '../../services/api'
 import type { AlertaDisparadaBi, ReglaDeAlertaBi } from '../../services/api/tipos-bi'
 import { Button, EmptyState, IconButton, StatusBadge, Select } from '../ui'
@@ -22,6 +22,7 @@ import { STALE_10_MIN_MS, STALE_SHORT_MS } from '../../constants/timings'
 import './SmartAlertsPanel.css'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
 import { Input } from '../ui'
+import EditarReglaDeAlerta from './EditarReglaDeAlerta'
 
 const SEVERIDADES = ['info', 'warning', 'critical'] as const
 const tonoSeveridad = (s?: string | null) => (s === 'critical' ? 'danger' : s === 'warning' ? 'warning' : 'accent')
@@ -31,6 +32,7 @@ export default function SmartAlertsPanel() {
   const fmtMoneda = useFormatoMoneda()
   const toast = useToast()
   const [tick, setTick] = useState<number>(0)
+  const [editando, setEditando] = useState<ReglaDeAlertaBi | null>(null)
   const [name, setName] = useState<string>('')
   const [metric, setMetric] = useState<string>('revenue')
   const [condition, setCondition] = useState<string>('trend_down')
@@ -122,16 +124,19 @@ export default function SmartAlertsPanel() {
               <span className={`ds-status-dot ds-status-dot--${tonoSeveridad(rule.severity)}`} aria-hidden="true" />
               <div className="smalpa-row-main">
                 <div className="u-text1-sm-600">{rule.name}</div>
-                <div className="u-text3-2xs">{etiquetaDeMetrica(rule.metric_key)} · {etiquetaCodigo(t, 'condicion_alerta', rule.condition)}{rule.threshold != null && rule.condition.startsWith('threshold_') ? ` (${rule.threshold.toLocaleString(localeActivo())})` : ''} · {etiquetaSeveridad(rule.severity)}</div>
+                <div className="u-text3-2xs">{etiquetaDeMetrica(rule.metric_key)} · {etiquetaCodigo(t, 'condicion_alerta', rule.condition)}{rule.threshold != null && rule.condition.startsWith('threshold_') ? ` (${rule.threshold.toLocaleString(localeActivo())})` : ''} · {etiquetaSeveridad(rule.severity)} · {t('smartalerts.enfriamiento', { n: rule.cooldown_minutes })}</div>
               </div>
               <StatusBadge kind={rule.enabled ? 'success' : 'neutral'}>
                 {rule.enabled ? t('smartalerts.activa') : t('smartalerts.pausada')}
               </StatusBadge>
+              <IconButton variante="caja" ariaLabel={t('settings_sections.editar_x', { nombre: rule.name })} onClick={() => setEditando(rule)}><Pencil aria-hidden="true" /></IconButton>
               <IconButton variante="caja" tono="peligro" ariaLabel={t('smartalerts.eliminar_regla', { name: rule.name })} onClick={() => { void deleteRule(rule.id) }}>
                 <Trash2 aria-hidden="true" />
               </IconButton>
             </div>
           ))}
+          {editando && <EditarReglaDeAlerta regla={editando} metrica={etiquetaDeMetrica(editando.metric_key)} condicion={etiquetaCodigo(t, 'condicion_alerta', editando.condition)}
+            onHecho={() => setTick(x => x + 1)} onClose={() => setEditando(null)} />}
           {!reglas.length && (
             <EmptyState
               icon={<ListChecks />}

@@ -150,7 +150,7 @@ def listar_del_equipo(db, user, client_id: Optional[str] = None, estado: Optiona
     proyectos = comun.nombres_de_proyectos(db, user.organization_id, [a.project_id for a in filas])
     clientes = dict(db.query(Client.id, Client.name).filter(Client.organization_id == user.organization_id,
                                                             Client.id.in_({a.client_id for a in filas} or {""})))
-    return [{**ver(db, a, proyectos, para_cliente=False), "cliente": clientes.get(a.client_id)} for a in filas]
+    return [{"id": a.id, **ver(db, a, proyectos, para_cliente=False), "cliente": clientes.get(a.client_id)} for a in filas]
 
 
 # ── Decisión (motor → ficha) ────────────────────────────────────────────────────────────────────────────────────────

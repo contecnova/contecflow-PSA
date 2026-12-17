@@ -476,6 +476,10 @@ si una pregunta de la empresa la usa). Las **etiquetas de riesgo** se editan ya 
 - **Filas de Certificaciones**: corregir, cerrar, acciones, hecha y verificar van por la **fachada de Certificaciones**
   (mismas reglas, una sola lógica por origen hasta F6) y exigen además `certificaciones.auditar`.
 
+- **Fichas (17-12-2026, PENDIENTE 88)**: la auditoría se edita mientras está planificada (título, ámbito, auditor,
+  auditado, responsable, fechas, idioma); el hallazgo, hasta cerrarse, y la acción, hasta verificarse, con su análisis de
+  causa completo. Después se leen: ya son registro. Cada `UPDATE` lleva el antes y el después.
+
 ### 11.5 Bandeja única y panel
 
 `auditorias/bandeja.py` (`GET /auditorias/bandeja`): sobre las clases base, así que salen **los dos orígenes** (módulo
@@ -717,6 +721,10 @@ leyendo el fichero, sin ejecutar). Códigos nuevos (es/en/zh, `auditorias.json` 
 - **BPM** (catálogo, es/en/zh en `pages/bpm/catalogo/textosLineales`): `audit_program` (8 pasos),
   `layered_process_audit` (7) y `lpa_escalation` (7); 58 lineales (`tests/test_bpm_catalogo_traducible.py`,
   `lineales.test.ts`, que además cuenta ahora los 2 de F5 del gestor que faltaban en `sin.length + N`).
+
+**Ámbitos (17-12-2026, PENDIENTE 88).** `PATCH /auditorias/ambitos/{id}` admite `padre_id`: recoloca lo que cuelga y
+rechaza ciclos (422). Ámbitos, escalado y LPA se ven en solo lectura sin `auditorias.administrar`. Los recuentos del panel
+abren la lista filtrada.
 
 ### 12.9 Tests (ejecutados en la prueba general del 01-12-2026)
 

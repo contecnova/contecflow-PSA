@@ -27,7 +27,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.core import timeutil
 from app.models.alm import ALMLicense, ALMSoftwareInstall
@@ -38,16 +38,12 @@ from app.services.alm_uso._comun import (
 from app.services.alm_uso.conciliacion import PRODUCTO_EQUIPO
 
 
-def _consumo(db: Session, org: str, lic: ALMLicense, evs: list) -> dict:
-    from app.services.alm_asignaciones import asientos_usados
-    asignados = asientos_usados(db, lic)
+def _consumo(lic: ALMLicense, evs: list, asignados: int, instalada_en: set) -> dict:
     personas = {e.user_id or e.titular_externo for e in evs if e.titular_tipo == TITULAR_PERSONA
                 and e.vista_en_ultima_lectura and (e.asignada_en_fuente or e.ultimo_uso_at is not None)}
     equipos = {e.asset_id or e.titular_externo for e in evs if e.titular_tipo == TITULAR_DISPOSITIVO
                and e.producto != PRODUCTO_EQUIPO and e.vista_en_ultima_lectura}
-    equipos |= {a for (a,) in db.query(ALMSoftwareInstall.asset_id).filter(
-        ALMSoftwareInstall.organization_id == org, ALMSoftwareInstall.license_id == lic.id,
-        ALMSoftwareInstall.is_active.is_(True))}
+    equipos |= instalada_en
     m = lic.metric or "named_user"
     if m in ("device", "volume"):
         consumo, base = len(equipos), "equipos"
@@ -64,7 +60,8 @@ def _consumo(db: Session, org: str, lic: ALMLicense, evs: list) -> dict:
 def posicion(db: Session, organization_id: str) -> dict:
     org = exigir_org(organization_id)
     hoy = timeutil.today()
-    licencias = db.query(ALMLicense).filter(ALMLicense.organization_id == org, ALMLicense.is_active.is_(True)) \
+    licencias = db.query(ALMLicense).options(joinedload(ALMLicense.contract)).filter(
+        ALMLicense.organization_id == org, ALMLicense.is_active.is_(True)) \
         .order_by(ALMLicense.product_name, ALMLicense.name).all()
     evs: dict = {}
     for e in db.query(ALMUsoEvidencia).filter(ALMUsoEvidencia.organization_id == org,
@@ -73,9 +70,17 @@ def posicion(db: Session, organization_id: str) -> dict:
     derechos: dict = {}
     for d in db.query(ALMUsoDerecho).filter(ALMUsoDerecho.organization_id == org, ALMUsoDerecho.license_id.isnot(None)):
         derechos.setdefault(d.license_id, []).append(d)
+    # PENDIENTE 89: asientos e instalaciones de todas las licencias de una vez (antes, dos consultas por licencia).
+    from app.services.alm_asignaciones import asientos_usados_de
+    asientos = asientos_usados_de(db, [lic.id for lic in licencias])
+    instaladas: dict = {}
+    for lid, aid in db.query(ALMSoftwareInstall.license_id, ALMSoftwareInstall.asset_id).filter(
+            ALMSoftwareInstall.organization_id == org, ALMSoftwareInstall.license_id.isnot(None),
+            ALMSoftwareInstall.is_active.is_(True)):
+        instaladas.setdefault(lid, set()).add(aid)
     filas = []
     for lic in licencias:
-        c = _consumo(db, org, lic, evs.get(lic.id, []))
+        c = _consumo(lic, evs.get(lic.id, []), asientos.get(lic.id, 0), instaladas.get(lic.id, set()))
         ds = derechos.get(lic.id, [])
         comprados_fuente = sum(d.comprados or 0 for d in ds) if ds else None
         m = lic.metric or "named_user"

@@ -27,11 +27,12 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { enterpriseSubsApi, subcontractorsApi } from '../services/api'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
-import { Building2, CalendarClock, Clock, Coins, Handshake, HardHat, Mail, Pencil, Plus, Receipt, Scale, ShieldCheck, Trash2, UserRound, Users } from 'lucide-react'
+import { Building2, CalendarClock, Clock, Coins, Handshake, HardHat, Mail, Pencil, Plus, Receipt, Scale, ShieldCheck, Trash2, UserRound, Users, X } from 'lucide-react'
 import { Button, EmptyState, IconButton, KpiCard, Modal, PieDeModal, Spinner, useSort, SortableTH, CabeceraSinOrden, ViewToggle, Select, useErroresDeCampo, Input, Textarea } from '../components/ui'
 import StatusBadge from '../components/ui/StatusBadge'
 import { useAppT } from '../i18n/AppLangContext'
 import { useOrgSettings } from '../hooks/useOrgSettings'
+import { useFichaEnUrl } from '../hooks/useFichaEnUrl'
 import { useFormatoMoneda } from '../hooks/useFormatoMoneda'
 import { proveedoresApi } from '../services/api/proveedores'
 import { ROLES_DE_TERCERO, type RolDeTercero } from '../services/api/tipos-proveedores'
@@ -50,7 +51,7 @@ export default function SubcontractorsPage() {
   const { currency, currencies: monedasDeLaEmpresa } = useOrgSettings()
   const fmtMoneda = useFormatoMoneda()
   const { gestionar } = usePermisosDeProveedores()
-  const [elegido, setSelected] = useState<Sub | null>(null)
+  const [idAbierto, abrirFicha, cerrarFicha] = useFichaEnUrl()
   const [showCreate, setShowCreate] = useState(false)
 
   const { data: dashboard } = useQuery({
@@ -68,14 +69,17 @@ export default function SubcontractorsPage() {
     queryFn: () => proveedoresApi.panorama().then(r => r.data),
     retry: false,
   })
-  // La ficha abierta sigue a la lista (clasificación, ciclo de vida y riesgo cambian desde la ficha).
-  const selected = elegido ? (subs.find(s => s.id === elegido.id) ?? elegido) : null
+  // La ficha abierta (`?id=`) sale de la lista: clasificación, ciclo de vida y riesgo cambian desde la ficha.
+  const selected = idAbierto ? subs.find(s => s.id === idAbierto) : undefined
+  const [tipo, setTipo] = useState<'freelance' | 'company' | null>(null)
+  const visibles = tipo ? subs.filter(s => (s.kind ?? 'company') === tipo) : subs
+  const alternarTipo = (k: 'freelance' | 'company') => () => setTipo(x => (x === k ? null : k))
 
   const [showEdit, setShowEdit] = useState(false)
   const [editTarget, setEditTarget] = useState<Sub | null>(null)
   const [editForm, setEditForm] = useState<Record<string, string>>({})
   const [view, setView] = useState('grid')
-  const { sort: subSort, setSort: setSubSort, sortedData: sortedSubs } = useSort<Sub>(subs, 'name')
+  const { sort: subSort, setSort: setSubSort, sortedData: sortedSubs } = useSort<Sub>(visibles, 'name')
 
   const camposEdit = useErroresDeCampo()
   const msgEdit = (k: string) => camposEdit.de(k) ? <div className="u-field-error">{camposEdit.de(k)}</div> : null
@@ -108,7 +112,8 @@ export default function SubcontractorsPage() {
   const confirmarEliminar = (s: Sub) =>
     openConfirmGlobal({ message: t('subcontractors.confirmar_eliminar', { name: s.name }), onConfirm: () => remove(s.id), danger: true })
 
-  if (selected) return <SubDetail sub={selected} onBack={() => setSelected(null)} onCambio={setSelected} />
+  if (idAbierto && isLoading) return <PageShell><Spinner /></PageShell>
+  if (selected) return <SubDetail key={selected.id} sub={selected} onBack={cerrarFicha} onCambio={() => void qc.invalidateQueries({ queryKey: ['subcontractors'] })} />
 
   return (
     <PageShell>
@@ -128,9 +133,9 @@ export default function SubcontractorsPage() {
       )}
       {panorama && (
         <div className="ds-grid-stats">
-          <KpiCard icon={<UserRound />} label={t('proveedores.kpi_freelance')} value={panorama.by_kind.freelance ?? 0} />
+          <KpiCard icon={<UserRound />} label={t('proveedores.kpi_freelance')} value={panorama.by_kind.freelance ?? 0} onClick={alternarTipo('freelance')} />
           <KpiCard icon={<Building2 />} label={t('proveedores.kpi_empresas')} value={panorama.by_kind.company ?? 0}
-            sub={t('proveedores.kpi_modos', { personas: panorama.by_mode.staff_augmentation ?? 0, outsourcing: panorama.by_mode.outsourcing ?? 0, servicios: panorama.by_mode.managed_services ?? 0 })} />
+            sub={t('proveedores.kpi_modos', { personas: panorama.by_mode.staff_augmentation ?? 0, outsourcing: panorama.by_mode.outsourcing ?? 0, servicios: panorama.by_mode.managed_services ?? 0 })} onClick={alternarTipo('company')} />
           <KpiCard icon={<ShieldCheck />} label={t('proveedores.kpi_documentos')} value={panorama.documents_expired + panorama.documents_expiring}
             sub={t('proveedores.kpi_documentos_sub', { caducados: panorama.documents_expired, por_caducar: panorama.documents_expiring })}
             danger={panorama.documents_expired > 0} warning={panorama.documents_expiring > 0} />
@@ -147,6 +152,7 @@ export default function SubcontractorsPage() {
             placeholder={t('subcontractors.todos_los_roles')}
             onChange={e => setRol(e.target.value as RolDeTercero | '')}
             options={ROLES_DE_TERCERO.map(r => ({ value: r, label: t(`proveedores.rol_${r}`) }))} />
+          {tipo && <Button size="sm" variant="ghost" icon={<X />} onClick={() => setTipo(null)}>{t(tipo === 'freelance' ? 'proveedores.kpi_freelance' : 'proveedores.kpi_empresas')}</Button>}
           <ViewToggle view={view} onChange={setView} />
         </div>
       )}
@@ -166,10 +172,10 @@ export default function SubcontractorsPage() {
       ) : view === 'grid' ? (
         <div className="sub-grid">
           {sortedSubs.map(s => (
-            <div key={s.id} onClick={() => setSelected(s)}
+            <div key={s.id} onClick={() => abrirFicha(s.id)}
               role="button"
               tabIndex={0}
-              onKeyDown={e => { if (e.target === e.currentTarget) onKeyboardActivate(e, () => setSelected(s)) }}
+              onKeyDown={e => { if (e.target === e.currentTarget) onKeyboardActivate(e, () => abrirFicha(s.id)) }}
               className="ds-card sub-card"
             >
               <div className="sub-card-head">
@@ -211,8 +217,8 @@ export default function SubcontractorsPage() {
             <div key={s.id} className="sub-row"
               role="button"
               tabIndex={0}
-              onKeyDown={e => { if (e.target === e.currentTarget) onKeyboardActivate(e, () => setSelected(s)) }}
-              onClick={() => setSelected(s)}>
+              onKeyDown={e => { if (e.target === e.currentTarget) onKeyboardActivate(e, () => abrirFicha(s.id)) }}
+              onClick={() => abrirFicha(s.id)}>
               <div>
                 <div className="u-base-600">{s.name}</div>
                 {s.company && <div className="u-text2-xs">{s.company}</div>}
@@ -240,7 +246,7 @@ export default function SubcontractorsPage() {
         </div>
       )}
 
-      {showCreate && <AltaDeProveedor onClose={() => setShowCreate(false)} onCreado={setSelected} />}
+      {showCreate && <AltaDeProveedor onClose={() => setShowCreate(false)} onCreado={s => abrirFicha(s.id)} />}
 
       {showEdit && editTarget && (
         <Modal open title={t('subcontractors.editar_subcontratista')} onClose={() => { setShowEdit(false); setEditTarget(null) }}>

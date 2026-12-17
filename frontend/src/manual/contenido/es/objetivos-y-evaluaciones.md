@@ -45,6 +45,8 @@ Un objetivo dice qué se quiere conseguir; sus resultados clave (KR), cómo se s
 
 Solo puede hacerlo el responsable del resultado o del objetivo, dirección y los jefes de proyecto.
 
+Si la meta estaba mal puesta, pulsa {{pagina_okr.editar_kr}} y corrígela: no hay que borrar el resultado.
+
 ## Rellenar una evaluación que te han asignado
 
 1. Abre [{{nav.performance_reviews}}](app:/performance-reviews) y la pestaña {{pagina_perf.mis_evaluaciones}}.
@@ -83,11 +85,15 @@ En {{pagina_perf.mis_evaluaciones}}, {{performancereviews.ver_evolucion}} compar
 
 Si un grupo tiene menos respuestas que el {{performancereviews.umbral_de_anonimizacion}}, sus comentarios no se enseñan, para que nadie quede señalado.
 
+Con {{pagina_perf.editar_ciclo}} cambias el nombre y las fechas. Una evaluación de 360° se da por terminada con {{pagina_perf.cerrar_campana}}: desde ese momento no admite más respuestas.
+
 ## Hacer tu plan de desarrollo
 
 1. En {{pagina_perf.mi_plan}}, pulsa {{performancereviews.nuevo_plan}}.
 2. Escribe el título, la {{pagina_perf.fecha_objetivo}} y los primeros objetivos, y pulsa {{pagina_perf.crear_plan}}.
 3. Abre el plan cuando avances y cambia el estado de cada objetivo.
+
+Si tu plan cambia, pulsa {{pagina_perf.editar_plan}}. El texto de cada objetivo también se puede corregir.
 
 ## Si algo no sale
 

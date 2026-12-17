@@ -25,6 +25,8 @@ Lo usan dirección y los jefes de proyecto. Los costes salen de las horas regist
 
 Para encontrar al cliente menos rentable, elige {{rentabilidad_ui.evo_por_cliente}} en {{rentabilidad_ui.evo_desglose}}.
 
+El nombre de cada proyecto es un enlace a su ficha. En el [{{nav.finance_dashboard}}](app:/finance-dashboard), las barras llevan al cliente o a las oportunidades.
+
 ## Hacer un presupuesto
 
 Ejemplo: el presupuesto de un proyecto de Acme Industries.
@@ -51,6 +53,10 @@ Quien lo aprueba abre el presupuesto y pulsa {{pres.aprobar}}. Para rechazarlo t
 
 El {{pres.tab_cuadro}} reúne todos: en rojo, los que ya se han pasado o van camino de pasarse.
 
+### Corregirlo
+
+Mientras esté en borrador o rechazado, {{presup88.editar_cabecera}} cambia su nombre, sus fechas y sus notas. Las plantillas y las campañas de presupuestos también se abren y se editan, sin afectar a los presupuestos ya creados.
+
 ## Probar qué pasaría con otro proyecto
 
 1. Abre [{{nav.scenarios}}](app:/scenarios) y pulsa {{scenarios.nuevo_escenario}}.
@@ -59,6 +65,8 @@ El {{pres.tab_cuadro}} reúne todos: en rojo, los que ya se han pasado o van cam
 4. Pulsa {{scenarios.crear_escenario}}, ábrelo y pulsa {{scenarios.calcular}}.
 
 Te dice si es {{scenarios.viable}} y qué semanas se sobrecargan. No cambia nada de los proyectos reales.
+
+Para cambiar la simulación, pulsa {{common.edit}}: puedes añadir o quitar proyectos. Al guardar se borra el resultado y hay que volver a calcularlo.
 
 ## Repartir los ingresos por meses
 
@@ -70,6 +78,8 @@ Es para quien lleva la contabilidad: reconoce cada ingreso en el mes en que se g
 4. Cuando el mes esté bien, pulsa {{revenue.cerrar_periodo}}.
 
 > [!ojo] Un mes cerrado no se toca. Para corregirlo hay que pedir la reapertura, y la aprueba otra persona.
+
+Los contratos de ingresos se abren y se corrigen. Cuando entregues lo que prometiste en uno, marca {{ingresos88.obligacion_cumplida}}; si no pones fecha, vale la de hoy.
 
 ## Si algo no sale
 

@@ -282,13 +282,13 @@ def list_profiles_with_users(db: Session) -> list:
         # miembros por pertenencia, que antes quedaban fuera por su ficha).
         query = query.filter(SemProfile.organization_id == org_id)
     profiles = query.all()
+    nombres = dict(db.query(User.id, User.full_name).filter(User.id.in_({p.user_id for p in profiles} or {""})))
     result = []
     for p in profiles:
-        u = db.query(User).filter(User.id == p.user_id).first()
         result.append({
             "id":            p.id,
             "user_id":       p.user_id,
-            "user_name":     u.full_name if u else None,
+            "user_name":     nombres.get(p.user_id),
             "profile_text":  p.profile_text[:200] if p.profile_text else "",
             "has_embedding": bool(p.embedding),
             "open_tickets":  p.open_tickets,

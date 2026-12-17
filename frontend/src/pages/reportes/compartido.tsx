@@ -121,7 +121,11 @@ export interface UserPreferences {
 
 export interface ScheduledReportCreate {
   name: string
-  metric: string
+  metric?: string
+  include_narrative: boolean
+  day_of_week: number | null
+  day_of_month: number | null
+  send_hour: number
   frequency: string
   include_pdf: boolean
   recipients: string[]

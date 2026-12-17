@@ -42,6 +42,8 @@ Sale el aviso {{demanda.enviada}} y tu petición aparece en {{demanda.mis_solici
 
 Si ya no la necesitas, ábrela, pulsa {{demanda.retirar}} y escribe el motivo. Solo puedes retirar las tuyas.
 
+Las cifras de arriba filtran la lista al pulsarlas.
+
 ## Contestar cuando te piden información
 
 1. Abre la solicitud en estado {{demanda.estado_pending_info}} y lee qué te piden.
@@ -70,6 +72,8 @@ Para rechazar, devolver o pedir información hay que escribir una {{demanda.just
 ## Ponerla en marcha
 
 **Lo hacen dirección y jefes de proyecto.** Con la solicitud aprobada, la pestaña {{demanda.tab_ejecutar}} la convierte en trabajo: un proyecto nuevo o lo que permita su flujo. Si el flujo ya la lleva a algún sitio al aprobarse, como a la cartera, no hay que hacer nada más y la pestaña no deja repetirlo. Tienes un ejemplo completo en [De una idea a un proyecto](manual:flujo-idea-a-proyecto).
+
+Lo que se haya creado sale como enlace en la solicitud: púlsalo para abrir el proyecto o la tarea.
 
 ## Si algo no sale
 

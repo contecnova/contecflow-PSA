@@ -197,6 +197,22 @@ def delete_ci(db: Session, ci: ConfigurationItem, current_user: User) -> None:
     _historial(db, ci, current_user, "deleted", None, None, None, "historial.ci_borrado", codigo=ci.code)
 
 
+def ci_detail_payload(db: Session, current_user: User, ci_id: str) -> dict:
+    """La ficha del CI: lo de la lista, su zona y sus últimos tickets, solo los que esta persona puede ver."""
+    from app.models.cmdb_zonas import ZonaDeSeguridad
+    from app.models.service_desk import Ticket
+    from app.services.service_desk.scoping import scope_ticket_query
+    ci = get_scoped_ci_or_404(db, current_user, ci_id)
+    zona = db.get(ZonaDeSeguridad, ci.zona_id) if ci.zona_id else None
+    tickets = scope_ticket_query(db.query(Ticket), db, current_user).filter(
+        Ticket.ci_id == ci.id).order_by(Ticket.created_at.desc()).limit(50).all()
+    return {
+        **serialize_ci(ci),
+        "zone": {"code": zona.code, "name": zona.name} if zona else None,
+        "tickets": [{"id": t.id, "number": t.number, "title": t.title, "status": _valor(t.status)} for t in tickets],
+    }
+
+
 def ci_changelog(db: Session, ci: ConfigurationItem, limit: int = 100) -> list[dict]:
     """Migracion 256: leido de la auditoria comun encadenada, con la forma de siempre."""
     from app.services.service_desk.historial_del_ci import entradas, serializar

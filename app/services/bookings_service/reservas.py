@@ -91,22 +91,24 @@ def get_bookings_heatmap(weeks: int, org_id, db, semanas=None) -> dict:
     # 02-12-2026 (rendimiento): las horas de cada persona y semana, de una vez (antes una a una: ~2 s).
     from app.services.resource_analytics import precargar_horas_semanas
     precargar_horas_semanas(db, [u.id for u in users], [monday + timedelta(weeks=w) for w in range(weeks)])
+    de_cada: dict = {}
+    for b in bookings:
+        de_cada.setdefault(b.user_id, []).append(b)
+    from app.services.resource_analytics import capacidad_de_semana, get_user_week_hours
     result = []
     for user in users:
         trabaja = {d for d, x in (planes.get(user.id) or {}).items() if x.laborable}
+        semanal = capacidad_semanal(db, user)
         weekly = []
         for w in range(weeks):
             week_start = monday + timedelta(weeks=w)
             # Revisión 2026-11: la capacidad de la semana descuenta ausencias aprobadas y festivos,
             # igual que la comprobación al reservar (antes el mapa no los veía).
-            from app.services.resource_analytics import get_user_week_hours
             hw = get_user_week_hours(db, user.id, week_start)
-            from app.services.resource_analytics import capacidad_de_semana
-            capacity = capacidad_de_semana(hw, capacidad_semanal(db, user))
+            capacity = capacidad_de_semana(hw, semanal)
             hard_hours = 0
             soft_hours = 0
-            for b in bookings:
-                if b.user_id != user.id: continue
+            for b in de_cada.get(user.id, []):
                 hours = _horas_en_semana(b.start_date, b.end_date, b.hours_per_day or 0, week_start, trabaja)
                 if hours:
                     if b.booking_type == BookingType.hard:
@@ -131,7 +133,7 @@ def get_bookings_heatmap(weeks: int, org_id, db, semanas=None) -> dict:
             "user_name": user.full_name,
             "role": user.role,
             "department": user.department,
-            "capacity_per_week": capacidad_semanal(db, user),
+            "capacity_per_week": semanal,
             "weeks": weekly,
             "avg_utilization": round(sum(w["utilization_pct"] for w in weekly) / weeks, 1),
         })

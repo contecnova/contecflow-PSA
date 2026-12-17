@@ -1,8 +1,8 @@
 // Dividido desde `_core.ts` (PENDIENTE 72, propuesta G): cliente por dominio, cargable aparte del arranque.
 import type { AxiosResponse } from 'axios'
 import type { Client, ClientContact, SlaCalendar, SlaCalendarCreado } from './tipos'
-import type { SdActivoDeCi, SdAgenteCmdb, SdAgenteRegistrado, SdCambioDeCi, SdCamposDeClase, SdCi, SdCiCreado, SdComprobacionDeDia, SdFestivoSla, SdGrafo3d, SdOk, SdOkConMensaje, SdPanelDeAgente, SdRadioDeImpacto, SdRelacionDeCi, SdTopologiaDeCi } from './tipos-sd'
-import type { AlmActivo, AlmActivoDetalle, AlmAsignacionDeLicencia, AlmCambioDeActivo, AlmCentroDeCoste, AlmCentroDeCosteGuardado, AlmContrato, AlmCumplimiento, AlmLicencia, AlmLicenciaDetalle, AlmPanel, AlmProveedor, AlmTicketDeRenovacion, AlmVencimiento, ClienteContactoCreado, ClienteContrato, ClienteContratoVinculado, ClienteDetalle, FacturaDeCliente, ClienteLicencia, ClienteLicenciaVinculada, ClientePortalConfig, ClientePortalConfigGuardada, ClienteProyecto, ClienteProyectoVinculado, ClienteResumen, ConfirmacionOk, PortalCasoCreado, PortalDocumento, PortalEstadisticas, PortalMensajeDeConversacion, PortalPeticion, PortalPoliticaDeConversacion, PortalSesionUat, PortalTraducciones, PortalUsuario, PortalUsuarioActualizado, PortalUsuarioCreado, PortalContrasenaEstablecida, PortalUsuarioEliminado, SubAltaOk, SubAsignacion, SubConciliacion, SubFactura, SubPanel, SubParteDeHoras, SubTrabajador, SubTrabajadorCreado, Subcontratista, VisibilidadDeWiki, WikiEspacio, WikiEspacioCreado, WikiEtiqueta, WikiEtiquetaGuardada, WikiPagina, WikiPaginaEnArbol, WikiPaginaResumen, WikiRestauracion, WikiResultadoDeBusqueda, WikiVersion } from './tipos-alm'
+import type { SdActivoDeCi, SdAgenteCmdb, SdAgenteRegistrado, SdCambioDeCi, SdCamposDeClase, SdCi, SdCiCreado, SdComprobacionDeDia, SdFestivoSla, SdFichaDeCi, SdGrafo3d, SdOk, SdOkConMensaje, SdPanelDeAgente, SdRadioDeImpacto, SdRelacionDeCi, SdTopologiaDeCi } from './tipos-sd'
+import type { PagosDeFactura, SubTarifa, AlmActivo, AlmActivoDetalle, AlmAsignacionDeLicencia, AlmCambioDeActivo, AlmCentroDeCoste, AlmCentroDeCosteGuardado, AlmContrato, AlmContratoDetalle, AlmCumplimiento, AlmLicencia, AlmLicenciaDetalle, AlmPanel, AlmProveedor, AlmProveedorDetalle, AlmTicketDeRenovacion, AlmVencimiento, ClienteContactoCreado, ClienteContrato, ClienteContratoVinculado, ClienteDetalle, FacturaDeCliente, ClienteLicencia, ClienteLicenciaVinculada, ClientePortalConfig, ClientePortalConfigGuardada, ClienteProyecto, ClienteProyectoVinculado, ClienteResumen, ConfirmacionOk, PortalCasoCreado, PortalDocumento, PortalEnlaceCreado, PortalEnlacePublico, PortalEstadisticas, PortalMensajeDeConversacion, PortalPeticion, PortalPoliticaDeConversacion, PortalSesionUat, PortalTraducciones, PortalUsuario, PortalUsuarioActualizado, PortalUsuarioCreado, PortalContrasenaEstablecida, PortalUsuarioEliminado, SubAltaOk, SubAsignacion, SubConciliacion, SubFactura, SubPanel, SubParteDeHoras, SubTrabajador, SubTrabajadorCreado, Subcontratista, VisibilidadDeWiki, WikiEspacio, WikiEspacioCreado, WikiEtiqueta, WikiEtiquetaGuardada, WikiPagina, WikiPaginaEnArbol, WikiPaginaResumen, WikiRestauracion, WikiResultadoDeBusqueda, WikiVersion, WikiVersionCompleta, WikiComentario } from './tipos-alm'
 import type { ColumnaDelTablero, ConfigDelTablero, ConfigDelTableroGuardada } from './tipos-rendimiento'
 import type { MetaDeLista } from './tipos-plataforma'
 import type { Documento, DocumentoArchivado, DocumentoEnLista, DocumentoLiberado, InstanciaBpmn, MetricasBpmn, UsoDeFlujoBpmn, PasoDeBandejaBpmn, PermisoDeDocumento, PermisoRevocado, ProcesoBpmn, ProcesoBpmnDetalle, ReservaDeDocumento, ResumenIaDeDocumento, SimulacionBpmn, ValidacionBpmn, VersionDeDocumento, VersionDeProcesoBpmn } from './tipos-documentos'
@@ -52,6 +52,7 @@ export const licensesApi = {
 }
 export const vendorsApi = {
   list:   (params?: QueryParams): Promise<AxiosResponse<AlmProveedor[]>>   => api.get('/alm/vendors', { params }),
+  get:    (id: PathId): Promise<AxiosResponse<AlmProveedorDetalle>>  => api.get(`/alm/vendors/${id}`),
   create: (data: unknown): Promise<AxiosResponse<AlmProveedor>>     => api.post('/alm/vendors', data),
   update: (id: PathId, data: unknown): Promise<AxiosResponse<AlmProveedor>> => api.patch(`/alm/vendors/${id}`, data),
   delete: (id: PathId): Promise<AxiosResponse<ConfirmacionOk>>       => api.delete(`/alm/vendors/${id}`),
@@ -65,6 +66,7 @@ export const cmdbApi = {
   updateKanbanColumn: (columnId: string, data: { status: string; wip_limit: number | null }): Promise<AxiosResponse<ColumnaDelTablero>> => api.patch(`/cmdb/kanban/columns/${columnId}`, data),
   // Una sola CMDB (auditoría 2026-11): la del service desk, `/sd/cmdb`.
   sdList:         (params?: QueryParams): Promise<AxiosResponse<SdCi[]>>   => api.get('/sd/cmdb', { params }),
+  sdDetail:       (id: PathId): Promise<AxiosResponse<SdFichaDeCi>>       => api.get(`/sd/cmdb/${id}/detail`),
   sdCreate:       (data: unknown): Promise<AxiosResponse<SdCiCreado>>     => api.post('/sd/cmdb', data),
   sdUpdate:       (id: PathId, data: unknown): Promise<AxiosResponse<SdOk>> => api.patch(`/sd/cmdb/${id}`, data),
   sdDelete:       (id: PathId): Promise<AxiosResponse<SdOk>>       => api.delete(`/sd/cmdb/${id}`),
@@ -110,12 +112,18 @@ export const documentsApi = {
 export const wikiApi = {
   spaces:       (): Promise<AxiosResponse<WikiEspacio[]>> => api.get('/epics/wiki/spaces'),
   createSpace:  (data: unknown): Promise<AxiosResponse<WikiEspacioCreado>> => api.post('/epics/wiki/spaces', data),
+  updateSpace:  (id: PathId, data: unknown): Promise<AxiosResponse<{ id: string; name: string; slug: string }>> => api.patch(`/epics/wiki/spaces/${id}`, data),
+  deleteSpace:  (id: PathId): Promise<AxiosResponse<ConfirmacionOk>> => api.delete(`/epics/wiki/spaces/${id}`),
   pages:        (spaceId: PathId): Promise<AxiosResponse<WikiPaginaEnArbol[]>> => api.get(`/epics/wiki/spaces/${spaceId}/pages`),
   getPage:      (id: PathId): Promise<AxiosResponse<WikiPagina>> => api.get(`/epics/wiki/pages/${id}`),
   createPage:   (spaceId: PathId, data: unknown): Promise<AxiosResponse<WikiPagina>> => api.post(`/epics/wiki/spaces/${spaceId}/pages`, data),
   updatePage:   (id: PathId, data: unknown): Promise<AxiosResponse<WikiPagina>> => api.patch(`/epics/wiki/pages/${id}`, data),
   deletePage:   (id: PathId): Promise<AxiosResponse<ConfirmacionOk>> => api.delete(`/epics/wiki/pages/${id}`),
   versions:     (id: PathId): Promise<AxiosResponse<WikiVersion[]>> => api.get(`/epics/wiki/pages/${id}/versions`),
+  version:      (id: PathId, vn: number): Promise<AxiosResponse<WikiVersionCompleta>> => api.get(`/epics/wiki/pages/${id}/versions/${vn}`),
+  comments:     (id: PathId): Promise<AxiosResponse<WikiComentario[]>> => api.get(`/epics/wiki/pages/${id}/comments`),
+  addComment:   (id: PathId, data: { content: string; parent_id?: string | null }): Promise<AxiosResponse<{ id: string; content: string }>> => api.post(`/epics/wiki/pages/${id}/comments`, data),
+  resolveComment: (id: PathId): Promise<AxiosResponse<{ resolved: boolean }>> => api.patch(`/epics/wiki/comments/${id}/resolve`),
   restorePage:  (id: PathId, vn: PathId): Promise<AxiosResponse<WikiRestauracion>> => api.post(`/epics/wiki/pages/${id}/restore/${vn}`),
   search:       (q: string, spaceId?: PathId): Promise<AxiosResponse<WikiResultadoDeBusqueda[]>> => api.get(`/epics/wiki/search`, { params: { q, space_id: spaceId } }),
   // Auditoria 2026-08: las cuatro rutas de etiquetas viven bajo `/cmdb/`.
@@ -142,21 +150,31 @@ export const enterpriseSubsApi = {
   removeWorkerSkill:(id: PathId, skillId: PathId): Promise<AxiosResponse<ConfirmacionOk>>          => api.delete(`/enterprise/subcontractors/workers/${id}/skills/${skillId}`),
   assignments:      (subId: PathId): Promise<AxiosResponse<SubAsignacion[]>>                => api.get(`/enterprise/subcontractors/${subId}/assignments`),
   createAssignment: (subId: PathId, data: unknown): Promise<AxiosResponse<SubAltaOk>>          => api.post(`/enterprise/subcontractors/${subId}/assignments`, data),
+  updateAssignment: (assignmentId: PathId, data: unknown): Promise<AxiosResponse<SubAltaOk>> => api.patch(`/enterprise/subcontractors/assignments/${assignmentId}`, data),
+  createRate:       (subId: PathId, data: unknown): Promise<AxiosResponse<SubTarifa>> => api.post(`/enterprise/subcontractors/${subId}/rates`, data),
+  deleteRate:       (subId: PathId, id: PathId): Promise<AxiosResponse<ConfirmacionOk>> => api.delete(`/enterprise/subcontractors/${subId}/rates/${id}`),
   /** Termina la asignación (con `end_date` opcional; si no, hoy). */
   endAssignment:    (assignmentId: PathId, data: { end_date?: string | null }): Promise<AxiosResponse<SubAsignacion>> => api.post(`/enterprise/subcontractors/assignments/${assignmentId}/end`, data),
   /** Conciliación factura ↔ horas imputadas por asignación. */
   reconciliation:   (subId: PathId): Promise<AxiosResponse<SubConciliacion[]>> => api.get(`/enterprise/subcontractors/${subId}/reconciliation`),
   timelogs:         (subId: PathId): Promise<AxiosResponse<SubParteDeHoras[]>>                => api.get(`/enterprise/subcontractors/${subId}/timelogs`),
   createTimelog:    (subId: PathId, data: unknown): Promise<AxiosResponse<SubAltaOk>>          => api.post(`/enterprise/subcontractors/${subId}/timelogs`, data),
+  updateTimelog:    (subId: PathId, id: PathId, data: unknown): Promise<AxiosResponse<SubAltaOk>> => api.patch(`/enterprise/subcontractors/${subId}/timelogs/${id}`, data),
+  deleteTimelog:    (subId: PathId, id: PathId): Promise<AxiosResponse<ConfirmacionOk>> => api.delete(`/enterprise/subcontractors/${subId}/timelogs/${id}`),
   invoices:         (subId: PathId): Promise<AxiosResponse<SubFactura[]>>                => api.get(`/enterprise/subcontractors/${subId}/invoices`),
   createInvoice:    (subId: PathId, data: unknown): Promise<AxiosResponse<SubAltaOk>>          => api.post(`/enterprise/subcontractors/${subId}/invoices`, data),
   updateInvoice:    (subId: PathId, id: PathId, data: unknown): Promise<AxiosResponse<{ ok: boolean }>>      => api.patch(`/enterprise/subcontractors/${subId}/invoices/${id}`, data),
+  pagos:            (subId: PathId, id: PathId): Promise<AxiosResponse<PagosDeFactura>> => api.get(`/enterprise/subcontractors/${subId}/invoices/${id}/pagos`),
+  registrarPago:    (subId: PathId, id: PathId, data: unknown): Promise<AxiosResponse<PagosDeFactura>> => api.post(`/enterprise/subcontractors/${subId}/invoices/${id}/pagos`, data),
+  conciliarPago:    (subId: PathId, id: PathId, pagoId: PathId, conciliado: boolean): Promise<AxiosResponse<PagosDeFactura>> => api.post(`/enterprise/subcontractors/${subId}/invoices/${id}/pagos/${pagoId}/conciliar`, { conciliado }),
+  quitarPago:       (subId: PathId, id: PathId, pagoId: PathId): Promise<AxiosResponse<PagosDeFactura>> => api.delete(`/enterprise/subcontractors/${subId}/invoices/${id}/pagos/${pagoId}`),
 }
 // ── ALM Extended (contracts, cost-centers, compliance) ────────────────────────
 export const almExtApi = {
   dashboard:       (): Promise<AxiosResponse<AlmPanel>>              => api.get('/alm/dashboard'),
   /** `/alm/contracts` pagina con page/page_size (total en meta.total); sin ellos, la lista entera hasta el tope del servidor. */
   contracts:       (params?: { vendor_id?: string; status?: string; expiring_days?: number; q?: string; renewal_urgent?: boolean; page?: number; page_size?: number }): Promise<AxiosResponse<AlmContrato[]> & { meta?: MetaDeLista }> => api.get('/alm/contracts', { params }),
+  contract:        (id: PathId): Promise<AxiosResponse<AlmContratoDetalle>>       => api.get(`/alm/contracts/${id}`),
   createContract:  (data: unknown): Promise<AxiosResponse<AlmContrato>>          => api.post('/alm/contracts', data),
   updateContract:  (id: PathId, data: unknown): Promise<AxiosResponse<AlmContrato>>      => api.patch(`/alm/contracts/${id}`, data),
   deleteContract:  (id: PathId): Promise<AxiosResponse<ConfirmacionOk>>            => api.delete(`/alm/contracts/${id}`),
@@ -197,11 +215,16 @@ export const portalApi = {
   uat:                  (params?: QueryParams): Promise<AxiosResponse<PortalSesionUat[]>>          => api.get('/portal/uat/team', { params }),
   createUat:            (projectId: PathId, data: unknown): Promise<AxiosResponse<PortalSesionUat>> => api.post(`/portal/uat/${projectId}`, data),
   addTestCase:          (id: PathId, data: unknown): Promise<AxiosResponse<PortalCasoCreado>>        => api.post(`/portal/uat/${id}/test-cases`, data),
+  updateUat:            (id: PathId, data: unknown): Promise<AxiosResponse<PortalSesionUat>> => api.patch(`/portal/uat/${id}`, data),
   updateUatStatus:      (id: PathId, params?: QueryParams): Promise<AxiosResponse<{ ok: boolean }>>      => api.patch(`/portal/uat/issues/${id}`, null, { params }),
   featureRequests:      (params?: QueryParams): Promise<AxiosResponse<PortalPeticion[]>>          => api.get('/portal/feature-requests/team', { params }),
   respondFeatureRequest:(id: PathId, data: unknown): Promise<AxiosResponse<PortalPeticion>>        => api.post(`/portal/feature-requests/${id}/respond`, data),
   documents:            (params?: QueryParams): Promise<AxiosResponse<PortalDocumento[]>>          => api.get('/portal/documents/team', { params }),
   createDocument:       (projectId: PathId, data: unknown): Promise<AxiosResponse<PortalDocumento>> => api.post('/portal/documents', data, { params: { project_id: projectId } }),
+  updateDocument:       (id: PathId, data: unknown): Promise<AxiosResponse<PortalDocumento>> => api.patch(`/portal/documents/${id}`, data),
+  shareLinks:           (params?: QueryParams): Promise<AxiosResponse<PortalEnlacePublico[]>> => api.get('/portal/share-links', { params }),
+  createShareLink:      (projectId: PathId): Promise<AxiosResponse<PortalEnlaceCreado>> => api.post(`/portal/share-link/${projectId}`),
+  revokeShareLink:      (id: PathId): Promise<AxiosResponse<{ ok: boolean }>> => api.delete(`/portal/share-links/${id}`),
   stats:                (projectId: PathId): Promise<AxiosResponse<PortalEstadisticas>>       => api.get(`/portal/stats/${projectId}`),
 }
 // ── Client Extensions ─────────────────────────────────────────────────────────
@@ -244,6 +267,7 @@ export const bpmnProcessesApi = {
   get:         (id: PathId): Promise<AxiosResponse<ProcesoBpmnDetalle>> => api.get(`/bpmn-processes/${id}`),
   create:      (data: unknown): Promise<AxiosResponse<ProcesoBpmn>> => api.post('/bpmn-processes', data),
   update:      (id: PathId, data: Partial<Pick<ProcesoBpmn, 'name' | 'description' | 'category' | 'owner' | 'sla' | 'status' | 'variables_schema'>>): Promise<AxiosResponse<ProcesoBpmn>> => api.patch(`/bpmn-processes/${id}`, data),
+  duplicate:   (id: PathId, new_name: string): Promise<AxiosResponse<ProcesoBpmn>> => api.post(`/bpmn-processes/${id}/duplicate`, { new_name }),
   remove:      (id: PathId): Promise<AxiosResponse<{ ok: boolean }>> => api.delete(`/bpmn-processes/${id}`),
   saveVersion: (id: PathId, xml: string, n: string | null): Promise<AxiosResponse<VersionDeProcesoBpmn & { validation: ValidacionBpmn }>> => api.post(`/bpmn-processes/${id}/versions`, { bpmn_xml: xml, notes: n }),
   versions:    (id: PathId): Promise<AxiosResponse<VersionDeProcesoBpmn[]>> => api.get(`/bpmn-processes/${id}/versions`),

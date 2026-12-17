@@ -91,6 +91,9 @@ MODULO_QUE_NO_CUBRE_LA_RUTA: dict[tuple[str, str], str] = {
     # mismo dato que /reports, servido por otro prefijo.
     ("GET", "/api/v1/m365/bi/export/excel"): "BI con importes: misma audiencia que /reports (A-MP2)",
     ("GET", "/api/v1/m365/bi/export/word"): "BI con importes: misma audiencia que /reports (A-MP2)",
+    # PENDIENTE 88: enlazan el PR o el despliegue con una tarea; con el módulo de tareas cerrado no hay con qué.
+    ("PATCH", "/api/v1/git/pull-requests/{pr_id}"): "Escribe el vínculo con una tarea: pide el módulo de tareas",
+    ("PATCH", "/api/v1/git/deployments/{despliegue_id}"): "Escribe el vínculo con una tarea: pide el módulo de tareas",
 }
 
 

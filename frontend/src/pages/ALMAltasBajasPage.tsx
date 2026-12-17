@@ -12,15 +12,17 @@
  * - Catálogo y peticiones: los ítems «Pedir licencia» y «Pedir equipo» y lo
  *   que se ha pedido (con su aprobación y su compra si no había).
  */
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Boxes, CalendarClock, ClipboardCheck, KeyRound, Laptop, ListChecks, PackageCheck, Plus, Send, Trash2, UserMinus } from 'lucide-react'
+import { Boxes, CalendarClock, ClipboardCheck, KeyRound, Laptop, ListChecks, PackageCheck, Pencil, Plus, Send, Trash2, UserMinus } from 'lucide-react'
 import { almIntegracionApi } from '../services/api/almIntegracion'
 import type { Baja, Devolucion, ElementoDeKit, ItemDeCatalogoAlm, Kit, Peticion, PropuestaDeKit } from '../services/api/almIntegracion'
 import { licensesApi, sdCatalogApi, usersApi } from '../services/api'
 import { Button, DataTable, EmptyState, KpiCard, Modal, PieDeModal, Page, Select, Spinner, Tabs, Pulsable, Checkbox, useErroresDeCampo, Textarea, Input } from '../components/ui'
 import DateInput from '../components/ui/DateInput'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
+import EnlaceAlm from '../components/alm/EnlaceAlm'
 import { useAppLang, useAppT } from '../i18n/AppLangContext'
 import { almApi } from '../services/api/alm'
 import type { Respuestas } from '../lib/formularios/evaluar'
@@ -79,8 +81,8 @@ function Bajas() {
   const filas = q.data ?? []
   return <div className="almint-lista">
     <div className="ds-grid-stats almint-kpis">
-      <KpiCard icon={<UserMinus />} label={t('almint.kpi_bajas_abiertas')} value={filas.filter(b => b.estado === 'pendiente_devolucion').length} warning />
-      <KpiCard icon={<CalendarClock />} label={t('almint.kpi_bajas_programadas')} value={filas.filter(b => b.estado === 'programada').length} />
+      <KpiCard icon={<UserMinus />} label={t('almint.kpi_bajas_abiertas')} value={filas.filter(b => b.estado === 'pendiente_devolucion').length} warning onClick={() => setEstado('pendiente_devolucion')} />
+      <KpiCard icon={<CalendarClock />} label={t('almint.kpi_bajas_programadas')} value={filas.filter(b => b.estado === 'programada').length} onClick={() => setEstado('programada')} />
       <KpiCard icon={<Laptop />} label={t('almint.kpi_equipos_por_volver')} value={filas.reduce((n, b) => n + b.devoluciones_pendientes, 0)} />
     </div>
     <div className="almint-filtros">
@@ -122,7 +124,7 @@ function DetalleDeBaja({ id, onClose }: { id: string; onClose: () => void }) {
         {b.confirmada_con_pendientes && <div><dt>{t('almint.confirmada_con_pendientes')}</dt><dd>{t('common.yes')}</dd></div>}
       </dl>
       {(b.licencias_vigentes ?? []).length > 0 && <><h3 className="almint-subtitulo">{t('almint.licencias_por_liberar')}</h3>
-        <ul className="almint-checklist">{(b.licencias_vigentes ?? []).map(l => <li key={l.assignment_id}>{l.name}</li>)}</ul></>}
+        <ul className="almint-checklist">{(b.licencias_vigentes ?? []).map(l => <li key={l.assignment_id}><EnlaceAlm tipo="licencia" id={l.license_id} nombre={l.name} /></li>)}</ul></>}
       <h3 className="almint-subtitulo">{t('almint.devoluciones')}</h3>
       <TablaDeDevoluciones filas={b.devoluciones ?? []} />
       <PieDeModal>
@@ -181,12 +183,12 @@ function TablaDeDevoluciones({ filas }: { filas: Devolucion[] }) {
   const [accion, setAccion] = useState<{ tipo: 'recibir' | 'perdida'; d: Devolucion } | null>(null)
   return <>
     <DataTable<Devolucion> data={filas} emptyIcon={<PackageCheck size={28} />} emptyTitle={t('almint.sin_devoluciones')} columns={[
-      { key: 'asset_name', label: t('almint.col_equipo'), render: (_v, f) => [f.asset_name, f.asset_tag].filter(Boolean).join(' · ') },
-      { key: 'user_name', label: t('almint.persona') },
+      { key: 'asset_name', label: t('almint.col_equipo'), render: (_v, f) => <EnlaceAFicha tipo="activo" id={f.asset_id} codigo={f.asset_tag} nombre={f.asset_name} /> },
+      { key: 'user_name', label: t('almint.persona'), render: (_v, f) => <EnlaceAFicha tipo="persona" id={f.user_id} nombre={f.user_name} /> },
       { key: 'origen', label: t('almint.col_origen'), render: (_v, f) => etiqueta(t, 'origen_devolucion', f.origen) },
       { key: 'estado', label: t('almint.col_estado'), render: (_v, f) => <span className="almint-pastillas"><Estado t={t} codigo={f.estado} />{f.vencida && <Estado t={t} codigo="vencido" />}{f.acta && <Estado t={t} codigo={f.acta.status} />}</span> },
       { key: 'fecha_limite', label: t('almint.fecha_limite_devolucion'), render: (_v, f) => fmtDate(f.fecha_limite) },
-      { key: 'ticket', label: t('almint.ticket'), render: (_v, f) => f.ticket?.number ?? '—' },
+      { key: 'ticket', label: t('almint.ticket'), render: (_v, f) => <EnlaceAFicha tipo="ticket" id={f.ticket?.id} nombre={f.ticket?.number} /> },
       { key: 'acciones', label: '', sortable: false, render: (_v, f) => f.estado === 'pendiente' ? <span className="almint-acciones">
         <Button size="sm" onClick={() => setAccion({ tipo: 'recibir', d: f })}>{t('almint.registrar_recepcion')}</Button>
         <Button size="sm" variant="ghost" onClick={() => setAccion({ tipo: 'perdida', d: f })}>{t('almint.dar_por_perdido')}</Button>
@@ -400,11 +402,11 @@ function Peticiones() {
         options={['pendiente', 'cumplida', 'en_compra', 'rechazada', 'error'].map(v => ({ value: v, label: etiqueta(t, 'estado', v) }))} />
     </div>
     {q.isLoading ? <Spinner /> : <DataTable<Peticion> data={q.data ?? []} emptyIcon={<Send size={28} />} emptyTitle={t('almint.sin_peticiones')} columns={[
-      { key: 'beneficiario_name', label: t('almint.persona') },
-      { key: 'tipo', label: t('almint.col_que'), render: (_v, f) => f.tipo === 'licencia' ? f.license_name : etiqueta(t, 'tipo_equipo', f.asset_type) },
+      { key: 'beneficiario_name', label: t('almint.persona'), render: (_v, f) => <EnlaceAFicha tipo="persona" id={f.beneficiario_id} nombre={f.beneficiario_name} /> },
+      { key: 'tipo', label: t('almint.col_que'), render: (_v, f) => f.tipo === 'licencia' ? <EnlaceAlm tipo="licencia" id={f.license_id} nombre={f.license_name} /> : f.asset_id ? <EnlaceAFicha tipo="activo" id={f.asset_id} nombre={etiqueta(t, 'tipo_equipo', f.asset_type)} /> : etiqueta(t, 'tipo_equipo', f.asset_type) },
       { key: 'estado', label: t('almint.col_estado'), render: (_v, f) => <span className="almint-pastillas"><Estado t={t} codigo={f.estado} />{f.aprobacion === 'pending' && <Estado t={t} codigo="en_aprobacion" />}</span> },
-      { key: 'ticket', label: t('almint.ticket'), render: (_v, f) => f.ticket?.number ?? '—' },
-      { key: 'compra', label: t('almint.col_compra'), render: (_v, f) => f.compra?.number ?? '—' },
+      { key: 'ticket', label: t('almint.ticket'), render: (_v, f) => <EnlaceAFicha tipo="ticket" id={f.ticket?.id} nombre={f.ticket?.number} /> },
+      { key: 'compra', label: t('almint.col_compra'), render: (_v, f) => <EnlaceAFicha tipo="ticket" id={f.compra?.id} nombre={f.compra?.number} /> },
       { key: 'created_at', label: t('almint.col_fecha'), render: (_v, f) => fmtDate(f.created_at) },
       { key: 'acciones', label: '', sortable: false, render: (_v, f) => ['en_compra', 'error'].includes(f.estado)
         ? <Button size="sm" variant="secondary" loading={reintentar.isPending} onClick={() => reintentar.mutate(f.id)}>{t('almint.reintentar_alta')}</Button> : null },
@@ -423,11 +425,20 @@ function Catalogo({ puedeEditar }: { puedeEditar: boolean }) {
   const licencias = useQuery({ queryKey: ['alm-licencias-para-asignar'], queryFn: () => licensesApi.list({ page_size: 200 }).then(r => r.data), enabled: puedeEditar })
   const [nuevo, setNuevo] = useState({ service_item_id: '', tipo: 'licencia', license_id: '', asset_type: '' })
   const [categoria, setCategoria] = useState('')
+  // El alta guarda por ítem: editar es volver a guardar el mismo ítem con otro tipo o recurso.
+  const [editando, setEditando] = useState<string | null>(null)
+  const formulario = useRef<HTMLHeadingElement>(null)
+  const limpiar = () => { setEditando(null); setNuevo({ service_item_id: '', tipo: 'licencia', license_id: '', asset_type: '' }) }
+  const editar = (f: ItemDeCatalogoAlm) => {
+    setEditando(f.service_item_name ?? t('almint.col_item'))
+    setNuevo({ service_item_id: f.service_item_id, tipo: f.tipo, license_id: f.license_id ?? '', asset_type: f.asset_type ?? '' })
+    formulario.current?.focus()
+  }
   const refrescar = () => qc.invalidateQueries({ queryKey: ['alm-items-catalogo'] })
   const guardar = useMutation({
     mutationFn: () => almIntegracionApi.guardarItem({ service_item_id: nuevo.service_item_id, tipo: nuevo.tipo,
       license_id: nuevo.license_id || null, asset_type: nuevo.asset_type || null }),
-    onSuccess: () => { toast.success(t('almint.item_guardado')); refrescar(); setNuevo({ service_item_id: '', tipo: 'licencia', license_id: '', asset_type: '' }) },
+    onSuccess: () => { toast.success(t('almint.item_guardado')); refrescar(); limpiar() },
     onError: e => toast.error(mensajeDeError(t, e)),
   })
   const crear = useMutation({
@@ -448,13 +459,14 @@ function Catalogo({ puedeEditar }: { puedeEditar: boolean }) {
       { key: 'tipo', label: t('almint.tipo'), render: (_v, f) => f.tipo === 'licencia' ? t('almint.una_licencia') : t('almint.un_equipo') },
       { key: 'license_name', label: t('almint.col_concreto'), render: (_v, f) => f.license_name ?? (f.asset_type ? etiqueta(t, 'tipo_equipo', f.asset_type) : t('almint.a_elegir')) },
       { key: 'requires_catalog_approval', label: t('almint.col_aprobacion'), render: (_v, f) => etiqueta(t, 'aprobacion', f.approval) },
-      ...(puedeEditar ? [{ key: 'acciones', label: '', sortable: false, render: (_v: never, f: ItemDeCatalogoAlm) =>
-        <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => openConfirmGlobal({ message: t('almint.confirmar_quitar_item', { nombre: f.service_item_name }), confirmLabel: t('almint.quitar'), danger: true, onConfirm: () => borrar.mutate(f.id) })}>{t('almint.quitar')}</Button> }] : []),
+      ...(puedeEditar ? [{ key: 'acciones', label: '', sortable: false, render: (_v: never, f: ItemDeCatalogoAlm) => <span className="almint-acciones">
+        <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => editar(f)}>{t('common.edit')}</Button>
+        <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => openConfirmGlobal({ message: t('almint.confirmar_quitar_item', { nombre: f.service_item_name }), confirmLabel: t('almint.quitar'), danger: true, onConfirm: () => borrar.mutate(f.id) })}>{t('almint.quitar')}</Button></span> }] : []),
     ]} />}
     {puedeEditar && <>
-      <h3 className="almint-subtitulo">{t('almint.marcar_item')}</h3>
+      <h3 ref={formulario} tabIndex={-1} className="almint-subtitulo">{editando ? t('alm88.editar_item', { nombre: editando }) : t('almint.marcar_item')}</h3>
       <div className="almint-fila">
-        <Select label={t('almint.col_item')} value={nuevo.service_item_id} onChange={e => setNuevo({ ...nuevo, service_item_id: e.target.value })} options={servicios} />
+        <Select label={t('almint.col_item')} disabled={!!editando} value={nuevo.service_item_id} onChange={e => setNuevo({ ...nuevo, service_item_id: e.target.value })} options={servicios} />
         <Select label={t('almint.tipo')} value={nuevo.tipo} onChange={e => setNuevo({ ...nuevo, tipo: e.target.value, license_id: '', asset_type: '' })}
           options={[{ value: 'licencia', label: t('almint.una_licencia') }, { value: 'equipo', label: t('almint.un_equipo') }]} />
         {nuevo.tipo === 'licencia'
@@ -463,7 +475,10 @@ function Catalogo({ puedeEditar }: { puedeEditar: boolean }) {
           : <Select label={t('almint.col_concreto')} value={nuevo.asset_type} onChange={e => setNuevo({ ...nuevo, asset_type: e.target.value })}
               options={TIPOS_DE_EQUIPO.map(v => ({ value: v, label: etiqueta(t, 'tipo_equipo', v) }))} />}
       </div>
-      <div className="almint-acciones"><Button disabled={!nuevo.service_item_id} loading={guardar.isPending} onClick={() => guardar.mutate()}>{t('common.save')}</Button></div>
+      <div className="almint-acciones">
+        {editando && <Button variant="ghost" onClick={limpiar}>{t('common.cancel')}</Button>}
+        <Button disabled={!nuevo.service_item_id} loading={guardar.isPending} onClick={() => guardar.mutate()}>{t('common.save')}</Button>
+      </div>
       <h3 className="almint-subtitulo">{t('almint.crear_items')}</h3>
       <div className="almint-filtros">
         <Select label={t('almint.categoria')} value={categoria} onChange={e => setCategoria(e.target.value)}

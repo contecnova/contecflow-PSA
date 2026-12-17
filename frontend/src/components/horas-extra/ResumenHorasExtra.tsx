@@ -9,10 +9,11 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, BarChart3, CheckCircle2, Clock, Hourglass, ShieldAlert, Wallet } from 'lucide-react'
 import { horasExtraApi, type AgruparPor, type FilaResumenHe, type SinAutorizarHe } from '../../services/api/horas-extra'
-import { BarraDeFiltros, KpiCard, LoadBar, Section, Segmentado, SelectorDePeriodo, StatusBadge, Tabla, type ColumnaTabla, EmptyState } from '../ui'
+import { BarraDeFiltros, Button, KpiCard, LoadBar, Section, Segmentado, SelectorDePeriodo, StatusBadge, Tabla, type ColumnaTabla, EmptyState } from '../ui'
 import { usePeriodo } from '../../hooks/usePeriodo'
 import { SIN_HORA } from '../../utils/periodo'
 import { fmtNumber } from '../../utils/helpers'
+import EnlaceAFicha from '../fichas/EnlaceAFicha'
 import { nivelDeConsumo, nivelDeFila, pctDeLimite, pctDePresupuesto, totalesDeResumen } from './logica'
 import { AvisoDeError, TONO_DE_NIVEL, fecha, horas, useTh, type Th } from './comun'
 
@@ -29,7 +30,9 @@ export default function ResumenHorasExtra({ onAbrir }: { onAbrir: (id: string) =
   const filas = q.data?.filas ?? []
   const tot = totalesDeResumen(filas)
   const columnas: Array<ColumnaTabla<FilaResumenHe>> = [
-    { key: 'etiqueta', label: th(`agrupar_${agrupar}`), cabeceraDeFila: true, valorOrden: f => f.etiqueta },
+    { key: 'etiqueta', label: th(`agrupar_${agrupar}`), cabeceraDeFila: true, valorOrden: f => f.etiqueta,
+      render: (_, f) => (agrupar === 'persona' || agrupar === 'proyecto'
+        ? <EnlaceAFicha tipo={agrupar} id={f.clave} nombre={f.etiqueta} /> : f.etiqueta) },
     { key: 'peticiones', label: th('peticiones'), alinear: 'derecha' },
     { key: 'horas_pedidas', label: th('horas_pedidas'), alinear: 'derecha', render: (_, f) => horas(f.horas_pedidas), valorOrden: f => f.horas_pedidas },
     { key: 'horas_aprobadas', label: th('aprobadas'), alinear: 'derecha', render: (_, f) => horas(f.horas_aprobadas), valorOrden: f => f.horas_aprobadas },
@@ -127,7 +130,7 @@ function SinAutorizar({ desde, hasta, onAbrir }: { desde: string; hasta: string;
   const q = useQuery({ queryKey: ['horas-extra', 'sin-autorizar', desde, hasta], queryFn: () => horasExtraApi.sinAutorizar({ desde, hasta }) })
   const filas = q.data ?? []
   const columnas: Array<ColumnaTabla<SinAutorizarHe>> = [
-    { key: 'persona', label: th('persona'), cabeceraDeFila: true, valorOrden: x => x.persona },
+    { key: 'persona', label: th('persona'), cabeceraDeFila: true, render: (_, x) => <EnlaceAFicha tipo="persona" id={x.user_id} nombre={x.persona} />, valorOrden: x => x.persona },
     { key: 'fecha', label: th('fecha'), render: (_, x) => fecha(x.fecha), valorOrden: x => x.fecha },
     { key: 'horario', label: th('horario_del_dia'), alinear: 'derecha', render: (_, x) => horas(x.horario) },
     { key: 'imputado', label: th('imputado'), alinear: 'derecha', render: (_, x) => horas(x.imputado) },
@@ -136,13 +139,15 @@ function SinAutorizar({ desde, hasta, onAbrir }: { desde: string; hasta: string;
     { key: 'sin_autorizar', label: th('sin_autorizar'), alinear: 'derecha', valorOrden: x => x.sin_autorizar,
       render: (_, x) => <span className="hext-negativo">{horas(x.sin_autorizar)}</span>,
       pie: horas(filas.reduce((s, x) => s + x.sin_autorizar, 0)) },
+    { key: 'peticion', label: <span className="u-sr-only">{th('acciones')}</span>, sortable: false, alinear: 'derecha', render: (_, x) => (x.peticion_id
+      ? <Button variant="secondary" onClick={() => onAbrir(x.peticion_id as string)}>{th('ver_peticion')}</Button>
+      : <span className="u-text3-sm">{th('sin_peticion')}</span>) },
   ]
   return (
     <Section title={th('sin_autorizar_titulo')} subtitle={th('sin_autorizar_ayuda')}>
       {q.isError && <AvisoDeError error={q.error} />}
       <Tabla etiqueta={th('sin_autorizar_titulo')} filas={filas} columnas={columnas} claveDeFila={x => `${x.user_id}-${x.fecha}`}
         ordenable ordenInicial={{ col: 'fecha', dir: 'desc' }} cargando={q.isLoading}
-        onFila={x => { if (x.peticion_id) onAbrir(x.peticion_id) }}
         vacio={{ icono: <CheckCircle2 />, titulo: th('sin_autorizar_vacio') }} />
     </Section>
   )

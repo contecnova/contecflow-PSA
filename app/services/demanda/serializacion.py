@@ -27,33 +27,45 @@ def _nombres_de_usuario(db: Session, ids: set) -> dict:
     return {u.id: u.full_name for u in db.query(User).filter(User.id.in_(ids)).all()}
 
 
-def resumen(db: Session, req, idioma: Optional[str] = None, cache: Optional[dict] = None) -> dict:
-    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
+def cache_de(db: Session, filas: list, idioma: Optional[str] = None) -> dict:
+    """Tipos, proyectos y solicitantes de muchos expedientes, de una vez, para `resumen` (PENDIENTE 89)."""
+    from app.models.client_portal import ClientUser
     from app.models.demanda import DemandRequestType
     from app.models.project import Project
-    cache = cache if cache is not None else {}
+    from app.models.user import User
+    idioma = idioma_en_curso(idioma)
+    cache: dict = {}
+
+    def leer(clase: str, ids, columnas, valor) -> None:
+        ids = {i for i in ids if i}
+        cache.update({(clase, i): None for i in ids})
+        if ids:
+            cache.update({(clase, f[0]): valor(f) for f in db.query(*columnas).filter(columnas[0].in_(ids))})
+    leer("proyecto", (r.project_id for r in filas), (Project.id, Project.name), lambda f: f[1])
+    leer("cliente", (r.client_user_id for r in filas), (ClientUser.id, ClientUser.full_name), lambda f: f[1])
+    leer("persona", (r.requester_user_id for r in filas if not r.client_user_id), (User.id, User.full_name), lambda f: f[1])
+    tipos = {t.id: t for t in db.query(DemandRequestType).filter(
+        DemandRequestType.id.in_({r.type_id for r in filas if r.type_id} or {""}))}
+    for r in filas:
+        cache[("tipo", r.type_id)] = _nombre_del_tipo(tipos.get(r.type_id), r, idioma)
+    return cache
+
+
+def _nombre_del_tipo(t, req, idioma: str) -> str:
+    return (D.nombre(jload(t.name_i18n, {}), idioma) or t.name) if t else req.type_key
+
+
+def resumen(db: Session, req, idioma: Optional[str] = None, cache: Optional[dict] = None) -> dict:
+    idioma = idioma_en_curso(idioma)  # PENDIENTE 64: sin idioma, la cadena
+    cache = cache if cache is not None else cache_de(db, [req], idioma)
     defn = flujo_de(req)
     f = D.fase(defn, req.current_phase_key) or {}
-    clave_tipo = ("tipo", req.type_id)
-    if clave_tipo not in cache:
-        t = db.query(DemandRequestType).filter(DemandRequestType.id == req.type_id).first() if req.type_id else None
-        cache[clave_tipo] = D.nombre(jload(t.name_i18n, {}), idioma) or (t.name if t else req.type_key) \
-            if t else req.type_key
-    clave_p = ("proyecto", req.project_id)
-    if req.project_id and clave_p not in cache:
-        p = db.query(Project.name).filter(Project.id == req.project_id).first()
-        cache[clave_p] = p[0] if p else None
-    solicitante = None
-    if req.client_user_id:
-        from app.models.client_portal import ClientUser
-        c = db.query(ClientUser.full_name).filter(ClientUser.id == req.client_user_id).first()
-        solicitante = c[0] if c else None
-    elif req.requester_user_id:
-        solicitante = _nombres_de_usuario(db, {req.requester_user_id}).get(req.requester_user_id)
+    solicitante = (cache.get(("cliente", req.client_user_id)) if req.client_user_id
+                   else cache.get(("persona", req.requester_user_id)))
     return {"id": req.id, "code": req.code, "title": req.title, "type_key": req.type_key,
-            "type_name": cache[clave_tipo], "origin": req.origin, "status": req.status,
+            "type_name": cache[("tipo", req.type_id)], "origin": req.origin, "status": req.status,
             "current_phase_key": req.current_phase_key, "current_phase_name": D.nombre(f.get("name"), idioma) or None,
-            "project_id": req.project_id, "project_name": cache.get(clave_p), "standalone": bool(req.standalone),
+            "project_id": req.project_id, "project_name": cache.get(("proyecto", req.project_id)), "standalone": bool(req.standalone),
             "scope_kind": req.scope_kind, "scope_ref_id": req.scope_ref_id, "requester_name": solicitante,
             "created_at": req.created_at, "submitted_at": req.submitted_at, "sla_due_at": req.sla_due_at,
             "sla_state": estado_del_plazo(req), "closed_at": req.closed_at, "flow_version": req.flow_version}

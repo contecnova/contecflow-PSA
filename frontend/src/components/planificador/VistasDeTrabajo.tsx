@@ -18,20 +18,25 @@
  * entonces no se pintan los selects de estado y persona propios.
  */
 import { Suspense, lazy, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarDays, Columns3, GanttChartSquare, Save, Table2, Trash2, Users } from 'lucide-react'
+import { CalendarDays, Columns3, GanttChartSquare, Pencil, Save, Table2, Trash2, Users } from 'lucide-react'
 import { planificacionApi, tasksApi, usersApi, type TaskListItem, type VistaGuardada } from '../../services/api'
 import type { TaskListParams, TaskUpdatePayload } from '../../services/api/tasks'
 import { Avatar, BarraDeFiltros, Button, CeldaEditable, EditorFecha, EditorLista, EditorTexto, EmptyState, NavegadorDeMes, RejillaPersonaDia, Spinner, StatusBadge, TablaSimple, columnasDeSemanas, isoLocal, Select, Segmentado, Checkbox } from '../ui'
+import Pagination from '../ui/Pagination'
+import EnlaceAFicha from '../fichas/EnlaceAFicha'
 import type { StatusBadgeKind } from '../ui/StatusBadge'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { useConfirm } from '../../context/ConfirmContext'
 import { useAuth } from '../../context/AuthContext'
+import { puedeAbrir } from '../../permisos/navegacion'
 import { extractErr, fmtDate, fmtNumber, formateadorDeFecha } from '../../utils/helpers'
-import { SCHEDULE_TASKS_LIST_SIZE } from '../../constants/pagination'
+import { LARGE_PAGE_SIZE } from '../../constants/pagination'
 import { STALE_DEFAULT_MS } from '../../constants/timings'
 import { ESTADOS_DE_TAREA } from '../../constants/catalogos'
+import { enlaceAPersona } from '../fichas/enlaceAPersona'
 import './planificador.css'
 
 // Rev. 180: el modo «Horario» de la carga por persona reutiliza el horario efectivo de ausencias (carga diferida).
@@ -75,17 +80,34 @@ export default function VistasDeTrabajo({ projectId, vista: vistaExterna, onVist
   const toast = useToast()
   const { pedirTexto, confirmar } = useConfirm()
   const qc = useQueryClient()
-  const { puede } = useAuth()
+  const { puede, user } = useAuth()
   const [vistaLocal, setVistaLocal] = useState<VistaDeTrabajo>('table')
   const vista = vistaExterna ?? vistaLocal
   const cambiarVista = (v: VistaDeTrabajo) => (onVista ? onVista(v) : setVistaLocal(v))
   const [config, setConfig] = useState<Config>({ columns: [...COLUMNAS] })
   const [vistaGuardada, setVistaGuardada] = useState<string>('')
 
-  const { data: tareas = [], isLoading } = useQuery({
-    queryKey: ['tasks', 'vistas', projectId ?? 'todas', filtros ?? null],
-    queryFn: () => tasksApi.list({ ...filtros, ...(projectId ? { project_id: projectId } : {}), page_size: SCHEDULE_TASKS_LIST_SIZE }).then(r => r.data),
+  // PENDIENTE 88: la carga por persona no usa la lista de tareas (la calcula el servidor) y sin proyecto la lista es
+  // la de toda la empresa: tabla y línea temporal van por páginas, y el calendario pide solo el mes que enseña.
+  const hoy = new Date()
+  const [mes, setMes] = useState(new Date(hoy.getFullYear(), hoy.getMonth(), 1))
+  const [pagina, setPagina] = useState(1)
+  const enCalendario = vista === 'calendar'
+  const porPaginas = !projectId && !enCalendario
+  const firmaDeFiltros = JSON.stringify([projectId, filtros, vista])
+  useEffect(() => { setPagina(1) }, [firmaDeFiltros])
+  const acotado: TaskListParams = enCalendario
+    ? { ventana_desde: isoLocal(mes), ventana_hasta: isoLocal(new Date(mes.getFullYear(), mes.getMonth() + 1, 0)) }
+    : { ...(porPaginas ? { page: pagina, page_size: LARGE_PAGE_SIZE } : {}), ...(vista === 'timeline' ? { con_fechas: true } : {}) }
+  const { data: lista, isLoading } = useQuery({
+    queryKey: ['tasks', 'vistas', projectId ?? 'todas', filtros ?? null, acotado],
+    queryFn: () => tasksApi.list({ ...filtros, ...(projectId ? { project_id: projectId } : {}), ...acotado }).then(r => ({
+      tareas: r.data, total: Number(r.headers?.['x-total-count'] ?? r.data.length),
+    })),
+    enabled: vista !== 'workload',
+    placeholderData: anterior => anterior,
   })
+  const tareas = useMemo(() => lista?.tareas ?? [], [lista])
   const { data: personas = [] } = useQuery({
     queryKey: ['users', 'directory'],
     queryFn: () => usersApi.directory().then(r => r.data),
@@ -112,6 +134,11 @@ export default function VistasDeTrabajo({ projectId, vista: vistaExterna, onVist
     onSuccess: v => { toast.success(t('planificador.vista_guardada')); setVistaGuardada(v.id); qc.invalidateQueries({ queryKey: ['vistas'] }) },
     onError,
   })
+  const cambiar = useMutation({
+    mutationFn: (cambios: Partial<VistaGuardada>) => planificacionApi.editarVista(vistaGuardada, cambios),
+    onSuccess: () => { toast.success(t('planificador.vista_guardada')); qc.invalidateQueries({ queryKey: ['vistas'] }) },
+    onError,
+  })
   const borrar = useMutation({
     mutationFn: (id: string) => planificacionApi.borrarVista(id),
     onSuccess: () => { setVistaGuardada(''); qc.invalidateQueries({ queryKey: ['vistas'] }) },
@@ -129,6 +156,9 @@ export default function VistasDeTrabajo({ projectId, vista: vistaExterna, onVist
   }
 
   const puedeEditar = puede('tareas.editar')
+  // Las compartidas por otra persona se usan, pero las cambia y las borra su autor (o administración), como en el servidor.
+  const mia = guardadas.find((v: VistaGuardada) => v.id === vistaGuardada && (v.created_by === user?.id || puede('org.administrar')))
+  const comparte = puede('proyectos.dirigir')
   const iconos: Record<VistaDeTrabajo, JSX.Element> = {
     table: <Table2 size={14} />, timeline: <GanttChartSquare size={14} />, calendar: <CalendarDays size={14} />, workload: <Users size={14} />,
   }
@@ -145,7 +175,17 @@ export default function VistasDeTrabajo({ projectId, vista: vistaExterna, onVist
           onClick={async () => { const n = await pedirTexto({ message: t('planificador.nombre_de_vista'), required: true }); if (n?.trim()) guardar.mutate(n.trim()) }}>
           {t('planificador.guardar_vista')}
         </Button>
-        {vistaGuardada && (
+        {mia && (
+          <Button variant="ghost" icon={<Pencil />} loading={cambiar.isPending}
+            onClick={async () => { const n = await pedirTexto({ message: t('planificador.nombre_de_vista'), defaultValue: mia.name, required: true }); if (n?.trim() && n.trim() !== mia.name) cambiar.mutate({ name: n.trim() }) }}>
+            {t('planificador.renombrar_vista')}
+          </Button>
+        )}
+        {mia && comparte && (
+          <Checkbox checked={mia.is_shared} disabled={cambiar.isPending} label={t('planificador.compartir_vista')}
+            onChange={m => cambiar.mutate({ is_shared: m })} />
+        )}
+        {mia && (
           <Button variant="ghost" icon={<Trash2 />} onClick={async () => { if (await confirmar({ message: t('planificador.confirmar_borrar_vista'), danger: true, confirmLabel: t('planificador.borrar') })) borrar.mutate(vistaGuardada) }}>
             {t('planificador.borrar')}
           </Button>
@@ -174,12 +214,16 @@ export default function VistasDeTrabajo({ projectId, vista: vistaExterna, onVist
         )}
       </BarraDeFiltros>
 
-      {isLoading ? <Spinner /> : vista === 'workload' ? <CargaPorPersona projectId={projectId} /> : filtradas.length === 0 ? (
+      {isLoading ? <Spinner /> : vista === 'workload' ? <CargaPorPersona projectId={projectId} /> : filtradas.length === 0 && !enCalendario && vista !== 'timeline' ? (
         <EmptyState title={t('planificador.sin_tareas')} description={t('planificador.sin_tareas_filtro')} />
       ) : vista === 'table' ? (
         <TablaEditable tareas={filtradas} columnas={config.columns ?? [...COLUMNAS]} personas={personas}
           editable={puedeEditar} onCambio={(id, cambios) => editar.mutate({ id, cambios })} />
-      ) : vista === 'timeline' ? <LineaTemporal tareas={filtradas} /> : <Calendario tareas={filtradas} />}
+      ) : vista === 'timeline' ? <LineaTemporal tareas={filtradas} /> : <Calendario tareas={filtradas} mes={mes} onMes={setMes} />}
+      {porPaginas && vista !== 'workload' && (
+        <Pagination page={pagina} totalPages={Math.ceil((lista?.total ?? 0) / LARGE_PAGE_SIZE)} onChange={setPagina}
+          total={lista?.total} pageSize={LARGE_PAGE_SIZE} />
+      )}
     </div>
   )
 }
@@ -261,7 +305,7 @@ function TablaEditable({ tareas, columnas, personas, editable, onCambio }: {
             return (
               <tr key={x.id}>
                 <CeldaEditable columna={t('planificador.col_tarea')} valorTexto={x.title} editable={editable} className="plan-vtabla__tarea"
-                  extra={<span className="plan-muted plan-vtabla__sub">{x.code}{x.is_critical ? ` · ${t('planificador.critica')}` : ''}</span>}
+                  extra={<span className="plan-muted plan-vtabla__sub"><EnlaceAFicha tipo="tarea" id={x.id} codigo={x.code} ariaLabel={t('planificador.abrir_tarea', { codigo: x.code ?? '', titulo: x.title })} />{x.is_critical ? ` · ${t('planificador.critica')}` : ''}</span>}
                   editor={cerrar => <EditorTexto etiqueta={t('planificador.col_tarea')} valor={x.title} cerrar={cerrar}
                     onGuardar={v => { const n = v.trim(); if (n && n !== x.title) onCambio(x.id, { title: n }) }} />}>
                   <span className="plan-vtabla__titulo">{x.title}</span>
@@ -349,7 +393,7 @@ function LineaTemporal({ tareas }: { tareas: TaskListItem[] }) {
         <div key={x.id} className="plan-stack plan-lt__fila">
           <span className="plan-row plan-row--between">
             <span className={`plan-lt__titulo${x.is_critical ? ' plan-critica' : ''}`}>
-              <span className="plan-muted">{x.code}</span> {x.title}
+              <EnlaceAFicha tipo="tarea" id={x.id} codigo={x.code} nombre={x.title} />
             </span>
             <span className="plan-muted plan-num">{fmtDia(x.start_date)} – {fmtDia(x.due_date)}</span>
           </span>
@@ -369,10 +413,8 @@ function LineaTemporal({ tareas }: { tareas: TaskListItem[] }) {
 
 // ── Calendario ───────────────────────────────────────────────────────────────
 
-function Calendario({ tareas }: { tareas: TaskListItem[] }) {
-  const ahora = new Date()
-  const [mes, setMes] = useState(new Date(ahora.getFullYear(), ahora.getMonth(), 1))
-  const hoy = isoLocal(ahora)
+function Calendario({ tareas, mes, onMes }: { tareas: TaskListItem[]; mes: Date; onMes: (m: Date) => void }) {
+  const hoy = isoLocal(new Date())
   const primerDia = (mes.getDay() + 6) % 7
   const dias = new Date(mes.getFullYear(), mes.getMonth() + 1, 0).getDate()
   const celdas = Array.from({ length: Math.ceil((primerDia + dias) / 7) * 7 }, (_, i) => i - primerDia + 1)
@@ -388,14 +430,14 @@ function Calendario({ tareas }: { tareas: TaskListItem[] }) {
   const semana = Array.from({ length: 7 }, (_, i) => corto.format(new Date(2024, 0, 1 + i)))
   return (
     <div className="ds-card plan-card">
-      <NavegadorDeMes mes={mes} onCambiar={setMes} />
+      <NavegadorDeMes mes={mes} onCambiar={onMes} />
       <div className="plan-cal">
         {semana.map(d => <div key={d} className="plan-cal__cab">{d}</div>)}
         {celdas.map((d, i) => d < 1 || d > dias ? <div key={i} className="plan-cal__dia plan-cal__dia--fuera plan-cal__dia--vacio" /> : (
           <div key={i} className={`ds-card ds-card--inset plan-cal__dia${clave(d) === hoy ? ' plan-cal__dia--hoy' : ''}`} aria-current={clave(d) === hoy ? 'date' : undefined}>
             <span className="plan-cal__num">{d}</span>
             {enDia(d).map(x => (
-              <span key={x.id} title={`${x.code} ${x.title}`} className={`plan-cal__tarea${x.is_critical ? ' plan-cal__tarea--critica' : ''}`}>{x.code} {x.title}</span>
+              <span key={x.id} title={`${x.code} ${x.title}`} className={`plan-cal__tarea${x.is_critical ? ' plan-cal__tarea--critica' : ''}`}><EnlaceAFicha tipo="tarea" id={x.id}>{x.code} {x.title}</EnlaceAFicha></span>
             ))}
           </div>
         ))}
@@ -408,6 +450,8 @@ function Calendario({ tareas }: { tareas: TaskListItem[] }) {
 
 function CargaPorPersona({ projectId }: { projectId?: string }) {
   const t = useAppT()
+  const { puede } = useAuth()
+  const navigate = useNavigate()
   // Rev. 180: «Semanas» (carga) u «Horario» (turno o jornada de cada persona por día).
   const [modo, setModo] = useState<'semanas' | 'horario'>('semanas')
   const { data, isLoading } = useQuery({
@@ -436,7 +480,9 @@ function CargaPorPersona({ projectId }: { projectId?: string }) {
     <RejillaPersonaDia
       titulo={t('planificador.vista_workload')}
       cabeceraFilas={t('planificador.col_persona')}
+      enlaceDeFila={enlaceAPersona}
       unidad="semana"
+      onCelda={puedeAbrir('/resource-forecast', puede) ? fila => navigate(`/resource-forecast?user=${encodeURIComponent(fila.id)}`) : undefined}
       filas={data.people.map(p => ({ id: p.user_id, nombre: p.name ?? t('legible.persona_no_disponible') }))}
       columnas={columnasDeSemanas(data.people[0].weeks.map(w => w.week))}
       celda={(fila, col) => {

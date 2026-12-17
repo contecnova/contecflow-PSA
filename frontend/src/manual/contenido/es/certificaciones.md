@@ -33,6 +33,8 @@ Se crean de una vez el programa, un proyecto con sus tareas repartidas, la lista
 
 > [!consejo] Elige el programa en el selector de arriba: las demás pestañas enseñarán solo lo suyo.
 
+Pulsa el nombre de un programa para cambiar sus normas, su alcance o su responsable. Borrarlo quita también sus controles y evidencias; el proyecto se conserva.
+
 ## Decidir qué controles aplican
 
 1. Abre la pestaña {{cert.tab_aplicabilidad}} y pulsa un control.
@@ -42,6 +44,8 @@ Se crean de una vez el programa, un proyecto con sus tareas repartidas, la lista
 
 Quien implantó un control no puede probarlo. Si en una sede se hace de otra forma, usa {{cert.crear_fila_de_sede}}.
 
+Con {{cert.vincular_tarea}} unes el control al trabajo que lo pondrá en marcha.
+
 ## Aportar una evidencia
 
 1. Abre la pestaña {{cert.tab_evidencias}} y pulsa {{cert.evidencia_nueva}}.
@@ -50,6 +54,8 @@ Quien implantó un control no puede probarlo. Si en una sede se hace de otra for
 4. Pulsa {{cert.guardar}}.
 
 En {{cert.tab_programas}}, {{cert.medir}} comprueba por sí sola los controles que la aplicación puede medir y aporta sus evidencias.
+
+Pulsa una evidencia para leerla. Solo se corrigen las que has puesto a mano; las que mide la aplicación no se tocan.
 
 ## Pasar la auditoría
 
@@ -80,6 +86,8 @@ Si la empresa está sujeta a NIS2, los plazos cuentan desde que se conoce el inc
 4. Cuando avises a la autoridad, abre el incidente y apúntalo con {{cert.registrar_envio}}.
 
 > [!ojo] La aplicación no envía nada a la autoridad: lleva la cuenta del plazo y guarda lo que comunicaste. El aviso lo haces tú por el canal oficial.
+
+Mientras siga abierto, puedes editar el incidente. Cuidado con la hora en que lo conociste: de ella salen los tres plazos.
 
 ## Las demás pestañas
 

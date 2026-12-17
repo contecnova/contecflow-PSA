@@ -47,6 +47,8 @@ With a licence, press {{almint.ya_no_la_necesito}} and then {{almint.liberar}}. 
 
 What you no longer have is kept in {{almint.tab_historial}}, with its dates.
 
+The tickets and purchases shown on this screen open when you press them. The figures at the top take you to their tab.
+
 ## If something goes wrong
 
 | What you see | What to do |

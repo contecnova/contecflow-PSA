@@ -19,6 +19,8 @@ Example: the server that Acme Industries' portal runs on.
 
 ![Inventory of items](captura:inventario-cmdb-lista)
 
+Press an item to open its details: its data, what it depends on and the tickets it has had. To change something, press {{common.edit}}.
+
 ## Saying what it depends on
 
 1. In the list, press {{cmdb.relationships}} on the item.
@@ -34,6 +36,10 @@ With {{cmdb.ver_historial_de_cambios}} you see who changed each piece of data an
 To see it drawn, open {{cmdb.tab_topology}}, choose the {{cmdb.central_ci}} and widen or narrow the {{cmdb.radio_de_expansion}}. Press any point in the drawing to see its details.
 
 > [!consejo] Do this before approving a change too: that way you know which clients to warn.
+
+### If something is recorded twice
+
+The duplicates report compares the ones that look alike. Open them to be sure. Management presses {{soporte88.fusionar}}: the tickets and relationships move to the one that stays and the other is retired. This cannot be undone.
 
 ## Controlling installed programs
 
@@ -62,6 +68,8 @@ For the opposite, everything that is on one machine, open {{sw.tab_maquina}}.
 ### If it cannot be fixed in time
 
 In {{sw.excepcion}}, enter the {{sw.motivo}}, what measures you are taking meanwhile and the date it {{sw.caduca}}, and press {{sw.pedir_excepcion}}. Management approves it. When it expires, the finding is open again.
+
+The machines, services and clients in the finding open when you press them. So does its ticket, if it already has one.
 
 ## Seeing a support agent's work
 

@@ -88,6 +88,13 @@ def get_active_profile(db: Session, user_id: str, on_date: Optional[Date] = None
               .first())
 
 
+def con_perfil_vigente(db: Session, user_ids: Iterable[str], on_date: Date) -> set:
+    """Las personas que tienen un perfil de coste en vigor ese día, en una consulta."""
+    return {uid for (uid,) in db.query(UserCostProfile.user_id).filter(
+        UserCostProfile.user_id.in_(set(user_ids)), UserCostProfile.valid_from <= on_date,
+        or_(UserCostProfile.valid_to.is_(None), UserCostProfile.valid_to >= on_date)).distinct()}
+
+
 def _tarifa_de_externo(db: Session, user: User, on_date: Optional[Date], project_id: Optional[str]):
     """(coste/h, moneda) del proveedor si `user` es externo (ver `externos.tarifas`)."""
     from app.core import timeutil
@@ -227,29 +234,68 @@ def _de_la_empresa(db: Session, q):
     return q
 
 
-def update_profile(db: Session, profile_id: str, **fields) -> Optional[UserCostProfile]:
+def _version_anterior(db: Session, p: UserCostProfile) -> Optional[UserCostProfile]:
+    """La versión que termina justo el día antes de que empiece `p`."""
+    from datetime import timedelta
+    return db.query(UserCostProfile).filter(
+        UserCostProfile.user_id == p.user_id, UserCostProfile.id != p.id,
+        UserCostProfile.valid_to == p.valid_from - timedelta(days=1)).first()
+
+
+def _auditar_perfil(db: Session, actor, accion: str, p: UserCostProfile, campos: Iterable[str] = ()) -> None:
+    """Quién tocó el coste de quién y qué campos; los importes no se copian a la auditoría (son salarios)."""
+    from app.services.audit import audit_log
+    nombre = db.query(User.full_name).filter(User.id == p.user_id).scalar()
+    audit_log(db, actor, accion, "user_cost_profile", p.id, nombre,
+              metadata={"valid_from": str(p.valid_from), "campos": sorted(campos)})
+
+
+def update_profile(db: Session, profile_id: str, *, actor: Optional[User] = None, **fields) -> Optional[UserCostProfile]:
     p = _de_la_empresa(db, db.query(UserCostProfile).filter(UserCostProfile.id == profile_id)).first()
     if not p:
         return None
+    desde, hasta = fields.get("valid_from") or p.valid_from, fields.get("valid_to") or p.valid_to
+    if (desde, hasta) != (p.valid_from, p.valid_to):
+        from datetime import timedelta
+        if hasta and hasta < desde:
+            raise error(422, "fecha_fin_anterior_a_inicio")
+        anterior = _version_anterior(db, p)
+        otras = db.query(UserCostProfile.id).filter(
+            UserCostProfile.user_id == p.user_id, UserCostProfile.id.notin_([x.id for x in (p, anterior) if x]),
+            or_(UserCostProfile.valid_to.is_(None), UserCostProfile.valid_to >= desde))
+        if hasta:
+            otras = otras.filter(UserCostProfile.valid_from <= hasta)
+        if otras.first() is not None or (anterior and anterior.valid_from >= desde):
+            raise error(409, "perfil_de_coste_solapado", desde=str(desde))
+        if anterior:
+            # La anterior sigue cubriendo hasta la víspera: sin huecos ni días con dos costes.
+            anterior.valid_to = desde - timedelta(days=1)
     for k, v in fields.items():
         if v is None:
             continue
         if es_asignable(p, k, ("user_id",)):
             setattr(p, k, v)
+    p.country_code = (p.country_code or "").upper() or None
     # Recompute derived values
     p.total_annual_cost, p.cost_per_hour = derive_cost(
         p.gross_annual_salary, p.employer_cost_pct,
         p.extra_annual_costs, p.productive_hours_year,
     )
+    _auditar_perfil(db, actor, "UPDATE", p, [k for k, v in fields.items() if v is not None])
     db.commit()
     db.refresh(p)
     return p
 
 
-def delete_profile(db: Session, profile_id: str) -> bool:
+def delete_profile(db: Session, profile_id: str, *, actor: Optional[User] = None) -> bool:
     p = _de_la_empresa(db, db.query(UserCostProfile).filter(UserCostProfile.id == profile_id)).first()
     if not p:
         return False
+    anterior = _version_anterior(db, p)
+    if anterior:
+        # Sin esto, al borrar la vigente la persona se quedaba sin coste desde ese día.
+        anterior.valid_to = p.valid_to
+    _auditar_perfil(db, actor, "DELETE", p)
     db.delete(p)
     db.commit()
     return True

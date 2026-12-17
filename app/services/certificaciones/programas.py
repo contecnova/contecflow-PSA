@@ -30,6 +30,7 @@ from sqlalchemy.orm import Session
 import logging
 
 from app.core.codigos_de_error import error
+from app.db.precarga import precargar
 from app.models.certificaciones import (
     CertAplicabilidad, CertControl, CertControlTarea, CertCorrespondencia, CertEvidencia, CertMarco, CertPrograma,
     CertPrueba,
@@ -83,12 +84,22 @@ def _objetivos(db: Session, org: str, objetivos, previos: Optional[set] = None) 
     return salida
 
 
+def _proyecto(db: Session, project_id: Optional[str]) -> Optional[dict]:
+    """Código y nombre del proyecto que generó el programa."""
+    if not project_id:
+        return None
+    from app.models.project import Project
+    pr = db.get(Project, project_id)
+    return {"id": pr.id, "code": pr.code, "name": pr.name} if pr is not None else None
+
+
 def serializar(db: Session, p: CertPrograma, detalle: bool = False) -> dict:
     d = {"id": p.id, "codigo": p.codigo, "nombre": p.nombre, "descripcion": p.descripcion, "estado": p.estado,
          "alcance": json_de(p.alcance, {}), "objetivos": json_de(p.objetivos, []),
          "responsable_id": p.responsable_id, "responsable": nombre_de(db, p.responsable_id),
          "patrocinador_id": p.patrocinador_id, "patrocinador": nombre_de(db, p.patrocinador_id),
          "fecha_inicio": iso(p.fecha_inicio), "fecha_objetivo": iso(p.fecha_objetivo), "project_id": p.project_id,
+         "proyecto": _proyecto(db, p.project_id),
          "plantilla_clave": p.plantilla_clave, "parametros": json_de(p.parametros, {}),
          "created_at": iso(p.created_at)}
     if detalle:
@@ -101,8 +112,15 @@ def serializar(db: Session, p: CertPrograma, detalle: bool = False) -> dict:
 def listar(db: Session, usuario) -> list[dict]:
     org = org_de(usuario)
     catalogo.asegurar_sembrado(db, org)
-    return [serializar(db, p) for p in db.query(CertPrograma).filter(CertPrograma.organization_id == org)
-            .order_by(CertPrograma.created_at.desc()).all()]
+    filas = db.query(CertPrograma).filter(CertPrograma.organization_id == org).order_by(
+        CertPrograma.created_at.desc()).all()
+    from app.models.project import Project
+    from app.models.user import User
+    en_sesion = (precargar(db, Project, (p.project_id for p in filas)),
+                 precargar(db, User, (u for p in filas for u in (p.responsable_id, p.patrocinador_id))))
+    salida = [serializar(db, p) for p in filas]
+    del en_sesion
+    return salida
 
 
 def crear(db: Session, usuario, datos: dict, *, confirmar: bool = True) -> CertPrograma:

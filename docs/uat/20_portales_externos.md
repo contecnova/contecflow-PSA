@@ -19,6 +19,7 @@ Alcance: todo lo que usan personas que no son operadores internos: portal de cli
 | Restablecimiento de contraseña de operadores | UAT-POR-079 a 082 |
 | Tickets resueltos en el portal | UAT-POR-083 a 084 |
 | Ayuda del portal | UAT-POR-085 |
+| Todo se abre, se edita y se enlaza | UAT-POR-086 a 088 |
 
 ## Acceso al portal de cliente
 
@@ -154,7 +155,7 @@ Alcance: todo lo que usan personas que no son operadores internos: portal de cli
 - **Pasos:**
   1. Abrir «Inicio».
 - **Esperado:**
-  - Resumen del cliente (proyectos, solicitudes abiertas) solo de su empresa.
+  - Resumen del cliente (proyectos, solicitudes abiertas) solo de su empresa; cada indicador abre su sección.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-POR-014 · Crear una solicitud desde el portal
@@ -539,7 +540,7 @@ Alcance: todo lo que usan personas que no son operadores internos: portal de cli
 
 ### UAT-POR-049 · Vista pública de proyecto
 - **Ruta:** /portal/view/:token · **Rol:** anónimo · **Tipo:** funcional
-- **Precondición:** enlace público de proyecto generado desde el proyecto.
+- **Precondición:** enlace de seguimiento creado en «Portal de clientes» (UAT-CLI-146).
 - **Pasos:**
   1. Abrir el enlace en una ventana privada.
 - **Esperado:**
@@ -908,3 +909,42 @@ Alcance: todo lo que usan personas que no son operadores internos: portal de cli
   - Se agradece la valoración, la nota queda en el ticket y este pasa a «Cerrado». En un ticket abierto o reabierto no se pide valoración.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
+## Todo se abre, se edita y se enlaza
+
+### UAT-POR-086 · Leer antes de firmar y abrir cada elemento
+- **Ruta:** /portal · **Rol:** contacto de cliente · **Tipo:** funcional
+- **Precondición:** Una aprobación pendiente y otra firmada, hitos, entregables con y sin descripción, y una incidencia de pruebas.
+- **Pasos:**
+  1. Abrir la aprobación pendiente y leerla entera; abrir la firmada.
+  2. En «Hoja de ruta» abrir un hito y un entregable.
+  3. En «Pruebas de aceptación» mirar el estado de la incidencia.
+  4. Abrir una petición propia y decidir desde ella.
+- **Esperado:**
+  - La solicitud dice quién la pidió; la firmada, además, quién la aprobó.
+  - El entregable enseña fechas y descripción; sin ella, «El equipo no ha añadido una descripción». El hito enseña fechas, sin descripción.
+  - La incidencia enseña su estado real.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-087 · Nada interno ni ajeno a la vista
+- **Ruta:** /portal · **Rol:** contacto de cliente · **Tipo:** seguridad
+- **Precondición:** Un hito con una descripción interna e incidencias propias y de otra persona de la misma empresa.
+- **Pasos:**
+  1. Abrir el hito y mirar también la respuesta del servidor.
+  2. En «Estado del servicio» pulsar una incidencia propia y buscar cómo abrir la de otra persona.
+- **Esperado:**
+  - La descripción del hito no llega al navegador.
+  - La propia se abre en «Soporte»; la ajena sale en texto, sin enlace.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-088 · El proveedor corrige o retira su informe
+- **Ruta:** /supplier-portal · **Rol:** subcontractor · **Tipo:** negativo
+- **Precondición:** Un informe enviado sin revisar, otro revisado.
+- **Pasos:**
+  1. Pulsar «Corregir» en el primero, cambiar el resumen y guardar.
+  2. Pulsar «Retirar» y confirmar.
+  3. Buscar los botones en el revisado.
+- **Esperado:**
+  - Aparece «Informe guardado» y el responsable ve el texto nuevo.
+  - El retirado deja de verse para los dos.
+  - El revisado no se cambia. Los dos movimientos quedan en la auditoría como hechos desde el portal.
+- **Resultado:** ☐ OK ☐ KO — notas:

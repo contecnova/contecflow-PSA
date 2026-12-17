@@ -131,14 +131,18 @@ export type PlanDeSprint = {
   team_capacity: number
   task_count: number
   created_at: string | null
+  ai_reasoning: string | null
+  tasks: TareaDelPlanDeSprint[]
 }
 
+export type TareaDelPlanDeSprint = { task_id: string; code?: string; title: string; story_points: number | null; priority: string | null; unestimated: boolean }
+
 /** cmdb_service.generate_sprint_plan (no trae `created_at`). */
-export type PlanDeSprintGenerado = Omit<PlanDeSprint, 'created_at'> & {
+export type PlanDeSprintGenerado = Omit<PlanDeSprint, 'created_at' | 'tasks' | 'ai_reasoning'> & {
   utilization_pct: number
   ai_reasoning: string
   unestimated_count: number
-  tasks: Array<{ task_id: string; title: string; story_points: number; priority: string | null; unestimated: boolean }>
+  tasks: Array<{ task_id: string; code?: string; title: string; story_points: number; priority: string | null; unestimated: boolean }>
 }
 
 /** cmdb_service.update_sprint_plan_status. */
@@ -165,7 +169,7 @@ export type EpicaSerializada = Epic & {
 
 /** epics_service.get_epic_record: añade las tareas enlazadas y los ids de las épicas de las que depende. */
 export type EpicaDetalle = EpicaSerializada & {
-  tasks: Array<{ id: string; title: string; status: string; story_points: number | null; assigned_to_user_id: string | null }>
+  tasks: Array<{ id: string; code: string; title: string; status: string; story_points: number | null; assigned_to_user_id: string | null }>
   dependencies: string[]
 }
 
@@ -264,6 +268,11 @@ export type SolicitudDeCambio = {
   /** Solo en GET /changes/all/pending. */
   project_name: string | null
   project_code: string | null
+}
+
+/** GET /changes/all/one/{id}. */
+export type FichaDeSolicitudDeCambio = SolicitudDeCambio & {
+  windows: { id: string; name: string; start_dt: string; end_dt: string; rollback_plan: string | null; test_plan: string | null }[]
 }
 
 /** GET /changes/{project_id}. */
@@ -387,9 +396,16 @@ export type PlantillaDeProyecto = {
     id: string
     name: string
     order: number
+    description?: string | null
     estimated_weeks: number | null
-    tasks: Array<{ id: string; title: string; estimated_hours: number | null; skill_required: string | null }>
+    estimated_hours?: number | null
+    tasks: Array<{ id: string; title: string; description?: string | null; estimated_hours: number | null; skill_required: string | null; role_name?: string | null; duration_days?: number | null }>
   }>
+  risks?: Array<{ id: string; title: string; category: string | null; probability: string; impact: string; mitigation_plan: string | null }>
+  deliverables?: Array<{ id: string; name: string; format: string | null; acceptance_criteria: string | null; week_offset: number | null; billing_pct: number | null }>
+  dependencies?: Array<{ id: string; predecessor_id: string; successor_id: string }>
+  documents?: Array<{ id: string; name: string; description: string | null }>
+  roles?: Array<{ id: string; role_name: string; skill_required: string | null; estimated_hours: number | null; notes: string | null }>
   risk_count: number
   deliverable_count: number
   /** Rev. 173 (plantillas unificadas). */
@@ -477,7 +493,11 @@ export type PullRequest = {
   task_id: string | null
   /** Código de la tarea (30-11-2026, sin ids a la vista). */
   task_code?: string | null
+  task_title?: string | null
   project_id: string | null
+  project_code?: string | null
+  project_name?: string | null
+  closed_at?: string | null
   merged_at: string | null
   created_at: string
 }
@@ -493,8 +513,22 @@ export type Despliegue = {
   sha: string | null
   task_id: string | null
   task_code?: string | null
+  task_title?: string | null
+  project_id?: string | null
+  project_code?: string | null
+  project_name?: string | null
+  /** El PR del que sale, si se sabe. */
+  pr_number?: number | null
+  pr_title?: string | null
+  pr_url?: string | null
   deployed_at: string | null
   created_at: string
+}
+
+/** git_service.resumen_por_estado: cuántos hay de cada estado, de todos los visibles. */
+export type ResumenDeGit = {
+  pull_requests: Partial<Record<EstadoDePullRequest, number>>
+  deployments: Partial<Record<EstadoDeDespliegue, number>>
 }
 
 /** git_service.direcciones_de_la_empresa: sin empresa, solo `slug: null`. */

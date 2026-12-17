@@ -163,7 +163,7 @@ def test_la_tarifa_se_busca_por_tramo_y_respeta_los_cortes():
     persona, proyecto = SimpleNamespace(job_title="Dev", hourly_rate=1), SimpleNamespace(id="p", billing_rate=None)
     dias = [date(ANIO - 1, 12, 31), date(ANIO, 1, 1), date(ANIO, 3, 14), date(ANIO, 3, 15), date(ANIO, 12, 31)]
     assert [t.tarifa(persona, proyecto, d) for d in dias] == [1.0, 2.0, 2.0, 3.0, 3.0]
-    assert t.meses_partidos() == {(ANIO, 3)}
+    assert t.cambios == {date(ANIO, 3, 15): None}
 
 
 def test_el_progreso_de_todos_en_una_consulta(db):

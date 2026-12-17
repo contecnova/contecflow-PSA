@@ -5,10 +5,10 @@
  */
 import { useQuery } from '@tanstack/react-query'
 import { Activity, CalendarClock, LifeBuoy, Server } from 'lucide-react'
-import { StatusBadge, Spinner, Tabla } from '../../components/ui'
+import { Pulsable, StatusBadge, Spinner, Tabla } from '../../components/ui'
 import type { StatusBadgeKind } from '../../components/ui'
 import { fmtDateTime, fmtNumber } from '../../utils/helpers'
-import { useLang } from './portalClientContext'
+import { CLIENT_API, useLang } from './portalClientContext'
 import { PortalCard, PortalKpi, PortalPageHeader, PortalSection } from './PortalUI'
 import { CLAVES_PV, portalValorApi } from './portalValorApi'
 import type { EstadoDelServicio, Mantenimiento } from './portalValorApi'
@@ -38,8 +38,21 @@ function TablaDeMantenimientos({ filas, etiqueta, vacio }: { filas: Mantenimient
   )
 }
 
-export function PortalEstado() {
+export function PortalEstado({ onNavigate }: { onNavigate?: (seccion: string) => void } = {}) {
   const t = useLang()
+  const { data: tickets = [] } = useQuery<{ id: string; number?: string | null }[]>({
+    queryKey: ['portal-sd-tickets'], queryFn: () => CLIENT_API.get('/sd/tickets/client/my').then(r => r.data),
+  })
+  const abrirTicket = (numero: string) => {
+    const mio = tickets.find(x => x.number === numero)
+    if (!mio || !onNavigate) return undefined
+    return () => {
+      const url = new URL(window.location.href)
+      url.searchParams.set('ticket', mio.id)
+      window.history.replaceState(window.history.state, '', url)
+      onNavigate('support')
+    }
+  }
   const { data, isLoading } = useQuery({ queryKey: CLAVES_PV.estado, queryFn: portalValorApi.estado, refetchInterval: 60_000 })
   if (isLoading || !data) return <div className="u-stack-16"><PortalPageHeader title={t('pv.estado_titulo')} /><Spinner /></div>
   const d = data.disponibilidad
@@ -75,7 +88,11 @@ export function PortalEstado() {
         <Tabla<Incidencia> etiqueta={t('pv.incidencias_en_curso')} filas={data.incidencias} claveDeFila={x => x.numero}
           vacio={{ icono: <LifeBuoy />, titulo: t('pv.sin_incidencias') }}
           columnas={[
-            { key: 'titulo', label: t('pv.incidencia'), cabeceraDeFila: true, render: (_v, x) => `${x.numero} · ${x.titulo}` },
+            { key: 'titulo', label: t('pv.incidencia'), cabeceraDeFila: true, render: (_v, x) => {
+              const abrir = abrirTicket(x.numero)
+              const texto = `${x.numero} · ${x.titulo}`
+              return abrir ? <Pulsable className="ficha-enlace" onClick={abrir}>{texto}</Pulsable> : texto
+            } },
             { key: 'prioridad', label: t('pv.prioridad'), render: (_v, x) => <StatusBadge kind={TONO_DE_PRIORIDAD[x.prioridad] ?? 'neutral'} caps={false}>{t(`pv.prioridad_${x.prioridad}`)}</StatusBadge> },
             { key: 'estado', label: t('pv.estado'), render: (_v, x) => t(`pv.ticket_${x.estado}`) },
             { key: 'abierta', label: t('pv.abierta'), render: (_v, x) => fmtDateTime(x.abierta) },

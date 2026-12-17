@@ -30,6 +30,7 @@ export default function CuadernoPage() {
   const qc = useQueryClient()
   const [params, setParams] = useSearchParams()
   const pageId = params.get('page')
+  const cuadernoPedido = params.get('notebook')   // aviso de cuaderno compartido
   const tab = params.get('tab') === 'tasks' ? 'tasks' : 'notes'
   const [seccion, setSeccion] = useState<string | null>(null)
   const [q, setQ] = useState('')
@@ -48,8 +49,11 @@ export default function CuadernoPage() {
   }, [arbol, pageId])
   useEffect(() => {
     if (seccionDePagina) setSeccion(seccionDePagina)
-    else if (!seccion && arbol?.notebooks[0]?.sections[0]) setSeccion(arbol.notebooks[0].sections[0].id)
-  }, [seccionDePagina, arbol, seccion])
+    else if (!seccion && arbol) {
+      const primera = (arbol.notebooks.find(nb => nb.id === cuadernoPedido) ?? arbol.notebooks[0])?.sections[0]
+      if (primera) setSeccion(primera.id)
+    }
+  }, [seccionDePagina, arbol, seccion, cuadernoPedido])
 
   const irA = (nuevo: Record<string, string | null>) => {
     const p = new URLSearchParams(params)

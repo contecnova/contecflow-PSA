@@ -13,7 +13,8 @@ from app.models.cab import ChangeRequestWindow, VotoDeComite
 from app.models.cab import MaintenanceWindow
 from app.services.audit import audit_log
 from collections import defaultdict
-from app.core.codigos_de_error import ErrorConCodigo
+from app.core.codigos_de_error import ErrorConCodigo, error
+from app.core.timeutil import as_utc
 
 
 # ─── CAB Vote helpers ─────────────────────────────────────────────────────────
@@ -67,6 +68,7 @@ def get_cab_pending_changes(db: Session, current_user_id: str) -> list:
             "impact": cr.impact,
             "cost_impact": cr.cost_impact,
             "schedule_impact_days": cr.schedule_impact_days,
+            "project_id": cr.project_id,
             "project_name": cr.project.name if cr.project else None,
             "project_code": cr.project.code if cr.project else None,
             "requester": cr.requester.full_name if cr.requester else None,
@@ -154,11 +156,14 @@ def close_cab_vote(cr_id: str, decision: str, reason: Optional[str], current_use
 def list_maintenance_windows(upcoming_only: bool, db: Session) -> list:
     q = db.query(MaintenanceWindow).options(joinedload(MaintenanceWindow.creator))
     if upcoming_only:
-        q = q.filter(MaintenanceWindow.start_dt >= datetime.now(timezone.utc))
-    windows = q.order_by(MaintenanceWindow.start_dt).limit(50).all()
+        # La que está en marcha también cuenta: lo que manda es que no haya terminado.
+        q = q.filter(MaintenanceWindow.end_dt >= datetime.now(timezone.utc)).order_by(MaintenanceWindow.start_dt)
+    else:
+        q = q.order_by(MaintenanceWindow.start_dt.desc())
+    windows = q.limit(50).all()
     return [{
         "id": w.id, "name": w.name, "description": w.description,
-        "start_dt": str(w.start_dt)[:16], "end_dt": str(w.end_dt)[:16],
+        "start_dt": as_utc(w.start_dt).isoformat(), "end_dt": as_utc(w.end_dt).isoformat(),
         "environment": w.environment,
         "is_recurring": w.is_recurring,
         "creator": w.creator.full_name if w.creator else None,
@@ -166,23 +171,81 @@ def list_maintenance_windows(upcoming_only: bool, db: Session) -> list:
     } for w in windows]
 
 
-def create_maintenance_window(payload, current_user_id: str, db: Session) -> dict:
-    w = MaintenanceWindow(**payload.model_dump(), created_by=current_user_id)
-    db.add(w); db.commit(); db.refresh(w)
+_CAMPOS_DE_VENTANA = ("name", "description", "start_dt", "end_dt", "environment")
+
+
+def _foto_de_ventana(w: MaintenanceWindow) -> dict:
+    return {c: str(getattr(w, c)) if getattr(w, c) is not None else None for c in _CAMPOS_DE_VENTANA}
+
+
+def _exigir_fechas_de_ventana(w: MaintenanceWindow) -> None:
+    if as_utc(w.end_dt) <= as_utc(w.start_dt):
+        raise error(422, "valor_no_valido", campo="end_dt")
+
+
+def _ventana(window_id: str, db: Session) -> MaintenanceWindow:
+    w = db.query(MaintenanceWindow).filter(MaintenanceWindow.id == window_id).first()
+    if not w:
+        raise error(404, "no_encontrado", que="ventana_de_mantenimiento")
+    return w
+
+
+def create_maintenance_window(payload, actor, db: Session) -> dict:
+    w = MaintenanceWindow(**payload.model_dump(), created_by=actor.id)
+    _exigir_fechas_de_ventana(w)
+    db.add(w)
+    db.flush()
+    audit_log(db, actor, "CREATE", "maintenance_windows", w.id, w.name, new_values=_foto_de_ventana(w))
+    db.commit()
     return {"ok": True, "id": w.id}
 
 
-def schedule_cr_in_window(cr_id: str, window_id: str, rollback_plan: Optional[str], test_plan: Optional[str], db: Session) -> dict:
+def update_maintenance_window(window_id: str, datos: dict, actor, db: Session) -> dict:
+    w = _ventana(window_id, db)
+    antes = _foto_de_ventana(w)
+    for campo, valor in datos.items():
+        setattr(w, campo, valor)
+    _exigir_fechas_de_ventana(w)
+    audit_log(db, actor, "UPDATE", "maintenance_windows", w.id, w.name, old_values=antes, new_values=_foto_de_ventana(w))
+    db.commit()
+    return {"ok": True, "id": w.id}
+
+
+def delete_maintenance_window(window_id: str, actor, db: Session) -> dict:
+    """Con cambios programados no se borra: se perdería cuándo se hizo cada uno."""
+    w = _ventana(window_id, db)
+    if db.query(ChangeRequestWindow.id).filter(ChangeRequestWindow.window_id == w.id).first():
+        raise error(409, "ventana_con_cambios")
+    audit_log(db, actor, "DELETE", "maintenance_windows", w.id, w.name, old_values=_foto_de_ventana(w))
+    db.delete(w)
+    db.commit()
+    return {"ok": True}
+
+
+def ventanas_de_cambio(db: Session, cr_id: str) -> list:
+    """Las ventanas en las que está programado un cambio, con sus planes de vuelta atrás y de prueba."""
+    filas = (db.query(ChangeRequestWindow).options(joinedload(ChangeRequestWindow.window))
+             .filter(ChangeRequestWindow.change_request_id == cr_id).order_by(ChangeRequestWindow.created_at.desc()).limit(50))
+    return [{"id": f.window_id, "name": f.window.name, "start_dt": as_utc(f.window.start_dt).isoformat(),
+             "end_dt": as_utc(f.window.end_dt).isoformat(), "rollback_plan": f.rollback_plan, "test_plan": f.test_plan}
+            for f in filas if f.window]
+
+
+def schedule_cr_in_window(cr_id: str, window_id: str, rollback_plan: Optional[str], test_plan: Optional[str], db: Session, actor=None) -> dict:
     cr = db.query(ChangeRequest).filter(ChangeRequest.id == cr_id).first()
     if not cr:
         raise ErrorConCodigo("no_encontrado", detail="CR no encontrada", que="solicitud_de_cambio")
     if not db.query(MaintenanceWindow).filter(MaintenanceWindow.id == window_id).first():
         raise ErrorConCodigo("no_encontrado", detail="Ventana de mantenimiento no encontrada", que="ventana_de_mantenimiento")
-    crw = ChangeRequestWindow(
-        change_request_id=cr_id,
-        window_id=window_id,
-        rollback_plan=rollback_plan,
-        test_plan=test_plan,
-    )
-    db.add(crw); db.commit()
+    # Volver a programarlo en la misma ventana corrige los planes; no lo duplica.
+    crw = db.query(ChangeRequestWindow).filter(ChangeRequestWindow.change_request_id == cr_id,
+                                               ChangeRequestWindow.window_id == window_id).first()
+    if crw is None:
+        crw = ChangeRequestWindow(change_request_id=cr_id, window_id=window_id)
+        db.add(crw)
+    crw.rollback_plan, crw.test_plan = rollback_plan, test_plan
+    if actor is not None:
+        audit_log(db, actor, "CAB_SCHEDULE", "change_requests", cr_id, cr.code,
+                  new_values={"window_id": window_id, "rollback_plan": rollback_plan, "test_plan": test_plan})
+    db.commit()
     return {"ok": True}

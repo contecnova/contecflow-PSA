@@ -17,13 +17,15 @@
  * (`/settings/cartera`, components/cartera/ConfigCartera.tsx). Aquí no hay
  * botón «Configurar» y `?tab=config` redirige allí.
  */
-import { Fragment, useState } from 'react'
+import { useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowRightCircle, CheckCircle2, FolderPlus, Inbox, Plus, XCircle } from 'lucide-react'
 import Page from '../components/ui/Page'
-import { Button, EmptyState, Input, Modal, PieDeModal, Spinner, StatusBadge, Select, TablaSimple, useErroresDeCampo, Textarea, Aviso, Chip } from '../components/ui'
-import { carteraApi, type Propuesta } from '../services/api'
+import { Button, ClientSelect, EmptyState, Input, Modal, PieDeModal, Spinner, StatusBadge, Select, TablaSimple, useErroresDeCampo, Textarea, Chip, UserSelect } from '../components/ui'
+import FichaDePropuesta, { ConvertirPropuesta, KIND, sePuedeEditar } from '../components/cartera/FichaDePropuesta'
+import { useFichaEnUrl } from '../hooks/useFichaEnUrl'
+import { carteraApi, portfolioApi, templatesApi, type Propuesta } from '../services/api'
 import { useAppT } from '../i18n/AppLangContext'
 import { useToast } from '../context/ToastContext'
 import { useConfirm } from '../context/ConfirmContext'
@@ -33,10 +35,6 @@ import { extractErr, fmtDate } from '../utils/helpers'
 import FiltroTipoDeCliente, { type TipoDeCliente } from '../components/FiltroTipoDeCliente'
 import '../components/planificador/planificador.css'
 import './CarteraIntakePage.css'
-
-const KIND: Record<string, 'neutral' | 'warning' | 'info' | 'success' | 'danger' | 'accent'> = {
-  draft: 'neutral', in_review: 'warning', in_progress: 'info', approved: 'success', rejected: 'danger', converted: 'accent',
-}
 
 export default function CarteraIntakePage() {
   const t = useAppT()
@@ -62,12 +60,13 @@ function ListaDePropuestas({ onEditar, onNueva }: { onEditar: (p: Propuesta) => 
   const gestiona = useAuth().puede('cartera.gestionar')
   const [estado, setEstado] = useState('')
   const [tipo, setTipo] = useState<TipoDeCliente>('')
-  const [abierta, setAbierta] = useState<string>('')
+  const [ficha, abrirFicha, cerrarFicha] = useFichaEnUrl()
+  const [convirtiendo, setConvirtiendo] = useState<Propuesta | null>(null)
   const { data: propuestas = [], isLoading } = useQuery({
     queryKey: ['propuestas', estado, tipo],
     queryFn: () => carteraApi.propuestas(estado || undefined, tipo || undefined),
   })
-  const refrescar = () => qc.invalidateQueries({ queryKey: ['propuestas'] })
+  const refrescar = () => { qc.invalidateQueries({ queryKey: ['propuestas'] }); qc.invalidateQueries({ queryKey: ['propuesta'] }) }
   const onError = (e: unknown) => toast.error(extractErr(e, t('cartera.error')))
   const enviar = useMutation({ mutationFn: (id: string) => carteraApi.enviar(id), onSuccess: () => { toast.success(t('cartera.enviada')); refrescar() }, onError })
   const decidir = useMutation({
@@ -79,7 +78,6 @@ function ListaDePropuestas({ onEditar, onNueva }: { onEditar: (p: Propuesta) => 
     const motivo = await pedirTexto({ message: t('cartera.motivo') })
     if (motivo !== null) decidir.mutate({ id, ok: false, motivo: motivo.trim() || undefined })
   }
-  const convertir = useMutation({ mutationFn: (id: string) => carteraApi.convertir(id, {}), onSuccess: () => { toast.success(t('cartera.convertida')); refrescar() }, onError })
 
   return (
     <div className="u-stack-16">
@@ -105,10 +103,9 @@ function ListaDePropuestas({ onEditar, onNueva }: { onEditar: (p: Propuesta) => 
             </thead>
             <tbody>
               {propuestas.map(p => (
-                <Fragment key={p.id}>
-                  <tr>
+                  <tr key={p.id}>
                     <td>
-                      <Chip activo={abierta === p.id} onClick={() => setAbierta(a => a === p.id ? '' : p.id)}>{p.title}</Chip>
+                      <Chip activo={ficha === p.id} onClick={() => abrirFicha(p.id)}>{p.title}</Chip>
                       {p.client_name && <div className="plan-muted">{p.client_name}{p.client_kind === 'interno' ? ` · ${t('internos.filtro_internos')}` : ''}</div>}
                     </td>
                     <td className="plan-num">{p.score ?? '—'}</td>
@@ -118,48 +115,25 @@ function ListaDePropuestas({ onEditar, onNueva }: { onEditar: (p: Propuesta) => 
                     <td>{p.wanted_start ? `${fmtDate(p.wanted_start)} – ${fmtDate(p.wanted_end)}` : '—'}</td>
                     <td>
                       <span className="plan-row">
-                        {['draft', 'in_progress', 'rejected'].includes(p.status) && <Button size="sm" variant="subtle" onClick={() => onEditar(p)}>{t('cartera.editar')}</Button>}
+                        {sePuedeEditar(p) && <Button size="sm" variant="subtle" onClick={() => onEditar(p)}>{t('cartera.editar')}</Button>}
                         {['draft', 'in_progress'].includes(p.status) && <Button size="sm" icon={<ArrowRightCircle />} onClick={() => enviar.mutate(p.id)}>{t('cartera.enviar_a_fase')}</Button>}
                         {gestiona && p.status === 'in_review' && p.approval_status !== 'pending' && <>
                           <Button size="sm" variant="subtle" icon={<CheckCircle2 />} onClick={() => decidir.mutate({ id: p.id, ok: true })}>{t('cartera.aprobar_fase')}</Button>
                           <Button size="sm" variant="ghost" icon={<XCircle />} onClick={() => rechazar(p.id)}>{t('cartera.rechazar')}</Button>
                         </>}
                         {p.status === 'in_review' && p.approval_status === 'pending' && <span className="plan-muted">{t('cartera.en_bandeja')}</span>}
-                        {gestiona && p.status === 'approved' && <Button size="sm" icon={<FolderPlus />} onClick={() => convertir.mutate(p.id)}>{t('cartera.convertir')}</Button>}
+                        {gestiona && p.status === 'approved' && <Button size="sm" icon={<FolderPlus />} onClick={() => setConvirtiendo(p)}>{t('cartera.convertir')}</Button>}
                         {p.project_id && <Link className="cit-enlace" to={`/projects/${p.project_id}`}>{t('cartera.ver_proyecto')}</Link>}
                       </span>
                     </td>
                   </tr>
-                  {abierta === p.id && <tr><td colSpan={7}><CapacidadDePropuesta id={p.id} /></td></tr>}
-                </Fragment>
               ))}
             </tbody>
           </TablaSimple>
         </div>
       )}
-    </div>
-  )
-}
-
-function CapacidadDePropuesta({ id }: { id: string }) {
-  const t = useAppT()
-  const { data, isLoading } = useQuery({ queryKey: ['propuesta-capacidad', id], queryFn: () => carteraApi.capacidad(id) })
-  if (isLoading) return <Spinner />
-  if (!data || data.roles.length === 0) return <p className="plan-muted">{t('cartera.sin_roles')}</p>
-  return (
-    <div className="plan-stack">
-      <Aviso tono={data.fits ? 'exito' : 'peligro'}>
-        {data.fits ? t('cartera.cabe', { desde: fmtDate(data.from), hasta: fmtDate(data.to) }) : t('cartera.no_cabe', { desde: fmtDate(data.from), hasta: fmtDate(data.to) })}
-      </Aviso>
-      <TablaSimple claseTabla="plan-tabla">
-        <thead><tr><th>{t('cartera.col_rol')}</th><th className="plan-num">{t('cartera.col_pedidas')}</th><th className="plan-num">{t('cartera.col_personas')}</th><th className="plan-num">{t('cartera.col_libres')}</th><th className="plan-num">{t('cartera.col_hueco')}</th></tr></thead>
-        <tbody>
-          {data.roles.map(r => (
-            <tr key={r.role}><td>{r.role}</td><td className="plan-num">{r.needed_hours}</td><td className="plan-num">{r.people}</td>
-              <td className="plan-num">{r.free_hours}</td><td className={`plan-num ${r.gap_hours > 0 ? 'plan-critica' : 'plan-ok'}`}>{r.gap_hours}</td></tr>
-          ))}
-        </tbody>
-      </TablaSimple>
+      {ficha && <FichaDePropuesta id={ficha} onEditar={onEditar} onClose={cerrarFicha} />}
+      {convirtiendo && <ConvertirPropuesta propuesta={convirtiendo} onClose={() => setConvirtiendo(null)} />}
     </div>
   )
 }
@@ -173,7 +147,11 @@ function FormularioDePropuesta({ propuesta, onClose }: { propuesta: Propuesta | 
     title: propuesta?.title ?? '', description: propuesta?.description ?? '',
     estimated_budget: propuesta?.estimated_budget ?? '', estimated_hours: propuesta?.estimated_hours ?? '',
     wanted_start: propuesta?.wanted_start ?? '', wanted_end: propuesta?.wanted_end ?? '',
+    client_id: propuesta?.client_id ?? '', sponsor_id: propuesta?.sponsor_id ?? '',
+    portfolio_id: propuesta?.portfolio_id ?? '', template_id: propuesta?.template_id ?? '',
   })
+  const { data: carteras = [] } = useQuery({ queryKey: ['portfolios'], queryFn: () => portfolioApi.list().then(r => r.data) })
+  const { data: plantillas = [] } = useQuery({ queryKey: ['project-templates'], queryFn: () => templatesApi.list().then(r => r.data) })
   const [roles, setRoles] = useState(propuesta?.roles_needed ?? [])
   const [notas, setNotas] = useState<Record<string, number>>(propuesta?.scores ?? {})
   const camposB = useErroresDeCampo()
@@ -186,11 +164,12 @@ function FormularioDePropuesta({ propuesta, onClose }: { propuesta: Propuesta | 
         estimated_budget: f.estimated_budget === '' ? null : Number(f.estimated_budget),
         estimated_hours: f.estimated_hours === '' ? null : Number(f.estimated_hours),
         wanted_start: f.wanted_start || null, wanted_end: f.wanted_end || null,
+        client_id: f.client_id || null, sponsor_id: f.sponsor_id || null, portfolio_id: f.portfolio_id || null, template_id: f.template_id || null,
         roles_needed: roles.filter(r => r.role.trim()), scores: notas,
       }
       return propuesta ? carteraApi.editarPropuesta(propuesta.id, cuerpo) : carteraApi.crearPropuesta(cuerpo)
     },
-    onSuccess: () => { toast.success(t('cartera.guardada')); qc.invalidateQueries({ queryKey: ['propuestas'] }); onClose() },
+    onSuccess: () => { toast.success(t('cartera.guardada')); qc.invalidateQueries({ queryKey: ['propuestas'] }); qc.invalidateQueries({ queryKey: ['propuesta'] }); onClose() },
     onError: (e: unknown) => { camposB.recoger(e); toast.error(extractErr(e, t('cartera.error'))) },
   })
   const campo = (k: keyof typeof f, etiqueta: string, tipo = 'text') => (
@@ -205,6 +184,12 @@ function FormularioDePropuesta({ propuesta, onClose }: { propuesta: Propuesta | 
           {campo('estimated_hours', t('cartera.campo_horas'), 'number')}
           {campo('wanted_start', t('cartera.campo_inicio'), 'date')}
           {campo('wanted_end', t('cartera.campo_fin'), 'date')}
+          <ClientSelect label={t('cartera.cliente')} value={f.client_id} onChange={id => setF(x => ({ ...x, client_id: id }))} />
+          <UserSelect label={t('cartera.patrocinador')} value={f.sponsor_id} onChange={id => setF(x => ({ ...x, sponsor_id: id }))} />
+          <Select label={t('cartera.cartera')} placeholder="—" value={f.portfolio_id} onChange={e => setF(x => ({ ...x, portfolio_id: e.target.value }))}
+            options={carteras.map(c => ({ value: c.id, label: c.name }))} />
+          <Select label={t('cartera.plantilla')} placeholder="—" value={f.template_id} onChange={e => setF(x => ({ ...x, template_id: e.target.value }))}
+            options={plantillas.map(c => ({ value: c.id, label: c.name }))} />
         </div>
         <div className="ui-field">
           <Textarea label={t('cartera.campo_descripcion')} id="cit-descripcion" value={f.description} onChange={e => { camposB.limpiar('description'); setF(x => ({ ...x, description: e.target.value })) }} />{msgB('description')}
@@ -239,4 +224,3 @@ function FormularioDePropuesta({ propuesta, onClose }: { propuesta: Propuesta | 
     </Modal>
   )
 }
-

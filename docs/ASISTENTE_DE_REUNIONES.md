@@ -131,6 +131,7 @@ Las 4 rutas antiguas de `/ai-modules/meetings` siguen, ahora acotadas a lo visib
 ## 10. Pantallas
 
 - `/meetings-ai` (rehecha): lista con estado y origen; botones **Grabar** (micrófono o pestaña, aviso obligatorio, cronómetro, subida por trozos), **Invitar el bot** (URL), **Traer de Teams/Zoom/Meet**, **Pegar transcripción**; detalle con selector de idioma, resumen, decisiones, riesgos, preguntas abiertas, acciones (tarea/ticket con un clic, responsable y fecha), transcripción con hablante y marca de tiempo, participantes y consentimiento, audio (escuchar/descargar/borrar), acta, preguntar a la IA, buscar. «Configurar» para quien tiene `reuniones.config`; «Mis preferencias».
+- Desde el 17-12-2026 (PENDIENTE 88) se edita el texto de una acción y se abren su tarea, su ticket, el acta, el proyecto y el cliente.
 - Configuración → IA e idiomas → **Asistente de reuniones** (`/settings/reuniones`): consentimiento, retención, traducción, transcripción externa, Teams, Zoom, Meet y bot.
 
 ## 11. Pruebas (escritas, no ejecutadas)

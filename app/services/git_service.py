@@ -20,12 +20,14 @@ from app.models.task import ESTADOS_DE_TAREA_TERMINADOS
 from app.core.timeutil import utcnow
 from typing import Optional
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.models.git_integration import (
     DeployStatus, GitDeployment, GitProvider, GitPullRequest, PRStatus,
 )
+from app.models.project import Project
 from app.models.task import Task
 from app.core.errores import ErrorDeDominio
 
@@ -418,13 +420,14 @@ def list_pull_requests(
     status: Optional[str] = None,
     provider: Optional[str] = None,
     limit: int = 50,
+    desde: int = 0,
 ):
     q = _visibles(db.query(GitPullRequest), GitPullRequest, db, viewer)
     if task_id:    q = q.filter(GitPullRequest.task_id == task_id)
     if project_id: q = q.filter(GitPullRequest.project_id == project_id)
     if status:     q = q.filter(GitPullRequest.status == status)
     if provider:   q = q.filter(GitPullRequest.provider == provider)
-    return q.order_by(GitPullRequest.created_at.desc()).limit(limit).all()
+    return q.order_by(GitPullRequest.created_at.desc(), GitPullRequest.id).offset(desde).limit(limit).all()
 
 
 def get_pull_request(db: Session, pr_id: str, viewer) -> Optional[GitPullRequest]:
@@ -438,12 +441,54 @@ def list_deployments(
     project_id: Optional[str] = None,
     status: Optional[str] = None,
     limit: int = 50,
+    desde: int = 0,
 ):
     q = _visibles(db.query(GitDeployment), GitDeployment, db, viewer)
     if task_id:    q = q.filter(GitDeployment.task_id == task_id)
     if project_id: q = q.filter(GitDeployment.project_id == project_id)
     if status:     q = q.filter(GitDeployment.status == status)
-    return q.order_by(GitDeployment.created_at.desc()).limit(limit).all()
+    return q.order_by(GitDeployment.created_at.desc(), GitDeployment.id).offset(desde).limit(limit).all()
+
+
+def get_deployment(db: Session, despliegue_id: str, viewer) -> Optional[GitDeployment]:
+    return _visibles(db.query(GitDeployment), GitDeployment, db, viewer).filter(GitDeployment.id == despliegue_id).first()
+
+
+def resumen_por_estado(db: Session, viewer) -> dict:
+    """Cuántos PR y despliegues hay de cada estado, de TODOS los visibles (PENDIENTE 88: las tarjetas contaban solo
+    los 50 de la primera página)."""
+    def contar(modelo) -> dict:
+        filas = _visibles(db.query(modelo.status, func.count(modelo.id)), modelo, db, viewer).group_by(modelo.status).all()
+        return {getattr(e, "value", e): int(n) for e, n in filas}
+    return {"pull_requests": contar(GitPullRequest), "deployments": contar(GitDeployment)}
+
+
+def vincular_a_tarea(db: Session, usuario, fila, codigo: Optional[str]):
+    """Enlaza un PR o un despliegue con una tarea por su código, o lo desenlaza (`None` o vacío).
+
+    El enlace automático sale de la rama o el título; si no llevaban el código, se corrige aquí. El proyecto es el de
+    la tarea. Queda en la auditoría con el antes y el después.
+    """
+    from app.services import politica_de_visibilidad
+    from app.services.audit import audit_log
+    from app.core.codigos_de_error import error_http
+    codigo = (codigo or "").strip()
+    tarea = None
+    if codigo:
+        tarea = politica_de_visibilidad.acotar_a_proyectos_visibles(
+            db.query(Task), Task.project_id, db, usuario).filter(func.lower(Task.code) == codigo.lower()).first()
+        if tarea is None:
+            raise error_http(404, "no_encontrado", detail="Tarea no encontrada", que="tarea")
+    antes = db.query(Task.code).filter(Task.id == fila.task_id).scalar() if fila.task_id else None
+    fila.task_id = tarea.id if tarea else None
+    if tarea:
+        fila.project_id = tarea.project_id
+    recurso = "git.pull_request" if isinstance(fila, GitPullRequest) else "git.deployment"
+    audit_log(db, usuario, "UPDATE", recurso, fila.id, fila.repo_full_name, old_values={"tarea": antes},
+              new_values={"tarea": tarea.code if tarea else None})
+    db.commit()
+    db.refresh(fila)
+    return fila
 
 
 def get_task(db: Session, task_id: str) -> Optional[Task]:
@@ -484,14 +529,26 @@ def suggest_branch_name(task) -> dict:
 
 
 def con_codigo_de_tarea(db, usuario, items: list) -> list:
-    """Sin ids a la vista (30-11-2026): cada fila con el código de su tarea (atributo no mapeado).
+    """Sin ids a la vista (30-11-2026): cada fila con el código y el título de su tarea, su proyecto y, en un
+    despliegue, el PR del que sale (atributos no mapeados).
 
     02-12-2026: antes en la capa API (`_con_codigo_de_tarea`).
     """
     from app.models.task import Task
     ids = {getattr(i, "task_id", None) for i in items} - {None}
-    codigos = dict(db.query(Task.id, Task.code).filter(
-        Task.id.in_(ids), Task.organization_id == usuario.organization_id).all()) if ids else {}
+    tareas = {t.id: t for t in db.query(Task.id, Task.code, Task.title).filter(
+        Task.id.in_(ids), Task.organization_id == usuario.organization_id).all()} if ids else {}
+    ids_proyecto = {i.project_id for i in items} - {None}
+    proyectos = {p.id: p for p in db.query(Project.id, Project.code, Project.name).filter(
+        Project.id.in_(ids_proyecto)).all()} if ids_proyecto else {}
+    ids_pr = {getattr(i, "pr_id", None) for i in items} - {None}
+    prs = {p.id: p for p in db.query(GitPullRequest.id, GitPullRequest.pr_number, GitPullRequest.pr_title,
+                                     GitPullRequest.pr_url).filter(GitPullRequest.id.in_(ids_pr)).all()} if ids_pr else {}
     for i in items:
-        i.task_code = codigos.get(getattr(i, "task_id", None))
+        tarea, proyecto = tareas.get(i.task_id), proyectos.get(i.project_id)
+        i.task_code, i.task_title = (tarea.code, tarea.title) if tarea else (None, None)
+        i.project_code, i.project_name = (proyecto.code, proyecto.name) if proyecto else (None, None)
+        if isinstance(i, GitDeployment):
+            pr = prs.get(i.pr_id)
+            i.pr_number, i.pr_title, i.pr_url = (pr.pr_number, pr.pr_title, pr.pr_url) if pr else (None, None, None)
     return items

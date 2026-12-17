@@ -30,6 +30,10 @@ In {{aihub.tab_routing}}, choose provider and model for each function: a cheap o
 
 Under {{ai.usage}} you see calls and cost. At the top you read what has been spent today and the cap. When it is reached, artificial intelligence stops until the next day and everything else carries on. The cap is set in [{{ajustes.s_runtime_flags}}](app:/settings/runtime-flags), in the AI group.
 
+### Saying what must not leave
+
+In {{aihub.tab_governance}}, press {{aihub.nueva_politica}}. Choose the personal data to detect, how it is hidden and which words are forbidden. A policy can be edited or deactivated, but not deleted.
+
 ## {{ajustes.s_ai_governance}}: what is switched on
 
 Example: you don't want it to analyse contracts.
@@ -38,6 +42,14 @@ Example: you don't want it to analyse contracts.
 2. Turn off {{governance.contract_intelligence_label}}.
 
 It stops working immediately for everyone. Under {{governance.tab_usage}} and {{governance.tab_audit}} you see what is used and who asked for it.
+
+### Changing how the assistant answers
+
+1. In {{governance.tab_instrucciones}}, press {{governance.instrucciones_nueva}}.
+2. Write the tone and the rules it has to follow. Do not remove the parts in braces: that is where the data goes.
+3. Press {{governance.guardar_como_version}}.
+
+If you are not happy with it, press {{governance.instrucciones_usar}} on an earlier one. In {{governance.tab_paquetes}} you record the controls the company takes on; marking them does not change any setting.
 
 ## {{ajustes.s_idiomas}}
 

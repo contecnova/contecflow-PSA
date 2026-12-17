@@ -19,6 +19,8 @@ Ejemplo: el servidor en el que corre el portal de Acme Industries.
 
 ![Inventario de elementos](captura:inventario-cmdb-lista)
 
+Pulsa un elemento para abrir su ficha: sus datos, de qué depende y los tickets que ha tenido. Para cambiar algo, pulsa {{common.edit}}.
+
 ## Decir de qué depende
 
 1. En la lista, pulsa {{cmdb.relationships}} en el elemento.
@@ -34,6 +36,10 @@ Con {{cmdb.ver_historial_de_cambios}} ves quién cambió cada dato y cuándo.
 Para verlo dibujado, abre {{cmdb.tab_topology}}, elige el {{cmdb.central_ci}} y amplía o reduce el {{cmdb.radio_de_expansion}}. Pulsa cualquier punto del dibujo para ver sus datos.
 
 > [!consejo] Hazlo también antes de aprobar un cambio: así sabes a qué clientes hay que avisar.
+
+### Si algo está apuntado dos veces
+
+El informe de duplicados compara los que se parecen. Ábrelos para estar seguro. Dirección pulsa {{soporte88.fusionar}}: los tickets y las relaciones pasan al que se queda y el otro se retira. No se puede deshacer.
 
 ## Controlar los programas instalados
 
@@ -62,6 +68,8 @@ Para lo contrario, todo lo que hay en una máquina, abre {{sw.tab_maquina}}.
 ### Si no se puede arreglar a tiempo
 
 En {{sw.excepcion}}, escribe el {{sw.motivo}}, qué medidas tomas mientras tanto y la fecha en que {{sw.caduca}}, y pulsa {{sw.pedir_excepcion}}. La aprueba dirección. Al caducar, el hallazgo vuelve a estar abierto.
+
+Las máquinas, los servicios y los clientes del hallazgo se abren al pulsarlos. Si ya tiene un ticket, también.
 
 ## Ver el trabajo de un agente de soporte
 

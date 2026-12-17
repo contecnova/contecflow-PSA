@@ -45,6 +45,8 @@ An objective says what you want to achieve; its key results (KRs) say how you wi
 
 Only the owner of the result or of the objective, management and project managers can do this.
 
+If the target was set wrongly, press {{pagina_okr.editar_kr}} and correct it: there is no need to delete the result.
+
 ## Filling in a review assigned to you
 
 1. Open [{{nav.performance_reviews}}](app:/performance-reviews) and the {{pagina_perf.mis_evaluaciones}} tab.
@@ -83,11 +85,15 @@ In {{pagina_perf.mis_evaluaciones}}, {{performancereviews.ver_evolucion}} compar
 
 If a group has fewer responses than the {{performancereviews.umbral_de_anonimizacion}}, its comments are not shown, so that nobody is singled out.
 
+With {{pagina_perf.editar_ciclo}} you change the name and the dates. A 360° review is finished with {{pagina_perf.cerrar_campana}}: from then on it accepts no more answers.
+
 ## Making your development plan
 
 1. In {{pagina_perf.mi_plan}}, press {{performancereviews.nuevo_plan}}.
 2. Enter the title, the {{pagina_perf.fecha_objetivo}} and the first objectives, and press {{pagina_perf.crear_plan}}.
 3. Open the plan as you make progress and change the status of each objective.
+
+If your plan changes, press {{pagina_perf.editar_plan}}. You can also correct the text of each goal.
 
 ## If something goes wrong
 

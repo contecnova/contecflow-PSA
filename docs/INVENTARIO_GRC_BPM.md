@@ -1314,6 +1314,66 @@ Detalle medido: [RENDIMIENTO.md](RENDIMIENTO.md).
 - **Segregación y control:** `/meet` se saltaba la cuota de llamadas y el permiso de llamar a clientes; ya no.
 - **BPM:** [BPM.md](BPM.md) §30.
 
+## 7.40 Todo se abre, se edita y se enlaza (PENDIENTE 88, 17-12-2026; sin migración)
+
+Fichas y edición en pantalla de lo que ya se guardaba. Rutas nuevas (`/api/v1`), todas acotadas a la empresa activa:
+
+| Ruta | Guarda | Auditoría |
+|---|---|---|
+| `PATCH /portal/uat/{uat_id}`, `PATCH /portal/documents/{doc_id}` | `clientes.gestionar` | Sí. De las credenciales de prueba consta que cambiaron, no su valor |
+| `PATCH /enterprise/subcontractors/assignments/{id}`, `PATCH /enterprise/subcontractors/{sub}/timelogs/{log}` | `empresa.gestionar` | Sí, antes y después |
+| `PATCH /suppliers/usage/{uid}` | `proveedores.gestionar` | Sí |
+| `PATCH` y `DELETE /supplier-portal/reports/{rid}` | `proveedores.portal`, solo informes de su proveedor | Sí, marcada como hecha desde el portal |
+| `GET /expenses/{expense_id}` | `gastos.trabajar`: el propio, o cualquiera si se gestionan | Lectura |
+| `PATCH /projects/{id}/phases/{phase_id}`, `PATCH /templates/{id}`, `PATCH /epic-dependencies/{id}` | `proyectos.dirigir` | Sí |
+| `GET /risks/all/one/{id}`, `GET /changes/all/one/{id}`, `GET /deliverables/all/one/{id}` | Sesión y proyecto visible | Lectura |
+| `PATCH` y `DELETE /cab/windows/{id}` | `cab.administrar` | Sí; con cambios programados no se borra (409) |
+| `GET /epics/wiki/pages/{id}/versions/{n}` | Sesión y página visible | Lectura |
+| `PATCH /performance/cycles/{id}` | `evaluaciones.gestionar` | Sí |
+| `PATCH /certificaciones/evidencias/{id}` | `certificaciones.gestionar` | Sí; las medidas por la plataforma no se editan (409) |
+| `GET /sd/status-page/components/{id}/incidents` | `sd.gestionar` | Lectura |
+| `GET` y `PATCH /sd/major-incidents/{id}` | Leer, sesión con su alcance de tickets; cambiar, `sd.administrar` | Sí, antes y después |
+| `DELETE /sd/problems/{pid}/link-ticket/{tid}` | `sd.administrar` | Sí |
+| `GET /sd/tickets/{id}/time-logs`; `PATCH` y `DELETE …/{log}` | `sd.trabajar` y ver el ticket; corregir, el autor o `sd.administrar` | Sí; lo pasado a partes no se toca (409) |
+| `PUT /sd/kb/corrections/{id}` | `sd.completo` y poder publicar | Sí |
+| `GET /sd/cmdb/{id}/detail`, `GET /cmdb/zonas/{codigo}/cis` | El alcance de la lista de CI; `cmdb.zonas` | Lectura |
+| `POST /sd/cmdb/{id}/merge` | `cmdb.administrar` | Sí, en los dos elementos |
+| `DELETE /currency/rates/{id}` | Solo los propios de la empresa; los comunes, 403 | Sí, con el valor borrado |
+| `PATCH /formacion-portal/asignaciones/{clave}` | `formacion.gestionar` | Sí, con el plazo anterior |
+| `POST` y `PATCH /sd/problems` al pasar a error conocido | `sd.administrar`, como antes | Sí, también el error conocido que se publica |
+| `GET /pir?cerrado_desde=` | `pir.ver`, con el alcance de siempre | Lectura |
+| `PATCH /git/pull-requests/{id}`, `PATCH /git/deployments/{id}` | `tareas.gestionar` | Sí: la tarea de antes y la de ahora |
+| `PATCH /scenarios/{id}` | `recursos.gestionar` | Sí; borra el resultado calculado |
+| `PATCH /bi/alerts/custom-metrics/{key}` | `bi.usar` | Sí |
+| `DELETE /bi/governance/field-sensitivity/{id}` | `bi.administrar` | Sí; los campos del catálogo no se quitan |
+| `GET /governance/prompts/de-serie` | `ia.administrar` | Lectura |
+| `PATCH` y `DELETE /email/templates/{id}` | `cab.gestionar` | Sí |
+| `PATCH` y `DELETE /collaboration/retention/{id}` y `/collaboration/webhooks/{id}` | `colaboracion.administrar` | Sí, en el registro del chat |
+| `PATCH /collaboration/integrations/{id}` | `colaboracion.usar` | Sí, en el registro del chat; nunca el token |
+
+- **Auditoría añadida a lo que ya existía:** hitos, contratos y obligaciones de ingresos, miembros del proyecto, estado de
+  las incidencias de prueba, canales del chat, campos personalizados e instrucciones del asistente. Corregir o borrar una
+  versión del **coste de una persona** guarda quién, de quién y qué campos, **no los importes**: son salarios.
+- **Controles nuevos:** el importe o porcentaje de un hito no cambia con la aprobación pedida, aprobado o facturado (400);
+  el cliente, el tipo y el inicio de un contrato, solo en borrador (409); una sesión de prueba o un documento firmado por
+  el cliente no se toca (409); un consumo no se corrige con su estado de cuenta cerrado; un parte de subcontrata, ni si se
+  facturó ni si no es manual. **Riesgo tratado:** cambiar lo aprobado o firmado sin que nadie lo vuelva a ver.
+- **Privacidad:** el portal del cliente recibe ahora la **descripción de los entregables**; la de los hitos no se envía,
+  porque puede ser texto interno. En sus solicitudes el cliente ve quién las pidió y quién las aprobó. Las incidencias de otras
+  personas quedan en texto. La evaluación 360 se abre con el mismo anonimato. Sin datos personales nuevos.
+- **Enlaces de seguimiento** (públicos): ya existían por API; ahora se crean, copian y revocan en el portal de clientes con
+  `clientes.gestionar`. Mismo alcance y caducidad.
+- **Retención:** una política del chat por equipo o canal exige elegir cuál. **Defecto corregido:** se guardaba sin destino y no
+  borraba nada. El alcance de un bloqueo legal se ve y no se modifica.
+- **Secretos:** guardar una integración sin escribir el token conserva el guardado (antes lo borraba).
+- **Alcance que cambia:** los **problemas** los ve toda la empresa; antes, solo si tenían responsable, proyecto o elemento de la
+  empresa. Ninguno sale de ella y cambiarlos sigue en `sd.administrar`. No pongas en un problema datos que no pueda leer toda
+  la empresa.
+- **Fusión de CI:** no se deshace. El duplicado queda retirado y los dos historiales lo dicen, así que se puede reconstruir a mano.
+- **Privilegios:** ninguna guarda se relaja. Quien puede ver y no gestionar abre la ficha en solo lectura. Los enlaces
+  solo salen a quien puede abrir el destino.
+- **BPM:** [BPM.md](BPM.md) §32.
+
 ## 8. Descartado (no es proceso de negocio)
 
 Ver `SIN_PROCESO` y `SIN_PROCESO_CAPACIDAD` en `app/core/procesos_de_modulo.py` (cada uno con su motivo): búsqueda,

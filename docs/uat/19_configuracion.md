@@ -22,6 +22,7 @@ Convenciones: «auditoría» = Configuración → Seguridad y GRC → «GRC y se
 | Portal de clientes (Formularios públicos, Traducciones del portal, Chat del portal) | UAT-CFG-181 a UAT-CFG-186 |
 | Alertas y métricas (Alertas, Métricas) | UAT-CFG-187 a UAT-CFG-190 |
 | Sistema (Config. dinámica, Nivel de log, Estado del sistema, Actualizaciones) | UAT-CFG-191 a UAT-CFG-199 |
+| Todo se abre, se edita y se enlaza | UAT-CFG-200 a UAT-CFG-206 |
 
 ## Pantalla Configuración
 
@@ -2143,4 +2144,107 @@ Convenciones: «auditoría» = Configuración → Seguridad y GRC → «GRC y se
   2. Mirar la banda superior de la aplicación.
 - **Esperado:**
   - La banda dice «Hay una versión nueva de la plataforma (X); la instalada es la Y» con «Ver actualizaciones»; si está fuera de N-1, «Actualización obligatoria…».
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+## Todo se abre, se edita y se enlaza
+
+### UAT-CFG-200 · Estados, campos y criterios de cartera
+- **Ruta:** `/settings/catalogos`, `/settings/custom-fields`, `/settings/cartera` · **Rol:** pm (ana.torres) · **Tipo:** auditoría
+- **Precondición:** Un campo propio de tipo «Selector».
+- **Pasos:**
+  1. En «Estados de tarea» cambiar nombre, color y orden de un estado y abrir el tablero.
+  2. Pulsar «Volver al original».
+  3. En el campo añadir opciones y elegir «Valor por defecto».
+  4. En la cartera pulsar «Editar criterio» y «Editar fase».
+- **Esperado:**
+  - El tablero enseña el nombre y el color nuevos. No hay botón de añadir estados y la pantalla dice por qué.
+  - El campo se guarda sin error y sus opciones salen en la ficha.
+  - Los cambios quedan en la auditoría.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CFG-201 · Tarifas: editar la tabla y excepciones por cliente o proyecto
+- **Ruta:** `/settings/rates` · **Rol:** pm (ana.torres) · **Tipo:** funcional
+- **Precondición:** Una tabla de tarifas en uso.
+- **Pasos:**
+  1. Pulsar «Editar tabla», cambiar el nombre y la vigencia y guardar.
+  2. Pulsar «Nueva excepción» para un cliente y otra para un proyecto.
+  3. Quitar una y confirmar.
+- **Esperado:**
+  - Aparece «Tabla actualizada».
+  - Las horas de ese cliente usan la excepción; el resto, la tabla.
+  - Al quitarla se vuelve a aplicar la tabla.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CFG-202 · Coste de una persona: corregir y borrar una versión
+- **Ruta:** `/settings/user-costs` · **Rol:** hr (rrhh) y admin · **Tipo:** seguridad
+- **Precondición:** Una persona con tres versiones de coste y otra sin datos.
+- **Pasos:**
+  1. Pulsar la tarjeta de personas sin datos y quitar el filtro.
+  2. Corregir el importe y el inicio de la segunda versión.
+  3. Probar un inicio que pise otra versión.
+  4. Borrar la tercera y confirmar.
+  5. Con `admin`, buscar los cambios en la auditoría.
+- **Esperado:**
+  - Las fechas de la versión anterior se ajustan solas.
+  - Si se solapan, no se guarda y dice por qué.
+  - La auditoría dice quién, de quién y qué datos cambiaron, pero no los importes.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CFG-203 · Webhooks de la empresa: crear, probar, editar y borrar
+- **Ruta:** `/settings/webhook-log` · **Rol:** admin · **Tipo:** auditoría
+- **Precondición:** Un receptor de pruebas al que llamar.
+- **Pasos:**
+  1. Pulsar «Nuevo webhook»; rellenar dirección, eventos y «Secreto de firma»; guardar.
+  2. Pulsar «Enviar una llamada de prueba».
+  3. Editarlo sin escribir el secreto y volver a probar.
+  4. Ponerlo en pausa y borrarlo.
+- **Esperado:**
+  - La prueba dice si llegó y cuánto tardó, o el motivo del fallo.
+  - El secreto guardado se conserva y no se vuelve a enseñar.
+  - En pausa no se llama. Borrado, dejan de enviarse avisos.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CFG-204 · Empresa: correo, webhooks entrantes, claves y registro
+- **Ruta:** `/settings/enterprise` · **Rol:** admin · **Tipo:** auditoría
+- **Precondición:** Una plantilla propia y otra de serie, un webhook entrante, una clave y más de 30 entradas de auditoría.
+- **Pasos:**
+  1. Editar y borrar la plantilla propia; abrir la de serie; leer un envío.
+  2. En el webhook pulsar «Cambiar la dirección» y llamar a la dirección antigua y a la nueva.
+  3. Crear una clave con «Límite por día», ámbitos y «Caduca el».
+  4. Pasar de página en el registro y abrir una entrada.
+- **Esperado:**
+  - La de serie dice «Plantilla de serie: no se puede cambiar. Crea una propia si necesitas otro texto».
+  - La dirección antigua deja de valer en el acto.
+  - La clave caducada se rechaza.
+  - La entrada enseña cada dato con su valor de antes y de después.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CFG-205 · Retención y webhooks del chat
+- **Ruta:** `/settings/chat-admin` · **Rol:** admin · **Tipo:** auditoría
+- **Precondición:** Un canal con mensajes antiguos y un caso de bloqueo legal abierto.
+- **Pasos:**
+  1. Crear una política de retención para un canal sin elegirlo, y después eligiéndolo.
+  2. Editar los días, apagarla y borrarla.
+  3. Editar un webhook y ponerlo en pausa.
+  4. Abrir el caso de bloqueo legal.
+- **Esperado:**
+  - Sin canal no se guarda.
+  - Con él, la limpieza borra lo antiguo de ese canal y de ningún otro, salvo lo bloqueado.
+  - El caso enseña a quién y qué canales alcanza, y que no se modifica: se libera y se abre otro.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CFG-206 · Importación, formularios, seguridad y GRC: ver el detalle
+- **Ruta:** `/settings/import`, `/settings/public-forms`, `/settings/seguridad-cuentas`, `/settings/grc` · **Rol:** admin · **Tipo:** funcional
+- **Precondición:** Una importación con filas erróneas, un envío de un formulario, un cambio de permisos por aprobar y un conflicto de funciones.
+- **Pasos:**
+  1. Abrir la importación.
+  2. Abrir el envío e ir a su ticket o tarea.
+  3. Abrir el cambio de permisos antes de decidir.
+  4. En el conflicto pulsar «Ver la regla»; en el registro, «Ver detalle».
+  5. Abrir una evidencia de un control.
+- **Esperado:**
+  - Se ven las filas que fallaron con su columna y su motivo, hasta 50.
+  - El envío enseña todas las respuestas.
+  - El cambio enseña cada dato antes y después.
+  - La evidencia se lee entera y no se modifica.
 - **Resultado:** ☐ OK ☐ KO — notas:

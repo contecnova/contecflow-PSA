@@ -9,8 +9,11 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import {
-  Aviso, Button, Checkbox, EmptyState, Input, Section, Select, Spinner, StatusBadge, Tabla, Textarea, type ColumnaTabla,
+  Aviso, Button, Checkbox, EmptyState, Input, Pulsable, Section, Select, Spinner, StatusBadge, Tabla, Textarea, type ColumnaTabla,
 } from '../ui'
+import { FichaLateral } from '../ui/FichaLateral'
+import EnlaceAFicha from '../fichas/EnlaceAFicha'
+import SelectorDeCi, { type CiElegible } from './SelectorDeCi'
 import { confirmar } from '../../context/ConfirmContext'
 import { useToast } from '../../context/ToastContext'
 import { useAppLang } from '../../i18n/AppLangContext'
@@ -39,13 +42,29 @@ function Niveles({ requisitos, valor, onChange, etiqueta }: {
   )
 }
 
+/** Qué elementos hay en una zona, cada uno con su ficha. */
+function CisDeLaZona({ zona, onClose }: { zona: ZonaDeSeguridad; onClose: () => void }) {
+  const { t } = useAppLang()
+  const consulta = useQuery({ queryKey: [...CLAVE, 'cis', zona.code], queryFn: () => zonasApi.cisDeLaZona(zona.code) })
+  return (
+    <FichaLateral titulo={`${zona.code} · ${zona.name}`} cerrar={t('common.close')} tituloDeError={t('zonas.err')} onClose={onClose} consulta={consulta}>
+      {cis => (
+        <ul className="sdm-list">
+          {cis.map(c => <li key={c.id} className="sdm-list__item"><EnlaceAFicha tipo="ci" id={c.id} codigo={c.code} nombre={c.name} /></li>)}
+        </ul>
+      )}
+    </FichaLateral>
+  )
+}
+
 export function ZonasYConductosTab() {
   const { t } = useAppLang()
   const toast = useToast()
   const qc = useQueryClient()
   const q = useQuery({ queryKey: CLAVE, queryFn: () => zonasApi.estado() })
   const [edicion, setEdicion] = useState<Edicion | null>(null)
-  const [ci, setCi] = useState('')
+  const [zonaAbierta, setZonaAbierta] = useState<ZonaDeSeguridad | null>(null)
+  const [ci, setCi] = useState<CiElegible | null>(null)
   const [zonaDelCi, setZonaDelCi] = useState('')
   const recargar = () => qc.invalidateQueries({ queryKey: CLAVE })
   const err = (e: unknown) => toast.error(extractErr(e, t('zonas.err')))
@@ -54,8 +73,8 @@ export function ZonasYConductosTab() {
     onSuccess: () => { toast.success(t('zonas.guardado')); setEdicion(null); recargar() }, onError: err,
   })
   const asignar = useMutation({
-    mutationFn: () => zonasApi.asignarCi(ci.trim(), zonaDelCi || null),
-    onSuccess: () => { toast.success(t('zonas.guardado')); setCi(''); recargar() }, onError: err,
+    mutationFn: () => zonasApi.asignarCi(ci?.code ?? '', zonaDelCi || null),
+    onSuccess: () => { toast.success(t('zonas.guardado')); setCi(null); recargar() }, onError: err,
   })
 
   if (q.isLoading) return <Spinner label={t('zonas.cargando')} />
@@ -78,7 +97,8 @@ export function ZonasYConductosTab() {
 
   const colZonas: ColumnaTabla<ZonaDeSeguridad>[] = [
     { key: 'code', label: t('zonas.col_zona'), render: (_: never, z) => `${z.code} · ${z.name}` },
-    { key: 'cis', label: t('zonas.col_cis'), render: (_: never, z) => String(z.cis) },
+    { key: 'cis', label: t('zonas.col_cis'), render: (_: never, z) => z.cis === 0 ? '0' : (
+      <Pulsable className="ficha-enlace" aria-label={t('cmdb88.cis_de_zona', { n: z.cis, zona: z.name })} onClick={() => setZonaAbierta(z)}>{z.cis}</Pulsable>) },
     { key: 'sl', label: t('zonas.col_sl'), render: (_: never, z) => estado(z.cumple, z.brecha) },
     { key: 'acciones', label: t('zonas.col_acciones'), render: (_: never, z) => (
       <div className="u-row-6">
@@ -147,13 +167,14 @@ export function ZonasYConductosTab() {
           </div>
         </Section>
       )}
+      {zonaAbierta && <CisDeLaZona zona={zonaAbierta} onClose={() => setZonaAbierta(null)} />}
       <Section title={t('zonas.asignar_ci')} subtitle={t('zonas.asignar_ci_d')}>
         <div className="u-row-10">
-          <Input label={t('zonas.ci')} value={ci} placeholder="CI-0001" onChange={e => setCi(e.target.value)} />
+          <div className="u-flex1-min0"><SelectorDeCi etiqueta={t('zonas.ci')} elegido={ci?.id} onElegir={setCi} /></div>
           <Select label={t('zonas.zona')} value={zonaDelCi} onChange={e => setZonaDelCi(e.target.value)}
             options={[{ value: '', label: t('zonas.sin_zona') }, ...opcionesDeZona]} />
         </div>
-        <div><Button loading={asignar.isPending} disabled={!ci.trim()} onClick={() => asignar.mutate()}>{t('zonas.asignar')}</Button></div>
+        <div><Button loading={asignar.isPending} disabled={!ci?.code} onClick={() => asignar.mutate()}>{t('zonas.asignar')}</Button></div>
       </Section>
     </div>
   )

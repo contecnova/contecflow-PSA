@@ -1,7 +1,7 @@
 // Tipos y constantes compartidos por las pestañas de la ficha de cliente. 23-11-2026: troceado de ClientsPageTabs sin cambio de comportamiento.
 import type { LucideIcon } from 'lucide-react'
-import { BookOpen, FilePen, FileText, FlaskConical, LayoutDashboard, Lightbulb, Map as MapIcon, MessageSquare, Package, Receipt, Ticket, FileBarChart, ClipboardList, Paperclip } from 'lucide-react'
-import type { ClienteContrato, ClienteLicencia, ClientePortalConfig, ClienteProyecto, PortalDocumento, PortalPeticion, PortalSesionUat } from '../../services/api/tipos-alm'
+import { BookOpen, FileText, FlaskConical, LayoutDashboard, Lightbulb, Map as MapIcon, MessageSquare, Package, Ticket } from 'lucide-react'
+import type { ClienteContrato, ClienteLicencia, ClientePortalConfig, ClienteProyecto, PortalPeticion, PortalSesionUat } from '../../services/api/tipos-alm'
 
 // Etiqueta: clientstabs.mod_<id>.
 export const MODULES: { id: string; Icon: LucideIcon }[] = [
@@ -15,11 +15,6 @@ export const MODULES: { id: string; Icon: LucideIcon }[] = [
   { id: 'support',      Icon: Ticket },
   { id: 'messages',     Icon: MessageSquare },
 ]
-
-/** Icono de cada categoría de documento del portal. */
-export const DOC_ICON: Record<string, LucideIcon> = {
-  general: FileText, contract: FilePen, invoice: Receipt, report: FileBarChart, specification: ClipboardList, other: Paperclip,
-}
 
 // ── Datos de las pestañas del cliente (campos según su uso aquí) ─────────────
 // Respuestas de /clients/{id}/* y /portal/*/team: services/api/tipos-alm.
@@ -53,16 +48,6 @@ export type TeamUatSession = PortalSesionUat
 
 export type TeamFeatureRequest = PortalPeticion
 
-export interface FeatureRequestResponseForm {
-  pm_response: string
-  estimated_hours: string
-  estimated_cost: string
-  estimated_delivery_weeks: string
-  status: string
-}
-
-export type TeamPortalDocument = PortalDocumento
-
 export type PortalConfig = ClientePortalConfig
 
 export interface PortalConfigPayload {
@@ -74,8 +59,6 @@ export interface PortalConfigPayload {
   allow_profile_edit: boolean
   allow_pwd_change: boolean
 }
-
-export const CR_FECHAS = ['submitted_at', 'approved_at', 'implemented_at'] as const
 
 export const SLA_COLOR: Record<string, string> = {
   enterprise: 'var(--purple)',

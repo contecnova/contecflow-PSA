@@ -112,7 +112,7 @@ function FichaDeDespliegue({ codigo, clientId, onClose }: { codigo: string | nul
               onChange={ev => poner({ runbook: ev.target.value })} hint={t('fde.runbook_ayuda')} />
           </div>
           {ficha.data?.runbook_kb && (
-            <p className="u-text2-sm">{t('fde.runbook_kb')}: <Link to="/wiki">{ficha.data.runbook_kb.codigo} · {ficha.data.runbook_kb.titulo}</Link></p>
+            <p className="u-text2-sm">{t('fde.runbook_kb')}: <Link to={`/service-desk?kb=${encodeURIComponent(ficha.data.runbook_kb.id)}`}>{ficha.data.runbook_kb.codigo} · {ficha.data.runbook_kb.titulo}</Link></p>
           )}
           <p className="u-text2-sm">
             <FileText size={14} aria-hidden /> {t('fde.arquitectura_ayuda')} <Link to="/documents">{t('fde.ir_a_documentos')}</Link>

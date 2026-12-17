@@ -50,6 +50,8 @@ Sara 有一个想法：建设内部培训门户。
 
 提案变为 {{cartera.estado_in_review}} 状态，并发送给决策人。总分会根据公司为各项标准设定的权重自动算出。
 
+点击标题可以阅读全文。在草稿状态或被驳回后，您可以编辑。
+
 ## 决定提案
 
 **由 Ana 或管理层操作**，提案人本人不能决定。
@@ -62,6 +64,8 @@ Sara 有一个想法：建设内部培训门户。
 该行会出现 {{cartera.ver_proyecto}}：项目已经创建，名称和预算沿用提案中的内容。后续请继续阅读[项目](manual:proyectos)。
 
 评分标准、权重和阶段可在[设置](manual:admin-proyectos)中修改。
+
+转换时，您可以更改 {{cartera.nombre_del_proyecto}} 并选择 {{cartera.jefe_de_proyecto}}。
 
 ## 遇到问题时
 

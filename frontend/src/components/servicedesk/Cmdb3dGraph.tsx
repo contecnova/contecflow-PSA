@@ -16,7 +16,8 @@ import { useAppT } from '../../i18n/AppLangContext'
 import { Network } from 'lucide-react'
 import { Card, Button, EmptyState, Select, StatusBadge, Cargando } from '../ui'
 import './Cmdb3dGraph.css'
-import { Input } from '../ui'
+import EnlaceAFicha from '../fichas/EnlaceAFicha'
+import SelectorDeCi from '../cmdb/SelectorDeCi'
 
 /** Nodo del grafo (`SdNodo3d`) con el estado que añade la simulación de d3. */
 type CiNode = SdNodo3d & d3.SimulationNodeDatum
@@ -38,7 +39,8 @@ export default function Cmdb3dGraph({ className = '' }: { className?: string }) 
   const t = useAppT()
   const svgRef = useRef<SVGSVGElement | null>(null)
   const simulationRef = useRef<d3.Simulation<CiNode, CiEdge> | null>(null)
-  const [blastCiId, setBlastCiId] = useState<string>('')
+  const [elegido, setElegido] = useState<string | null>(null)
+  const [verTodos, setVerTodos] = useState(false)
   const [blastResult, setBlastResult] = useState<SdRadioDeImpacto | null>(null)
   const [blastError, setBlastError] = useState<string | null>(null)
   const [maxNodes, setMaxNodes] = useState<number>(80)
@@ -48,10 +50,11 @@ export default function Cmdb3dGraph({ className = '' }: { className?: string }) 
     queryFn: () => cmdb3dApi.getGraph({ max_nodes: maxNodes }).then(r => r.data),
   })
 
-  const handleBlastRadius = async () => {
-    if (!blastCiId.trim()) return
+  const calcularImpacto = async (ciId: string) => {
+    setElegido(ciId)
+    setVerTodos(false)
     try {
-      const res = await cmdb3dApi.blastRadius(encodeURIComponent(blastCiId.trim()))
+      const res = await cmdb3dApi.blastRadius(encodeURIComponent(ciId))
       setBlastResult(res.data)
       setBlastError(null)
     } catch {
@@ -209,13 +212,7 @@ export default function Cmdb3dGraph({ className = '' }: { className?: string }) 
       )}
 
       <div className="ds-card ds-card--inset cmdb3d-box-4">
-        <label className="uiinde-estiloetiqueta" htmlFor="cmdb3d-ci">{t('cmdb3dgraph.radio_impacto')}</label>
-        <div className="cmdb3d-row-6">
-          <Input id="cmdb3d-ci" type="text" placeholder={t('cmdb3dgraph.ci_id_ej_ci_app_server_01')} value={blastCiId} onChange={e => setBlastCiId(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleBlastRadius()} className="cmdb3d-ci" />
-          <Button onClick={handleBlastRadius} disabled={!blastCiId.trim()}>
-            {t('cmdb3dgraph.calcular')}
-          </Button>
-        </div>
+        <SelectorDeCi etiqueta={t('cmdb3dgraph.radio_impacto')} elegido={elegido} onElegir={ci => { void calcularImpacto(ci.id) }} />
 
         {blastError && (
           <div className="cmdb3d-box-9" role="alert">{blastError}</div>
@@ -223,27 +220,24 @@ export default function Cmdb3dGraph({ className = '' }: { className?: string }) 
         {blastResult && (() => {
           const list = blastResult.impacted_cis
           const total = blastResult.impacted_count
-          const ciName = blastResult.ci_name || blastResult.ci_id
           return (
             <div className="cmdb3d-box-5">
               <div className="cmdb3d-sp-1">
-                <strong className="u-text1">{ciName}</strong>
+                <strong className="u-text1"><EnlaceAFicha tipo="ci" id={blastResult.ci_id} nombre={blastResult.ci_name || t('legible.sin_nombre')} /></strong>
                 {` ${t('cmdb3dgraph.afecta_a')} `}
                 <strong className={`${total > 0 ? 'cmdb3d-graph-m2' : 'cmdb3d-graph-m3'}`}>{total}</strong>
                 {` ${t('cmdb3dgraph.ci_s_dependientes')}`}
               </div>
               {list.length === 0 ? <EmptyState compacto title={t('cmdb3dgraph.ningun_ci_depende_de_este_fallo_aislado')} /> : (
                 <div className="u-wrap-6">
-                  {list.slice(0, 20).map((ci, idx) => {
+                  {list.slice(0, verTodos ? list.length : 20).map((ci, idx) => {
                     const depth = ci.impact_depth
                     return (
-                      <StatusBadge key={ci.id || idx} title={t('cmdb3dgraph.profundidad', { n: depth })} caps={false}>{ci.name || t('legible.sin_nombre')}{depth > 0 ? ` · L${depth}` : ''}</StatusBadge>
+                      <StatusBadge key={ci.id || idx} title={t('cmdb3dgraph.profundidad', { n: depth })} caps={false}><EnlaceAFicha tipo="ci" id={ci.id} nombre={ci.name || t('legible.sin_nombre')} />{depth > 0 ? ` · L${depth}` : ''}</StatusBadge>
                     )
                   })}
-                  {list.length > 20 && (
-                    <span className="cmdb3d-box-7">
-                      +{list.length - 20} {t('cmdb3dgraph.mas')}
-                    </span>
+                  {list.length > 20 && !verTodos && (
+                    <Button size="sm" variant="ghost" onClick={() => setVerTodos(true)}>{t('cmdb88.ver_todos', { n: list.length })}</Button>
                   )}
                 </div>
               )}

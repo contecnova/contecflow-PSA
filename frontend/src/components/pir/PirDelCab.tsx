@@ -4,6 +4,7 @@
  * y la lista de PIR de cambios pendientes (vencidas primero en el aviso).
  */
 import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { AlertTriangle, CheckCircle2, ClipboardCheck, Clock } from 'lucide-react'
 import { KpiCard, Spinner, Tabla } from '../ui'
@@ -19,6 +20,8 @@ import './Pir.css'
 export default function PirDelCab() {
   const t = useAppT()
   const { puede } = useAuth()
+  const navigate = useNavigate()
+  const verPir = (estado: string, resto = '') => navigate(`/pir?tab=todas&ambito=change&estado=${estado}${resto}`)
   const [abierta, setAbierta] = useState<string | null>(null)
   const { data, isLoading } = useQuery({ queryKey: CLAVES_PIR.cab, queryFn: () => pirApi.cab(), enabled: puede('pir.ver') })
   if (!puede('pir.ver')) return null
@@ -30,9 +33,9 @@ export default function PirDelCab() {
         <KpiCard icon={<CheckCircle2 />} label={t('pir.cab_cerrados_del_todo')}
           value={`${data.cerrados_del_todo} / ${data.cambios_cerrados}`} sub={t('pir.cab_cerrados_sub')} />
         <KpiCard icon={<Clock />} label={t('pir.cab_con_pir_pendiente')} value={data.cerrados_con_pir_pendiente}
-          warning={data.cerrados_con_pir_pendiente > 0} />
-        <KpiCard icon={<AlertTriangle />} label={t('pir.cab_vencidas')} value={data.pir_vencidas} danger={data.pir_vencidas > 0} />
-        <KpiCard icon={<ClipboardCheck />} label={t('pir.cab_por_aprobar')} value={data.pir_por_aprobar} />
+          warning={data.cerrados_con_pir_pendiente > 0} onClick={() => verPir('pendiente', `&obligatorias=1&cerrado_desde=${data.desde}`)} />
+        <KpiCard icon={<AlertTriangle />} label={t('pir.cab_vencidas')} value={data.pir_vencidas} danger={data.pir_vencidas > 0} onClick={() => verPir('vencido')} />
+        <KpiCard icon={<ClipboardCheck />} label={t('pir.cab_por_aprobar')} value={data.pir_por_aprobar} onClick={() => verPir('enviado')} />
       </div>
       <Tabla<Pir>
         etiqueta={t('pir.cab_pendientes')}

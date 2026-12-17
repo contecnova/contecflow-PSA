@@ -1,6 +1,6 @@
 // Dividido desde `_core.ts` (PENDIENTE 72, propuesta G): cliente por dominio, cargable aparte del arranque.
 import type { AxiosResponse } from 'axios'
-import type { SdAlertaDeMonitor, SdAnuncio, SdAprobacionDeTicket, SdAprobacionPendiente, SdArticuloCreado, SdArticuloKb, SdArticuloKbDetalle, SdAsignacionSla, SdAviso, SdAvisoGuardado, SdBlueprint, SdBlueprintArchivado, SdBlueprintPublicado, SdCalendarioDeCambios, SdCalendarioDeGuardia, SdCalidadKb, SdCategoriaDeCatalogo, SdComentarioCreado, SdComiteDeCambio, SdComponenteDeEstado, SdCongelacion, SdCorreoEntrante, SdDeGuardiaAhora, SdDetalleDeBlueprint, SdDetalleDeEjecucion, SdDisparoDeEscalado, SdDivision, SdEjecucionCancelada, SdEjecucionDeFlujo, SdEnlaceDePaginaDeEstado, SdErrorConocido, SdEscalado, SdEstadisticasDeAsignacion, SdEstadoRca, SdEstadoRcaGuardado, SdFusion, SdGrupo, SdIdCreado, SdIdNombre, SdIncidenteMayor, SdInstantaneaDinamica, SdLecturaDeBuzon, SdMetricasItil, SdOk, SdOkConId, SdOpcionesDeContexto, SdPasadaKb, SdPausaSla, SdPistaRca, SdPlantillaDeFlujo, SdPlantillaDeTicket, SdPoliticaSla, SdProblema, SdProblemaCerrado, SdProblemaCreado, SdPruebaDeBuzon, SdRcaCompletado, SdRecomendacionDeAsignacion, SdReglaDeEnrutado, SdReglaDeEscalado, SdReglasDinamicas, SdReglasDinamicasGuardadas, SdRendimientoDeAgente, SdRespuestaRapida, SdRespuestaRapidaCompacta, SdRestauracion, SdRevisionKb, SdSeguir, SdSugerenciaIA, SdTicket, SdTicketDeErrorConocido, SdTicketDetalle, SdTicketEnlace, SdTicketSeguidor, SdTiempoRegistrado, SdValidacionDeFlujo, SdValoracionDeAutorresolucion, SdVersionDeBlueprint, SdVersionDeCambios, SdVistaPreviaDeAviso, SdVistaPreviaDeImportacion, SdVotoDeComite } from './tipos-sd'
+import type { SdAlertaDeMonitor, SdAnuncio, SdAprobacionDeTicket, SdAprobacionPendiente, SdApunteDeTiempo, SdArticuloCreado, SdArticuloKb, SdArticuloKbDetalle, SdAsignacionSla, SdAviso, SdAvisoGuardado, SdBlueprint, SdBlueprintArchivado, SdBlueprintPublicado, SdCalendarioDeCambios, SdCalendarioDeGuardia, SdCalidadKb, SdCategoriaDeCatalogo, SdComentarioCreado, SdComiteDeCambio, SdComponenteDeEstado, SdIncidenciaDeEstado, SdCongelacion, SdCorreoEntrante, SdDeGuardiaAhora, SdDetalleDeBlueprint, SdDetalleDeEjecucion, SdDisparoDeEscalado, SdDivision, SdEjecucionCancelada, SdEjecucionDeFlujo, SdEnlaceDePaginaDeEstado, SdErrorConocido, SdEscalado, SdEstadisticasDeAsignacion, SdEstadoRca, SdEstadoRcaGuardado, SdFichaDeIncidenteMayor, SdFusion, SdGrupo, SdIdCreado, SdIdNombre, SdIncidenteMayor, SdInstantaneaDinamica, SdLecturaDeBuzon, SdMetricasItil, SdOk, SdOkConId, SdOpcionesDeContexto, SdPasadaKb, SdPausaSla, SdPistaRca, SdPlantillaDeFlujo, SdPlantillaDeTicket, SdPoliticaSla, SdProblema, SdProblemaCerrado, SdProblemaCreado, SdPruebaDeBuzon, SdRcaCompletado, SdRecomendacionDeAsignacion, SdReglaDeEnrutado, SdReglaDeEscalado, SdReglasDinamicas, SdReglasDinamicasGuardadas, SdRendimientoDeAgente, SdRespuestaRapida, SdRespuestaRapidaCompacta, SdRestauracion, SdRevisionKb, SdSeguir, SdSugerenciaIA, SdTicket, SdTicketDeErrorConocido, SdTicketDetalle, SdTicketEnlace, SdTicketSeguidor, SdTiempoRegistrado, SdValidacionDeFlujo, SdValoracionDeAutorresolucion, SdVersionDeArticulo, SdVersionDeBlueprint, SdVersionDeCambios, SdVistaPreviaDeAviso, SdVistaPreviaDeImportacion, SdVotoDeComite } from './tipos-sd'
 import type { CambioAprobado, CambioCancelado, CambioEnCab, CambioItsm, CambioItsmDetalle, PlanDeDespliegue, SimulacionDePlan, VentanaDeMantenimiento, VotacionDeCabCerrada, VotoDeCab, VueltaAtrasDeCambio } from './tipos-cambios'
 import { ESCALATION_LOGS_LIMIT, INBOUND_MESSAGES_LIMIT, MONITORING_ALERTS_LIMIT } from '../../constants/pagination'
 import api, { type PathId, type QueryParams } from './_core'
@@ -20,6 +20,12 @@ export const ticketsApi = {
   aiSuggest: (id: PathId, data: unknown): Promise<AxiosResponse<SdSugerenciaIA>> => api.post(`/sd/tickets/${id}/ai-suggest`, data),
   split:   (id: PathId, data: unknown): Promise<AxiosResponse<SdDivision>> => api.post(`/sd/tickets/${id}/split`, data),
   links:   (id: PathId): Promise<AxiosResponse<SdTicketEnlace[]>>       => api.get(`/sd/tickets/${id}/links`),
+  createLink: (id: PathId, data: { target_id: string; link_type: string }): Promise<AxiosResponse<SdOk & { link_id: string }>> => api.post(`/sd/tickets/${id}/links`, data),
+  deleteLink: (id: PathId, linkId: PathId): Promise<AxiosResponse<SdOk>> => api.delete(`/sd/tickets/${id}/links/${linkId}`),
+  toKb:       (id: PathId, title: string): Promise<AxiosResponse<SdArticuloCreado>> => api.post(`/sd/tickets/${id}/to-kb`, null, { params: { title } }),
+  timeLogs:   (id: PathId): Promise<AxiosResponse<SdApunteDeTiempo[]>> => api.get(`/sd/tickets/${id}/time-logs`),
+  updateTimeLog: (id: PathId, logId: PathId, data: unknown): Promise<AxiosResponse<SdOk>> => api.patch(`/sd/tickets/${id}/time-logs/${logId}`, data),
+  deleteTimeLog: (id: PathId, logId: PathId): Promise<AxiosResponse<SdOk>> => api.delete(`/sd/tickets/${id}/time-logs/${logId}`),
   timelog:    (id: PathId, data: unknown): Promise<AxiosResponse<SdTiempoRegistrado>>         => api.post(`/sd/tickets/${id}/time-log`, data),
   restorePending: (id: PathId): Promise<AxiosResponse<SdRestauracion>>           => api.post(`/sd/tickets/${id}/restore-pending`, {}),
   escalate:   (id: PathId, level: string = 'l2'): Promise<AxiosResponse<SdEscalado>> => api.post(`/sd/tickets/${id}/escalate?to_level=${level}`, {}),
@@ -62,7 +68,11 @@ export const sdDynamicFormsApi = {
 // ── CAB (Change Advisory Board) ───────────────────────────────────────────────
 export const cabApi = {
   changes: (): Promise<AxiosResponse<CambioEnCab[]>> => api.get('/cab/changes'),
-  windows: (): Promise<AxiosResponse<VentanaDeMantenimiento[]>> => api.get('/cab/windows'),
+  windows: (params?: QueryParams): Promise<AxiosResponse<VentanaDeMantenimiento[]>> => api.get('/cab/windows', { params }),
+  createWindow: (data: unknown): Promise<AxiosResponse<{ ok: boolean; id: string }>> => api.post('/cab/windows', data),
+  updateWindow: (id: PathId, data: unknown): Promise<AxiosResponse<{ ok: boolean; id: string }>> => api.patch(`/cab/windows/${id}`, data),
+  deleteWindow: (id: PathId): Promise<AxiosResponse<{ ok: boolean }>> => api.delete(`/cab/windows/${id}`),
+  schedule: (id: PathId, data: unknown): Promise<AxiosResponse<{ ok: boolean }>> => api.post(`/cab/changes/${id}/schedule`, data),
   vote:    (id: PathId, data: unknown): Promise<AxiosResponse<VotoDeCab>> => api.post(`/cab/changes/${id}/vote`, data),
   close:   (id: PathId, data: unknown): Promise<AxiosResponse<VotacionDeCabCerrada>> => api.post(`/cab/changes/${id}/close`, data),
 }
@@ -135,6 +145,7 @@ export const sdChangePlanningApi = {
 export const sdOnCallApi = {
   schedules:      (): Promise<AxiosResponse<SdCalendarioDeGuardia[]>> => api.get('/sd/oncall/schedules'),
   createSchedule: (data: unknown): Promise<AxiosResponse<SdIdNombre>> => api.post('/sd/oncall/schedules', data),
+  updateSchedule: (id: string, data: unknown): Promise<AxiosResponse<SdOk>> => api.patch(`/sd/oncall/schedules/${id}`, data),
   deleteSchedule: (id: string): Promise<AxiosResponse<SdOk>> => api.delete(`/sd/oncall/schedules/${id}`),
   addShift:       (scheduleId: string, data: unknown): Promise<AxiosResponse<SdIdCreado>> => api.post(`/sd/oncall/schedules/${scheduleId}/entries`, data),
   deleteShift:    (id: string): Promise<AxiosResponse<SdOk>> => api.delete(`/sd/oncall/entries/${id}`),
@@ -149,6 +160,8 @@ export const sdStatusPageApi = {
   createComponent: (data: unknown): Promise<AxiosResponse<SdIdNombre>> => api.post('/sd/status-page/components', data),
   updateComponent: (id: string, data: unknown): Promise<AxiosResponse<SdOk>> => api.patch(`/sd/status-page/components/${id}`, data),
   deleteComponent: (id: string): Promise<AxiosResponse<SdOk>> => api.delete(`/sd/status-page/components/${id}`),
+  incidencias:     (id: string): Promise<AxiosResponse<SdIncidenciaDeEstado[]>> => api.get(`/sd/status-page/components/${id}/incidents`),
+  actualizarIncidencia: (id: string, data: { status: string; message: string }): Promise<AxiosResponse<SdOk>> => api.post(`/sd/status-page/incidents/${id}/updates`, data),
   declare:         (id: string, data: unknown): Promise<AxiosResponse<SdIdCreado>> => api.post(`/sd/status-page/components/${id}/incidents`, data),
 }
 export const sdApprovalsApi = {
@@ -169,7 +182,7 @@ export const sdGroupsApi = {
   removeMember: (gid: PathId, uid: PathId): Promise<AxiosResponse<SdOk>> => api.delete(`/sd/groups/${gid}/members/${uid}`),
 }
 export const sdTemplatesApi = {
-  list:   (): Promise<AxiosResponse<SdPlantillaDeTicket[]>>         => api.get('/sd/ticket-templates'),
+  list:   (params?: { incluir_inactivas?: boolean }): Promise<AxiosResponse<SdPlantillaDeTicket[]>> => api.get('/sd/ticket-templates', { params }),
   create: (data: unknown): Promise<AxiosResponse<SdIdNombre>>     => api.post('/sd/ticket-templates', data),
   update: (id: PathId, data: unknown): Promise<AxiosResponse<SdOk>> => api.patch(`/sd/ticket-templates/${id}`, data),
   delete: (id: PathId): Promise<AxiosResponse<SdOk & { message: string }>>       => api.delete(`/sd/ticket-templates/${id}`),
@@ -193,6 +206,8 @@ export const sdRoutingApi = {
   update:              (id: PathId, data: unknown): Promise<AxiosResponse<SdOk>> => api.patch(`/sd/routing-rules/${id}`, data),
   delete:              (id: PathId): Promise<AxiosResponse<SdOk>> => api.delete(`/sd/routing-rules/${id}`),
   majorIncidents:      (): Promise<AxiosResponse<SdIncidenteMayor[]>> => api.get('/sd/major-incidents'),
+  majorIncident:       (id: PathId): Promise<AxiosResponse<SdFichaDeIncidenteMayor>> => api.get(`/sd/major-incidents/${id}`),
+  updateMajorIncident: (id: PathId, data: unknown): Promise<AxiosResponse<SdIncidenteMayor>> => api.patch(`/sd/major-incidents/${id}`, data),
   createMajorIncident: (data: unknown): Promise<AxiosResponse<SdIncidenteMayor>> => api.post('/sd/major-incidents', data),
 }
 export const sdKbApi = {
@@ -209,6 +224,9 @@ export const sdKbApi = {
   quality:            (): Promise<AxiosResponse<SdCalidadKb>>     => api.get('/sd/kb/quality'),
   runQuality:         (): Promise<AxiosResponse<SdPasadaKb>>     => api.post('/sd/kb/quality/run'),
   createCorrection:   (data: { question: string; answer: string; is_public?: boolean; gap_id?: string }): Promise<AxiosResponse<{ id: string }>> => api.post('/sd/kb/corrections', data),
+  updateCorrection:   (id: string, data: { question?: string; answer?: string; is_public?: boolean }): Promise<AxiosResponse<{ id: string }>> => api.put(`/sd/kb/corrections/${id}`, data),
+  versions:           (id: PathId): Promise<AxiosResponse<SdVersionDeArticulo[]>> => api.get(`/sd/kb/${id}/versions`),
+  rollback:           (id: PathId, version: number): Promise<AxiosResponse<SdOk>> => api.post(`/sd/kb/${id}/rollback/${version}`),
   setCorrectionStatus: (id: string, status: string): Promise<AxiosResponse<SdOk>> => api.patch(`/sd/kb/corrections/${id}`, { status }),
   setGapStatus:       (id: string, status: string): Promise<AxiosResponse<SdOk>> => api.patch(`/sd/kb/gaps/${id}`, { status }),
   // 23-11-2026: preguntas sin respuesta como tareas (responsable, plazo, seguimiento, tarea y artículo).

@@ -82,7 +82,8 @@ Mapa de la pantalla Configuración y del menú por defecto. Guía de uso: README
 | | `sd-voz` Agente de voz: saludo, idioma, silencio, teclas, palabras clave | admin (`sd.administrar`) | Herramientas → Voz → pestaña Configuración (19-11-2026) |
 | | `sd-cambios-estandar` Cambios estándar: catálogo de modelos preaprobados por el CAB (procedimiento, riesgo máximo, alcance, aprobación, revisión periódica, uso y tasa de fallo) | gestores (`sd.gestionar`); aprobar exige además ser del CAB o admin y no haberlo propuesto | nueva (23-11-2026, auditoría 2026-11-22 A-SD19). Sin botón en el módulo: el alta de cambio solo ofrece el selector de modelo. Auditada (`sd_standard_change_model`) |
 | | `cmdb-software` Software y vulnerabilidades: fuentes de avisos (OSV, NVD, GitHub, EPSS, KEV, endoflife.date) con credenciales cifradas, sincronización, SLA de remediación por severidad, licencias permitidas/prohibidas, ticket automático | admin (`software.config`) | nueva (19-11-2026), con las conexiones de escaneo SSH/WinRM/API (credenciales cifradas). Sin botón en el módulo: la CMDB avisa donde falta configuración y enlaza aquí solo a quien tiene `software.config`. Auditada (`sw_config`, `sw_scan_connection`, sin secretos) |
-| Finanzas | `rates` Tarifas | admin, pm | `/rate-cards` + pestaña «Tarifas» |
+| Finanzas | `rates` Tarifas: tablas y excepciones por cliente o proyecto | admin, pm | `/rate-cards` + pestaña «Tarifas» |
+| | `propuestas` Plantillas de propuesta: textos con los que se genera la propuesta de una oportunidad | gestores (`comercial.gestionar`) | nuevo (17-12-2026, PENDIENTE 88) |
 | | `user-costs` Estructura de coste | admin, hr | `/user-costs` |
 | | `proveedores` Proveedores: plantillas de contrato, tipos de servicio, unidades de cobro y umbrales `PROVEEDORES_*` (`proveedores.config`). La pantalla de proveedores no tiene botón «Configurar»: si a una acción le falta un catálogo, su aviso lo dice y enlaza aquí (solo a quien tiene `proveedores.config`). La aprobación por importe de estados de cuenta se diseña en `approval-workflows` (tipo «Estado de cuenta de proveedor», `supplier_statement`, revisión 191) | admin, pm | nueva (19-11-2026, revisión 189) |
 | Aprobaciones y políticas | `approval-workflows` Flujos de aprobación | admin | `/settings/approval-workflows` (pm y team_lead lo veían; las escrituras son de admin) |
@@ -102,7 +103,7 @@ Mapa de la pantalla Configuración y del menú por defecto. Guía de uso: README
 | | `git` Git: webhooks de GitHub y GitLab, secreto, eventos, pasos (solo lectura) | admin, pm (`proyectos.gobierno`) | `/git` → pestaña Configuración (19-11-2026) |
 | | `jira` Jira | admin | `/jira-integration` (pm daba 403 al cargar) |
 | | `enterprise` SSO, webhooks y OAuth | admin | `/enterprise` |
-| | `webhook-log` Registro de webhooks | admin | `/webhook-log` |
+| | `webhook-log` Registro de webhooks; desde el 17-12-2026 también crea, edita, prueba y borra los webhooks de la empresa | admin | `/webhook-log` |
 | | `developer` Portal de desarrolladores | admin, pm | `/developer` |
 | | `mcp` Agentes de código (MCP): encender el servidor, modo de escritura, Mi cuaderno y límite (dirección), cómo conectar OpenCode y Claude Code, credenciales propias, herramientas disponibles y guía (docs/integraciones/MCP.md) | todos (`mcp.usar`); los ajustes, `gobierno.administrar` | — (nueva, 23-11-2026) |
 | | `ticket-a-pr` Del ticket al PR: encender el módulo (apagado por defecto), motor OpenCode con versión fijada, proveedor y modelo de IA, credenciales Git cifradas (GitHub App, token de GitLab), repositorios permitidos por proyecto, ficheros protegidos, salida extra, órdenes de shell, tests, aprobación del plan por otra persona, tipo de cambio, límites, plantillas, prueba de conexión y coste por proyecto (docs/integraciones/TICKET_A_PR.md) | admin (`ticket_pr.config`) | — (nueva, 23-11-2026) |
@@ -350,6 +351,20 @@ enlaza a Marca.
   - `/settings#esign` ahora lleva a `/settings/esign`.
   - `/settings?tab=integrations` (en Service desk) ahora lleva a
     `/settings/integrations`.
+
+## Todo se edita en su sección (17-12-2026, PENDIENTE 88)
+
+- **Estados de proyecto y de tarea** (`catalogos`): nombre, color y orden, con «Volver al original». No se añaden: los
+  tableros, las transiciones y las validaciones solo aceptan los del sistema.
+- **Campos personalizados**: las opciones de un selector y el valor por defecto se editan. Entidad, clave y tipo no
+  cambian. Corregido: guardar cualquier cambio daba siempre 422.
+- **Estructura de coste**: una versión se corrige o se borra; la anterior se ajusta para no dejar huecos y, si se
+  solapan, 409. La auditoría guarda qué campos cambiaron, no los importes.
+- **Entrada a la cartera**: criterios y fases editables.
+- **Empresa**: plantillas de correo propias (editar, borrar), envíos enteros, cambiar la dirección de un webhook entrante,
+  límite por día, ámbitos y caducidad de las claves de API, y registro de auditoría paginado con antes y después.
+- **Importar datos**: historial paginado; cada importación guarda las primeras 50 filas con error.
+- Guardar una integración sin escribir el token conserva el que había.
 
 ## Vigilante del menú y secciones que no se quedan cargando (10-12-2026, PENDIENTE 66)
 

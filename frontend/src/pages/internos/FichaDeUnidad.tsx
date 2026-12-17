@@ -12,6 +12,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Pencil, Plus, Trash2, X } from 'lucide-react'
 import { Button, Card, IconButton, Input, KpiCard, Modal, PieDeModal, Select, Spinner, TablaSimple, EmptyState } from '../../components/ui'
+import EnlaceAFicha from '../../components/fichas/EnlaceAFicha'
 import StatusBadge from '../../components/ui/StatusBadge'
 import { confirmar } from '../../context/ConfirmContext'
 import { useToast } from '../../context/ToastContext'
@@ -145,7 +146,7 @@ function CosteYPresupuesto({ cid, year }: { cid: string; year: number }) {
                     <tr key={`${l.source}-${l.source_ref || i}`}>
                       <td className="int-td">{etiquetaInterna(t, 'fuente_', l.source)}</td>
                       <td className="int-td int-td--muted">{l.description || '—'}</td>
-                      <td className="int-td int-td--muted">{l.project_name || '—'}</td>
+                      <td className="int-td int-td--muted"><EnlaceAFicha tipo="proyecto" id={l.project_id} nombre={l.project_name} /></td>
                       <td className="int-td int-td--num">{l.quantity != null ? fmtNumber(l.quantity, 2) : '—'}</td>
                       <td className="int-td int-td--num">{m(l.amount)}</td>
                     </tr>
@@ -186,6 +187,7 @@ function CosteYPresupuesto({ cid, year }: { cid: string; year: number }) {
 }
 
 function SlaYSatisfaccion({ cid }: { cid: string }) {
+  const [todos, setTodos] = useState(false)
   const t = useT()
   const { data: sla } = useQuery({ queryKey: ['internal-clients', 'sla', cid], queryFn: () => clientesInternosApi.sla(cid), retry: false })
   const { data: sat } = useQuery({ queryKey: ['internal-clients', 'satisfaction', cid], queryFn: () => clientesInternosApi.satisfaccion(cid), retry: false })
@@ -218,11 +220,12 @@ function SlaYSatisfaccion({ cid }: { cid: string }) {
       )}
       {sat && sat.items.length > 0 && (
         <div className="u-stack-8 int-mt">
-          {sat.items.filter(i => i.comment).slice(0, 10).map(i => (
+          {sat.items.filter(i => i.comment).slice(0, todos ? undefined : 10).map(i => (
             <div key={i.id} className="int-sub">
               <StatusBadge kind="neutral" caps={false}>{`${i.survey_type.toUpperCase()} ${i.score}`}</StatusBadge> {i.comment} · {fmtDate(i.created_at)}
             </div>
           ))}
+          {!todos && sat.items.filter(i => i.comment).length > 10 && <Button size="sm" variant="ghost" onClick={() => setTodos(true)}>{t('nps88.todas')}</Button>}
         </div>
       )}
     </Card>

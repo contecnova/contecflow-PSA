@@ -36,11 +36,15 @@ Sale {{reuniones.grabador.terminada}}. Cuando acaba el análisis, la reunión pa
 
 Las tareas salen en [Tareas](app:/tasks). Si algo es un problema del cliente, pulsa {{reuniones.acciones.crear_ticket}}.
 
+Si la IA ha escrito mal una acción, pulsa {{reuniones.editar_texto_accion}} y corrígela antes de crear la tarea. Después, la acción enlaza con la tarea o el ticket que ha salido de ella.
+
 ## Hacer el acta y buscar lo que se dijo
 
 - {{reuniones.detalle.generar_acta}} crea el acta y la guarda en [Documentos](app:/documents).
 - {{reuniones.detalle.enviar_al_cuaderno}} copia el resumen y las acciones en tu cuaderno.
 - En {{reuniones.preguntar.titulo}}, escribe «¿Qué fecha se acordó?» y pulsa {{reuniones.preguntar.enviar}}. Responde solo con lo que se dijo.
+
+Cuando el acta ya existe, {{reuniones.abrir_acta}} te lleva a ella.
 
 ## Ver tus fechas en el calendario
 
@@ -53,6 +57,8 @@ Verás {{calendar.type_task}}, {{calendar.type_milestone}}, {{calendar.type_spri
 ![El calendario del mes](captura:reuniones-y-calendario-mes)
 
 > [!consejo] El calendario solo enseña fechas. Para cambiarlas, ve a la tarea, al sprint o a la ausencia.
+
+Pulsa un evento para abrir lo que hay detrás: la tarea, el hito, el sprint o la ausencia. Si un día tiene muchos, pulsa el número que sobra y los verás todos.
 
 ## Estar en una videollamada
 

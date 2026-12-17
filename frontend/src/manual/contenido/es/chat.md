@@ -38,6 +38,8 @@ Elige según para qué sea:
 
 Para salir de un grupo, abre {{chat.mas_acciones}} y pulsa {{chat.leave_group}}. Con {{chat.mute}} te quedas, pero sin avisos.
 
+El nombre, el tema y la descripción de un canal se cambian con {{chat.editar_canal}}.
+
 ## Avisar a alguien y mandar un fichero
 
 - Escribe **@** y el nombre. A esa persona le llega un aviso aunque tenga el chat cerrado.
@@ -54,6 +56,8 @@ Pasa el ratón por un mensaje y abre sus acciones:
 - {{chat.edit}} y {{chat.delete}} corrigen los tuyos.
 
 Para encontrar algo antiguo, pulsa {{chat.search_messages}} y escribe dos letras o más.
+
+Pulsa un mensaje fijado o guardado para ir a él dentro de la conversación. Cuando ya no haga falta, usa {{chat.desfijar}} o {{chat.quitar_guardado}}.
 
 ## Empezar una llamada
 

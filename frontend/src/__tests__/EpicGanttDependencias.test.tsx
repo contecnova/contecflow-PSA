@@ -3,6 +3,7 @@
 import { vi, describe, it, expect, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
 
 const create = vi.fn((..._a: unknown[]) => Promise.resolve({ data: {} }))
 let rol = 'pm'
@@ -27,7 +28,7 @@ import EpicGanttPage from '../pages/EpicGanttPage'
 import { puedeComo } from './capacidadesDelBackend'
 
 async function abrir() {
-  const { container } = render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><EpicGanttPage /></QueryClientProvider>)
+  const { container } = render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><EpicGanttPage /></MemoryRouter></QueryClientProvider>)
   fireEvent.change(screen.getByLabelText('pagina_egantt.proyecto'), { target: { value: 'p' } })
   await screen.findByText('Beta')
   return container

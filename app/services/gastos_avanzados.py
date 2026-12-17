@@ -62,6 +62,11 @@ def es_gestor(db: Session, usuario) -> bool:
     return str(getattr(usuario.role, "value", usuario.role)) in roles
 
 
+def gasto_visible(db: Session, usuario, expense_id: str) -> Expense:
+    """El gasto si es propio o se gestionan gastos; si no, 404."""
+    return _gasto(db, usuario, expense_id)
+
+
 def _gasto(db: Session, usuario, expense_id: str, *, editar: bool = False) -> Expense:
     """El gasto, si es de quien llama o quien llama lo gestiona. Para cambiarlo, el dueño sólo en borrador."""
     e = db.query(Expense).filter(Expense.id == expense_id).first()
@@ -313,6 +318,10 @@ def importe_por_proyecto(db: Session, gastos: list[Expense], project_id: str) ->
     return [(g, imp) for _, g, imp in importe_por_proyectos(db, gastos, [project_id])]
 
 
+#: Con más gastos que estos se leen todos los repartos de la empresa (pocos gastos se reparten) y no una lista enorme.
+MAX_GASTOS_EN_LISTA = 1000
+
+
 def importe_por_proyectos(db: Session, gastos: list[Expense], project_ids) -> list[tuple[str, Expense, float]]:
     """`importe_por_proyecto` para varios proyectos con UNA consulta de repartos
     (auditoría 22-11-2026, M3: antes una por proyecto): ``[(project_id, gasto, parte)]``."""
@@ -320,8 +329,13 @@ def importe_por_proyectos(db: Session, gastos: list[Expense], project_ids) -> li
         return []
     ids = set(project_ids)
     partes: dict[str, dict[str, float]] = {}
-    for r in db.query(ExpenseAllocation).filter(ExpenseAllocation.expense_id.in_([g.id for g in gastos])).all():
-        partes.setdefault(r.expense_id, {})[r.project_id] = r.percentage
+    de_estos = {g.id for g in gastos}
+    q = db.query(ExpenseAllocation.expense_id, ExpenseAllocation.project_id, ExpenseAllocation.percentage)
+    if len(de_estos) <= MAX_GASTOS_EN_LISTA:
+        q = q.filter(ExpenseAllocation.expense_id.in_(de_estos))
+    for gasto, pid, pct in q.all():
+        if gasto in de_estos:
+            partes.setdefault(gasto, {})[pid] = pct
     salida = []
     for g in gastos:
         if g.id in partes:

@@ -11,6 +11,7 @@
  * (antes nombres de variables de entorno SMTP_*); fechas con el formateador.
  */
 import { useState, type CSSProperties } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { openConfirmGlobal } from '../context/ConfirmContext'
 import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -154,7 +155,9 @@ export default function ReportsPage() {
   const { puede } = useAuth()
   // Los programados son de responsables (la API solo los sirve a ellos).
   const veProgramados = puede('informes.programar')
-  const [mode, setMode] = useState<string>('explorer') // explorer | dashboard | presets
+  // `?modo=scheduled` abre los programados (enlace desde Plataforma y Gobierno de datos).
+  const pedido = useSearchParams()[0].get('modo')
+  const [mode, setMode] = useState<string>(pedido === 'scheduled' && veProgramados ? 'scheduled' : 'explorer')
   const [editingReport, setEditingReport] = useState<ReportConfig | null>(null)
   // Revisión 2026-11: los guardados viven en las preferencias del usuario en el
   // servidor (`extra.informes_guardados`); antes, en una variable que se perdía

@@ -4,7 +4,7 @@
  * Tipos de proyecto, sectores de cliente y categorías de gasto ya no son enums
  * cerrados del backend: viven en `custom_project_types`, `custom_client_industries`
  * y `custom_expense_categories` (app/services/settings_service/catalogos_de_clave.py).
- * Estados de proyecto y de tarea también son catálogos del backend (solo lectura aquí).
+ * Estados de proyecto y de tarea: se personalizan (nombre, color y orden), sin estados nuevos.
  * El interceptor de `_core` ya desenvuelve `{ data, meta }`.
  */
 import api from './_core'
@@ -24,7 +24,7 @@ export interface ValorDeCatalogo {
   organization_id?: string | null
 }
 
-export type ValorDeCatalogoIn = Pick<ValorDeCatalogo, 'value' | 'label' | 'color' | 'sort_order'>
+export type ValorDeCatalogoIn = Pick<ValorDeCatalogo, 'value' | 'label' | 'color' | 'sort_order' | 'is_default'>
 
 const lista = (r: { data: unknown }): ValorDeCatalogo[] => {
   const d = r.data as ValorDeCatalogo[] | { items?: ValorDeCatalogo[] }

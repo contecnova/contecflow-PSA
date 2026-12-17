@@ -15,6 +15,7 @@ import { useConfirm } from '../../context/ConfirmContext'
 import { extractErr, fmtDateTime } from '../../utils/helpers'
 import { decisionConDestino, justificacionObligatoria } from './utilDemanda'
 import { EstadoDeDemandaBadge, SlaBadge, etiquetaDe } from './comunes'
+import EnlaceAFicha from '../fichas/EnlaceAFicha'
 import {
   ComentariosDemanda, ComiteDemanda, DocumentosDemanda, EjecutarDemanda, FichaDemanda, HistorialDemanda, VersionesDemanda, useRefrescarDemanda,
 } from './PestanasDemanda'
@@ -151,7 +152,7 @@ export default function DetalleDemanda({ id, onVolver }: { id: string; onVolver:
             <span className="u-mono dem-codigo">{d.code} · {d.type_name}</span>
             <h2 className="plan-card__titulo">{d.title}</h2>
             <span className="plan-muted">
-              {d.project_name ? `${t('demanda.proyecto')}: ${d.project_name}` : t('demanda.iniciativa_independiente')}
+              {d.project_name ? <>{t('demanda.proyecto')}: <EnlaceAFicha tipo="proyecto" id={d.project_id} nombre={d.project_name} /></> : t('demanda.iniciativa_independiente')}
               {d.requester_name ? ` · ${t('demanda.solicitante')}: ${d.requester_name}` : ''} · {etiquetaDe(t, 'origen', d.origin)}
             </span>
           </div>

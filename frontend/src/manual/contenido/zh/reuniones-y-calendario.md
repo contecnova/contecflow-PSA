@@ -36,11 +36,15 @@ Ana 和 Luis 与 Acme Industries 开会，确定交付日程。由 Luis 录制�
 
 任务会出现在[任务](app:/tasks)中。如果某件事是客户的问题，请点击 {{reuniones.acciones.crear_ticket}}。
 
+如果 AI 写错了某个行动项，请在创建任务之前点击 {{reuniones.editar_texto_accion}} 进行更正。之后，行动项会链接到由它生成的任务或工单。
+
 ## 整理会议纪要并查找所说内容
 
 - {{reuniones.detalle.generar_acta}} 会生成会议纪要，并保存到[文档](app:/documents)中。
 - {{reuniones.detalle.enviar_al_cuaderno}} 会把摘要和行动事项复制到您的笔记本中。
 - 在 {{reuniones.preguntar.titulo}} 中输入“约定的日期是什么时候？”，然后点击 {{reuniones.preguntar.enviar}}。答案只依据会议中所说的内容。
+
+会议纪要生成后，{{reuniones.abrir_acta}} 可带您前往查看。
 
 ## 在日历中查看您的日期
 
@@ -53,6 +57,8 @@ Ana 和 Luis 与 Acme Industries 开会，确定交付日程。由 Luis 录制�
 ![本月日历](captura:reuniones-y-calendario-mes)
 
 > [!consejo] 日历只显示日期。要修改日期，请前往相应的任务、冲刺或缺勤。
+
+点击某个事件可以打开其对应内容：任务、里程碑、冲刺或缺勤。如果某一天事件很多，点击多出的数量即可查看全部。
 
 ## 参加视频通话
 

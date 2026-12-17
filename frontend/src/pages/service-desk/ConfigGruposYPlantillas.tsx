@@ -9,7 +9,7 @@ import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import { useToast } from '../../context/ToastContext'
 import { useAppT } from '../../i18n/AppLangContext'
 import { FileText, Pencil, Plus, Star, Trash2, Users } from 'lucide-react'
-import { Button, Spinner, EmptyState, Modal, StatusBadge, Select, Input, Textarea, IconButton, Chip } from '../../components/ui'
+import { Button, Spinner, EmptyState, Modal, StatusBadge, Select, Input, Textarea, IconButton, Chip, Checkbox } from '../../components/ui'
 import { sdGroupsApi, sdTemplatesApi } from '../../services/api'
 import { PBadge, etiquetaSd } from './sdUtils'
 import { type Group, type Member, PRIORITY_LABEL_MAP, type Template, type User } from './ConfigTabComun'
@@ -166,9 +166,10 @@ export function TemplatesConfig() {
   const toast = useToast()
   const [showNew, setShowNew] = useState(false)
 
+  const [inactivas, setInactivas] = useState(false)
   const { data: templates = [], isLoading } = useQuery<Template[]>({
-    queryKey: ['sd-templates'],
-    queryFn: () => sdTemplatesApi.list().then(r => r.data),
+    queryKey: ['sd-templates', { inactivas }],
+    queryFn: () => sdTemplatesApi.list({ incluir_inactivas: inactivas }).then(r => r.data),
   })
   const [editing, setEditing] = useState<Template | null>(null)
   const { mutate: create, isPending } = useMutation({
@@ -197,6 +198,7 @@ export function TemplatesConfig() {
     <div>
       <div className="sdcfg-head">
         <div className="sdcfg-head__desc">{templates.length > 0 && t('service_desk.templates_empty_desc')}</div>
+        <Checkbox checked={inactivas} onChange={v => setInactivas(v)} label={t('sd_cfg.ver_inactivas')} />
         <Button icon={<Plus />} onClick={() => setShowNew(true)}>{t('sd_cfg.cfg_tmpl_new')}</Button>
       </div>
 
@@ -210,7 +212,7 @@ export function TemplatesConfig() {
                 <div className="sdcfg-tmpl-name">{tmpl.name}</div>
                 <div className="u-wrap-6">
                   <StatusBadge caps={false}>{etiquetaSd('type', tmpl.ticket_type)}</StatusBadge>
-                  <StatusBadge kind="success" caps={false}>{t('service_desk.templates_active')}</StatusBadge>
+                  <StatusBadge kind={tmpl.is_active ? 'success' : 'neutral'} caps={false}>{t(tmpl.is_active ? 'service_desk.templates_active' : 'sd_cfg.inactiva')}</StatusBadge>
                 </div>
               </div>
               <div className="sdcfg-row-actions">
@@ -223,10 +225,10 @@ export function TemplatesConfig() {
             </div>}
             {tmpl.description_template && (
               <div className="sdcfg-tmpl-desc">
-                {tmpl.description_template.slice(0, 80)}{tmpl.description_template.length > 80 ? '…' : ''}
+                {tmpl.description_template}
               </div>
             )}
-            <div><Button size="sm" variant="secondary" onClick={() => toggle({id:tmpl.id, is_active:false})}>{t('sd_cfg.cfg_deactivate')}</Button></div>
+            <div><Button size="sm" variant="secondary" onClick={() => toggle({id:tmpl.id, is_active:!tmpl.is_active})}>{t(tmpl.is_active ? 'sd_cfg.cfg_deactivate' : 'sd_cfg.reactivar')}</Button></div>
           </div>
         ))}
       </div>}

@@ -76,6 +76,14 @@ export interface TaskListItem {
   supplier_id?: string | null
   supplier_work_package_id?: string | null
   supplier_name?: string | null
+  // PENDIENTE 88: solo en el detalle (GET /tasks/{id}).
+  project_code?: string | null
+  project_name?: string | null
+  phase_name?: string | null
+  epic_id?: string | null
+  epic_title?: string | null
+  sprint_id?: string | null
+  sprint_name?: string | null
 }
 
 /** Filtros de `GET /tasks` (list_tasks en app/api/v1/endpoints/tasks.py). */
@@ -91,6 +99,11 @@ export interface TaskListParams {
   assigned_to_me?: boolean
   due_date_from?: string
   due_date_to?: string
+  /** Tareas que tocan algún día de la ventana, aunque la crucen entera (calendario). */
+  ventana_desde?: string
+  ventana_hasta?: string
+  /** Solo las que tienen inicio y fin, de la más reciente a la más antigua (línea temporal). */
+  con_fechas?: boolean
   sprint_id?: string
   /** PENDIENTE 79: `activos`, `archivados` o `todos` (`FiltroArchivado` del kit); sin él, el servidor decide. */
   archivo?: 'activos' | 'archivados' | 'todos'

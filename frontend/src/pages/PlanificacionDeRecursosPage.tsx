@@ -22,6 +22,10 @@ import { Button, Checkbox, Chip, EmptyState, Select, Spinner, StatusBadge, Tabs,
 import { recursosApi, skillsApi, usersApi } from '../services/api'
 import VistasDeTrabajo from '../components/planificador/VistasDeTrabajo'
 import PanelDeNivelacion from '../components/planificador/PanelDeNivelacion'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
+import { useNavigate } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext'
+import { puedeAbrir } from '../permisos/navegacion'
 import { useAppT } from '../i18n/AppLangContext'
 import { useToast } from '../context/ToastContext'
 import { extractErr, fmtDateTime } from '../utils/helpers'
@@ -97,7 +101,7 @@ function PanelDeSkills({ selector, proyecto }: { selector: JSX.Element; proyecto
             <ul className="plan-lista">
               {equipo.map(e => (
                 <li key={e.user_id}>
-                  <span>{nombre[e.user_id] ?? t('legible.persona_no_disponible')}</span>
+                  <EnlaceAFicha tipo="persona" id={nombre[e.user_id] ? e.user_id : null} nombre={nombre[e.user_id] ?? t('legible.persona_no_disponible')} />
                   <span className="plan-row">{e.skills.map(s => <StatusBadge key={s.skill_id} caps={false}>{s.skill_name} · {t(`planificador.nivel_${s.level}`)}</StatusBadge>)}</span>
                 </li>
               ))}
@@ -121,7 +125,7 @@ function PanelDeSkills({ selector, proyecto }: { selector: JSX.Element; proyecto
             <thead><tr><th>{t('planificador.col_persona')}</th><th>{t('planificador.col_nivel')}</th><th className="plan-num">{t('planificador.col_libres')}</th><th className="plan-num">{t('planificador.col_carga')}</th></tr></thead>
             <tbody>
               {libres.map(p => (
-                <tr key={p.user_id}><td>{p.user_name}</td><td>{t(`planificador.nivel_${p.level}`)}</td>
+                <tr key={p.user_id}><td><EnlaceAFicha tipo="persona" id={p.user_id} nombre={p.user_name} /></td><td>{t(`planificador.nivel_${p.level}`)}</td>
                   <td className="plan-num">{Math.round(p.available_hours)} h</td><td className="plan-num">{Math.round(p.load_pct)} %</td></tr>
               ))}
             </tbody>
@@ -137,6 +141,9 @@ function PanelDeAlertas() {
   const toast = useToast()
   const qc = useQueryClient()
   const [vistas, setVistas] = useState(false)
+  const navigate = useNavigate()
+  const { puede } = useAuth()
+  const veCarga = puedeAbrir('/resource-forecast', puede)
   const { data: alertas = [], isLoading } = useQuery({ queryKey: ['resource-alerts', vistas], queryFn: () => recursosApi.alertas(vistas) })
   const reconocer = useMutation({
     mutationFn: (id: string) => recursosApi.reconocerAlerta(id),
@@ -153,11 +160,14 @@ function PanelDeAlertas() {
             <tbody>
               {alertas.map(a => (
                 <tr key={a.id}>
-                  <td>{a.user_name}</td>
+                  <td><EnlaceAFicha tipo="persona" id={a.user_id} nombre={a.user_name} /></td>
                   <td>{t(`planificador.alerta_${a.alert_type}`)}</td>
                   <td><StatusBadge kind={SEVERIDAD[a.severity] ?? 'neutral'}>{t(`planificador.severidad_${a.severity}`)}</StatusBadge></td>
                   <td>{fmtDateTime(a.triggered_at)}</td>
-                  <td>{!a.acknowledged_at && <Button size="sm" variant="subtle" onClick={() => reconocer.mutate(a.id)}>{t('planificador.marcar_vista')}</Button>}</td>
+                  <td>
+                    {veCarga && a.user_id && <Button size="sm" variant="ghost" onClick={() => navigate(`/resource-forecast?user=${encodeURIComponent(a.user_id)}`)}>{t('planificador.ver_carga')}</Button>}
+                    {!a.acknowledged_at && <Button size="sm" variant="subtle" onClick={() => reconocer.mutate(a.id)}>{t('planificador.marcar_vista')}</Button>}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -182,7 +192,7 @@ function PanelHistorico() {
             <tbody>
               {data.map(u => (
                 <tr key={`${u.user_id}-${u.week_iso}`}>
-                  <td>{u.user_name}</td><td>{u.week_iso}</td>
+                  <td><EnlaceAFicha tipo="persona" id={u.user_id} nombre={u.user_name} /></td><td>{u.week_iso}</td>
                   <td className="plan-num">{u.planned_hours}</td><td className="plan-num">{u.actual_hours}</td>
                   <td className="plan-num">{u.utilization_pct == null ? '—' : `${Math.round(u.utilization_pct)} %`}</td>
                   <td className="plan-num">{u.billable_pct == null ? '—' : `${Math.round(u.billable_pct)} %`}</td>

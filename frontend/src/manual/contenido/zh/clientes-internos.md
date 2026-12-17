@@ -36,6 +36,8 @@ resumen: 把公司内部的部门当作客户来对待，包括其成本、预�
 
 人员会根据其部门、区域或成本中心自动归入。如果某人还有特殊角色（例如负责签收交付物的人），请在 {{internos.persona}} 和 {{internos.designacion}} 中选择，然后点击 {{internos.designar}}。
 
+在详情中，每项项目成本都会链接到对应的项目。
+
 ## 出具当月结算
 
 1. 在 {{internos.tab_cargos}} 中，点击 {{internos.generar_borrador}}。

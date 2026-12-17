@@ -21,6 +21,7 @@ import uuid
 from typing import Optional
 
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.codigos_de_error import error
@@ -103,6 +104,11 @@ def confirmar(db: Session, user: User, token: str, salvo_jti: Optional[str] = No
     _exigir_libre(db, user, nuevo)
     antes = user.email
     user.email = nuevo
+    try:
+        db.flush()
+    except IntegrityError as exc:      # el correo es único en toda la plataforma y `_exigir_libre` solo ve la empresa
+        db.rollback()
+        raise error(400, "email_ya_registrado", detail="Email ya registrado") from exc
     audit_log(db, user, "UPDATE", "user", user.id, user.username,
               old_values={"email": antes}, new_values={"email": nuevo},
               metadata={"accion": "campos_sensibles", "verificado": True})

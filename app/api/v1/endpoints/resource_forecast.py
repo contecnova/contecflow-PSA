@@ -100,7 +100,7 @@ def _capacidad(base: float, hw: dict) -> float:
 
 # ── Endpoints ──────────────────────────────────────────────────────────────────
 
-@router.get("/weeks", summary="Heatmap de carga por persona y semana (6-52 semanas)")
+@router.get("/weeks", response_model=APIResponse[dict], summary="Heatmap de carga por persona y semana (6-52 semanas)")
 def forecast_heatmap(
     weeks:       Optional[int] = Query(None, ge=4, le=52, description="Compatibilidad: N semanas desde `from_date` (26). `desde`/`hasta` mandan."),
     department:  Optional[str] = Query(None),
@@ -122,13 +122,15 @@ def forecast_heatmap(
     users = get_forecast_active_users(db, department=department)
     _precargar(db, [x.id for x in users], week_dates)
 
+    etiquetas = [_week_label(w) for w in week_dates]
+    dias = [str(w) for w in week_dates]
     result_users = []
     for u in users:
         capacity = capacidad_semanal(db, u)
         weeks_data = []
         total_load = 0.0
 
-        for w in week_dates:
+        for w, etiqueta, dia in zip(week_dates, etiquetas, dias, strict=True):
             hw = _compute_user_week_hours(u.id, w, db)
             committed = hw["committed_hours"]
             cap = _capacidad(capacity, hw)
@@ -145,8 +147,8 @@ def forecast_heatmap(
             )
 
             weeks_data.append({
-                "week":            _week_label(w),
-                "week_start":      str(w),
+                "week":            etiqueta,
+                "week_start":      dia,
                 "load_pct":        load_pct,
                 "committed_hours": committed,
                 "available_hours": available,
@@ -174,7 +176,7 @@ def forecast_heatmap(
     return APIResponse.ok(data={
         "from_date":   str(start),
         "weeks":       len(week_dates),
-        "week_labels": [_week_label(w) for w in week_dates],
+        "week_labels": etiquetas,
         "users":       result_users,
         "periodo":     _periodo_dict(p, week_dates),
     })
@@ -335,17 +337,18 @@ def forecast_summary(
     overloaded_users    = set()
     week_loads          = []
 
+    capacidades = [(u.id, capacidad_semanal(db, u)) for u in users]
     for w in week_dates:
         week_committed = 0.0
         week_capacity  = 0.0
-        for u in users:
-            hw  = _compute_user_week_hours(u.id, w, db)
-            cap = _capacidad(capacidad_semanal(db, u), hw)
+        for uid, base in capacidades:
+            hw  = _compute_user_week_hours(uid, w, db)
+            cap = _capacidad(base, hw)
             committed = hw["committed_hours"]
             week_committed += committed
             week_capacity  += cap
             if committed > cap * 1.0:
-                overloaded_users.add(u.id)
+                overloaded_users.add(uid)
         total_committed_hrs += week_committed
         total_capacity_hrs  += week_capacity
         load = round((week_committed / week_capacity) * 100, 1) if week_capacity > 0 else 0
@@ -384,13 +387,12 @@ def _horas_reales_por_semana(imputaciones) -> dict:
     return actual
 
 
-def _semana_del_usuario(db: Session, user, wk: date, today: date, cap_h: float, actual: dict,
-                        equipo: dict) -> dict:
+def _semana_del_usuario(db: Session, uid: str, wk: date, etiqueta: str, is_future: bool, cap_h: float,
+                        actual: dict, equipo: dict) -> dict:
     """Punto semanal de una persona: real en el pasado, planificado en el futuro. Suma al equipo."""
-    is_future = wk >= _monday(today)
     cap_w = cap_h
     if is_future:
-        fw = _compute_user_week_hours(user.id, wk, db)
+        fw = _compute_user_week_hours(uid, wk, db)
         planned_h  = float(fw.get("committed_hours", 0) + fw.get("booking_hours", 0))
         actual_h   = None
         # Rev. 180: la capacidad de la semana sale de su horario efectivo.
@@ -398,14 +400,14 @@ def _semana_del_usuario(db: Session, user, wk: date, today: date, cap_h: float, 
         pct        = round(planned_h / cap_w * 100, 1) if cap_w > 0 else 0
         equipo["planned_h"] += planned_h
     else:
-        actual_h   = actual.get(user.id, {}).get(wk, 0.0)
+        actual_h   = actual.get(uid, {}).get(wk, 0.0)
         planned_h  = None
         pct        = round(actual_h / cap_h * 100, 1) if cap_h > 0 else 0
         equipo["actual_h"] += actual_h
 
     equipo["cap_h"] += cap_w
     return {
-        "week":      _week_label(wk),
+        "week":      etiqueta,
         "pct":       pct,
         "hours":     actual_h if not is_future else planned_h,
         "capacity":  cap_w,
@@ -424,7 +426,7 @@ def _semana_del_equipo(wk: date, today: date, equipo: dict, t: str) -> dict:
     return {"week": _week_label(wk), "t": t, "actual_pct": pct, "planned_pct": None, "is_future": False}
 
 
-@router.get("/utilization-trend", summary="Tendencia de utilización histórica y proyectada")
+@router.get("/utilization-trend", response_model=APIResponse[dict], summary="Tendencia de utilización histórica y proyectada")
 def utilization_trend(
     weeks_past:   int = Query(12, ge=1, le=52, description="Semanas pasadas con datos reales"),
     weeks_future: int = Query(8,  ge=0, le=52, description="Semanas futuras (bookings + capacity)"),
@@ -472,7 +474,8 @@ def utilization_trend(
 
     # Resolve users
     users = get_forecast_active_users(db, department=department, user_id=user_id)
-    _precargar(db, [x.id for x in users], all_weeks)
+    # Lo pasado sale de las imputaciones: el horario y las reservas solo hacen falta de esta semana en adelante.
+    _precargar(db, [x.id for x in users], [wk for wk in all_weeks if wk >= _monday(today)])
 
     if not users:
         return APIResponse.ok(data={"weeks": [_week_label(w) for w in all_weeks], "team": [], "users": [],
@@ -493,9 +496,11 @@ def utilization_trend(
     user_series = []
     team_by_week: dict = {w: {"actual_h": 0.0, "planned_h": 0.0, "cap_h": 0.0} for w in all_weeks}
 
+    semanas = [(wk, _week_label(wk), wk >= _monday(today), team_by_week[wk]) for wk in all_weeks]
     for user in users:
         cap_h = float(capacidad_semanal(db, user))
-        series = [_semana_del_usuario(db, user, wk, today, cap_h, actual, team_by_week[wk]) for wk in all_weeks]
+        series = [_semana_del_usuario(db, user.id, wk, etiqueta, futura, cap_h, actual, equipo)
+                  for wk, etiqueta, futura, equipo in semanas]
         user_series.append({
             "user_id":   user.id,
             "user_name": f"{user.first_name or ''} {user.last_name or ''}".strip() or user.email,

@@ -448,6 +448,8 @@ export interface SensibilidadDeCampoBi {
   sensitivity_level: NivelDeSensibilidadBi
   pii_fields: string[]
   requires_approval: boolean
+  /** `catalogo`: campo de la capa semántica del motor (se cambia de nivel, no se quita). */
+  fuente?: string
   created_at: string
   updated_at: string
   created_by: string

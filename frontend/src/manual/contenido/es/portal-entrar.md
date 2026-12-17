@@ -43,6 +43,8 @@ Si tu empresa tiene varios proyectos, cámbialo arriba, en {{portal:portaldashbo
 
 > [!consejo] Pulsa {{portal:ps.srv.push_activar}} y los avisos importantes te llegarán a este ordenador o móvil aunque no tengas el portal abierto.
 
+Las cifras de la primera pantalla se pulsan: cada una te lleva a su sección.
+
 ## Ver lo que habéis conseguido
 
 1. Abre [{{portal:pv.nav_valor}}](portal:valor). Verás los resultados acordados: de dónde se partía, cuál es el objetivo y cómo vais.

@@ -45,14 +45,20 @@ def fase_actual(req) -> Optional[dict]:
 
 def verificar_cadena(db: Session, req) -> bool:
     """Comprueba el hash encadenado del log de un expediente."""
-    from app.models.demanda import DemandTransition
-    previo = None
-    for t in db.query(DemandTransition).filter(DemandTransition.request_id == req.id) \
-            .order_by(DemandTransition.seq).all():
-        if t.prev_hash != previo:
-            return False
-        previo = t.hash
-    return True
+    return not cadenas_rotas(db, [req.id])
+
+
+def cadenas_rotas(db: Session, request_ids: list[str]) -> set:
+    """Los expedientes cuyo log encadenado no cuadra, de muchos a la vez (PENDIENTE 89)."""
+    from app.models.demanda import DemandTransition as T
+    rotas: set = set()
+    previos: dict = {}
+    for rid, anterior, actual in db.query(T.request_id, T.prev_hash, T.hash).filter(
+            T.request_id.in_(request_ids or [""])).order_by(T.request_id, T.seq):
+        if anterior != previos.get(rid):
+            rotas.add(rid)
+        previos[rid] = actual
+    return rotas
 
 
 # ── Pasos ────────────────────────────────────────────────────────────────────

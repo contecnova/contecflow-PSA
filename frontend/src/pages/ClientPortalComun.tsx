@@ -99,8 +99,6 @@ export type CasoNuevo = { title: string; steps: string; expected_result: string 
 
 export type PeticionDeCambio = PortalPeticion
 
-export type RespuestaPeticion = { pm_response: string; estimated_hours: string; estimated_cost: string; estimated_delivery_weeks: string; status: string }
-
 export type FormDocumento = { title: string; description: string; category: string; file_url: string; file_name: string; requires_signature: boolean }
 
 /** epics_service.serialize_page: el backend NO envía `visibility` ni tiene ruta para cambiarla

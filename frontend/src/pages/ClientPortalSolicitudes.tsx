@@ -5,37 +5,32 @@ import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { portalApi, wikiApi } from '../services/api'
 import type { VisibilidadDeWiki } from '../services/api/tipos-alm'
-import { Button, EnlaceBoton, Checkbox, Modal, PieDeModal, Pulsable, Select, Spinner, EmptyState, KpiCard, Input, Textarea } from '../components/ui'
-import { Users, FlaskConical, Lightbulb, FileText, BookOpen, Plus, Check, CheckCircle2, XCircle, Zap, ClipboardList, User, Wallet, CalendarDays, MessageSquare, Rocket, Package, NotebookPen, BarChart3, Hourglass, Download, Info, MessageCircle, Star, Gauge, FileSignature } from 'lucide-react'
+import { Button, Pulsable, Select, Spinner, EmptyState, KpiCard } from '../components/ui'
+import { Users, FlaskConical, Lightbulb, FileText, BookOpen, CheckCircle2, XCircle, Zap, ClipboardList, User, Wallet, CalendarDays, MessageSquare, Pencil, Rocket, Info, MessageCircle, Star, Gauge } from 'lucide-react'
 import { fmtDate, extractErr } from '../utils/helpers'
 import { FR_STATUS_CFG } from '../constants/sharedStatus'
 import { useAppT } from '../i18n/AppLangContext'
 import { NOTIFICATIONS_POLL_MS } from '../constants/timings'
 import { ConversationPoliciesPanel, TeamGovernedConversationInbox } from '../components/portal/GovernedConversations'
 import { useFormatoMoneda } from '../hooks/useFormatoMoneda'
-import { isSafeUrl, sanitizeUrl } from '../utils/security'
-import { type FormDocumento, type PeticionDeCambio, type RespuestaPeticion, StatusBadge, aplanarPaginas, colorVar } from './ClientPortalComun'
+import FichaDePeticionDelPortal from '../components/portal/FichaDePeticionDelPortal'
+import RespuestaDePeticion, { seCorrige, seResponde } from '../components/portal/RespuestaDePeticion'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
+import { type PeticionDeCambio, StatusBadge, aplanarPaginas, colorVar } from './ClientPortalComun'
 
 // ── Feature Requests Tab ──────────────────────────────────────────────────────
 export function FeatureRequestsTab({ projectId }: { projectId: string }) {
   const fmtMoneda = useFormatoMoneda()
-  const idCampo = React.useId()
   const t = useAppT()
   const toast = useToast()
   const qc = useQueryClient()
-  const [responding, setResponding] = useState<PeticionDeCambio | null>(null)
-  const [responseForm, setResponseForm] = useState<RespuestaPeticion>({ pm_response: '', estimated_hours: '', estimated_cost: '', estimated_delivery_weeks: '', status: 'estimated' })
+  const [abierta, setAbierta] = useState<PeticionDeCambio | null>(null)
+  const [respondiendo, setRespondiendo] = useState<PeticionDeCambio | null>(null)
 
   const { data: frs = [], isLoading } = useQuery({
     queryKey: ['portal-frs', projectId],
     queryFn: () => portalApi.featureRequests({ project_id: projectId }).then(r => r.data),
     enabled: !!projectId,
-  })
-
-  const { mutate: respond, isPending } = useMutation({
-    mutationFn: ({ id, data }: { id: string; data: RespuestaPeticion }) => portalApi.respondFeatureRequest(id, data),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['portal-frs', projectId] }); setResponding(null) },
-    onError: e => toast.error(extractErr(e, t('ai.generic_error'))),
   })
 
   const { mutate: updateStatus } = useMutation({
@@ -56,7 +51,7 @@ export function FeatureRequestsTab({ projectId }: { projectId: string }) {
                 <div className="u-flex1">
                   <div className="cpp-title-row cpp-title-row--sm">
                     <span className="u-text2-mono-xs">{fr.code}</span>
-                    <span className="u-md-700">{fr.title}</span>
+                    <Pulsable className="ficha-enlace u-md-700" onClick={() => setAbierta(fr)}>{fr.title}</Pulsable>
                   </div>
                   <p className="cpp-fr__desc">{fr.description}</p>
                   <div className="cpp-fr__meta">
@@ -77,11 +72,8 @@ export function FeatureRequestsTab({ projectId }: { projectId: string }) {
                 </div>
                 <div className="cpp-fr__side">
                   <StatusBadge status={fr.status} cfg={FR_STATUS_CFG} />
-                  {['new', 'reviewing'].includes(fr.status) && (
-                    <Button size="sm" icon={<MessageSquare />} onClick={() => { setResponding(fr); setResponseForm({ pm_response: '', estimated_hours: '', estimated_cost: '', estimated_delivery_weeks: '', status: 'estimated' }) }}>
-                      {t('client_portal.fr_respond')}
-                    </Button>
-                  )}
+                  {seResponde(fr) && <Button size="sm" icon={<MessageSquare />} onClick={() => setRespondiendo(fr)}>{t('client_portal.fr_respond')}</Button>}
+                  {seCorrige(fr) && <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setRespondiendo(fr)}>{t('portaleq.corregir_respuesta')}</Button>}
                   {fr.status === 'approved' && (
                     <Button size="sm" variant="secondary" icon={<Rocket />} onClick={() => updateStatus({ id: fr.id, status: 'in_development' })}>
                       {t('client_portal.fr_start_dev')}
@@ -99,33 +91,14 @@ export function FeatureRequestsTab({ projectId }: { projectId: string }) {
         </div>
       )}
 
-      {responding && (
-        <Modal open title={`${t('client_portal.fr_modal_title')}: ${responding.title}`} onClose={() => setResponding(null)}>
-          <div className="u-stack-14">
-            <Textarea label={<>{t('client_portal.fr_label_response')}*</>} id={`${idCampo}-1`} value={responseForm.pm_response} onChange={e => setResponseForm(f => ({ ...f, pm_response: e.target.value }))} rows={3} placeholder={t('client_portal.fr_response_placeholder')} />
-            <div className="ui-rejilla-campos">
-              <Input label={t('client_portal.fr_label_hours')} id={`${idCampo}-2`} type="number" value={responseForm.estimated_hours} onChange={e => setResponseForm(f => ({ ...f, estimated_hours: e.target.value }))} placeholder={t('clientportalpage.ejemplo', { valor: 8 })} />
-              <Input label={<>{t('client_portal.fr_label_cost')}({fmtMoneda.simbolo})</>} id={`${idCampo}-3`} type="number" value={responseForm.estimated_cost} onChange={e => setResponseForm(f => ({ ...f, estimated_cost: e.target.value }))} placeholder={t('clientportalpage.ejemplo', { valor: 1200 })} />
-              <Input label={t('client_portal.fr_label_weeks')} id={`${idCampo}-4`} type="number" value={responseForm.estimated_delivery_weeks} onChange={e => setResponseForm(f => ({ ...f, estimated_delivery_weeks: e.target.value }))} placeholder={t('clientportalpage.ejemplo', { valor: 4 })} />
-            </div>
-            <Select label={t('client_portal.fr_label_status')} placeholder={false} id={`${idCampo}-5`} value={responseForm.status} onChange={e => setResponseForm(f => ({ ...f, status: e.target.value }))}>
-                <option value="estimated">{t('client_portal.fr_status_estimated')}</option>
-                <option value="reviewing">{t('client_portal.fr_status_reviewing')}</option>
-                <option value="rejected">{t('client_portal.fr_status_rejected')}</option>
-              </Select>
-            <PieDeModal>
-              <Button variant="secondary" onClick={() => setResponding(null)}>{t('common.cancel')}</Button>
-              <Button onClick={() => respond({ id: responding.id, data: responseForm })} disabled={isPending || !responseForm.pm_response}>{t('client_portal.fr_send_response')}</Button>
-            </PieDeModal>
-          </div>
-        </Modal>
-      )}
+      {abierta && !respondiendo && <FichaDePeticionDelPortal peticion={abierta} onClose={() => setAbierta(null)} onResponder={() => setRespondiendo(abierta)} />}
+      {respondiendo && <RespuestaDePeticion peticion={respondiendo} onClose={() => { setRespondiendo(null); setAbierta(null) }} />}
     </div>
   )
 }
 
 // ── Messages Tab ──────────────────────────────────────────────────────────────
-export function MessagesTab({ projectId }: { projectId: string }) {
+export function MessagesTab({ projectId, codigo, nombre }: { projectId: string; codigo: string; nombre: string }) {
   const traducir = useAppT()
   return (
     <div className="u-stack-16">
@@ -133,102 +106,10 @@ export function MessagesTab({ projectId }: { projectId: string }) {
         title={traducir('clientportal.conversaciones_del_portal')}
         emptyTitle={traducir('clientportalpage.sin_conversaciones')}
         emptyDescription={traducir('clientportalpage.sin_conversaciones_desc')}
-        projectOptions={projectId ? [{ id: projectId, name: projectId, code: '' }] : []}
+        projectOptions={projectId ? [{ id: projectId, name: nombre, code: codigo }] : []}
         initialProjectId={projectId || ''}
       />
       <ConversationPoliciesPanel />
-    </div>
-  )
-}
-
-// ── Documents Tab ─────────────────────────────────────────────────────────────
-export function DocumentsTab({ projectId }: { projectId: string }) {
-  const idCampo = React.useId()
-  const t = useAppT()
-  const toast = useToast()
-  const qc = useQueryClient()
-  const [showAdd, setShowAdd] = useState(false)
-  const [docForm, setDocForm] = useState<FormDocumento>({ title: '', description: '', category: 'deliverable', file_url: '', file_name: '', requires_signature: false })
-
-  const { data: docs = [], isLoading } = useQuery({
-    queryKey: ['portal-docs', projectId],
-    queryFn: () => portalApi.documents({ project_id: projectId }).then(r => r.data),
-    enabled: !!projectId,
-  })
-  const { mutate: addDoc } = useMutation({
-    mutationFn: (data: FormDocumento) => portalApi.createDocument(projectId, data),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['portal-docs', projectId] }); setShowAdd(false) },
-    onError: e => toast.error(extractErr(e, t('ai.generic_error'))),
-  })
-
-  const CAT_LABELS: Record<string, string> = {
-    contract: t('client_portal.docs_contract'),
-    deliverable: t('client_portal.docs_deliverable'),
-    meeting_notes: t('client_portal.docs_meeting_notes'),
-    report: t('client_portal.docs_report'),
-    other: t('client_portal.docs_other'),
-  }
-  const CAT_ICONS: Record<string, React.ReactNode> = {
-    contract: <FileSignature size={16} />, deliverable: <Package size={16} />, meeting_notes: <NotebookPen size={16} />,
-    report: <BarChart3 size={16} />, other: <FileText size={16} />,
-  }
-  const CAT_COLORS: Record<string, string> = { contract: 'var(--purple)', deliverable: 'var(--success)', meeting_notes: 'var(--accent)', report: 'var(--warning)', other: 'var(--text-2)' }
-
-  return (
-    <div>
-      <div className="cpp-tab-head">
-        <div className="u-text2-base">{docs.length} {t('client_portal.docs_count')}</div>
-        <Button onClick={() => setShowAdd(true)} icon={<Plus />}>{t('client_portal.docs_add')}</Button>
-      </div>
-      {isLoading ? <Spinner /> : docs.length === 0 ? (
-        <EmptyState svgIcon={<FileText />} title={t('client_portal.docs_empty_title')} description={t('client_portal.docs_empty_desc')} />
-      ) : (
-        <div className="ds-card ds-card--plano">
-          {docs.map(doc => {
-            const color = CAT_COLORS[doc.category] || 'var(--text-2)'
-            return (
-              <div key={doc.id} className="cpp-row">
-                <span className="cpp-doc__icon" aria-hidden="true">{CAT_ICONS[doc.category] || <FileText size={16} />}</span>
-                <div className="u-flex1">
-                  <div className="u-base-700">{doc.title}</div>
-                  <div className="u-text2-xs">
-                    <span className="cpp-doc__cat" style={colorVar(color)}>{CAT_LABELS[doc.category] || t('client_portal.docs_other')}</span>
-                    {doc.file_name && ` · ${doc.file_name}`}
-                    {doc.created_at && ` · ${fmtDate(doc.created_at)}`}
-                  </div>
-                </div>
-                {doc.requires_signature && (
-                  <span className={doc.signed_by_client ? 'cpp-sign is-signed cpp-con-icono' : 'cpp-sign cpp-con-icono'}>
-                    {doc.signed_by_client ? <Check size={12} aria-hidden="true" /> : <Hourglass size={12} aria-hidden="true" />}
-                    {doc.signed_by_client ? t('client_portal.docs_signed') : t('client_portal.docs_pending_signature')}
-                  </span>
-                )}
-                {doc.file_url && isSafeUrl(doc.file_url) && (
-                  <EnlaceBoton href={sanitizeUrl(doc.file_url)} externo size="sm" icon={<Download aria-hidden="true" />}>{t('client_portal.docs_download')}</EnlaceBoton>
-                )}
-              </div>
-            )
-          })}
-        </div>
-      )}
-
-      {showAdd && (
-        <Modal open title={t('client_portal.docs_modal_title')} onClose={() => setShowAdd(false)} size="sm">
-          <div className="u-stack-14">
-            <Input label={<>{t('client_portal.docs_label_title')}*</>} id={`${idCampo}-1`} value={docForm.title} onChange={e => setDocForm(f => ({ ...f, title: e.target.value }))} />
-            <Select label={t('client_portal.docs_label_category')} placeholder={false} id={`${idCampo}-2`} value={docForm.category} onChange={e => setDocForm(f => ({ ...f, category: e.target.value }))}>
-                {Object.entries(CAT_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-              </Select>
-            <Input label={t('client_portal.docs_label_file_url')} id={`${idCampo}-3`} type="url" value={docForm.file_url} onChange={e => setDocForm(f => ({ ...f, file_url: e.target.value }))} placeholder="https://..." />
-            <Input label={t('client_portal.docs_label_file_name')} id={`${idCampo}-4`} value={docForm.file_name} onChange={e => setDocForm(f => ({ ...f, file_name: e.target.value }))} placeholder={t('client_portal.docs_placeholder_file_name')} />
-            <Checkbox label={t('client_portal.docs_requires_signature')} checked={docForm.requires_signature} onChange={marcado => setDocForm(f => ({ ...f, requires_signature: marcado }))} />
-            <PieDeModal>
-              <Button variant="secondary" onClick={() => setShowAdd(false)}>{t('common.cancel')}</Button>
-              <Button onClick={() => addDoc(docForm)} disabled={!docForm.title}>{t('client_portal.docs_share')}</Button>
-            </PieDeModal>
-          </div>
-        </Modal>
-      )}
     </div>
   )
 }
@@ -284,7 +165,7 @@ export function WikiPortalTab({ projectId }: { projectId: string }) {
             <div key={page.id} className="cpp-row cpp-row--wiki">
               <span className="cpp-wiki-icon" aria-hidden="true" style={{ '--cpp-nivel': page.nivel } as CSSProperties}><FileText size={14} /></span>
               <div className="u-flex1">
-                <div className="u-base-600">{page.title}</div>
+                <EnlaceAFicha tipo="wiki" id={page.id} nombre={page.title} className="u-base-600" />
                 <div className="u-text2-xs">{page.slug}</div>
               </div>
               <div className="u-row-6" role="group" aria-label={t('clientportalpage.visibilidad_de', { title: page.title })}>
@@ -305,7 +186,7 @@ export function WikiPortalTab({ projectId }: { projectId: string }) {
 }
 
 // ── Stats panel ───────────────────────────────────────────────────────────────
-export function StatsPanel({ projectId }: { projectId: string }) {
+export function StatsPanel({ projectId, onIr }: { projectId: string; onIr: (pestana: string) => void }) {
   const t = useAppT()
   const { data: stats } = useQuery({
     queryKey: ['portal-stats', projectId],
@@ -316,10 +197,10 @@ export function StatsPanel({ projectId }: { projectId: string }) {
   if (!stats) return null
   return (
     <div className="ds-grid-stats cpp-stats-kpi">
-      <KpiCard icon={<Users />} label={t('client_portal.stat_contacts')} value={stats.client_count} />
-      <KpiCard icon={<MessageCircle />} label={t('client_portal.stat_unread_messages')} value={stats.unread_messages} warning={stats.unread_messages > 0} />
-      <KpiCard icon={<Lightbulb />} label={t('client_portal.stat_pending_requests')} value={stats.fr_pending_review} danger={stats.fr_pending_review > 0} />
-      <KpiCard icon={<FlaskConical />} label={t('client_portal.stat_pending_uat')} value={stats.uat_pending} accent={stats.uat_pending > 0} />
+      <KpiCard icon={<Users />} label={t('client_portal.stat_contacts')} onClick={() => onIr('clients')} value={stats.client_count} />
+      <KpiCard icon={<MessageCircle />} label={t('client_portal.stat_unread_messages')} onClick={() => onIr('messages')} value={stats.unread_messages} warning={stats.unread_messages > 0} />
+      <KpiCard icon={<Lightbulb />} label={t('client_portal.stat_pending_requests')} onClick={() => onIr('requests')} value={stats.fr_pending_review} danger={stats.fr_pending_review > 0} />
+      <KpiCard icon={<FlaskConical />} label={t('client_portal.stat_pending_uat')} onClick={() => onIr('uat')} value={stats.uat_pending} accent={stats.uat_pending > 0} />
       <KpiCard icon={<Star />} label={t('client_portal.stat_avg_satisfaction')} value={stats.avg_satisfaction ? `${stats.avg_satisfaction}/5` : '—'} />
       <KpiCard icon={<Gauge />} label={t('client_portal.stat_avg_nps')} value={stats.avg_nps ?? '—'}
         danger={stats.avg_nps != null && stats.avg_nps < 6} warning={stats.avg_nps != null && stats.avg_nps >= 6 && stats.avg_nps < 8} />

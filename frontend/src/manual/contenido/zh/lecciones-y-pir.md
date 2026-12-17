@@ -28,9 +28,9 @@ resumen: 保存你们学到的东西，并评审某次变更或某个项目是�
 
 1. 开始一项工作之前，按主题在[经验教训](app:/lessons)中搜索。
 2. 打开它，阅读建议。
-3. 当系统向您推荐并且对您有帮助时，点击 {{lec.uso_util}} 或 {{lec.uso_aplicada}}。这样好的经验会更早出现。
+3. 说明它是否对您有帮助：{{lec.uso_util}}、{{lec.uso_aplicada}} 或 {{lec.uso_no_aplica}}。您可以在经验教训页面中或系统推荐它的地方投票，之后也可以更改。这样就能知道哪些经验真正有用。
 
-{{lec.tab_acciones}} 中是为了改进需要做的事。勾选 {{lec.solo_mias}} 可查看您待办的任务。
+{{lec.tab_acciones}} 中是为了改进需要做的事。勾选 {{lec.solo_mias}} 可查看您待办的任务。打开经验教训并点击某项措施，即可修改负责人、日期或结果。
 
 ## 填写 PIR
 
@@ -62,6 +62,8 @@ resumen: 保存你们学到的东西，并评审某次变更或某个项目是�
 > [!importante] 如果您做过或负责过这项工作，贵公司可能要求由其他人来批准。
 
 负责人还有 {{pir.informes}} 选项卡：它显示有多少评审按时完成，以及有多少变更实施成功。
+
+要查看哪些已关闭的变更仍未评审，请在[{{nav.service_desk}}](app:/service-desk)中打开 {{service_desk.tab_changes}}，然后点击数字 {{pir.cab_con_pir_pendiente}}。打开的列表已按日期筛选；取消勾选日期复选框，即可同时查看更早的变更。
 
 ## 遇到问题时
 

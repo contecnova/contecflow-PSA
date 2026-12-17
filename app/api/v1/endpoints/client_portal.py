@@ -162,6 +162,9 @@ class UATSessionIn(BaseModel):
     available_from: FechaOpcional = None
     deadline: FechaOpcional = None
 
+class UATSessionUpdateIn(UATSessionIn):
+    title: Optional[str] = Field(None, min_length=4, max_length=120)
+
 class UATTestCaseIn(BaseModel):
     title: str = Field(..., min_length=4, max_length=120)
     steps: Optional[str] = Field(None, max_length=2000)
@@ -214,6 +217,15 @@ class DocumentIn(BaseModel):
     file_name: Optional[str] = Field(None, max_length=200)
     file_size_kb: Optional[int] = Field(None, ge=0, le=100000)
     requires_signature: bool = False
+
+class DocumentUpdateIn(BaseModel):
+    title: Optional[str] = Field(None, min_length=4, max_length=120)
+    description: Optional[str] = Field(None, max_length=2000)
+    category: Optional[str] = Field(None, max_length=40)
+    file_url: EnlaceSeguro = Field(None, max_length=500)
+    file_name: Optional[str] = Field(None, max_length=200)
+    requires_signature: Optional[bool] = None
+    is_visible_to_client: Optional[bool] = None
 
 
 # ── Client Management (PM side) ───────────────────────────────────────────────
@@ -611,6 +623,17 @@ def create_uat_for_project(
     return APIResponse.ok(data=_svc.create_uat_for_project(project_id, payload, db))
 
 
+@router.patch("/uat/{uat_id}", summary="Editar una sesión UAT que el cliente aún no ha firmado")
+def update_uat(
+    uat_id: str,
+    payload: UATSessionUpdateIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(requiere_capacidad("clientes.gestionar")),
+):
+    cambios = {k: v for k, v in payload.model_dump(exclude_unset=True).items() if k != "title" or v}
+    return APIResponse.ok(data=_svc.editar_uat(uat_id, cambios, current_user, db))
+
+
 @router.post("/uat/{uat_id}/test-cases", summary="Añadir caso de prueba")
 def add_test_case(
     uat_id: str,
@@ -747,6 +770,16 @@ def upload_document(
     current_user: User = Depends(requiere_capacidad("clientes.gestionar")),
 ):
     return APIResponse.ok(data=_svc.upload_document(payload, project_id, current_user, db))
+
+
+@router.patch("/documents/{doc_id}", summary="Corregir un documento del portal sin firmar o retirarlo (visible: no)")
+def update_document(
+    doc_id: str,
+    payload: DocumentUpdateIn,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(requiere_capacidad("clientes.gestionar")),
+):
+    return APIResponse.ok(data=_svc.editar_documento(doc_id, payload.model_dump(exclude_unset=True), current_user, db))
 
 
 class SignDocumentIn(BaseModel):

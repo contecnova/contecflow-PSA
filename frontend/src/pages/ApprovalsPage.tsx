@@ -30,6 +30,8 @@ import { MyPendingTab } from './aprobaciones/MisPendientes'
 import { WorkflowTemplatesTab } from './aprobaciones/Plantillas'
 import { WorkflowBottlenecksTab, WorkflowSimulatorTab } from './aprobaciones/SimuladorYCuellos'
 import { ApprovalGroupsTab, ApprovalMatrixTab, ApproverLoadTab } from './aprobaciones/GruposYCarga'
+import HistorialDeSolicitudes from './aprobaciones/HistorialDeSolicitudes'
+import { useFichaEnUrl } from '../hooks/useFichaEnUrl'
 import './ApprovalsPage.css'
 
 // ── Página principal ──────────────────────────────────────────────────────────
@@ -45,7 +47,9 @@ export default function ApprovalsPage({ mode = 'inbox' }: ApprovalsPageProps): J
   const qc = useQueryClient()
   const isConfigMode = mode === 'config'
   const [tab, setTab]           = useState(isConfigMode ? 'workflows' : 'pending')
-  const [selected, setSelected] = useState<string | null>(null)
+  const [estadoDelHistorial, setEstadoDelHistorial] = useState('')
+  // `?flujo=` abre un flujo concreto (lo enlaza Cumplimiento).
+  const [selected, setSelected, cerrarFlujo] = useFichaEnUrl('flujo')
   const [showCreate, setShowCreate] = useState(false)
   const [form, setForm] = useState({ name: '', description: '', entity_type: 'timesheet', is_default: false, document_category: '', chain_on_approval_workflow_id: '', sla_block_on_breach: false, auto_approval_rules: '' })
   const canQueryProtected = !loading && !!user
@@ -78,6 +82,8 @@ export default function ApprovalsPage({ mode = 'inbox' }: ApprovalsPageProps): J
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['approval-workflows'] }); toast.success(t('approvals.workflow_deleted')) },
     onError: e => toast.error(extractErr(e, t('approvals.error_generic'))),
   })
+
+  const verHistorial = (estado: string) => { setEstadoDelHistorial(estado); setTab('history') }
 
   const runValidate = async (e: MouseEvent, workflowId: string) => {
     e.stopPropagation()
@@ -119,7 +125,7 @@ export default function ApprovalsPage({ mode = 'inbox' }: ApprovalsPageProps): J
   const subtituloDePagina = isConfigMode ? t('approvals.page_subtitle_config') : t('approvals.page_subtitle_inbox')
   if (selected) return (
     <Page icon={<CheckCircle size={18} />} title={tituloDePagina} subtitle={subtituloDePagina}>
-      <WorkflowDetail workflowId={selected} onBack={() => setSelected(null)} />
+      <WorkflowDetail workflowId={selected} onBack={cerrarFlujo} />
     </Page>
   )
 
@@ -182,14 +188,26 @@ export default function ApprovalsPage({ mode = 'inbox' }: ApprovalsPageProps): J
 
       {stats && tab === 'workflows' && (
         <div className="ds-grid-stats">
-          <KpiCard icon={<ClockIcon />} label={t('approvals.pending')} value={stats.pending} warning={stats.pending > 0} />
-          <KpiCard icon={<CheckCircle2 />} label={t('approvals.approved')} value={stats.approved} />
-          <KpiCard icon={<X />} label={t('approvals.rejected')} value={stats.rejected} />
+          <KpiCard icon={<ClockIcon />} label={t('approvals.pending')} value={stats.pending} warning={stats.pending > 0} onClick={() => verHistorial('pending')} ariaLabel={t('approvals.historial_ver', { que: t('approvals.pending') })} />
+          <KpiCard icon={<CheckCircle2 />} label={t('approvals.approved')} value={stats.approved} onClick={() => verHistorial('approved')} ariaLabel={t('approvals.historial_ver', { que: t('approvals.approved') })} />
+          <KpiCard icon={<X />} label={t('approvals.rejected')} value={stats.rejected} onClick={() => verHistorial('rejected')} ariaLabel={t('approvals.historial_ver', { que: t('approvals.rejected') })} />
           <KpiCard icon={<Workflow />} label={t('approvals.active_flows')} value={workflows.filter(w => w.is_active).length} accent />
         </div>
       )}
 
-      {/* La bandeja solo tiene una sección: sin barra de pestañas. */}
+      {!isConfigMode && (
+        <div className="apv-pestanas">
+          <Tabs
+            items={[
+              { id: 'pending', label: t('approvals.tab_bandeja') },
+              { id: 'history', label: t('approvals.tab_historial') },
+            ]}
+            active={tab}
+            onChange={setTab}
+            ariaLabel={t('approvals.sections_aria')}
+          />
+        </div>
+      )}
       {isConfigMode && (
         <div className="apv-pestanas">
           <Tabs
@@ -201,15 +219,17 @@ export default function ApprovalsPage({ mode = 'inbox' }: ApprovalsPageProps): J
               { id: 'groups',      label: t('approvals.tab_grupos') },
               { id: 'load',        label: t('approvals.tab_carga') },
               { id: 'matrix',      label: t('approvals.tab_matriz') },
+              { id: 'history',     label: t('approvals.tab_historial') },
             ]}
             active={tab}
-            onChange={setTab}
+            onChange={id => { setEstadoDelHistorial(''); setTab(id) }}
             ariaLabel={t('approvals.sections_aria')}
           />
         </div>
       )}
 
       {tab === 'pending' && <MyPendingTab />}
+      {tab === 'history' && <HistorialDeSolicitudes key={estadoDelHistorial} estadoInicial={estadoDelHistorial} />}
 
       {tab === 'workflows' && (
         <div id="approvals-panel-workflows" role="tabpanel" aria-labelledby="approvals-tab-workflows">
@@ -239,7 +259,7 @@ export default function ApprovalsPage({ mode = 'inbox' }: ApprovalsPageProps): J
 
       {tab === 'templates' && isConfigMode && <WorkflowTemplatesTab />}
       {tab === 'simulator' && isConfigMode && <WorkflowSimulatorTab />}
-      {tab === 'bottlenecks' && isConfigMode && <WorkflowBottlenecksTab />}
+      {tab === 'bottlenecks' && isConfigMode && <WorkflowBottlenecksTab onAbrirFlujo={setSelected} />}
       {tab === 'groups' && isConfigMode && <ApprovalGroupsTab />}
       {tab === 'load' && isConfigMode && <ApproverLoadTab />}
       {tab === 'matrix' && isConfigMode && <ApprovalMatrixTab workflows={workflows} />}

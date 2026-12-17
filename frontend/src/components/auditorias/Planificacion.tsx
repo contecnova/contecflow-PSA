@@ -25,7 +25,7 @@ import { audApi } from '../../services/api/auditorias'
 import type { ResumenAud } from '../../services/api/auditorias'
 import { CLAVES_AUD_PLAN, audPlanApi } from '../../services/api/auditoriasPlanificacion'
 import type { GrupoCumplimiento, PlanAud, ProgramaAud } from '../../services/api/auditoriasPlanificacion'
-import { EstadoAud, textoEn, useCatalogoAud, useOpcionesDePersonas } from './comun'
+import { EstadoAud, rutaDeAuditoria, textoEn, useCatalogoAud, useOpcionesDePersonas } from './comun'
 
 type Vista = 'programas' | 'planes' | 'calendario' | 'cumplimiento'
 
@@ -423,7 +423,7 @@ function Calendario() {
           onCelda={(_fila, col) => setDia(col.clave)} />}
       {dia && (
         <Tabla<ResumenAud> etiqueta={fmtDate(dia)} filas={delDia} claveDeFila={a => a.id}
-          onFila={a => navegar(a.origen === 'auditorias' ? `/auditorias/${a.id}` : '/certificaciones?tab=auditorias')}
+          onFila={a => navegar(rutaDeAuditoria(a))}
           vacio={{ icono: <CalendarRange />, titulo: t('aud.pl_dia_sin_auditorias') }}
           columnas={[
             { key: 'codigo', label: t('aud.codigo'), cabeceraDeFila: true },

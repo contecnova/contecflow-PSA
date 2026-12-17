@@ -31,6 +31,9 @@ requisitos fundamentales traducidos (es/en/zh).
   para colgar diagramas y evidencias.
 - **BPM:** proceso `cmdb_zones_conduits` (docs/BPM.md §17).
 
+`GET /cmdb/zonas/{codigo}/cis` (`cmdb.zonas`, tope 500) da los CI de una zona: en la pantalla se abren pulsando su número. El
+elemento que se asigna a una zona se busca por nombre (PENDIENTE 88).
+
 ## 4. Límites
 
 - El SL alcanzado lo declara quien evalúa (no se mide solo); la evidencia es el documento enlazado y la auditoría.

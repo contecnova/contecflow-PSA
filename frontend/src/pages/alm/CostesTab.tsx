@@ -18,7 +18,10 @@ import type { Agrupacion, LineaDeCoste } from '../../services/api/alm'
 import { fmtCurrency } from '../../utils/helpers'
 import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
 import { errorAlm, textoDeTitular } from '../../components/alm/almFases'
+import EnlaceAlm, { TitularAlm, type TipoDeFichaAlm } from '../../components/alm/EnlaceAlm'
+import EnlaceAFicha from '../../components/fichas/EnlaceAFicha'
 
+const FICHA_DEL_RECURSO: Record<string, TipoDeFichaAlm> = { license: 'licencia', asset: 'activo', contract: 'contrato' }
 const AGRUPACIONES: Agrupacion[] = ['holder', 'project', 'cost_center', 'client', 'resource', 'kind']
 
 export default function CostesTab() {
@@ -52,13 +55,16 @@ export default function CostesTab() {
     return clave
   }
   const columnas: ColumnaDeTabla<LineaDeCoste>[] = [
-    { key: 'resource_name', label: t('alm.resource') },
+    { key: 'resource_name', label: t('alm.resource'), render: (_v, l) => {
+      const ficha = FICHA_DEL_RECURSO[l.resource_type]
+      return ficha ? <EnlaceAlm tipo={ficha} id={l.resource_id} nombre={l.resource_name} /> : l.resource_name
+    } },
     { key: 'kind', label: t('alm.cost_kind'), render: (_v, l) => t(`alm.cost_kind_${l.kind}`, l.kind) },
     { key: 'holder_name', label: t('alm.holder'), render: (_v, l) => l.kind === 'idle' ? t('alm.cost_idle')
-      : `${l.holder_name ?? '—'} (${textoDeTitular(t, l.holder_type)})` },
-    { key: 'project_name', label: t('alm.charge_project'), render: (_v, l) => l.project_name ?? '—' },
+      : <><TitularAlm tipo={l.holder_type} id={l.holder_id} nombre={l.holder_name ?? '—'} /> ({textoDeTitular(t, l.holder_type)})</> },
+    { key: 'project_name', label: t('alm.charge_project'), render: (_v, l) => <EnlaceAFicha tipo="proyecto" id={l.project_id} nombre={l.project_name} /> },
     { key: 'cost_center_name', label: t('alm.charge_cost_center'), render: (_v, l) => l.cost_center_name ?? '—' },
-    { key: 'client_name', label: t('alm.charge_client'), render: (_v, l) => l.client_name ?? '—' },
+    { key: 'client_name', label: t('alm.charge_client'), render: (_v, l) => <EnlaceAFicha tipo="cliente" id={l.client_id} nombre={l.client_name} /> },
     { key: 'days', label: t('alm.days') },
     { key: 'amount', label: t('alm.amount'), render: (_v, l) => <span className="almf-importe">{fmtCurrency(l.amount, l.currency || moneda)}</span> },
   ]
@@ -112,7 +118,7 @@ export default function CostesTab() {
                 <div className="almf-grupos">
                   {refa.data.clients.map(c => (
                     <div key={c.client_id} className="ds-card ds-card--compacto almf-grupo">
-                      <span className="almf-grupo__nombre">{c.client_name ?? t('legible.elemento_no_disponible')}</span>
+                      <span className="almf-grupo__nombre"><EnlaceAFicha tipo="cliente" id={c.client_name ? c.client_id : null} nombre={c.client_name ?? t('legible.elemento_no_disponible')} /></span>
                       <strong className="almf-importe">{fmtCurrency(c.amount_to_bill, refa.data?.currency || moneda)}</strong>
                       <span className="almf-grupo__sub">{t('alm.cost_rebill_cost', { amount: fmtCurrency(c.cost, refa.data?.currency || moneda), n: c.lines.length })}</span>
                     </div>

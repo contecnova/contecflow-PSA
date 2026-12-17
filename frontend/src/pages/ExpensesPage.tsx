@@ -18,7 +18,7 @@ import { expensesApi, gastosApi } from '../services/api'
 import { useListaDeProyectos } from '../hooks/useListas'
 import { sanitizeUrl } from '../utils/security'
 import type { FiltrosDeGastos, GastoConPoliticas } from '../services/api/gastos'
-import { AvisoDeConfiguracion, Button, Modal, PieDeModal, Spinner, EmptyState, useSort, SortableTH, Buscador, FilterSelect, KpiCard, Tabs, IconButton, Pulsable, Select, Checkbox, useErroresDeCampo, Input, Textarea } from '../components/ui'
+import { AvisoDeConfiguracion, Button, EstadoDeError, Modal, PieDeModal, Spinner, EmptyState, useSort, SortableTH, Buscador, FilterSelect, KpiCard, Tabs, IconButton, Pulsable, Select, Checkbox, useErroresDeCampo, Input, Textarea } from '../components/ui'
 import Pagination from '../components/ui/Pagination'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
@@ -42,6 +42,8 @@ import DsBadge from '../components/ui/StatusBadge'
 import DateInput from '../components/ui/DateInput'
 import { POLL_FREQUENT_MS } from '../constants/timings'
 import { useCatalogo } from '../hooks/useCatalogo'
+import { useFichaEnUrl } from '../hooks/useFichaEnUrl'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
 import './ExpensesPage.css'
 
 // ── Config ────────────────────────────────────────────────────────────────────
@@ -143,8 +145,8 @@ function ExpenseRow({ expense, onAction, isManager }: { expense: Expense; onActi
         </Pulsable>
         {' '}<IndicadorDePolitica resumen={expense.policy_summary} />
         <div className="u-text2-xs-mt2">
-          {expense.project_name || t('expenses.sin_proyecto')} · {fmtDate(expense.expense_date)}
-          {isManager && <span className="exp-separado">· {expense.user_name}</span>}
+          <EnlaceAFicha tipo="proyecto" id={expense.project_id} nombre={expense.project_name || t('expenses.sin_proyecto')} /> · {fmtDate(expense.expense_date)}
+          {isManager && <span className="exp-separado">· <EnlaceAFicha tipo="persona" id={expense.user_id} nombre={expense.user_name} /></span>}
         </div>
         {expense.receipt_url && (
           <a href={sanitizeUrl(expense.receipt_url)} target="_blank" rel="noopener noreferrer" onClick={ev => ev.stopPropagation()} className="exp-enlace">
@@ -415,8 +417,8 @@ function MyExpenses({ showCreate, setShowCreate }: { showCreate: boolean; setSho
   return (
     <div>
       <div className="ds-grid-stats exp-kpis">
-        <KpiCard icon={<Receipt />} label={t('expenses.total')} value={totales.data ? fmt(totales.data.total_amount) : '—'} />
-        <KpiCard icon={<Clock />} label={t('expenses.pendientes_kpi')} value={totales.data ? pendientes : '—'} warning={pendientes > 0} />
+        <KpiCard icon={<Receipt />} label={t('expenses.total')} value={totales.data ? fmt(totales.data.total_amount) : '—'} onClick={() => lista.conFiltro(setStatusFilter)('')} />
+        <KpiCard icon={<Clock />} label={t('expenses.pendientes_kpi')} value={totales.data ? pendientes : '—'} warning={pendientes > 0} onClick={() => lista.conFiltro(setStatusFilter)('submitted')} />
       </div>
       <div className="exp-filtros">
         <div className="exp-busqueda"><Buscador value={search} onChange={lista.conFiltro(setSearch)} placeholder={t('expenses.buscar_codigo_o_descripcion')} /></div>
@@ -672,7 +674,9 @@ export default function ExpensesPage(): JSX.Element {
   const isManager = puede('gastos.gestionar')
   const toast = useToast()
   const [tab, setTab] = useState('my')
-  const [creando, setCreando] = useState(false)
+  const [crear, abrirAlta, cerrarAlta] = useFichaEnUrl('create')
+  const [idAbierto, , cerrarFicha] = useFichaEnUrl()
+  const enlazado = useQuery({ queryKey: ['gasto', idAbierto, 'ficha'], queryFn: () => gastosApi.ficha(idAbierto!), enabled: !!idAbierto, retry: false })
 
   const TABS = [
     { id: 'my', label: t('expenses.tab_mis'), icon: <Receipt size={14} /> },
@@ -704,13 +708,15 @@ export default function ExpensesPage(): JSX.Element {
             }}>
             {t('expenses.exportar_excel')}
           </Button>
-          <Button icon={<Plus />} onClick={() => { setTab('my'); setCreando(true) }}>{t('expenses.nuevo_gasto')}</Button>
+          <Button icon={<Plus />} onClick={() => { setTab('my'); abrirAlta('1') }}>{t('expenses.nuevo_gasto')}</Button>
         </>}
       />
       {TABS.length > 1 && <Tabs items={TABS} active={tab} onChange={setTab} ariaLabel={t('nav.expenses')} className="exp-tabs" />}
-      {tab === 'my'      && <MyExpenses showCreate={creando} setShowCreate={setCreando} />}
+      {tab === 'my'      && <MyExpenses showCreate={!!crear} setShowCreate={v => (v ? abrirAlta('1') : cerrarAlta())} />}
       {tab === 'pending' && <PendingApproval />}
       {tab === 'team'    && <TeamExpenses />}
+      {idAbierto && enlazado.isError && <EstadoDeError error={enlazado.error} onReintentar={() => void enlazado.refetch()} />}
+      {enlazado.data && <DetalleDeGasto gasto={enlazado.data} editable={enlazado.data.status === 'draft' || isManager} onClose={cerrarFicha} />}
     </PageShell>
   )
 }

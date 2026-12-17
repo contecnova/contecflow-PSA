@@ -19,11 +19,11 @@
  * - instancias con `FiltrosDeLista` (texto y estado) y métricas: duración,
  *   cuellos de botella, atascadas y tareas fuera de plazo.
  */
-import { type CSSProperties, useMemo, useState } from 'react'
+import { type CSSProperties, useMemo, useRef, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   Button, Modal, PieDeModal, Spinner, EmptyState, Select, TablaSimple, Textarea, Input, Checkbox, Buscador, FiltrosDeLista,
-  SelectRico, IconButton, KpiCard, UserSelect, AccionesDeFila,
+  SelectRico, IconButton, KpiCard, UserSelect, AccionesDeFila, Pulsable,
 } from '../../components/ui'
 import { Inbox, Activity, UserCog, RotateCcw, Timer, AlertTriangle, Clock, Gauge } from 'lucide-react'
 import { bpmnInstancesApi, bpmnProcessesApi, apiErrorMsg } from '../../services/api'
@@ -35,7 +35,7 @@ import { useAppLang } from '../../i18n/AppLangContext'
 import { fmtDateTime } from '../../utils/helpers'
 import { leerVariables, textoAsignacion, textoErrorDeInstancia, textoEspera, textoEstado, textoTipo } from './textos'
 import BpmDiagrama from './BpmDiagrama'
-import FichaDeInstancia from './FichaDeInstancia'
+import FichaDeInstancia, { DatosYRecorrido } from './FichaDeInstancia'
 // FLUJOS_EN_BPM P4: los pasos de los flujos de otros editores (automatización, diseñador del SD) llegan
 // con nombres traducibles (fichas ⟦clave⟧): se pintan en el idioma de quien mira.
 import { traducirTexto } from './flujos'
@@ -213,7 +213,9 @@ function ReasignarModal({ instanceId, step, onClose }: { instanceId: string; ste
   )
 }
 
-function InstanceModal({ id, onClose }: { id: string; onClose: () => void }) {
+function InstanceModal({ id: inicial, onClose }: { id: string; onClose: () => void }) {
+  // Una subinstancia se abre en la misma ficha.
+  const [id, setId] = useState(inicial)
   const { t, lang } = useAppLang()
   const toast = useToast()
   const qc = useQueryClient()
@@ -287,8 +289,12 @@ function InstanceModal({ id, onClose }: { id: string; onClose: () => void }) {
             </tbody>
           </TablaSimple>
           {(data.children ?? []).length > 0 && (
-            <div className="u-text2-sm">{t('bpm.subinstancias')}: {(data.children ?? []).map(c => `${[c.process_name, c.business_key].filter(Boolean).join(' · ') || t('legible.sin_nombre')} (${textoEstado(t, c.status)})`).join(', ')}</div>
+            <div className="u-text2-sm u-wrap-6">{t('bpm.subinstancias')}: {(data.children ?? []).map(c => (
+              <Pulsable key={c.id} type="button" className="ficha-enlace" onClick={() => setId(c.id)}>
+                {[c.process_name, c.business_key].filter(Boolean).join(' · ') || t('legible.sin_nombre')} ({textoEstado(t, c.status)})</Pulsable>))}</div>
           )}
+          {id !== inicial && <div><Button size="sm" variant="ghost" onClick={() => setId(inicial)}>{t('bpm.volver_a_la_principal')}</Button></div>}
+          <DatosYRecorrido inst={data} />
           {gestiona && viva && (
             <div className="bpm-acciones-instancia">
               {versiones.length > 1 && (
@@ -373,6 +379,8 @@ export function BpmMetricas({ processId }: { processId?: string }): JSX.Element 
     queryKey: ['bpmn-metrics', processId ?? null],
     queryFn: () => bpmnInstancesApi.metrics(processId ? { process_id: processId } : {}).then(r => r.data),
   })
+  const [viendo, setViendo] = useState<string | null>(null)
+  const atascadas = useRef<HTMLDivElement>(null)
   const horas = (v: number | null | undefined) => (v == null ? '—' : t('bpm.n_horas', { n: v }))
   return (
     <section className="ds-card bprupa-sp-1">
@@ -382,7 +390,8 @@ export function BpmMetricas({ processId }: { processId?: string }): JSX.Element 
           <div className="bpm-kpis">
             <KpiCard icon={<Activity />} label={t('bpm.iniciadas_n_dias', { n: data.days })} value={data.started} />
             <KpiCard icon={<Clock />} label={t('bpm.duracion_media')} value={horas(data.duration_hours.avg)} sub={`p50 ${horas(data.duration_hours.p50)} · p90 ${horas(data.duration_hours.p90)}`} />
-            <KpiCard icon={<AlertTriangle />} label={t('bpm.atascadas')} value={data.stuck_count} warning={data.stuck_count > 0} sub={t('bpm.atascada_tras_n_horas', { n: data.stuck_hours })} />
+            <KpiCard icon={<AlertTriangle />} label={t('bpm.atascadas')} value={data.stuck_count} warning={data.stuck_count > 0} sub={t('bpm.atascada_tras_n_horas', { n: data.stuck_hours })}
+              onClick={data.stuck.length ? () => atascadas.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }) : undefined} />
             <KpiCard icon={<Timer />} label={t('bpm.tareas_fuera_de_plazo')} value={data.overdue_tasks} danger={data.overdue_tasks > 0} />
           </div>
           {data.bottlenecks.length > 0 && (
@@ -395,17 +404,20 @@ export function BpmMetricas({ processId }: { processId?: string }): JSX.Element 
             </TablaSimple>
           )}
           {data.stuck.length > 0 && (
-            <TablaSimple claseTabla="table">
+            <div ref={atascadas}><TablaSimple claseTabla="table ui-tabla--clicable">
               <caption className="u-text2-sm">{t('bpm.instancias_atascadas')}</caption>
               <thead><tr><th>{t('bpm.proceso')}</th><th>{t('bpm.paso')}</th><th>{t('bpm.motivo')}</th><th>{t('bpm.desde')}</th></tr></thead>
               <tbody>{data.stuck.map(a => (
-                <tr key={a.instance_id}><td>{a.process_name || t('legible.sin_nombre')}</td><td>{a.step}</td><td>{t(`bpm.atasco_${a.reason}`)}</td><td className="u-xs">{fmtDateTime(a.since)}</td></tr>
+                <tr key={a.instance_id} tabIndex={0} onClick={() => setViendo(a.instance_id)}
+                  onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setViendo(a.instance_id) } }}>
+                  <td>{a.process_name || t('legible.sin_nombre')}</td><td>{a.step}</td><td>{t(`bpm.atasco_${a.reason}`)}</td><td className="u-xs">{fmtDateTime(a.since)}</td></tr>
               ))}</tbody>
-            </TablaSimple>
+            </TablaSimple></div>
           )}
           {data.bottlenecks.length === 0 && data.stuck.length === 0 && <EmptyState icon={<Gauge />} title={t('bpm.sin_metricas')} />}
         </div>
       )}
+      {viendo && <InstanceModal id={viendo} onClose={() => setViendo(null)} />}
     </section>
   )
 }

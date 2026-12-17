@@ -19,6 +19,7 @@ import { alertClustersApi } from '../../services/api'
 import type { ClusterDeAlertas } from '../../services/api/tipos-analitica'
 import { Card, Button, Pulsable, Spinner, EmptyState, KpiCard, StatusBadge, Cargando } from '../ui'
 import type { StatusBadgeKind } from '../ui/StatusBadge'
+import EnlaceAFicha from '../fichas/EnlaceAFicha'
 import { useToast } from '../../context/ToastContext'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
@@ -67,7 +68,7 @@ function ClusterCard({ cluster, onMerge, merging, expanded, onToggle }: ClusterC
             {cluster.priority && <span className="alcopa-txt-2"> · {etiquetaCodigo(t, 'estado', cluster.priority)}</span>}
           </div>
           <div className="alcopa-row-3">
-            {cluster.ci_id && <span>{t('alertcorrelation.ci')} <span className="alcopa-txt-3">{cluster.ci_label || t('legible.elemento_no_disponible')}</span></span>}
+            {cluster.ci_id && <span>{t('alertcorrelation.ci')} <EnlaceAFicha tipo="ci" id={String(cluster.ci_id)} nombre={cluster.ci_label || t('legible.elemento_no_disponible')} className="alcopa-txt-3" /></span>}
             {cluster.earliest_at && (
               <span>{t('alertcorrelation.desde', { fecha: fmtDateTime(cluster.earliest_at) })}</span>
             )}
@@ -93,7 +94,7 @@ function ClusterCard({ cluster, onMerge, merging, expanded, onToggle }: ClusterC
       {ticketNums.length > 0 && (
         <div className="alcopa-row-4">
           {(expanded ? ticketNums : ticketNums.slice(0, 8)).map((num, i) => (
-            <span key={`${num}-${i}`} className="alcopa-box-3">{num}</span>
+            <span key={`${num}-${i}`} className="alcopa-box-3"><EnlaceAFicha tipo="ticket" id={ticketIds[i] == null ? null : String(ticketIds[i])} nombre={String(num)} /></span>
           ))}
           {!expanded && ticketNums.length > 8 && (
             <Pulsable

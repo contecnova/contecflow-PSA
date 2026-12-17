@@ -19,6 +19,8 @@ resumen: 管理公司采购的设备和许可证、分配给谁，以及何时�
 
 供应商和合同的登记方式相同，分别在 {{alm.tab_vendors}} 和 {{alm.tab_contracts}} 中。请务必填写续订日期：提醒由它生成。
 
+点击任意一项可以打开其详情。合同会显示其许可证和文件；供应商会显示您向其采购的全部内容以及电话和邮箱。在那里可以用 {{common.edit}} 更正。
+
 ## 分配设备或许可证
 
 示例：给 Luis Vega 一台笔记本。
@@ -56,6 +58,8 @@ resumen: 管理公司采购的设备和许可证、分配给谁，以及何时�
 1. 打开[{{nav.alm_onboarding_offboarding}}](app:/alm/altas-y-bajas)，进入 {{almint.tab_kits}}，点击 {{almint.nuevo_kit}}。由管理层和人力资源创建。
 2. 填写名称，通过 {{almint.anadir_licencia}} 和 {{almint.anadir_equipo}} 添加项目，然后保存。
 3. 有应得该套件的人入职时，其套件会出现在 {{almint.tab_propuestas}} 中。去掉不需要的内容，然后点击 {{almint.confirmar_kit}}。
+
+每一行中的设备、人员、工单和采购，点击即可打开。
 
 ## 办理离职人员
 

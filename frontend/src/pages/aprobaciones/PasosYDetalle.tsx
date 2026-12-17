@@ -2,6 +2,7 @@
  * Modal de paso y detalle de un flujo de aprobación.
  * Troceado de ApprovalsPage.tsx sin cambio de comportamiento (23-11-2026).
  */
+import DatosDelFlujo from '../../components/aprobaciones/DatosDelFlujo'
 import CondicionesDelFlujo from '../../components/aprobaciones/CondicionesDelFlujo'
 import { CondicionDePaso } from '../../components/aprobaciones/CondicionesSimples'
 import { Suspense, useId, useState } from 'react'
@@ -207,16 +208,22 @@ export function WorkflowDetail({ workflowId, onBack }: { workflowId: string; onB
     onError: e => toast.error(extractErr(e, t('approvals.error_generic'))),
   })
 
+  let parsedConditions: CondicionesDeDisparo = {}
+  try { parsedConditions = JSON.parse(wf?.trigger_conditions || '{}') } catch (_) { /* accesorio: condiciones guardadas ilegibles; se muestra el flujo sin condiciones en vez de romper la ficha */ }
+
   const { mutate: updateCategory } = useMutation({
-    mutationFn: (cat: string) => approvalsApi.updateWorkflow(workflowId, {
-      trigger_conditions: cat ? JSON.stringify({ category: cat }) : '{}'
-    }),
+    // Solo cambia la categoría: las demás condiciones del flujo se conservan.
+    mutationFn: (cat: string) => {
+      const { category: _anterior, ...resto } = parsedConditions
+      return approvalsApi.updateWorkflow(workflowId, { trigger_conditions: JSON.stringify(cat ? { ...resto, category: cat } : resto) })
+    },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['approval-workflow', workflowId] }); toast.success(t('approvals.categoria_actualizada')) },
     onError: e => toast.error(extractErr(e, t('approvals.error_generic'))),
   })
 
   const [editingCategory, setEditingCategory] = useState(false)
   const [disenar, setDisenar] = useState(false)
+  const [corrigiendo, setCorrigiendo] = useState(false)
 
   if (!wf) return null
   if (disenar) {
@@ -225,13 +232,12 @@ export function WorkflowDetail({ workflowId, onBack }: { workflowId: string; onB
   const steps = [...(wf.steps || [])].sort((a, b) => a.step_order - b.step_order)
   const entity = entityLabels(t)[wf.entity_type] || { label: wf.entity_type, icon: ICONO_ENTIDAD_DESCONOCIDA, color: 'var(--text-2)' }
 
-  let parsedConditions: CondicionesDeDisparo = {}
-  try { parsedConditions = JSON.parse(wf.trigger_conditions || '{}') } catch (_) { /* accesorio: condiciones guardadas ilegibles; se muestra el flujo sin condiciones en vez de romper la ficha */ }
   const configuredCategory = parsedConditions.category || ''
   const categoria = (c: string) => t(`approvals.doc_cat_${c}`, c)
 
   return (
     <div>
+      {corrigiendo && <DatosDelFlujo flujo={wf} onClose={() => setCorrigiendo(false)} />}
       {wf.entity_type !== 'document' && (
         <CondicionesDelFlujo workflowId={workflowId} entityType={wf.entity_type} actuales={parsedConditions}
           onGuardado={() => qc.invalidateQueries({ queryKey: ['approval-workflow', workflowId] })} />
@@ -239,7 +245,9 @@ export function WorkflowDetail({ workflowId, onBack }: { workflowId: string; onB
       <div className="apv-detalle-cabecera">
         <Button variant="ghost" icon={<ArrowLeft />} onClick={onBack}>{t('approvals.back')}</Button>
         <div className="u-flex1-min0">
-          <div className="apv-detalle-titulo">{wf.name}</div>
+          <div className="apv-detalle-titulo u-row-center-8">{wf.name}
+            <IconButton variante="caja" ariaLabel={t('approvals.editar_flujo')} onClick={() => setCorrigiendo(true)}><Pencil aria-hidden /></IconButton></div>
+          {wf.description && <p className="u-text2-sm">{wf.description}</p>}
           <div className="u-text2-sm">
             <span className="apv-color apv-icono-texto" style={color(entity.color)}>{entity.icon} {entity.label}</span>
             {wf.is_default && <StatusBadge kind="accent" caps={false} className="apv-separado">{t('approvals.default_badge')}</StatusBadge>}
@@ -251,7 +259,7 @@ export function WorkflowDetail({ workflowId, onBack }: { workflowId: string; onB
                     autoFocus
                     aria-label={t('approvals.cambiar_categoria_del_documento')}
                     value={configuredCategory}
-                    onBlur={e => { updateCategory(e.target.value); setEditingCategory(false) }}
+                    onBlur={() => setEditingCategory(false)}
                     onChange={e => { updateCategory(e.target.value); setEditingCategory(false) }}
                     className="apv-categoria-select"
                   >

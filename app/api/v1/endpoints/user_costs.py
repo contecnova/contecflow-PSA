@@ -250,7 +250,7 @@ def update_profile(
 ):
     enforce_abac(db, current_user, "user_cost_profile", profile_id, action="update")
     svc.perfil_propio(db, current_user, profile_id)
-    p = svc.update_profile(db, profile_id, **payload.model_dump(exclude_none=True))
+    p = svc.update_profile(db, profile_id, actor=current_user, **payload.model_dump(exclude_none=True))
     return APIResponse.ok(data=svc.serialize_profile(p))
 
 
@@ -262,7 +262,7 @@ def delete_profile(
 ):
     enforce_abac(db, current_user, "user_cost_profile", profile_id, action="delete")
     svc.perfil_propio(db, current_user, profile_id)
-    svc.delete_profile(db, profile_id)
+    svc.delete_profile(db, profile_id, actor=current_user)
     return APIResponse.ok(data={"ok": True})
 
 
@@ -286,18 +286,18 @@ def cost_summary(
         users = users[:COST_SUMMARY_HARD_CAP]
     user_ids = [u.id for u in users]
     rates = svc.cost_per_hour_bulk(db, user_ids, on)
+    con_perfil = svc.con_perfil_vigente(db, user_ids, on)
     items = []
     total_users_with_cost = 0
     sum_hourly = 0.0
     for u in users:
         rate = rates.get(u.id)
-        has_profile = svc.get_active_profile(db, u.id, on) is not None
         items.append({
             "user_id": u.id,
             "full_name": u.full_name,
             "department": u.department,
             "cost_per_hour": rate,
-            "source": "profile" if has_profile else ("legacy_hourly_rate" if rate else "none"),
+            "source": "profile" if u.id in con_perfil else ("legacy_hourly_rate" if rate else "none"),
         })
         if rate:
             total_users_with_cost += 1

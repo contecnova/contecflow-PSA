@@ -19,6 +19,8 @@ If what you are looking for is what is assigned to you, it is in [Your equipment
 
 Vendors and contracts are recorded the same way, in {{alm.tab_vendors}} and {{alm.tab_contracts}}. Always enter the renewal date: the alerts come from it.
 
+Press any of them to open its details. The contract shows its licences and its document; the supplier, everything you buy from them, with their phone and email. From there you correct it with {{common.edit}}.
+
 ## Handing over equipment or a licence
 
 Example: a laptop for Luis Vega.
@@ -56,6 +58,8 @@ A kit is the list of what someone receives when they arrive: for example, a lapt
 1. Open [{{nav.alm_onboarding_offboarding}}](app:/alm/altas-y-bajas), go to {{almint.tab_kits}} and press {{almint.nuevo_kit}}. Management and HR create them.
 2. Give it a name, add items with {{almint.anadir_licencia}} and {{almint.anadir_equipo}}, and save it.
 3. When someone it applies to joins, their kit will appear in {{almint.tab_propuestas}}. Remove what they do not need and press {{almint.confirmar_kit}}.
+
+The equipment, the person, the ticket and the purchase in each row open when you press them.
 
 ## Offboarding someone who is leaving
 

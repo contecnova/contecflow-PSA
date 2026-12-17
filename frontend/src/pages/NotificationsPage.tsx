@@ -4,6 +4,7 @@
  */
 import { useAppLang } from '../i18n/AppLangContext'
 import { type CSSProperties, useState, useEffect, useRef, useCallback } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { queryKeys } from '../constants/queryKeys'
 import { alertsApi } from '../services/api'
@@ -20,8 +21,9 @@ import { useAppT } from '../i18n/AppLangContext'
 import { alpha } from '../constants/theme'
 import useAvisosEnVivo, { type MensajeDeAvisos } from '../hooks/useAvisosEnVivo'
 import { COLOR_DE_TONO, estiloDeAviso, sinEmojis } from '../components/avisos/iconosDeAviso'
-import { refrescarAvisos } from '../components/layout/CampanaDeAvisos'
+import { refrescarAvisos, rutaPropia } from '../components/layout/CampanaDeAvisos'
 import { avisosApi } from '../services/api/avisos'
+import { rutaDeFicha } from '../components/fichas/rutas'
 import './NotificationsPage.css'
 
 type NotificationType = string
@@ -35,6 +37,9 @@ type NotificationItem = {
   body?: string
   is_read?: boolean
   created_at?: string
+  action_url?: string | null
+  /** Ruta de la aplicación que abre, si la tiene. */
+  destino?: string | null
 }
 
 type AlertItem = Alerta
@@ -91,67 +96,42 @@ function configDe(type: string | undefined, isAlert: boolean) {
   return { Icono, color: COLOR_DE_TONO[tono], label }
 }
 
-function NotifItem({ notif, onMarkRead }: { notif: NotificationItem; onMarkRead: (id: string | number) => void }) {
+function NotifItem({ notif, onElegir }: { notif: NotificationItem; onElegir: (n: NotificationItem) => void }) {
   const { t } = useAppLang()
   const cfg = configDe(notif.type, !!notif._isAlert)
   const Icono = cfg.Icono
-  const titulo = sinEmojis(notif.title)
-  const isUnread = !notif.is_read
-
-  if (isUnread) {
-    return (
-      <Pulsable onClick={() => onMarkRead(notif.id)}
-        className="notif-btn notif-btn--sin-leer notifica-sx1 notifications-page-e1" style={{ '--notifications-page-border': `1px solid ${alpha(cfg.color, '25')}`, '--notif-borde-hover': alpha(cfg.color, '50') } as CSSProperties}>
-        <div className="notif-box notifications-page-e2" style={{ '--notifications-page-background': cfg.color } as CSSProperties} />
-        <div className="notif-row notifica-sx1 notifications-page-e3 notifications-page-e4" aria-hidden style={{ '--notifications-page-background': alpha(cfg.color, '20'), '--notifications-page-border': `1px solid ${alpha(cfg.color, '30')}`, '--notifications-page-color': cfg.color } as CSSProperties}>
-          <Icono size={16} />
-        </div>
-        <div className="u-flex1-min0">
-          <div className="notif-row-2">
-            <div className="notif-box-2">
-              {titulo}
-            </div>
-          </div>
-          <div className="notif-box-3">{t(cfg.label)}</div>
-          {notif.body && <div className="notif-box-4">{notif.body}</div>}
-          <div className="notif-box-5">{notif.created_at?.replace('T', ' ').slice(0, 16)}</div>
-        </div>
-      </Pulsable>
-    )
-  }
-
-  return (
-    <div
-      className={`notif-row-3 notifica-sx1 ${isUnread ? 'notifica-sx2' : 'notifica-sx3'} notifications-page-e1`} style={{ '--notifications-page-border': `1px solid ${isUnread ? alpha(cfg.color, '25') : 'transparent'}` } as CSSProperties}
-      >
-      {/* Badge indicador de no leído */}
-      <div className="notif-box-6 notifications-page-e2" style={{ '--notifications-page-background': isUnread ? cfg.color : 'transparent' } as CSSProperties} />
-      {/* Icono tipo */}
+  const sinLeer = !notif.is_read
+  const contenido = (
+    <>
+      <div className={`${sinLeer ? 'notif-box' : 'notif-box-6'} notifications-page-e2`} style={{ '--notifications-page-background': sinLeer ? cfg.color : 'transparent' } as CSSProperties} />
       <div className="notif-row notifica-sx1 notifications-page-e3 notifications-page-e4" aria-hidden style={{ '--notifications-page-background': alpha(cfg.color, '20'), '--notifications-page-border': `1px solid ${alpha(cfg.color, '30')}`, '--notifications-page-color': cfg.color } as CSSProperties}>
         <Icono size={16} />
       </div>
-      {/* Contenido */}
       <div className="u-flex1-min0">
         <div className="notif-row-2">
-          <div className={`notif-box-7 ${isUnread ? 'notifica-sx4' : 'notifica-sx5'}`}>{titulo}</div>
-          <div className="notif-box-8">
-            {notif.created_at?.slice(0,16).replace('T',' ') || ''}
-          </div>
+          <div className={`notif-box-7 ${sinLeer ? 'notifica-sx4' : 'notifica-sx5'}`}>{sinEmojis(notif.title)}</div>
+          <div className="notif-box-8">{notif.created_at?.slice(0, 16).replace('T', ' ') || ''}</div>
         </div>
-        {notif.body && (
-          <div className="notif-box-9">
-            {notif.body}
-          </div>
-        )}
+        {notif.body && <div className="notif-box-9">{notif.body}</div>}
         <div className="notif-box-10 notifications-page-e4" style={{ '--notifications-page-color': cfg.color } as CSSProperties}>
-          {t(cfg.label)}
+          {t(cfg.label)}{notif.destino ? ` · ${t('pagina_notif.abrir')}` : ''}
         </div>
       </div>
-    </div>
+    </>
+  )
+  // Sin destino y ya leída no hay nada que hacer con ella: no parece pulsable.
+  if (!sinLeer && !notif.destino) {
+    return <div className="notif-row-3 notifica-sx1 notifica-sx3 notifications-page-e1" style={{ '--notifications-page-border': '1px solid transparent' } as CSSProperties}>{contenido}</div>
+  }
+  return (
+    <Pulsable onClick={() => onElegir(notif)} className={`notif-btn notifica-sx1 notifications-page-e1${sinLeer ? ' notif-btn--sin-leer' : ''}`}
+      style={{ '--notifications-page-border': `1px solid ${sinLeer ? alpha(cfg.color, '25') : 'transparent'}`, '--notif-borde-hover': alpha(cfg.color, '50') } as CSSProperties}>
+      {contenido}
+    </Pulsable>
   )
 }
 
-function GroupedNotifList({ notifications, onMarkRead }: { notifications: NotificationItem[]; onMarkRead: (id: string | number) => void }) {
+function GroupedNotifList({ notifications, onElegir }: { notifications: NotificationItem[]; onElegir: (n: NotificationItem) => void }) {
   const { t } = useAppLang()
   const groups = notifications.reduce((acc: Record<string, NotificationItem[]>, n) => {
     const key = (n._isAlert ? 'alert_' : '') + (n.type || 'other')
@@ -185,7 +165,7 @@ function GroupedNotifList({ notifications, onMarkRead }: { notifications: Notifi
               <div className="notif-box-11" />
             </div>
             {notifs.map(n => (
-              <NotifItem key={n.id} notif={n} onMarkRead={onMarkRead} />
+              <NotifItem key={n.id} notif={n} onElegir={onElegir} />
             ))}
           </div>
         )
@@ -200,6 +180,7 @@ export default function NotificationsPage({ embedded = false }: { embedded?: boo
   const { user, puede } = useAuth()
   const toast = useToast()
   const toastRef = useRef(toast)
+  const navigate = useNavigate()
   const qc = useQueryClient()
   const [filter, setFilter] = useState<FilterType>('all')
   // PENDIENTE 79: los leídos hace más de N años salen de la lista salvo que se pidan (`FiltroArchivado` del kit).
@@ -233,9 +214,10 @@ export default function NotificationsPage({ embedded = false }: { embedded?: boo
     body: a.description,
     is_read: a.is_read,
     created_at: a.created_at,
+    destino: a.project ? rutaDeFicha('proyecto', a.project.id) : a.user ? rutaDeFicha('persona', a.user.id) : null,
   }))
 
-  const notifications = data?.notifications || []
+  const notifications = (data?.notifications || []).map(n => ({ ...n, destino: rutaPropia(n.action_url) }))
   const allNotifications = [...notifications, ...alertsAsNotifs]
     .sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''))
 
@@ -259,6 +241,11 @@ export default function NotificationsPage({ embedded = false }: { embedded?: boo
     } else {
       markRead(id)
     }
+  }
+
+  const elegir = (n: NotificationItem) => {
+    if (!n.is_read) handleMarkRead(n.id)
+    if (n.destino) navigate(n.destino)
   }
 
   // Tiempo real (16-11-2026): el WebSocket de avisos es uno por pestaña y lo
@@ -309,9 +296,9 @@ export default function NotificationsPage({ embedded = false }: { embedded?: boo
     <>
       {/* Cifras (KpiCard del kit, 16-11-2026) */}
       <div className="ds-grid-stats">
-        <KpiCard label={t('pagina_notif.sin_leer')} value={unreadCount} warning={unreadCount > 0} />
+        <KpiCard label={t('pagina_notif.sin_leer')} value={unreadCount} warning={unreadCount > 0} onClick={() => setFilter('unread')} />
         <KpiCard label={t('pagina_notif.total_hoy')} value={allNotifications.filter(n => n.created_at?.startsWith(new Date().toISOString().slice(0,10))).length} accent />
-        <KpiCard label={t('pagina_notif.total_recientes')} value={allNotifications.length} />
+        <KpiCard label={t('pagina_notif.total_recientes')} value={allNotifications.length} onClick={() => setFilter('all')} />
       </div>
 
       {/* Filtros (Tabs del kit) */}
@@ -324,7 +311,7 @@ export default function NotificationsPage({ embedded = false }: { embedded?: boo
         <EmptyState icon={<Bell strokeWidth={1.5} aria-hidden />} title={t('notifications.sin_notificaciones')}
           description={filter === 'unread' ? t('pagina_notif.todo_al_dia_no_tienes_notificaciones') : t('pagina_notif.sin_notificaciones_en_este_filtro')} />
       ) : (
-        <GroupedNotifList notifications={filtered} onMarkRead={handleMarkRead} />
+        <GroupedNotifList notifications={filtered} onElegir={elegir} />
       )}
     </>
   )

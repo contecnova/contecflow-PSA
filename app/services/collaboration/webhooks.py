@@ -28,6 +28,7 @@ from app.models.collaboration import (
     CollaborationIntegration,
 )
 from app.models.webhooks_entrantes import DESTINO_CANAL_CHAT, WebhookEntrante
+from app.services.collaboration import audit_log
 from app.services.collaboration._permissions import _org
 from app.services.traffic_control_service import consume_quota
 from app.core.codigos_de_error import error
@@ -82,7 +83,7 @@ def create_integration(db: Session, user, *, kind: str, name: str, config: dict 
     return fila
 
 
-def delete_integration(db: Session, user, integration_id: str) -> None:
+def _integracion_propia(db: Session, user, integration_id: str) -> CollaborationIntegration:
     fila = (
         db.query(CollaborationIntegration)
         .filter(
@@ -93,7 +94,30 @@ def delete_integration(db: Session, user, integration_id: str) -> None:
     )
     if not fila:
         raise error(404, "no_encontrado", detail="Integración no encontrada", que="integracion")
-    db.delete(fila)
+    return fila
+
+
+def _cambiar(db: Session, user, fila, cambios: dict, entidad: str) -> None:
+    """Aplica los cambios y deja antes y después en la auditoría."""
+    antes = {k: getattr(fila, k) for k in cambios}
+    if cambios == antes:
+        return
+    for k, v in cambios.items():
+        setattr(fila, k, v)
+    audit_log.write(db, organization_id=fila.organization_id, actor_user_id=user.id, actor_client_id=None,
+                    action=f"{entidad}.updated", entity_type=entidad, entity_id=fila.id,
+                    payload={"antes": antes, "despues": cambios})
+    db.commit()
+
+
+def update_integration(db: Session, user, integration_id: str, cambios: dict) -> CollaborationIntegration:
+    fila = _integracion_propia(db, user, integration_id)
+    _cambiar(db, user, fila, {k: v for k, v in cambios.items() if v is not None}, "collaboration_integration")
+    return fila
+
+
+def delete_integration(db: Session, user, integration_id: str) -> None:
+    db.delete(_integracion_propia(db, user, integration_id))
     db.commit()
 
 
@@ -134,6 +158,39 @@ def list_webhooks(db: Session, user) -> list[WebhookEntrante]:
     return filas
 
 
+def _exigir_canal(db: Session, user, canal_id: str | None) -> None:
+    if canal_id and not db.query(CollaborationChannel.id).filter(
+        CollaborationChannel.id == canal_id,
+        CollaborationChannel.organization_id == _org(user),
+    ).first():
+        raise error(404, "no_encontrado", que="canal")
+
+
+def _webhook_propio(db: Session, user, webhook_id: str) -> WebhookEntrante:
+    fila = _del_chat(db).filter(WebhookEntrante.id == webhook_id, WebhookEntrante.organization_id == _org(user)).first()
+    if fila is None:
+        raise error(404, "no_encontrado", que="webhook")
+    return fila
+
+
+def update_webhook(db: Session, user, webhook_id: str, cambios: dict) -> WebhookEntrante:
+    """Nombre, canal y si está activo. El secreto no cambia: si se pierde, se crea otro webhook."""
+    fila = _webhook_propio(db, user, webhook_id)
+    cambios = {k: v for k, v in cambios.items() if v is not None}
+    _exigir_canal(db, user, cambios.get("target_channel_id"))
+    _cambiar(db, user, fila, cambios, "collaboration_webhook")
+    return fila
+
+
+def delete_webhook(db: Session, user, webhook_id: str) -> None:
+    fila = _webhook_propio(db, user, webhook_id)
+    audit_log.write(db, organization_id=fila.organization_id, actor_user_id=user.id, actor_client_id=None,
+                    action="collaboration_webhook.deleted", entity_type="collaboration_webhook", entity_id=fila.id,
+                    payload={"antes": {"name": fila.name, "target_channel_id": fila.target_channel_id}})
+    db.delete(fila)
+    db.commit()
+
+
 def create_webhook(
     db: Session, user, *, direction: str, name: str, url: str | None,
     target_channel_id: str | None, events: list | None,
@@ -160,11 +217,7 @@ def create_webhook(
 
     if direction != "incoming":
         raise error(422, "webhook_saliente_no_disponible")
-    if target_channel_id and not db.query(CollaborationChannel.id).filter(
-        CollaborationChannel.id == target_channel_id,
-        CollaborationChannel.organization_id == _org(user),
-    ).first():
-        raise error(404, "no_encontrado", que="canal")
+    _exigir_canal(db, user, target_channel_id)
     ws = get_or_create_workspace(db, user)
     secreto = secrets.token_urlsafe(BYTES_DE_SECRETO)
     fila = WebhookEntrante(

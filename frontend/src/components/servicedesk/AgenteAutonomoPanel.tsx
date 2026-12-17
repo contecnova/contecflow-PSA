@@ -28,6 +28,7 @@ import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import { AvisoDeConfiguracion, Button, Checkbox, EmptyState, KpiCard, Modal, PieDeModal, Section, Select, Spinner, StatusBadge, Tabs, useErroresDeCampo, Input, Textarea } from '../ui'
 import type { StatusBadgeKind } from '../ui/StatusBadge'
 import Pagination from '../ui/Pagination'
+import EnlaceAFicha from '../fichas/EnlaceAFicha'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
 import { fmtDate } from '../../utils/helpers'
 import { agenteAutonomoApi } from '../../services/api/serviceDeskMercado'
@@ -83,20 +84,21 @@ function Registro() {
     onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
   const s = stats.data
+  const filtrar = (x: string) => { setEstado(x); setPage(1) }
   const items = log.data?.items ?? []
   const total = log.data?.meta?.total ?? items.length
   return (
     <div className="u-stack-12">
       {s && (
         <div className="ds-grid-stats">
-          <KpiCard label={t('sd_mercado.kpi_total')} value={s.total_executions} />
+          <KpiCard label={t('sd_mercado.kpi_total')} value={s.total_executions} onClick={() => filtrar('')} />
           <KpiCard label={t('sd_mercado.kpi_hechas')} value={s.success + s.applied} accent />
-          <KpiCard label={t('sd_mercado.kpi_pendientes')} value={s.suggested} warning={s.suggested > 0} />
+          <KpiCard label={t('sd_mercado.kpi_pendientes')} value={s.suggested} warning={s.suggested > 0} onClick={() => filtrar('suggested')} />
           <KpiCard label={t('sd_mercado.kpi_tasa')} value={`${s.success_rate_pct} %`} />
         </div>
       )}
       <div className="u-row-8">
-        <Select label={t('sd_mercado.filtrar_estado')} placeholder={false} value={estado} onChange={e => { setEstado(e.target.value); setPage(1) }}>
+        <Select label={t('sd_mercado.filtrar_estado')} placeholder={false} value={estado} onChange={e => filtrar(e.target.value)}>
             <option value="">{t('sd_mercado.todos')}</option>
             {Object.keys(ESTADO_KIND).map(k => <option key={k} value={k}>{etiquetaCodigo(t, 'sd_mercado.ejec', k)}</option>)}
           </Select>
@@ -107,7 +109,7 @@ function Registro() {
             <li key={e.id} className="sdm-list__item">
               <div className="u-flex1-min0 u-stack-6">
                 <div className="u-wrap-8">
-                  <span className="u-mono u-600">{e.ticket_number || t('legible.ticket_no_disponible')}</span>
+                  <EnlaceAFicha tipo="ticket" id={e.ticket_number ? e.ticket_id : null} nombre={e.ticket_number || t('legible.ticket_no_disponible')} className="u-mono u-600" />
                   <StatusBadge kind={ESTADO_KIND[e.status] || 'neutral'} caps={false}>{etiquetaCodigo(t, 'sd_mercado.ejec', e.status)}</StatusBadge>
                   {e.mode && <StatusBadge kind="info" caps={false}>{etiquetaCodigo(t, 'sd_mercado.modo', e.mode)}</StatusBadge>}
                   <span className="u-text2-xs">{etiquetaCodigo(t, 'sd_mercado.pb', e.playbook_type)}</span>
@@ -117,10 +119,10 @@ function Registro() {
                 {e.actions?.length > 0 && (
                   <ol className="sdm-steps">
                     {e.actions.map((a, i) => (
-                      <li key={i} className="u-text2-xs sdm-wrap">
+                      <li key={i} className="u-text2-xs sdm-pre">
                         <span className="u-600">{etiquetaCodigo(t, 'sd_mercado.paso', a.type)}</span>
                         {a.status ? ` · ${etiquetaCodigo(t, 'sd_mercado.paso_estado', a.status)}` : ''}
-                        {a.content ? ` — ${a.content.slice(0, 300)}` : ''}
+                        {a.content ? ` — ${a.content}` : ''}
                       </li>
                     ))}
                   </ol>

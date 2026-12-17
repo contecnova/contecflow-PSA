@@ -1,11 +1,11 @@
 import type { CSSProperties, ChangeEvent } from 'react'
-import { useState, useId, useMemo } from 'react'
+import { useEffect, useState, useId, useMemo } from 'react'
 import { z } from 'zod'
 import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import { clientsApi, unwrapList, type ClientContact } from '../services/api'
 import type { MetaDeLista } from '../services/api/tipos-plataforma'
-import { Buscador, FiltrosDeLista, Button, Spinner, EmptyState, Modal, PieDeModal, Tabs, useSort, SortableTH, Pulsable, Select, useErroresDeCampo, Textarea, Input, Segmentado, SelectRico } from '../components/ui'
+import { Buscador, FiltrosDeLista, Button, Spinner, EmptyState, Modal, PieDeModal, Tabs, useSort, SortableTH, Pulsable, EstadoDeError, Select, useErroresDeCampo, Textarea, Input, Segmentado, SelectRico } from '../components/ui'
 import Pagination from '../components/ui/Pagination'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
@@ -13,6 +13,9 @@ import { extractErr, fmtDate } from '../utils/helpers'
 import { etiquetaCodigo } from '../i18n/etiquetaCodigo'
 import { useFormValidation } from '../hooks/useFormValidation'
 import { useAppT } from '../i18n/AppLangContext'
+import { useFichaEnUrl } from '../hooks/useFichaEnUrl'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
+import { sanitizeUrl } from '../utils/security'
 import { Award, Briefcase, Building2, FileText, Files, FolderKanban, Globe, KeyRound, LayoutGrid, List, Mail, MapPin, Pencil, Phone, Plus, Receipt, Ticket, User, Users } from 'lucide-react'
 import {
   ProjectsTab,
@@ -162,9 +165,11 @@ export default function ClientsPage(): JSX.Element {
   const [kindF, setKindF] = useState('')
   const [page, setPage] = useState(1)
   const [sortBy, setSortBy] = useState('name')
-  const [selected, setSelected] = useState<Client | null>(null)
+  const [idAbierto, abrirCliente] = useFichaEnUrl()
   const [activeTab, setActiveTab] = useState('contacts')
-  const [showCreate, setShowCreate] = useState(false)
+  // `/clients?create=1` (menú «Crear») abre el alta.
+  const [alta, abrirAlta, cerrarAlta] = useFichaEnUrl('create')
+  const showCreate = !!alta
   const [newForm, setNewForm] = useState<Record<string, string>>(FORM_VACIO)
   const clientCreateSchema = useMemo(() => crearEsquemaCliente(t), [t])
   const createValidation = useFormValidation(clientCreateSchema)
@@ -200,11 +205,14 @@ export default function ClientsPage(): JSX.Element {
 
   const { sort: clientSort, setSort: setClientSort, sortedData: sortedClients } = useSort(clients, sortBy)
 
-  const { data: detail } = useQuery({
-    queryKey: ['client-detail', selected?.id],
-    queryFn: () => clientsApi.get(selected!.id).then(r => r.data),
-    enabled: !!selected,
+  const { data: detail, isError: falloDetalle, error: errorDetalle, refetch: recargarDetalle } = useQuery({
+    queryKey: ['client-detail', idAbierto],
+    queryFn: () => clientsApi.get(idAbierto!).then(r => r.data),
+    enabled: !!idAbierto,
   })
+  // El de la página cargada o, si se llega por enlace y está en otra, el de su ficha.
+  const selected: Client | null = clients.find(c => c.id === idAbierto) ?? ((detail as unknown as Client | undefined) ?? null)
+  useEffect(() => { setActiveTab('contacts') }, [idAbierto])
   // Misma clave que la pestaña Contactos: comparten caché y se invalidan juntas.
   const { data: contactos = [] } = useQuery<ClientContact[]>({
     queryKey: ['client-contacts', selected?.id],
@@ -219,7 +227,7 @@ export default function ClientsPage(): JSX.Element {
     onMutate: () => camposNuevo.limpiar(),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['clients'] })
-      setShowCreate(false)
+      cerrarAlta()
       setNewForm(FORM_VACIO)
       setContactoNuevo(NUEVO_CONTACTO_VACIO)
       createValidation.setErrors({})
@@ -282,10 +290,10 @@ export default function ClientsPage(): JSX.Element {
     { id: 'portal', label: t('clientspage.tab_portal'), icon: <Globe size={14} /> },
   ]
   const newClientButton = (
-    <Button data-tour="btn-new-client" icon={<Plus />} onClick={() => setShowCreate(true)}>{t('clients.new_client')}</Button>
+    <Button data-tour="btn-new-client" icon={<Plus />} onClick={() => abrirAlta('1')}>{t('clients.new_client')}</Button>
   )
 
-  const selectClient = (c: Client) => { setSelected(c); setActiveTab('contacts') }
+  const selectClient = (c: Client) => abrirCliente(c.id)
   const statusOptions = STATUS_KEYS.map(k => <option key={k} value={k}>{statusLabel(k)}</option>)
   const industryOptions = sectores.opciones.map(o => <option key={o.value} value={o.value}>{o.label}</option>)
 
@@ -410,7 +418,9 @@ export default function ClientsPage(): JSX.Element {
 
       {/* Detalle del cliente */}
       <div className="cli-detail">
-        {!selected ? (
+        {falloDetalle && !selected ? (
+          <EstadoDeError error={errorDetalle} titulo={t('portaleq.cliente_error')} onReintentar={() => { void recargarDetalle() }} />
+        ) : idAbierto && !selected ? <Spinner /> : !selected ? (
           <EmptyState icon={<Building2 />} title={t('clients.selecciona_un_cliente_para_ver_su_perfil')} />
         ) : (
           <div>
@@ -444,9 +454,9 @@ export default function ClientsPage(): JSX.Element {
               {/* Datos generales de la EMPRESA */}
               {(detail?.phone || detail?.email || detail?.website || detail?.address) && (
                 <div className="cli-empresa-datos">
-                  {detail?.phone && <span title={t('clicontactos.telefono_empresa')}><Phone size={14} aria-hidden="true" />{detail.phone}</span>}
-                  {detail?.email && <span title={t('clicontactos.email_empresa')}><Mail size={14} aria-hidden="true" />{detail.email}</span>}
-                  {detail?.website && <span title={t('clientspage.campo_web')}><Globe size={14} aria-hidden="true" />{detail.website}</span>}
+                  {detail?.phone && <span title={t('clicontactos.telefono_empresa')}><Phone size={14} aria-hidden="true" /><a className="ficha-enlace" href={`tel:${detail.phone}`}>{detail.phone}</a></span>}
+                  {detail?.email && <span title={t('clicontactos.email_empresa')}><Mail size={14} aria-hidden="true" /><a className="ficha-enlace" href={`mailto:${detail.email}`}>{detail.email}</a></span>}
+                  {detail?.website && <span title={t('clientspage.campo_web')}><Globe size={14} aria-hidden="true" /><a className="ficha-enlace" href={sanitizeUrl(/^https?:/i.test(detail.website) ? detail.website : `https://${detail.website}`)} target="_blank" rel="noopener noreferrer">{detail.website}</a></span>}
                   {detail?.address && <span title={t('clicontactos.direccion')}><MapPin size={14} aria-hidden="true" />{detail.address}</span>}
                 </div>
               )}
@@ -458,8 +468,8 @@ export default function ClientsPage(): JSX.Element {
                     <>
                       <div className="cli-contacto-principal__nombre">{principal.full_name}{principal.job_title && <span className="u-text2-sm"> · {principal.job_title}</span>}</div>
                       <div className="cli-empresa-datos">
-                        {principal.email && <span title={t('clicontactos.email_contacto')}><Mail size={14} aria-hidden="true" />{principal.email}</span>}
-                        {principal.phone && <span title={t('clicontactos.telefono_contacto')}><Phone size={14} aria-hidden="true" />{principal.phone}</span>}
+                        {principal.email && <span title={t('clicontactos.email_contacto')}><Mail size={14} aria-hidden="true" /><a className="ficha-enlace" href={`mailto:${principal.email}`}>{principal.email}</a></span>}
+                        {principal.phone && <span title={t('clicontactos.telefono_contacto')}><Phone size={14} aria-hidden="true" /><a className="ficha-enlace" href={`tel:${principal.phone}`}>{principal.phone}</a></span>}
                       </div>
                     </>
                   ) : (
@@ -474,10 +484,10 @@ export default function ClientsPage(): JSX.Element {
               </div>
               {/* Chips de recursos vinculados */}
               <div className="u-wrap-8">
-                {(detail?.projects?.length ?? 0) > 0 && <span className="cli-chip cli-chip--accent cli-ico"><FolderKanban size={12} aria-hidden="true" />{t('clientspage.n_proyectos', { count: detail?.projects?.length ?? 0 })}</span>}
-                {(detail?.contracts?.length ?? 0) > 0 && <span className="cli-chip cli-chip--success cli-ico"><FileText size={12} aria-hidden="true" />{t('clientspage.n_contratos', { count: detail?.contracts?.length ?? 0 })}</span>}
-                {(detail?.licenses?.length ?? 0) > 0 && <span className="cli-chip cli-chip--purple cli-ico"><KeyRound size={12} aria-hidden="true" />{t('clientspage.n_licencias', { count: detail?.licenses?.length ?? 0 })}</span>}
-                {(detail?.portal_users?.length ?? 0) > 0 && <span className="cli-chip cli-chip--warning cli-ico"><Globe size={12} aria-hidden="true" />{t('clientspage.n_usuarios_portal', { count: detail?.portal_users?.length ?? 0 })}</span>}
+                {(detail?.projects?.length ?? 0) > 0 && <Pulsable onClick={() => setActiveTab('projects')} className="cli-chip cli-chip--accent cli-ico"><FolderKanban size={12} aria-hidden="true" />{t('clientspage.n_proyectos', { count: detail?.projects?.length ?? 0 })}</Pulsable>}
+                {(detail?.contracts?.length ?? 0) > 0 && <Pulsable onClick={() => setActiveTab('contracts')} className="cli-chip cli-chip--success cli-ico"><FileText size={12} aria-hidden="true" />{t('clientspage.n_contratos', { count: detail?.contracts?.length ?? 0 })}</Pulsable>}
+                {(detail?.licenses?.length ?? 0) > 0 && <Pulsable onClick={() => setActiveTab('licenses')} className="cli-chip cli-chip--purple cli-ico"><KeyRound size={12} aria-hidden="true" />{t('clientspage.n_licencias', { count: detail?.licenses?.length ?? 0 })}</Pulsable>}
+                {(detail?.portal_users?.length ?? 0) > 0 && <Pulsable onClick={() => setActiveTab('portal')} className="cli-chip cli-chip--warning cli-ico"><Globe size={12} aria-hidden="true" />{t('clientspage.n_usuarios_portal', { count: detail?.portal_users?.length ?? 0 })}</Pulsable>}
               </div>
             </div>
 
@@ -498,9 +508,9 @@ export default function ClientsPage(): JSX.Element {
                   : detail?.tickets?.map(tk => (
                     <div key={tk.id} className="ds-card ds-card--compacto cli-ticket">
                       <div className="u-min0">
-                        <div className="u-base-600">{tk.title}</div>
+                        <div className="u-base-600"><EnlaceAFicha tipo="ticket" id={tk.id} codigo={tk.code} nombre={tk.title} /></div>
                         <div className="u-text2-xs">
-                          {tk.code} · {fmtDate(tk.created_at)}
+                          {fmtDate(tk.created_at)}
                         </div>
                       </div>
                       <div className="u-row-6">
@@ -568,7 +578,7 @@ export default function ClientsPage(): JSX.Element {
         }
         const errTxt = (key: string) => createValidation.errors[key] ?? camposNuevo.de(key)
         const limpiarError = (key: string) => { createValidation.clearFieldError(key); camposNuevo.limpiar(key) }
-        const cerrar = () => { setShowCreate(false); createValidation.setErrors({}) }
+        const cerrar = () => { cerrarAlta(); createValidation.setErrors({}) }
         return (
         <Modal open title={newForm.kind === 'interno' ? t('internos.nueva_unidad') : t('clients.new_client')} onClose={cerrar}>
           <CamposEmpresa idBase={`${idCampo}-nuevo`} t={t} form={newForm}

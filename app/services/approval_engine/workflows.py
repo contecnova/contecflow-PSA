@@ -258,6 +258,11 @@ def update_workflow(db: Session, workflow_id: str, payload_dict: dict):
         # audit #61: expose auto_approval_rules on update so it can be edited.
         "auto_approval_rules", "chain_on_approval_workflow_id", "sla_block_on_breach",
     ]
+    if payload_dict.get("is_default") and not w.is_default:
+        # Uno solo por defecto en cada tipo, como al crearlo.
+        db.query(ApprovalWorkflow).filter(
+            ApprovalWorkflow.entity_type == w.entity_type, ApprovalWorkflow.id != w.id,
+        ).update({"is_default": False}, synchronize_session=False)
     for k, v in payload_dict.items():
         if k in allowed:
             setattr(w, k, v)

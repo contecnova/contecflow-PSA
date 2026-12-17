@@ -14,6 +14,7 @@ const { pam, cifrado, clasif, cierre, zonas, permisos } = vi.hoisted(() => ({
 }))
 
 vi.mock('../services/api/certificar', () => ({ pamApi: pam, cifradoApi: cifrado, clasificacionApi: clasif, cierreApi: cierre, zonasApi: zonas }))
+vi.mock('../services/api', () => ({ cmdbApi: { sdList: vi.fn(async () => ({ data: [{ id: 'ci1', code: 'CI-PLC-1', name: 'PLC' }] })) } }))
 vi.mock('../context/ToastContext', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }))
 vi.mock('../context/ConfirmContext', () => ({ pedirTexto: vi.fn(async () => 'ok'), confirmar: vi.fn(async () => true) }))
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ user: { role: 'admin' }, puede: (c: string) => permisos.caps.has(c) }) }))
@@ -134,7 +135,9 @@ describe('Zonas y conductos', () => {
     envolver(<ZonasYConductosTab />)
     expect((await screen.findAllByText('Z-OT · Planta')).length).toBeGreaterThan(0)
     expect(screen.getByText(/zonas\.fr_iac −1/)).toBeTruthy()
-    fireEvent.change(screen.getByLabelText(/zonas\.ci/), { target: { value: 'CI-PLC-1' } })
+    // PENDIENTE 88: el elemento se elige de una lista (código · nombre), ya no se teclea.
+    fireEvent.change(screen.getByLabelText(/zonas\.ci/), { target: { value: 'PLC' } })
+    fireEvent.click(await screen.findByRole('button', { name: /CI-PLC-1/ }))
     fireEvent.click(screen.getByRole('button', { name: 'zonas.asignar' }))
     await waitFor(() => expect(zonas.asignarCi).toHaveBeenCalledWith('CI-PLC-1', null))
   })

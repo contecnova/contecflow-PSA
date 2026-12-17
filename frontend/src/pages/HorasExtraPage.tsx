@@ -51,7 +51,7 @@ export default function HorasExtraPage(): JSX.Element {
 >
       <Tabs items={items} active={tab} onChange={setTab} ariaLabel={th('secciones')} />
       <div role="tabpanel">
-        {tab === 'mias' && <MisHorasExtra />}
+        {tab === 'mias' && <MisHorasExtra onAbrir={setAbierta} />}
         {tab === 'aprobar' && <BandejaHorasExtra onAbrir={setAbierta} />}
         {tab === 'gestion' && gestiona && <GestionHorasExtra onAbrir={setAbierta} />}
         {tab === 'resumen' && gestiona && <ResumenHorasExtra onAbrir={setAbierta} />}

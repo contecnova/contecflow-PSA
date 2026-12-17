@@ -326,6 +326,9 @@ export type InstantaneaDeDatasetBi = {
   created_by: string | null
 }
 
+/** bi_data_versioning_service.get_version_data: las filas tal como llegaron del conector. */
+export type DatosDeInstantaneaBi = { version_id: string; record_count: number; created_at: string; records: Record<string, unknown>[] }
+
 /** bi_data_versioning_service.list_versions (más reciente primero). */
 export type VersionesDeDatasetBi = { dataset_key: string; versions: InstantaneaDeDatasetBi[]; count: number }
 
@@ -385,9 +388,17 @@ export type InformeProgramado = {
   metric: string | null
   frequency: string
   recipients: string[]
+  informe_clave: string | null
   include_pdf: boolean
+  include_narrative: boolean
+  /** 0 = lunes. */
+  day_of_week: number | null
+  day_of_month: number | null
+  send_hour: number | null
   is_active: boolean
   last_run_at: string | null
+  last_status: string | null
+  last_error: string | null
   next_run_at: string | null
   created_at: string | null
 }

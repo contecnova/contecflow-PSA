@@ -33,6 +33,8 @@ The programme, a project with its tasks assigned, the list of controls and the s
 
 > [!consejo] Choose the programme in the selector at the top: the other tabs will show only its content.
 
+Press the name of a programme to change its standards, its scope or its owner. Deleting it also removes its controls and evidence; the project is kept.
+
 ## Deciding which controls apply
 
 1. Open the {{cert.tab_aplicabilidad}} tab and press a control.
@@ -42,6 +44,8 @@ The programme, a project with its tasks assigned, the list of controls and the s
 
 Whoever implemented a control can't test it. If a site does it differently, use {{cert.crear_fila_de_sede}}.
 
+With {{cert.vincular_tarea}} you connect the control to the work that will put it in place.
+
 ## Providing evidence
 
 1. Open the {{cert.tab_evidencias}} tab and press {{cert.evidencia_nueva}}.
@@ -50,6 +54,8 @@ Whoever implemented a control can't test it. If a site does it differently, use 
 4. Press {{cert.guardar}}.
 
 In {{cert.tab_programas}}, {{cert.medir}} automatically checks the controls the application can measure and provides their evidence.
+
+Press a piece of evidence to read it. Only those entered by hand can be corrected; those measured by the application cannot be touched.
 
 ## Passing the audit
 
@@ -80,6 +86,8 @@ If the company is subject to NIS2, the deadlines count from when the incident be
 4. When you notify the authority, open the incident and note it with {{cert.registrar_envio}}.
 
 > [!ojo] The application sends nothing to the authority: it keeps track of the deadline and stores what you reported. You make the notification yourself through the official channel.
+
+While it is still open, you can edit the incident. Be careful with the time you became aware of it: the three deadlines come from it.
 
 ## The other tabs
 

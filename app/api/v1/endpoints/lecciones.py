@@ -43,7 +43,7 @@ class EstadoIn(BaseModel):
 
 
 class ValoracionIn(BaseModel):
-    contexto_tipo: str = Field(pattern="^(project|ticket|nuevo_proyecto)$", max_length=largo_de_columna("leccion_usos.contexto_tipo"))
+    contexto_tipo: str = Field(pattern="^(project|ticket|nuevo_proyecto|leccion)$", max_length=largo_de_columna("leccion_usos.contexto_tipo"))
     contexto_id: Optional[str] = Field(None, max_length=64)
     valor: str = Field(pattern="^(util|aplicada|no_aplica)$", max_length=largo_de_columna("leccion_usos.valor"))
     nota: Optional[str] = Field(None, max_length=500)

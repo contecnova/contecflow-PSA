@@ -49,6 +49,8 @@ Sale {{nexusagent.aprobacion_aprobada}} y la tarea ya está en el proyecto. Qued
 
 En {{nexusagent.historial_de_ejecuciones}} están tus peticiones con su resultado. Pulsa una para abrirla.
 
+Cuando la respuesta se queda corta, abre un paso: enseña todo lo que encontró.
+
 ## Ver qué puede ir mal
 
 1. Abre [NexusOracle](app:/oracle) y pulsa {{pagina_orcl.ejecutar_analisis}}.
@@ -66,6 +68,8 @@ En {{nexusagent.historial_de_ejecuciones}} están tus peticiones con su resultad
 | {{pagina_orcl.falta_de_recursos}} | No hay gente suficiente para lo previsto |
 
 Reconocer un aviso no arregla la causa: si sigue ahí, volverá a salir en el siguiente análisis.
+
+El nombre del proyecto, la persona o el ticket de cada aviso es un enlace. Las cifras de arriba filtran la lista.
 
 ## Si algo no sale
 

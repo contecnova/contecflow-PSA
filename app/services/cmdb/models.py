@@ -475,6 +475,48 @@ def ci_similarity_score(ci_a: ConfigurationItem, ci_b: ConfigurationItem) -> flo
     return round(name_score * 0.45 + host_score * 0.25 + ip_score * 0.2 + type_score * 0.07 + env_score * 0.03, 4)
 
 
+def _cota_de_parecido(textos: list[str]):
+    """``cota(i)``: lo máximo que `string_similarity` puede dar entre el texto `i` y cada uno de los siguientes.
+
+    Dos textos no comparten más letras, en orden, que las que tienen en común sin él: 2 × comunes / total."""
+    import numpy as np
+    letras = {c: n for n, c in enumerate(sorted(set("".join(textos))))}
+    cuenta = np.zeros((len(textos), max(1, len(letras))), dtype=np.int32)
+    for i, t in enumerate(textos):
+        for c in t:
+            cuenta[i, letras[c]] += 1
+    largo = cuenta.sum(axis=1)
+
+    def cota(i: int):
+        comunes = np.minimum(cuenta[i], cuenta[i + 1:]).sum(axis=1)
+        return 2.0 * comunes / np.maximum(largo[i] + largo[i + 1:], 1)
+    return cota
+
+
+def _parejas_posibles(rows: list, min_confidence: float):
+    """Las parejas ``(a, b)``, en orden, que pueden llegar a `min_confidence` con `ci_similarity_score`.
+
+    PENDIENTE 89: comparar letra a letra todas con todas eran 57.000 comparaciones con 240 elementos (4 s). Se descartan
+    antes las que no llegarían ni pareciéndose todo lo posible; las demás se comparan igual que siempre."""
+    import numpy as np
+
+    def textos(campo: str) -> list[str]:
+        return [(getattr(r, campo) or "").strip().lower() for r in rows]
+
+    def codigos(valores: list):
+        vistos: dict = {}
+        return np.array([vistos.setdefault(v, len(vistos)) for v in valores], dtype=np.int64)
+    nombre, host = _cota_de_parecido(textos("name")), _cota_de_parecido(textos("hostname"))
+    ips = codigos([r.ip_address or f"sin ip {i}" for i, r in enumerate(rows)])
+    tipos, entornos, empresas = (codigos([getattr(r, c) for r in rows]) for c in ("ci_type", "environment", "organization_id"))
+    for i, a in enumerate(rows):
+        maximo = (nombre(i) * 0.45 + host(i) * 0.25 + (ips[i + 1:] == ips[i]) * 0.2
+                  + (tipos[i + 1:] == tipos[i]) * 0.07 + (entornos[i + 1:] == entornos[i]) * 0.03)
+        # La puntuación va redondeada a 4 decimales: el margen cubre ese redondeo.
+        for j in np.flatnonzero((maximo + 0.0001 >= min_confidence) & (empresas[i + 1:] == empresas[i])):
+            yield a, rows[i + 1 + int(j)]
+
+
 def deduplicate_candidates(
     db: Session,
     *,
@@ -490,39 +532,19 @@ def deduplicate_candidates(
     rows = q.order_by(ConfigurationItem.discovery_provider.asc(), ConfigurationItem.name.asc()).all()
 
     candidates: list[dict] = []
-    for i in range(len(rows)):
-        a = rows[i]
-        for j in range(i + 1, len(rows)):
-            b = rows[j]
-            if provider_type and (a.discovery_provider != b.discovery_provider):
-                continue
-            if a.organization_id != b.organization_id:
-                continue
-            score = ci_similarity_score(a, b)
-            if score < min_confidence:
-                continue
-            keeper, duplicate = (a, b)
-            if (b.last_discovered_at or datetime.min) > (a.last_discovered_at or datetime.min):
-                keeper, duplicate = (b, a)
-
-            candidates.append(
-                {
-                    "provider": a.discovery_provider or b.discovery_provider,
-                    "confidence": score,
-                    "keeper": {
-                        "id": keeper.id,
-                        "name": keeper.name,
-                        "hostname": keeper.hostname,
-                        "ip_address": keeper.ip_address,
-                    },
-                    "duplicate": {
-                        "id": duplicate.id,
-                        "name": duplicate.name,
-                        "hostname": duplicate.hostname,
-                        "ip_address": duplicate.ip_address,
-                    },
-                }
-            )
+    for a, b in _parejas_posibles(rows, min_confidence):
+        score = ci_similarity_score(a, b)
+        if score < min_confidence:
+            continue
+        keeper, duplicate = (a, b)
+        if (b.last_discovered_at or datetime.min) > (a.last_discovered_at or datetime.min):
+            keeper, duplicate = (b, a)
+        candidates.append({
+            "provider": a.discovery_provider or b.discovery_provider,
+            "confidence": score,
+            "keeper": {c: getattr(keeper, c) for c in ("id", "name", "hostname", "ip_address")},
+            "duplicate": {c: getattr(duplicate, c) for c in ("id", "name", "hostname", "ip_address")},
+        })
     candidates.sort(key=lambda x: x["confidence"], reverse=True)
     return candidates
 
@@ -534,8 +556,10 @@ def auto_merge_duplicates(
     min_confidence: float = 0.85,
     limit: int = 100,
     org_id: str | None = None,
+    usuario=None,
 ) -> dict:
-    """Retira los duplicados probables, dentro de una misma organizacion."""
+    """Fusiona los duplicados probables, dentro de una misma organizacion (`fusion.py`)."""
+    from app.services.cmdb.fusion import fusionar
     candidates = deduplicate_candidates(
         db,
         provider_type=provider_type,
@@ -548,12 +572,9 @@ def auto_merge_duplicates(
     for c in candidates:
         dup = db.get(ConfigurationItem, c["duplicate"]["id"])
         keep = db.get(ConfigurationItem, c["keeper"]["id"])
-        if not dup or not keep or dup.status == _RETIRADO:
+        if not dup or not keep or _RETIRADO in (dup.status, keep.status):
             continue
-
-        dup.status = _RETIRADO
-        note = f"[auto-merge] merged_into={keep.id} confidence={c['confidence']}"
-        dup.description = f"{dup.description or ''}\n{note}".strip()
+        fusionar(db, keep, dup, usuario)
         merged += 1
         applied.append(c)
 

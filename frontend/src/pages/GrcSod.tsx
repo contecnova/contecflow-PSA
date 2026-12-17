@@ -8,11 +8,12 @@ import { useToast } from '../context/ToastContext'
 import { grcApi, approvalsApi } from '../services/api'
 import type { ReglaSod as SodRule, ConflictoSod as SodViolation, ViolacionSod as ViolationRecord } from '../services/api/tipos-grc'
 import { AlertOctagon, Check, CheckCircle2, Pause, Pencil, Play, Plus, RefreshCw, Search, ShieldAlert, ShieldCheck, Trash2 } from 'lucide-react'
-import { Button, Spinner, EmptyState, Modal, PieDeModal, KpiCard, StatusBadge, IconButton, Select, useErroresDeCampo, Input } from '../components/ui'
+import { Button, Spinner, EmptyState, Modal, PieDeModal, KpiCard, StatusBadge, IconButton, Pulsable, Select, useErroresDeCampo, Input } from '../components/ui'
 import { extractErr, fmtDateTime } from '../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
 import { alpha } from '../constants/theme'
 import { POLL_DEFAULT_MS, STALE_SHORT_MS } from '../constants/timings'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
 import { ACTIONS, MODULE_LABELS, RIESGOS, RISK_COLOR, type Role, accionDe, moduleInfo, rolesDeReserva, usePermisos } from './GrcComun'
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -137,6 +138,8 @@ export function SodTab({ roles }: { roles: Role[] }) {
   const qc = useQueryClient()
   const [showModal, setShowModal] = useState(false)
   const [editingRule, setEditingRule] = useState<SodRule | null>(null)
+  const [soloActivas, setSoloActivas] = useState(false)
+  const [soloCriticos, setSoloCriticos] = useState(false)
 
   const { data: rules = [], isLoading } = useQuery<SodRule[]>({
     queryKey: ['grc-sod-rules'],
@@ -169,21 +172,25 @@ export function SodTab({ roles }: { roles: Role[] }) {
   return (
     <div>
       <div className="ds-grid-stats grc-mb">
-        <KpiCard icon={<ShieldCheck />} label={t('grc.active_sod_rules')} value={rules.filter((r: SodRule) => r.is_active).length} />
-        <KpiCard icon={<Search />} label={t('grc.detected_conflicts')} value={violations.length} warning={violations.length > 0} />
-        <KpiCard icon={<ShieldAlert />} label={t('grc.critical_conflicts')} value={criticalCount} danger={criticalCount > 0} />
+        <KpiCard icon={<ShieldCheck />} label={t('grc.active_sod_rules')} value={rules.filter((r: SodRule) => r.is_active).length}
+          accent={soloActivas} onClick={() => setSoloActivas(v => !v)} />
+        <KpiCard icon={<Search />} label={t('grc.detected_conflicts')} value={violations.length} warning={violations.length > 0}
+          onClick={soloCriticos ? () => setSoloCriticos(false) : undefined} />
+        <KpiCard icon={<ShieldAlert />} label={t('grc.critical_conflicts')} value={criticalCount} danger={criticalCount > 0}
+          onClick={criticalCount > 0 ? () => setSoloCriticos(v => !v) : undefined} sub={soloCriticos ? t('grc.solo_criticos') : undefined} />
       </div>
 
       {violations.length > 0 && (
         <div className="grc-card-2">
           <div className="grc-box-5"><AlertOctagon size={16} aria-hidden /> {t('grc.sod_conflicts_detected')}</div>
           <div className="u-stack-6">
-            {violations.map((v: SodViolation, i: number) => (
+            {violations.filter(v => !soloCriticos || v.risk === 'critical').map((v: SodViolation, i: number) => (
               <div key={i} className="grc-row-7">
                 <span className="grc-label-5 grc-page-e6" style={{ '--grc-page-background': alpha(RISK_COLOR[v.risk || ''], '20'), '--grc-page-color': RISK_COLOR[v.risk || ''] } as CSSProperties}>{t(`grc.riesgo_${v.risk}`)}</span>
                 <span className="u-text1"><strong>{roles.find(r => r.id === v.conflicting_role)?.label || v.conflicting_role}</strong> {t('grc.can')} {accionDe(t)(v.action_a)} <em>{moduleInfo(t)(v.module_a).label}</em> {t('grc.and')} {accionDe(t)(v.action_b)} <em>{moduleInfo(t)(v.module_b).label}</em></span>
                 {v.source === 'declared' && <StatusBadge kind="neutral" caps={false}>{t('grc.conflicto_declarado')}</StatusBadge>}
                 {v.mitigated && <StatusBadge kind="success" caps={false}>{t('grc.mitigated')}</StatusBadge>}
+                {rules.some(r => r.id === v.rule_id) && <Pulsable className="ficha-enlace" onClick={() => setEditingRule(rules.find(r => r.id === v.rule_id) ?? null)}>{t('grc.ver_regla')}</Pulsable>}
               </div>
             ))}
           </div>
@@ -203,7 +210,7 @@ export function SodTab({ roles }: { roles: Role[] }) {
           action={<Button icon={<Plus />} onClick={() => setShowModal(true)}>{t('grc.new_sod_rule')}</Button>} />
       ) : (
         <div className="u-stack-10">
-          {rules.map((rule: SodRule) => {
+          {rules.filter(r => !soloActivas || r.is_active).map((rule: SodRule) => {
             const rc = RISK_COLOR[rule.risk || ''] || 'var(--text-3)'
             const modA = moduleInfo(t)(rule.module_a)
             const modB = moduleInfo(t)(rule.module_b)
@@ -265,6 +272,14 @@ export function ViolationsTab({ roles }: { roles: Role[] }) {
   const toast = useToast()
   const qc = useQueryClient()
   const [filter, setFilter] = useState<boolean | null>(false)
+  const { data: reglas = [] } = useQuery<SodRule[]>({ queryKey: ['grc-sod-rules'], queryFn: () => grcApi.sodRules().then(r => r.data) })
+  /** La regla que se incumplió: qué dos acciones chocan y por qué. */
+  const reglaDe = (v: ViolationRecord) => {
+    const r = reglas.find(x => x.id === v.rule_id)
+    if (!r) return null
+    const parte = (modulo: string, accion: string) => `${moduleInfo(traducir)(modulo).label} · ${accionDe(traducir)(accion)}`
+    return `${parte(r.module_a, r.action_a)} / ${parte(r.module_b, r.action_b)}${r.description ? ` — ${r.description}` : ''}`
+  }
 
   const { data: violations = [], isLoading, refetch } = useQuery<ViolationRecord[]>({
     queryKey: ['grc-violations', filter],
@@ -306,8 +321,9 @@ export function ViolationsTab({ roles }: { roles: Role[] }) {
                     {v.role && <span className="grc-card-8">{roles.find(r => r.id === v.role)?.label || v.role}</span>}
                   </div>
                   <div className="grc-box-6">
-                    {t('pagina_grc.usuario')}{' '}<strong>{v.user_name || '—'}</strong>{' '}{t('pagina_grc.contexto')}{' '}{v.context_type === 'approval_request' ? t('pagina_grc.aprobaciones') : moduleInfo(traducir)(v.context_type || '').label}
+                    {t('pagina_grc.usuario')}{' '}<strong><EnlaceAFicha tipo="persona" id={v.user_id} nombre={v.user_name} /></strong>{' '}{t('pagina_grc.contexto')}{' '}{v.context_type === 'approval_request' ? t('pagina_grc.aprobaciones') : moduleInfo(traducir)(v.context_type || '').label}
                   </div>
+                  {reglaDe(v) && <div className="u-text2-sm">{reglaDe(v)}</div>}
                   <div className="u-text3-xs-mt2">{t('pagina_grc.detectada')}{' '}{fmtDateTime(v.detected_at)}</div>
                   {v.resolved_by_name && <div className="u-text3-xs-mt2">{t('pagina_grc.resuelta_por', { nombre: v.resolved_by_name })}</div>}
                   {v.resolution_note && <div className="grc-box-7">{traducir('grc.resolucion')} {v.resolution_note}</div>}

@@ -89,7 +89,7 @@ export interface PropsDeWidget<T> {
   /** Abre un ticket (detalle del service desk). */
   onAbrir: (ticketId: string) => void
   /** Va a otra pestaña del service desk (`mi`, `changes`, `queue`, `approvals`). */
-  onIrA?: (pestana: string) => void
+  onIrA?: (pestana: string, filtros?: Record<string, string>) => void
 }
 
 /* ── Utilidades ───────────────────────────────────────────────────────────── */
@@ -203,7 +203,7 @@ export function WidgetMiCola({ datos, onAbrir, onIrA }: PropsDeWidget<TicketDeCo
 
 /* ── 2. Riesgo de SLA ────────────────────────────────────────────────────── */
 
-export function WidgetRiesgoSla({ datos }: PropsDeWidget<EstadisticasDeRiesgo>) {
+export function WidgetRiesgoSla({ datos, onIrA }: PropsDeWidget<EstadisticasDeRiesgo>) {
   const t = useAppT()
   const tono = useTono()
   if (!datos.open_tickets) {
@@ -217,8 +217,10 @@ export function WidgetRiesgoSla({ datos }: PropsDeWidget<EstadisticasDeRiesgo>) 
       <div className="sdp-kpis">
         <KpiCard icon={<ShieldAlert />} label={t('sd_mercado.panel.en_riesgo')} value={datos.sla_at_risk_count}
           danger={tonoRiesgo === 'danger'} warning={tonoRiesgo === 'warning'}
-          sub={t('sd_mercado.panel.pct_de_analizados', { pct: datos.sla_at_risk_pct })} />
-        <KpiCard icon={<FolderOpen />} label={t('sd_mercado.panel.abiertos')} value={datos.open_tickets} />
+          sub={t('sd_mercado.panel.pct_de_analizados', { pct: datos.sla_at_risk_pct })}
+          onClick={onIrA && (() => onIrA('tools', { herramienta: 'riskqueue' }))} />
+        <KpiCard icon={<FolderOpen />} label={t('sd_mercado.panel.abiertos')} value={datos.open_tickets}
+          onClick={onIrA && (() => onIrA('all', { abiertos: '1' }))} />
       </div>
       <div>
         <div className="ds-eyebrow sdp-subtitulo">{t('sd_mercado.panel.severidad_prevista')}</div>

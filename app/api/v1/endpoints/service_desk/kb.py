@@ -93,6 +93,12 @@ class CorreccionIn(BaseModel):
     gap_id: Optional[TextoId] = None
 
 
+class CorreccionEdicionIn(BaseModel):
+    question: Optional[str] = Field(None, min_length=3, max_length=4000)
+    answer: Optional[str] = Field(None, min_length=3, max_length=20000)
+    is_public: Optional[bool] = None
+
+
 class EstadoIn(BaseModel):
     status: str = Field(..., max_length=20)
 
@@ -147,6 +153,18 @@ def estado_correccion(correction_id: str, payload: EstadoIn, db: Session = Depen
     if not puede_publicar(db, current_user):
         raise error_http(403, "kb_solo_publicadores", detail="Solo quien puede publicar en la base cambia correcciones")
     return _cambiar_estado(KBCorrection, correction_id, payload, db, current_user)
+
+
+@router.put("/kb/corrections/{correction_id}", summary="Corregir el texto de una respuesta guardada")
+def editar_correccion(correction_id: str, payload: CorreccionEdicionIn, db: Session = Depends(get_db),
+                      current_user: User = Depends(requiere_capacidad("sd.completo"))):
+    from app.services.service_desk.kb_calidad import editar_correccion as _editar
+    from app.services.service_desk.kb_service import puede_publicar
+    if not puede_publicar(db, current_user):
+        raise error_http(403, "kb_solo_publicadores", detail="Solo quien puede publicar en la base cambia correcciones")
+    corr = _editar(db, current_user, correction_id, {k: v.strip() if isinstance(v, str) else v
+                                                     for k, v in payload.model_dump(exclude_none=True).items()})
+    return APIResponse.ok(data={"id": corr.id})
 
 
 @router.patch("/kb/gaps/{gap_id}", summary="Descartar o reabrir una pregunta sin respuesta")
@@ -307,7 +325,7 @@ def get_kb_versions(
         # Externos como internos (16-11-2026): el historial guarda borradores.
         raise error_http(404, "no_encontrado", detail="Artículo no encontrado", que="articulo")
     items = list_kb_versions(db, article_id)
-    return APIListResponse.ok(items=serialize_kb_versions(items))
+    return APIListResponse.ok(items=serialize_kb_versions(items, db))
 
 
 @router.post("/kb/{article_id}/rollback/{version}", summary="Rollback de artículo KB a versión previa")
@@ -318,7 +336,9 @@ def rollback_kb(
     current_user: User = Depends(get_current_user),
     _rol: User = Depends(requiere_capacidad("sd.completo")),  # auditoria 2026-09: dominio: los agentes escriben la base de conocimiento
 ):
+    from app.services.service_desk.kb_service import exigir_que_pueda_recuperar
     article = get_scoped_kb_article_or_404(db, current_user, article_id)
+    exigir_que_pueda_recuperar(db, current_user, article_id, version)
     rollback_kb_to_version(db, article, version, changed_by_user_id=current_user.id)
     _commit_or_rollback(db)
     return APIResponse.ok(data={"ok": True, "article_id": article_id, "rolled_back_to": version})

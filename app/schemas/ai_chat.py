@@ -39,6 +39,12 @@ class PromptTemplatePayload(BaseModel):
     is_active: bool = Field(True, description="Indica si la plantilla está activa")
 
 
+class PromptTemplateUpdate(BaseModel):
+    """Cambio de una versión: su nombre o si está en uso. El texto no se cambia: es otra versión."""
+    name: Optional[str] = Field(None, min_length=1, max_length=largo_de_columna("ai_prompt_templates.name"))
+    is_active: Optional[bool] = None
+
+
 # ── Audit #61: schemas for AIMessage.tool_calls / tool_results ──────────────
 
 class ToolCall(BaseModel):

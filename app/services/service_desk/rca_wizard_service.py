@@ -494,6 +494,9 @@ def list_available_templates(db: Session | None = None, idioma: str | None = Non
                         "description": (_pintar(f"rca.plantilla.{public_id}.descripcion", idioma)
                                         if de_serie else row.description),
                         "total_steps": len(steps),
+                        "steps": [{"step": i, "label": _pintar(str(s.get("label") or ""), idioma),
+                                   "prompt": _pintar(str(s.get("prompt") or ""), idioma)}
+                                  for i, s in enumerate(steps, 1) if isinstance(s, dict)],
                         "is_system": row.is_system,
                         "is_active": row.is_active,
                     })

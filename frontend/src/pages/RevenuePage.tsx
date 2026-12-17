@@ -10,59 +10,38 @@
  * tarjeta grande en blanco); campos con .ds-input; botones del kit en lugar
  * de los símbolos de texto; sin ancho máximo en la pestaña de información.
  */
-import { useState, useId, type ReactNode } from 'react'
-import { extractErr, fmtCurrency, fmtDate, localeActivo } from '../utils/helpers'
+import { useState, useId } from 'react'
+import { extractErr, fmtDate, localeActivo } from '../utils/helpers'
 import { mesSinTerminar } from '../utils/periodo'
 import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import { revenueRecognitionApi } from '../services/api'
-import type { CierreAsc606, ContratoAsc606, EntradaAsc606DelDiario, ObligacionAsc606, PanelAsc606 } from '../services/api/tipos-finanzas'
+import type { CierreAsc606, ContratoAsc606, EntradaAsc606DelDiario, PanelAsc606 } from '../services/api/tipos-finanzas'
 import type { MetaDeLista } from '../services/api/tipos-plataforma'
-import { Button, Card, KpiCard, Modal, PieDeModal, Spinner, EmptyState, Tabs, IconButton, Select, TablaSimple, useErroresDeCampo, Input, Textarea, Aviso } from '../components/ui'
+import { Button, Card, KpiCard, Modal, Pulsable, PieDeModal, Spinner, EmptyState, Tabs, IconButton, Select, TablaSimple, Input, Textarea, Aviso } from '../components/ui'
 import Pagination from '../components/ui/Pagination'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
-import { BarChart3, BookOpen, CheckCircle2, Circle, ClipboardList, Clock, FileText, Flag, Hourglass, Info, Layers, ListChecks, Lock, LockOpen, Pencil, Percent, Plus, RefreshCw, Trash2, TrendingUp, Undo2, X } from 'lucide-react'
+import { BarChart3, BookOpen, CheckCircle2, ClipboardList, FileText, Hourglass, Info, ListChecks, Lock, LockOpen, Pencil, Plus, RefreshCw, Trash2, TrendingUp, Undo2, X } from 'lucide-react'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend } from 'recharts'
 import { useAppT } from '../i18n/AppLangContext'
 import { useOrgSettings } from '../hooks/useOrgSettings'
 import { confirmar, openConfirmGlobal, pedirTexto } from '../context/ConfirmContext'
-import DateInput from '../components/ui/DateInput'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
+import FormularioDeContratoDeIngresos from '../components/ingresos/FormularioDeContratoDeIngresos'
+import ObligacionesDeIngresos from '../components/ingresos/ObligacionesDeIngresos'
+import { ASC_METHODS, fmtEur, metodo } from '../components/ingresos/metodos'
+import { useAuth } from '../context/AuthContext'
 import { DEFAULT_PAGE_SIZE } from '../constants/pagination'
 import { useFormatoMoneda } from '../hooks/useFormatoMoneda'
 import { useListaDeProyectos } from '../hooks/useListas'
 import './RevenuePage.css'
-
-type T = ReturnType<typeof useAppT>
-type MethodCfg = { label: string; desc?: string; icon: ReactNode }
-
-// Métodos del motor ASC 606 (icono lucide fijo; textos traducidos).
-const ASC_METHOD_ICONS: Record<string, ReactNode> = {
-  over_time: <Clock size={14} aria-hidden />,
-  milestone: <Flag size={14} aria-hidden />,
-  consumption: <Layers size={14} aria-hidden />,
-  straight_line: <TrendingUp size={14} aria-hidden />,
-  percentage_complete: <Percent size={14} aria-hidden />,
-  completed_contract: <CheckCircle2 size={14} aria-hidden />,
-}
-const ASC_METHODS = Object.keys(ASC_METHOD_ICONS)
-
-function metodo(t: T, m: string | null | undefined): MethodCfg {
-  if (m && ASC_METHOD_ICONS[m]) {
-    return { label: t(`revenue_page.metodo_${m}`), desc: t(`revenue_page.metodo_${m}_desc`), icon: ASC_METHOD_ICONS[m] }
-  }
-  return { label: m || '—', icon: <Circle size={14} aria-hidden /> }
-}
 
 /** Nombres cortos de los meses en el idioma activo. */
 function nombresDeMes(): string[] {
   const f = new Intl.DateTimeFormat(localeActivo(), { month: 'short' })
   return Array.from({ length: 12 }, (_, i) => f.format(new Date(2000, i, 1)))
 }
-
-type Obligation = ObligacionAsc606
-
-type ObligationPayload = { name: string; method: string; standalone_price: number; notes: string }
 
 type RevenueContract = ContratoAsc606
 
@@ -72,10 +51,6 @@ type PeriodClose = CierreAsc606
 
 type Asc606Dashboard = PanelAsc606
 
-type ContractPayload = {
-  project_id: string; name: string; method: string; contract_value: number; currency: string
-  start_date: string; end_date: string; duration_months: number | null; notes: string
-}
 type ClosePeriodPayload = { year: number; month: number; notes: string | null }
 type RunMonthlyPayload = { year: number; month: number }
 type EntryParams = { contract_id?: string; year?: string; month?: string; page: number; page_size: number }
@@ -84,121 +59,14 @@ type PaginaDeEntradas = { items: RevenueEntry[]; total: number }
 const ENTRIES_PAGE_SIZE = DEFAULT_PAGE_SIZE
 const periodo = (y: number, m: number) => `${y}-${String(m).padStart(2, '0')}`
 
-// ── Obligations panel (per-contract) ─────────────────────────────────────────
-function ObligationsPanel({ contractId, onClose, currency }: { contractId: string; onClose: () => void; currency: string }) {
-  const idCampo = useId()
-  const t = useAppT()
-  const toast = useToast()
-  const qc = useQueryClient()
-  const [showForm, setShowForm] = useState(false)
-  const [editing, setEditing] = useState<Obligation | null>(null)
-  const [form, setForm] = useState({ name:'', method:'over_time', standalone_price:'', notes:'' })
-
-  const { data: obs = [], isLoading } = useQuery<Obligation[]>({
-    queryKey: ['asc606-obligations', contractId],
-    queryFn: () => revenueRecognitionApi.obligations(contractId).then(r => r.data),
-  })
-
-  const reset = () => { setForm({ name:'', method:'over_time', standalone_price:'', notes:'' }); setEditing(null); setShowForm(false) }
-
-  const camposB = useErroresDeCampo()
-  const msgB = (k: string) => camposB.de(k) ? <div className="u-field-error">{camposB.de(k)}</div> : null
-  const { mutate: save, isPending: saving } = useMutation({
-    onMutate: () => camposB.limpiar(),
-    mutationFn: (d: ObligationPayload) => editing
-      ? revenueRecognitionApi.updateObligation(editing.id, d).then(r => r.data)
-      : revenueRecognitionApi.createObligation(contractId, d).then(r => r.data),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['asc606-obligations', contractId] }); reset() },
-    onError: (e: unknown) => { if (!camposB.recoger(e)) toast.error(extractErr(e, t('revenue_page.error_guardar_obligacion'))) },
-  })
-
-  const { mutate: del } = useMutation({
-    mutationFn: (id: string) => revenueRecognitionApi.deleteObligation(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['asc606-obligations', contractId] }),
-    onError: e => toast.error(extractErr(e, t('revenue_page.error_generico'))),
-  })
-
-  return (
-    <Modal open onClose={onClose} title={t('revenue.obligaciones_de_desempeno')}>
-      <div className="u-stack-12">
-        {isLoading ? <Spinner /> : obs.length === 0 && !showForm ? (
-          <EmptyState icon={<ListChecks />} title={t('revenue.sin_obligaciones')} description={t('revenue_page.sin_obligaciones_desc')} />
-        ) : (
-          <div className="u-stack-8">
-            {obs.map(ob => {
-              const mCfg = metodo(t, ob.method)
-              return (
-                <div key={ob.id} className="ds-card ds-card--compacto rev-ob">
-                  <div className="u-flex1-min0">
-                    <div className="rev-ob__name">{ob.name}</div>
-                    <div className="u-text2-xs-mt2 rev-metodo">
-                      {mCfg.icon} {mCfg.label}
-                      {(ob.standalone_price ?? 0) > 0 && <span className="rev-ob__extra">{fmtEur(ob.standalone_price ?? 0, currency)}</span>}
-                      {ob.is_satisfied && <span className="rev-ob__done"><CheckCircle2 size={12} aria-hidden /> {t('revenue_page.completada')}</span>}
-                    </div>
-                  </div>
-                  <div className="rev-ob__actions">
-                    <IconButton variante="caja" type="button"
-                      ariaLabel={t('revenue_page.editar_obligacion', { nombre: ob.name })} title={t('revenue_page.editar')}
-                      onClick={() => { setEditing(ob); setForm({ name:ob.name, method:ob.method||'over_time', standalone_price:String(ob.standalone_price||''), notes:ob.notes||'' }); setShowForm(true) }}>
-                      <Pencil aria-hidden />
-                    </IconButton>
-                    <IconButton variante="caja" tono="peligro" type="button"
-                      ariaLabel={t('revenue_page.borrar_obligacion', { nombre: ob.name })} title={t('revenue_page.borrar')}
-                      onClick={() => openConfirmGlobal({ message: t('revenue_page.confirmar_borrar_obligacion', { nombre: ob.name }), danger: true, onConfirm: () => del(ob.id) })}>
-                      <Trash2 aria-hidden />
-                    </IconButton>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        )}
-
-        {showForm ? (
-          <div className="rev-ob-form">
-            <div className="ui-rejilla-campos">
-              <Input error={camposB.de('name')} label={t('revenue_page.nombre')} id={`${idCampo}-1`} value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} placeholder={t('revenue.ej_fase_1_analisis')} />
-              <Select error={camposB.de('method')} label={t('revenue.metodo')} placeholder={false} id={`${idCampo}-2`} value={form.method} onChange={e=>setForm(f=>({...f,method:e.target.value}))}>
-                {ASC_METHODS.map(k => { const v = metodo(t, k); return <option key={k} value={k}>{v.label}</option> })}
-              </Select>
-            </div>
-            <div>
-              <Input label={t('revenue_page.precio_independiente')} id={`${idCampo}-3`} type="number" value={form.standalone_price} onChange={e=>setForm(f=>({...f,standalone_price:e.target.value}))} placeholder="0" />{msgB('standalone_price')}
-            </div>
-            <div>
-              <Textarea label={t('revenue_page.notas')} id={`${idCampo}-4`} value={form.notes} onChange={e=>setForm(f=>({...f,notes:e.target.value}))} rows={2} />{msgB('notes')}
-            </div>
-            <div className="u-actions-8">
-              <Button variant="secondary" onClick={reset}>{t('revenue_page.cancelar')}</Button>
-              <Button onClick={() => save({ ...form, standalone_price: parseFloat(form.standalone_price)||0 })} disabled={!form.name.trim()} loading={saving}>
-                {editing ? t('revenue_page.guardar') : t('revenue_page.anadir')}
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <div>
-            <Button variant="secondary" icon={<Plus />} onClick={() => setShowForm(true)}>{t('revenue.anadir_obligacion')}</Button>
-          </div>
-        )}
-      </div>
-    </Modal>
-  )
-}
-
-// PENDIENTE 70: la moneda es la del contrato o de la entrada; la de la empresa solo si no traen.
-function fmtEur(n: number | null | undefined, currency: string) {
-  if (!n && n !== 0) return '—'
-  return fmtCurrency(n, currency)
-}
-
 export default function RevenuePage() {
   const fmtMoneda = useFormatoMoneda()
   const idCampo = useId()
   const t = useAppT()
   const qc = useQueryClient()
   const toast = useToast()
-  const { currency, currencies: monedasDeLaEmpresa } = useOrgSettings()
+  const { currency } = useOrgSettings()
+  const gestiona = useAuth().puede('finanzas.responsables')
   const fmt = (n: number | null | undefined) => fmtEur(n, currency)
   const MONTHS = nombresDeMes()
   const [tab, setTab] = useState('asc606')
@@ -212,13 +80,12 @@ export default function RevenuePage() {
   const [dashYear, setDashYear] = useState(currentYear)
   // El mes que «Ejecutar reconocimiento» procesa en el ejercicio elegido: el último terminado.
   const mesAEjecutar = dashYear < cerradoY ? 12 : dashYear === cerradoY ? cerradoM : null
-  const [showCreateContract, setShowCreateContract] = useState(false)
+  const [formulario, setFormulario] = useState<RevenueContract | 'nuevo' | null>(null)
   const [showCloseModal, setShowCloseModal] = useState(false)
   const [obligationsFor, setObligationsFor] = useState<string | null>(null)
   const [entryFilter, setEntryFilter] = useState({ contract_id: '', year: '', month: '' })
   const [entryPage, setEntryPage] = useState(1)
   const [closePeriod, setClosePeriod] = useState({ year: cerradoY, month: cerradoM, notes: '' })
-  const [contractForm, setContractForm] = useState({ project_id:'', name:'', method:'over_time', contract_value:'', currency, start_date:'', end_date:'', duration_months:'', notes:'' })
 
   // Cambiar un filtro vuelve a la primera página.
   const filtrarEntradas = (cambio: Partial<typeof entryFilter>) => {
@@ -273,16 +140,18 @@ export default function RevenuePage() {
   })
 
   // ── New ASC 606 mutations ──────────────────────────────────────────────────
-  const { mutate: createContract, isPending: creatingContract } = useMutation({
-    mutationFn: (d: ContractPayload) => revenueRecognitionApi.createContract(d),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['asc606-contracts'] })
-      qc.invalidateQueries({ queryKey: ['asc606-dashboard', dashYear] })
-      setShowCreateContract(false)
-      toast.success(t('revenue_page.contrato_creado'))
+  const borrarContrato = (c: RevenueContract) => openConfirmGlobal({
+    message: t('ingresos88.confirmar_borrar_contrato', { nombre: c.name }), danger: true,
+    onConfirm: async () => {
+      try {
+        await revenueRecognitionApi.deleteContract(c.id)
+        for (const clave of ['asc606-contracts', 'asc606-dashboard']) void qc.invalidateQueries({ queryKey: [clave] })
+        toast.success(t('ingresos88.contrato_borrado'))
+      } catch (e) { toast.error(extractErr(e, t('revenue_page.error_generico'))) }
     },
-    onError: e => toast.error(extractErr(e, t('revenue_page.error_crear_contrato'))),
   })
+  const verContrato = (id: string) => { setTab('asc606'); setObligationsFor(id) }
+  const proyectoDe = (id: string | null) => projects.find(p => String(p.id) === id)
   const { mutate: closePeriodMut, isPending: closingPeriod } = useMutation({
     mutationFn: (d: ClosePeriodPayload) => revenueRecognitionApi.closePeriod(d),
     onSuccess: () => {
@@ -348,15 +217,16 @@ export default function RevenuePage() {
   return (
     <PageShell>
       <PageHeader icon={<TrendingUp />} title={t('nav.revenue')} subtitle={t('profitability.revenue_subtitle')}
-        actions={<Button icon={<Plus />} onClick={() => setShowCreateContract(true)}>{t('revenue.nuevo_contrato')}</Button>} />
+        actions={gestiona && <Button icon={<Plus />} onClick={() => setFormulario('nuevo')}>{t('revenue.nuevo_contrato')}</Button>} />
 
       {/* KPIs (una sola fila: antes se repetían en la pestaña de contratos) */}
       <div className="ds-grid-stats rev-kpis">
         <KpiCard icon={<CheckCircle2 />} label={t('revenue_page.kpi_reconocido', { anio: dashYear })} value={fmt(asc606Dashboard?.total_recognized)} />
         <KpiCard icon={<Hourglass />} label={t('revenue_page.kpi_diferido', { anio: dashYear })}
           value={fmt((asc606Dashboard?.by_month || []).reduce((a, m) => a + (Number(m.deferred) || 0), 0))} />
-        <KpiCard icon={<FileText />} label={t('revenue_page.kpi_contratos_activos')} value={asc606Dashboard?.contracts?.length || 0} />
-        <KpiCard icon={<ClipboardList />} label={t('revenue_page.kpi_entradas_registradas')} value={asc606Dashboard?.entry_count || 0} />
+        <KpiCard icon={<FileText />} label={t('revenue_page.kpi_contratos_activos')} value={asc606Dashboard?.contracts?.length || 0} onClick={() => setTab('asc606')} />
+        <KpiCard icon={<ClipboardList />} label={t('revenue_page.kpi_entradas_registradas')} value={asc606Dashboard?.entry_count || 0}
+          onClick={() => { filtrarEntradas({ contract_id: '', year: String(dashYear), month: '' }); setTab('entries') }} />
       </div>
 
       <Tabs items={TABS} active={tab} onChange={setTab} ariaLabel={t('revenue_page.secciones')} className="rev-tabs" />
@@ -371,18 +241,18 @@ export default function RevenuePage() {
                 aria-label={t('revenue_page.ejercicio')}>
                 {[currentYear-1, currentYear, currentYear+1].map(y => <option key={y} value={y}>{y}</option>)}
               </Select>
-              <Button variant="secondary" icon={<RefreshCw />} onClick={() => mesAEjecutar && runMonthly({ year: dashYear, month: mesAEjecutar })} disabled={runningMonthly || !mesAEjecutar}
+              {gestiona && <Button variant="secondary" icon={<RefreshCw />} onClick={() => mesAEjecutar && runMonthly({ year: dashYear, month: mesAEjecutar })} disabled={runningMonthly || !mesAEjecutar}
                 title={mesAEjecutar ? undefined : t('revenue_page.sin_mes_terminado')}>
                 {runningMonthly
                   ? t('revenue_page.procesando')
                   : mesAEjecutar
                     ? t('revenue_page.ejecutar_reconocimiento_periodo', { periodo: periodo(dashYear, mesAEjecutar) })
                     : t('revenue_page.ejecutar_reconocimiento')}
-              </Button>
+              </Button>}
             </div>
-            <div className="u-wrap-10">
+            {gestiona && <div className="u-wrap-10">
               <Button variant="secondary" icon={<Lock />} onClick={() => setShowCloseModal(true)}>{t('revenue.cerrar_periodo')}</Button>
-            </div>
+            </div>}
           </div>
 
           {/* Chart */}
@@ -417,14 +287,18 @@ export default function RevenuePage() {
                 {periodCloses.map(pc => (
                   <div key={pc.id} className="rev-close">
                     <Lock size={12} className="rev-close__lock" aria-hidden="true" />
-                    <span>{periodo(pc.period_year, pc.period_month)}</span>
-                    <IconButton type="button" ariaLabel={t('revenue.reabrir_periodo')}
+                    <div>
+                      <span>{periodo(pc.period_year, pc.period_month)}</span>
+                      {(pc.closed_by_name || pc.closed_at) && <span className="u-text3-xs"> · {[pc.closed_by_name, pc.closed_at && fmtDate(pc.closed_at.replace(' ', 'T'))].filter(Boolean).join(' · ')}</span>}
+                      {pc.notes && <div className="u-text2-xs u-prewrap">{pc.notes}</div>}
+                    </div>
+                    {gestiona && <IconButton type="button" ariaLabel={t('revenue.reabrir_periodo')}
                       onClick={() => reopenPeriodMut({ year: pc.period_year, month: pc.period_month })}
                       className="rev-close__reopen"
                       title={t('revenue.reabrir_periodo')}
                     >
                       <LockOpen size={12} />
-                    </IconButton>
+                    </IconButton>}
                   </div>
                 ))}
               </div>
@@ -436,7 +310,7 @@ export default function RevenuePage() {
             <div className="rev-heading">{t('revenue.contratos_de_reconocimiento')}</div>
             {contractsLoading ? <Spinner /> : contracts.length === 0 ? (
               <EmptyState icon={<FileText />} title={t('revenue.sin_contratos_asc_606')} description={t('revenue_page.sin_contratos_desc')}
-                action={<Button icon={<Plus />} onClick={() => setShowCreateContract(true)}>{t('revenue.nuevo_contrato')}</Button>} />
+                action={gestiona && <Button icon={<Plus />} onClick={() => setFormulario('nuevo')}>{t('revenue.nuevo_contrato')}</Button>} />
             ) : (
               <div className="u-stack-10">
                 {contracts.map(c => {
@@ -447,6 +321,7 @@ export default function RevenuePage() {
                         <div className="u-flex1-min0">
                           <div className="rev-contract__head">
                             <span className="rev-contract__name">{c.name}</span>
+                            {c.project_id && <span className="u-text2-sm"><EnlaceAFicha tipo="proyecto" id={c.project_id} codigo={proyectoDe(c.project_id)?.code} nombre={proyectoDe(c.project_id)?.name} /></span>}
                             <span className="rev-tag rev-metodo">{mCfg.icon} {mCfg.label}</span>
                             {!c.is_active && <span className="rev-tag rev-tag--muted">{t('revenue_page.inactivo')}</span>}
                           </div>
@@ -458,9 +333,17 @@ export default function RevenuePage() {
                               {c.end_date ? fmtDate(c.end_date) : c.duration_months ? t('revenue_page.duracion_meses', { n: c.duration_months }) : '—'}
                             </dd></div>
                           </dl>
-                          <Button variant="secondary" size="sm" icon={<ListChecks />} onClick={() => setObligationsFor(c.id)}>
-                            {t('revenue.obligaciones_de_desempeno_2')}
-                          </Button>
+                          {c.notes && <p className="u-text2-sm u-prewrap">{c.notes}</p>}
+                          <div className="u-wrap-8">
+                            <Button variant="secondary" size="sm" icon={<ListChecks />} onClick={() => setObligationsFor(c.id)}>
+                              {t('revenue.obligaciones_de_desempeno_2')}
+                            </Button>
+                            <Button variant="secondary" size="sm" icon={<BookOpen />} onClick={() => { filtrarEntradas({ contract_id: c.id, year: '', month: '' }); setTab('entries') }}>
+                              {t('revenue_page.tab_entradas')}
+                            </Button>
+                            {gestiona && <Button variant="secondary" size="sm" icon={<Pencil />} onClick={() => setFormulario(c)}>{t('revenue_page.editar')}</Button>}
+                            {gestiona && <Button variant="ghost" size="sm" icon={<Trash2 />} onClick={() => borrarContrato(c)}>{t('revenue_page.borrar')}</Button>}
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -524,7 +407,9 @@ export default function RevenuePage() {
                       return (
                         <tr key={e.id} className={isReversed ? 'rev-row--reversed' : undefined}>
                           <td className="rev-left">
-                            <div className="rev-entry__name">{e.contract_name || t('legible.elemento_no_disponible')}</div>
+                            {e.contract_name
+                              ? <Pulsable className="ficha-enlace rev-entry__name" onClick={() => verContrato(e.rev_contract_id)}>{e.contract_name}</Pulsable>
+                              : <div className="rev-entry__name">{t('legible.elemento_no_disponible')}</div>}
                             {e.description && <div className="u-text3-xs">{e.description}</div>}
                           </td>
                           <td className="rev-left rev-period">
@@ -547,7 +432,7 @@ export default function RevenuePage() {
                               : <span className="rev-status rev-status--active">{t('revenue_page.estado_activa')}</span>}
                           </td>
                           <td>
-                            {!isReversed && !esReversion && (
+                            {gestiona && !isReversed && !esReversion && (
                               <Button variant="secondary" size="sm" icon={<Undo2 />}
                                 onClick={() => { openConfirmGlobal({ message: t('revenue_page.confirmar_revertir'), onConfirm: () => reverseEntry(e.id), danger: true }) }}>
                                 {t('revenue_page.revertir')}
@@ -598,48 +483,7 @@ export default function RevenuePage() {
         </Card>
       )}
 
-      {/* ── Modal nuevo contrato ASC 606 ── */}
-      {showCreateContract && (
-        <Modal open title={t('revenue.nuevo_contrato_asc_606')} onClose={() => setShowCreateContract(false)}>
-          <div className="u-stack-14">
-            <Select label={t('revenue_page.proyecto')} placeholder={false} id={`${idCampo}-4`} value={contractForm.project_id} onChange={e=>setContractForm(f=>({...f,project_id:e.target.value}))}>
-                <option value="">{t('revenue_page.seleccionar_proyecto')}</option>
-                {projects.map(p => <option key={p.id} value={p.id}>{p.name} ({p.code})</option>)}
-              </Select>
-            <Input label={t('revenue.nombre_del_contrato')} id={`${idCampo}-5`} value={contractForm.name} onChange={e=>setContractForm(f=>({...f,name:e.target.value}))} placeholder={t('revenue_page.nombre_contrato_ph')} />
-            <Select label={t('revenue.metodo_de_reconocimiento')} placeholder={false} id={`${idCampo}-6`} value={contractForm.method} onChange={e=>setContractForm(f=>({...f,method:e.target.value}))}>
-                {ASC_METHODS.map(k => { const v = metodo(t, k); return <option key={k} value={k}>{v.label} — {v.desc}</option> })}
-              </Select>
-            <div className="ui-rejilla-campos">
-              <Input label={t('revenue.valor_del_contrato_2')} id={`${idCampo}-7`} type="number" value={contractForm.contract_value} onChange={e=>setContractForm(f=>({...f,contract_value:e.target.value}))} placeholder="50000" />
-              <Select label={t('revenue_page.moneda')} placeholder={false} id={`${idCampo}-8`} value={contractForm.currency} onChange={e=>setContractForm(f=>({...f,currency:e.target.value}))}>
-                  {monedasDeLaEmpresa.map(c => <option key={c} value={c}>{c}</option>)}
-                </Select>
-            </div>
-            <div className="ui-rejilla-campos">
-              <DateInput label={t('revenue_page.fecha_inicio')} id={`${idCampo}-9`} value={contractForm.start_date} onChange={e=>setContractForm(f=>({...f,start_date:e.target.value}))} />
-              <DateInput label={t('revenue_page.fecha_fin')} id={`${idCampo}-10`} value={contractForm.end_date} onChange={e=>setContractForm(f=>({...f,end_date:e.target.value}))} />
-            </div>
-            {contractForm.method === 'straight_line' && (
-              <Input label={t('revenue.duracion_meses_alternativa_a_fecha_fin')} id={`${idCampo}-11`} type="number" value={contractForm.duration_months} onChange={e=>setContractForm(f=>({...f,duration_months:e.target.value}))} placeholder="12" />
-            )}
-            <Textarea label={t('revenue_page.notas')} id={`${idCampo}-12`} value={contractForm.notes} onChange={e=>setContractForm(f=>({...f,notes:e.target.value}))} rows={2} />
-            <PieDeModal>
-              <Button variant="secondary" onClick={() => setShowCreateContract(false)}>{t('revenue_page.cancelar')}</Button>
-              <Button
-                onClick={() => createContract({
-                  ...contractForm,
-                  contract_value: parseFloat(contractForm.contract_value) || 0,
-                  duration_months: contractForm.duration_months ? parseInt(contractForm.duration_months) : null,
-                })}
-                disabled={creatingContract || !contractForm.project_id || !contractForm.name}
-              >
-                {creatingContract ? t('revenue_page.creando') : t('revenue_page.crear_contrato')}
-              </Button>
-            </PieDeModal>
-          </div>
-        </Modal>
-      )}
+      {formulario && <FormularioDeContratoDeIngresos contrato={formulario === 'nuevo' ? undefined : formulario} onClose={() => setFormulario(null)} />}
 
       {/* ── Modal cerrar período ── */}
       {showCloseModal && (
@@ -670,7 +514,7 @@ export default function RevenuePage() {
       )}
 
       {/* ── Modal obligaciones ── */}
-      {obligationsFor && <ObligationsPanel contractId={obligationsFor} currency={contracts.find(c => c.id === obligationsFor)?.currency || currency} onClose={() => setObligationsFor(null)} />}
+      {obligationsFor && <ObligacionesDeIngresos contractId={obligationsFor} currency={contracts.find(c => c.id === obligationsFor)?.currency || currency} onClose={() => setObligationsFor(null)} />}
     </PageShell>
   )
 }

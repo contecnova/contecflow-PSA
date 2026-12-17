@@ -67,6 +67,33 @@ def create_uat_for_project(project_id: str, payload, db: Session) -> dict:
     return uat_out(session)
 
 
+def editar_uat(uat_id: str, cambios: dict, current_user, db: Session) -> dict:
+    """El equipo corrige una sesión que el cliente aún no ha firmado (la firmada es evidencia)."""
+    from app.core.codigos_de_error import error
+    from app.services.audit import audit_log
+    s = db.query(UATSession).options(joinedload(UATSession.test_cases), joinedload(UATSession.issues)) \
+        .filter(UATSession.id == uat_id).first()
+    if s is None:
+        raise error(404, "uat_no_encontrada")
+    if s.completed_at is not None:
+        raise error(409, "documento_ya_firmado")
+    desde = cambios.get("available_from", s.available_from)
+    hasta = cambios.get("deadline", s.deadline)
+    if desde and hasta and hasta < desde:
+        raise error(422, "valor_no_valido", valor=str(hasta))
+    # Las credenciales van cifradas en la base: en la auditoría solo consta que cambiaron.
+    visibles = [c for c in cambios if c != "test_credentials"]
+    antes = {c: str(getattr(s, c) or "") for c in visibles}
+    for campo, valor in cambios.items():
+        setattr(s, campo, valor)
+    audit_log(db, current_user, "UPDATE", "uat_sessions", s.id, s.code, old_values=antes,
+              new_values={c: str(getattr(s, c) or "") for c in visibles},
+              metadata={"credenciales_cambiadas": "test_credentials" in cambios})
+    db.commit()
+    db.refresh(s)
+    return uat_out(s)
+
+
 def add_test_case(uat_id: str, payload, db: Session) -> dict:
 
     tc = UATTestCase(session_id=uat_id, **payload.model_dump())
@@ -79,6 +106,7 @@ def add_test_case(uat_id: str, payload, db: Session) -> dict:
 #: Resultados con los que el cliente cierra una UAT y estados válidos de un caso (los del modelo).
 _RESULTADOS_DE_CIERRE = (UATStatus.passed.value, UATStatus.failed.value, UATStatus.conditional.value)
 _ESTADOS_DE_CASO = ("pending", "passed", "failed", "skipped")
+_ESTADOS_DE_INCIDENCIA = ("open", "fixed", "deferred", "wontfix")
 
 
 def submit_uat_result(uat_id: str, payload, current_client, db: Session) -> dict:
@@ -163,8 +191,13 @@ def update_uat_issue(issue_id: str, status: str, current_user, db: Session) -> d
         )
         if owner_org and owner_org != current_user.organization_id:
             raise ErrorConCodigo("incidencia_no_encontrada")
+    if status not in _ESTADOS_DE_INCIDENCIA:
+        raise ErrorConCodigo("estado_no_valido")
+    anterior = issue.status
     issue.status = status
-    if status == "fixed":
-        issue.fixed_at = datetime.now(timezone.utc)
+    issue.fixed_at = datetime.now(timezone.utc) if status == "fixed" else None
+    from app.services.audit import audit_log
+    audit_log(db, current_user, "UPDATE", "uat_issues", issue.id, issue.title,
+              old_values={"status": anterior}, new_values={"status": status})
     db.commit()
     return {"ok": True}

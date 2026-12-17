@@ -30,6 +30,10 @@ resumen: 选择公司使用哪种人工智能、用于什么以及用到什么�
 
 在 {{ai.usage}} 中可以看到调用次数和费用。上方显示今天已花费的金额和上限。达到上限后，人工智能会暂停到次日，其余功能继续运行。上限在[{{ajustes.s_runtime_flags}}](app:/settings/runtime-flags)的 AI 分组中设置。
 
+### 规定哪些内容不得外传
+
+在 {{aihub.tab_governance}} 中点击 {{aihub.nueva_politica}}。选择需要检测的个人数据、隐藏方式以及禁用词。策略可以编辑或停用，但不能删除。
+
 ## {{ajustes.s_ai_governance}}：开启了什么
 
 示例：您不希望它分析合同。
@@ -38,6 +42,14 @@ resumen: 选择公司使用哪种人工智能、用于什么以及用到什么�
 2. 关闭 {{governance.contract_intelligence_label}}。
 
 它会立即对所有人停止工作。在 {{governance.tab_usage}} 和 {{governance.tab_audit}} 中可以看到使用了什么以及是谁请求的。
+
+### 更改助手的回答方式
+
+1. 在 {{governance.tab_instrucciones}} 中点击 {{governance.instrucciones_nueva}}。
+2. 写明助手应遵循的语气和规则。请不要删除花括号中的部分：数据会填入那里。
+3. 点击 {{governance.guardar_como_version}}。
+
+如果效果不理想，请在较早的版本上点击 {{governance.instrucciones_usar}}。在 {{governance.tab_paquetes}} 中登记公司承诺执行的控制措施；勾选它们不会更改任何设置。
 
 ## {{ajustes.s_idiomas}}
 

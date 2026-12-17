@@ -12,6 +12,7 @@ import { Briefcase, Plus, Pencil, Trash2, CheckCircle2, XCircle, RefreshCw, Shie
 import { fmtCurrency, extractErr } from '../../utils/helpers'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useOrgSettings } from '../../hooks/useOrgSettings'
+import EnlaceAlm from '../../components/alm/EnlaceAlm'
 import { type CambioDeCampo, type CostCenter, type CostCenterForm } from './compartidoAlm'
 
 // ── Cost Centers ───────────────────────────────────────────────────────────────
@@ -125,7 +126,7 @@ export function ComplianceTab() {
                 <div key={idx} className={`ds-card ds-card--compacto alm-issue${iss.severity === 'critical' ? ' alm-issue--critical' : ''}`}>
                   <div className="u-row-between">
                     <div>
-                      <div className="alm-issue__name">{iss.name}</div>
+                      <div className="alm-issue__name"><EnlaceAlm tipo="licencia" id={iss.license_id} nombre={iss.name} /></div>
                       <div className="u-text2-sm">{t(`alm.compliance_issue_${iss.issue}`, iss.params ?? {})}</div>
                     </div>
                     <div className="u-row-center-8">

@@ -25,7 +25,8 @@ import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { semanticApi } from '../services/api'
 import type { EstadisticasDelMotorSemantico, PerfilSemantico, SugerenciaDeAsignacionDeTicket } from '../services/api/tipos-analitica'
-import { Button, EmptyState, KpiCard, Modal, PieDeModal, Tabs, Input, Textarea } from '../components/ui'
+import { Button, EmptyState, KpiCard, Modal, PieDeModal, Pulsable, Tabs, Input, Textarea } from '../components/ui'
+import SoloLectura from '../components/fichas/SoloLectura'
 import { ENGINE_MODES } from '../components/asignacion-ia/ConfigMotorSemantico'
 import ColaDeRevision from '../components/asignacion-ia/ColaDeRevision'
 import PageHeader from '../components/layout/PageHeader'
@@ -52,6 +53,7 @@ function ProfileModal({ user, onClose }: { user: ProfileRow; onClose: () => void
   const traducir = useAppT()
   const qc = useQueryClient()
   const toast = useToast()
+  const editable = useAuth().puede('ia.asignacion_config')
   const [text, setText] = useState<string>(user?.profile_text || '')
   const [maxLoad, setMaxLoad] = useState<number>(user?.max_load || 10)
 
@@ -66,6 +68,7 @@ function ProfileModal({ user, onClose }: { user: ProfileRow; onClose: () => void
       <p className="sem-intro">
         {traducir('semanticengine.describe_las_capacidades_rol_tecnologias_y_area')}
       </p>
+      <SoloLectura si={!editable}>
       <div className="u-mb-14">
         <Textarea label={traducir('semanticengine.texto_del_perfil')} id={`${idCampo}-1`} value={text} onChange={e => setText(e.target.value)} rows={6}
           placeholder={traducir('semanticengine.describe_las_capacidades_rol_tecnologias_y_area_2')} />
@@ -73,12 +76,13 @@ function ProfileModal({ user, onClose }: { user: ProfileRow; onClose: () => void
       <div className="u-mb-20">
         <Input label={traducir('semanticengine.carga_maxima_simultanea_tickets_tareas')} id={`${idCampo}-2`} type="number" value={maxLoad} onChange={e => setMaxLoad(parseInt(e.target.value))} min={1} max={50} />
       </div>
+      </SoloLectura>
       <PieDeModal>
-        <Button variant="secondary" onClick={onClose}>{traducir('common.cancel')}</Button>
-        <Button onClick={() => mutate({ user_id: user.user_id, profile_text: text, max_load: maxLoad })}
+        <Button variant="secondary" onClick={onClose}>{traducir(editable ? 'common.cancel' : 'common.close')}</Button>
+        {editable && <Button onClick={() => mutate({ user_id: user.user_id, profile_text: text, max_load: maxLoad })}
           disabled={isPending || !text.trim()} loading={isPending}>
           {isPending ? traducir('semanticengine.guardando') : traducir('semanticengine.guardar_perfil')}
-        </Button>
+        </Button>}
       </PieDeModal>
     </Modal>
   )
@@ -315,7 +319,7 @@ export default function SemanticEnginePage() {
             ) : profilesWithUsers.map(u => (
               <div key={u.user_id} className="sem-row" role="row">
                 <div className="u-min0" role="cell">
-                  <div className="u-600">{u.user_name}</div>
+                  <Pulsable className="ficha-enlace u-600" onClick={() => setEditProfile(u)}>{u.user_name}</Pulsable>
                   {u.profile_text && <div className="sem-ellipsis" title={u.profile_text}>{u.profile_text}</div>}
                 </div>
                 <div className="u-row-center-6" role="cell">

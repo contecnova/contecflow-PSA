@@ -15,7 +15,7 @@
  * (`/settings/sd`). Aquí no hay botón «Configurar» y
  * `?tab=config[&sub=…]` redirige allí.
  */
-import { useState, useEffect, useRef, lazy, Suspense } from 'react'
+import { useState, useEffect, lazy, Suspense } from 'react'
 import { Navigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { sdApprovalsApi } from '../services/api'
@@ -54,6 +54,8 @@ const IC = 14
 /** Pestañas del externo (subcontractor): solo trabajo con sus tickets; nada de
  *  gestión ITSM (cambios, problemas, incidentes mayores, herramientas, configuración). */
 const PESTANAS_EXTERNO = new Set(['queue', 'all', 'approvals'])
+/** Las que enseñan el ticket al lado de la lista; desde las demás se abre en «Todos». */
+const PESTANAS_CON_DETALLE = new Set(['queue', 'all', 'approvals', 'mypanel', 'inbox'])
 /** Vista de «Todos» (19-11-2026): lista o tablero en la misma pestaña, como en el
  *  resto de la aplicación; antes «Kanban» era otra pestaña con los mismos tickets. */
 type VistaDeTodos = 'list' | 'kanban'
@@ -69,14 +71,15 @@ export default function ServiceDeskPage() {
   // `?ticket=<id>` abre ese ticket: es a donde llevan los avisos (campana y
   // correo). Se abre en «Todos» porque «Mi cola» solo muestra los asignados a
   // quien mira (ticket_read_service.my_queue_payload).
-  const [searchParams] = useSearchParams()
-  const ticketEnlazado = searchParams.get('ticket')
+  // PENDIENTE 88: la pestaña y el ticket abierto viven en la dirección; se enlazan y se cierran con «atrás».
+  const [searchParams, setSearchParams] = useSearchParams()
+  const selId = searchParams.get('ticket')
   // `?tab=<id>` abre esa pestaña (p. ej. los avisos y las citas de la base de
   // conocimiento llevan a `?tab=kb`).
   // `?tab=kanban` (enlaces antiguos) abre «Todos» en vista tablero.
   // `?kb=<id>` abre ese artículo en la base de conocimiento (citas del índice, F4 del gestor documental).
   const kbEnlazado = searchParams.get('kb')
-  const pestanaCruda = searchParams.get('tab') || (kbEnlazado ? 'kb' : 'queue')
+  const pestanaCruda = searchParams.get('tab') || (kbEnlazado ? 'kb' : selId ? 'all' : 'queue')
   const pestanaPedida = pestanaCruda === 'kanban' ? 'all' : pestanaCruda
   const [vistaTodos, setVistaTodos] = useState<VistaDeTodos>(() => (pestanaCruda === 'kanban' ? 'kanban' : vistaGuardada()))
   const cambiarVistaTodos = (v: string) => {
@@ -84,18 +87,22 @@ export default function ServiceDeskPage() {
     setVistaTodos(vista)
     try { localStorage.setItem(CLAVE_VISTA_TODOS, vista) } catch { /* sin almacenamiento: solo esta sesión */ }
   }
-  const [tab, setTab] = useState(ticketEnlazado ? 'all' : (esExterno && !PESTANAS_EXTERNO.has(pestanaPedida) ? 'queue' : pestanaPedida))
-  const [herramienta, setHerramienta] = useState('assign')
-  // `TicketDetail` pide `string | null`: los ids de ticket son cadenas en
-  // toda la aplicacion, y el tablero kanban es el unico sitio que los saca
-  // como `string | number`. Se normalizan aqui, en la frontera.
-  const [selId, setSelId] = useState<string | null>(ticketEnlazado)
-  const primeraPestana = useRef(true)
+  const herramienta = searchParams.get('herramienta') ?? 'assign'
+  const conDetalle = PESTANAS_CON_DETALLE.has(pestanaPedida) || (pestanaPedida === 'tools' && herramienta === 'riskqueue')
+  const tab = esExterno && !PESTANAS_EXTERNO.has(pestanaPedida) ? (selId ? 'all' : 'queue')
+    : selId && !conDetalle ? 'all' : pestanaPedida
   const [showCreate, setShowCreate] = useState(false)
   const [mobileView, setMobileView] = useState('list') // 'list' | 'detail'
   const windowWidth = useWindowWidth()
   const isMobile = windowWidth < 768
-  const splitMode = selId && (tab === 'queue' || tab === 'all' || tab === 'approvals' || (tab === 'tools' && herramienta === 'riskqueue') || tab === 'mypanel' || tab === 'inbox')
+  const splitMode = !!selId
+  const irA = (pestana: string, filtros: Record<string, string> = {}) => { setMobileView('list'); setSearchParams({ tab: pestana, ...filtros }) }
+  const setSelId = (id: string | null) => setSearchParams(previos => {
+    const p = new URLSearchParams(previos)
+    if (id) { p.set('ticket', id); p.set('tab', tab) } else p.delete('ticket')
+    return p
+  }, { replace: !id })
+  const claveDeFiltros = ['status', 'priority', 'type', 'abiertos'].map(k => searchParams.get(k) ?? '').join('|')
   const { data: porAprobar = [] } = useQuery({
     queryKey: ['sd-approvals-mine'],
     queryFn: () => sdApprovalsApi.mine().then(r => r.data),
@@ -105,21 +112,6 @@ export default function ServiceDeskPage() {
   useEffect(() => {
     if (isMobile && selId) setMobileView('detail')
   }, [selId, isMobile])
-
-  useEffect(() => {
-    // Al montar no se limpia: borraria el ticket que trae el enlace.
-    if (primeraPestana.current) { primeraPestana.current = false; return }
-    setMobileView('list')
-    setSelId(null)
-  }, [tab])
-
-  useEffect(() => {
-    if (ticketEnlazado) { setTab('all'); setSelId(ticketEnlazado) }
-  }, [ticketEnlazado])
-
-  useEffect(() => {
-    if (kbEnlazado && !esExterno) setTab('kb')
-  }, [kbEnlazado, esExterno])
 
   const TODAS = [
     { id: 'queue',    label: t('service_desk.tab_queue'),    icon: <ListTodo size={IC} /> },
@@ -170,7 +162,7 @@ export default function ServiceDeskPage() {
       <Tabs
         items={TABS}
         active={tab}
-        onChange={setTab}
+        onChange={id => irA(id)}
         ariaLabel={t('service_desk.secciones')}
       />
 
@@ -198,10 +190,10 @@ export default function ServiceDeskPage() {
                 <div className="u-row-end"><ViewToggle view={vistaTodos} onChange={cambiarVistaTodos} views={['list', 'kanban']} /></div>
                 {vistaTodos === 'kanban'
                   ? <KanbanTicketsTab onSelect={tk => setSelId(String(tk.id))} />
-                  : <TicketList queueOnly={false} onSelect={tk => setSelId(String(tk.id))} />}
+                  : <TicketList key={claveDeFiltros} queueOnly={false} onSelect={tk => setSelId(String(tk.id))} />}
               </div>
             )}
-            {tab === 'mypanel'  && <div id="sd-panel-mypanel" role="tabpanel" aria-label={etiquetaDePanel('mypanel')}><MiPanel onAbrir={id => setSelId(id)} onIrA={setTab} /></div>}
+            {tab === 'mypanel'  && <div id="sd-panel-mypanel" role="tabpanel" aria-label={etiquetaDePanel('mypanel')}><MiPanel onAbrir={id => setSelId(id)} onIrA={irA} /></div>}
             {tab === 'inbox'    && <div id="sd-panel-inbox" role="tabpanel" aria-label={etiquetaDePanel('inbox')}><BandejaDeCanales onAbrirTicket={id => setSelId(id)} /></div>}
             {tab === 'approvals' && (
               <div id="sd-panel-approvals" role="tabpanel" aria-label={etiquetaDePanel('approvals')}>
@@ -230,7 +222,7 @@ export default function ServiceDeskPage() {
               </Suspense></div>
             )}
             {tab === 'tools' && (
-              <Tabs items={HERRAMIENTAS} active={herramienta} onChange={setHerramienta} ariaLabel={t('sd_cfg.tab_tools')} />
+              <Tabs items={HERRAMIENTAS} active={herramienta} onChange={id => irA('tools', { herramienta: id })} ariaLabel={t('sd_cfg.tab_tools')} />
             )}
             {tab === 'tools' && herramienta === 'voice' && puede('sd.administrar') && <div id="sd-panel-voice" role="tabpanel" aria-label={etiquetaDePanel('voice')}><VoiceAgentPanel /></div>}
             {tab === 'tools' && herramienta === 'assign'   && <div id="sd-panel-assign" role="tabpanel" aria-label={etiquetaDePanel('assign')}><IncidentAssignmentPanel /></div>}

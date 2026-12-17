@@ -21,6 +21,8 @@ A risk is something that has not happened yet. Ana fears that Acme Industries wi
 
 The risk appears in {{risks.tabs.register}} with its level. {{risks.tabs.matrix}} places them by severity: start with the ones at the top right. When it can no longer happen, edit it and change it to {{risks.options.status_closed}}.
 
+Press a risk to read all of it and edit it. The figures and the matrix cells filter the list; to see them all again, press {{risks_page.quitar_filtro}}.
+
 ## Processing a change
 
 Acme asks for the shop to accept payments in instalments. It was not in the contract, so it has to be decided.
@@ -41,6 +43,10 @@ When the change is done, press {{changes.implement}}.
 
 If changes are voted on in your company, do it in {{changes.tab_cab}}. Voting does not decide on its own: someone closes the vote.
 
+Before voting, press the change: its details show the cost, the test plan and how to undo it if it goes wrong.
+
+Approved changes can be placed in a maintenance window, which is the time set aside for making them: press {{changes.programar}} and choose the window. Management creates the windows with {{changes.nueva_ventana}}. If one already has changes, it can be edited but not deleted.
+
 ## Handing something over to the client
 
 A deliverable is something you have promised, such as a manual or a release.
@@ -56,6 +62,8 @@ Afterwards, someone else presses {{deliverables.aceptar}}, or {{deliverables.rec
 ![The project's deliverables](captura:cambios-riesgos-y-entregables-entregables)
 
 {{deliverables.tab_vista_global}} shows those of all projects. Look there for anything running late.
+
+Press the name of a deliverable to open it. If you paste its address in {{deliverables.documento_url}}, anyone on the project can read it with {{deliverables.abrir_documento}}.
 
 ## Sharing out responsibilities
 
@@ -74,6 +82,8 @@ The RACI matrix says who does what in each part of the project:
 4. Repeat for the other people, with the same item name.
 
 > [!consejo] Put only one A on each row. The screen lets you put more, but if two people answer for it, nobody does.
+
+If someone moves to a different letter, press the letter and choose the new one: there is no need to remove them.
 
 ## If something goes wrong
 

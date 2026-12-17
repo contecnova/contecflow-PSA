@@ -7,7 +7,7 @@ import React, { type CSSProperties, useState } from 'react';
 import type { ComponentType } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { projectsApi } from '../services/api';
-import { TrendingUp, TrendingDown, AlertTriangle, CheckCircle, Clock, DollarSign, Target, BarChart2, ChevronRight } from 'lucide-react';
+import { TrendingUp, TrendingDown, AlertTriangle, CheckCircle, Clock, DollarSign, Target, BarChart2, ChevronRight, X } from 'lucide-react';
 import PageHeader from '../components/layout/PageHeader';
 import PageShell from '../components/layout/PageShell'
 import { KpiCard, EmptyState, Spinner, Button, Modal, TablaSimple } from '../components/ui';
@@ -16,6 +16,7 @@ import { localeActivo, fmtDate } from '../utils/helpers';
 
 import { useFormatoMoneda } from '../hooks/useFormatoMoneda'
 import { STALE_DEFAULT_MS } from '../constants/timings'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
 import './EVMPage.css'
 type IdType = string | number
 type HealthKey = 'green' | 'yellow' | 'red' | 'grey'
@@ -23,6 +24,7 @@ type HealthKey = 'green' | 'yellow' | 'red' | 'grey'
 interface EvmData {
   project_id?: IdType
   project_name?: string
+  project_code?: string
   start_date?: string
   planned_end?: string
   done_tasks?: number
@@ -122,6 +124,7 @@ function EVMDetail({ projectId, onClose }: { projectId: IdType | null; onClose: 
     <Modal open={Boolean(projectId)} onClose={onClose} size="lg" avisarSinGuardar={false}
       title={data?.project_name || 'EVM'}
       subtitle={data ? <>
+        <EnlaceAFicha tipo="proyecto" id={String(projectId)}>{t('common.abrir_proyecto')}</EnlaceAFicha>{' · '}
         {fmtDate(data.start_date)} – {data.planned_end ? fmtDate(data.planned_end) : t('pagina_evm.sin_fecha_fin')}
         {' · '}{data.done_tasks}/{data.total_tasks}{' '}{t('pagina_evm.tareas_completadas')}
       </> : undefined}
@@ -197,6 +200,8 @@ export default function EVMPage(): JSX.Element {
   const fmtMoneda = useFormatoMoneda()
   const t = useAppT();
   const [selected, setSelected] = useState<IdType | null>(null);
+  const [filtro, setFiltro] = useState<'health' | 'cpi_status' | 'spi_status' | null>(null);
+  const alternar = (f: NonNullable<typeof filtro>) => setFiltro(x => (x === f ? null : f));
 
   const { data: portfolioRaw = [], isLoading } = useQuery({
     queryKey: ['evm-portfolio'],
@@ -231,13 +236,16 @@ export default function EVMPage(): JSX.Element {
         const reds     = portfolio.filter((p) => p.health === 'red').length;
         return (
           <div className="ds-grid-stats evm-kpis">
-            <KpiCard icon={<Target />} label={t('pagina_evm.proyectos_activos')} value={portfolio.length} sub={t('pagina_evm.en_riesgo', { reds })} danger={reds > 0} />
-            <KpiCard icon={<DollarSign />} label={t('pagina_evm.cpi_de_la_cartera')} value={fmtIdx(avgCpi)} sub={t(cpiRojos === 1 ? 'pagina_evm.proyectos_cpi_rojo_uno' : 'pagina_evm.proyectos_cpi_rojo_otros', { n: cpiRojos })} danger={cpiRojos > 0} />
-            <KpiCard icon={<Clock />} label={t('pagina_evm.spi_de_la_cartera')} value={fmtIdx(avgSpi)} sub={t(spiRojos === 1 ? 'pagina_evm.proyectos_spi_rojo_uno' : 'pagina_evm.proyectos_spi_rojo_otros', { n: spiRojos })} danger={spiRojos > 0} />
+            <KpiCard icon={<Target />} label={t('pagina_evm.proyectos_activos')} value={portfolio.length} sub={t('pagina_evm.en_riesgo', { reds })} danger={reds > 0} onClick={reds > 0 ? () => alternar('health') : undefined} />
+            <KpiCard icon={<DollarSign />} label={t('pagina_evm.cpi_de_la_cartera')} value={fmtIdx(avgCpi)} sub={t(cpiRojos === 1 ? 'pagina_evm.proyectos_cpi_rojo_uno' : 'pagina_evm.proyectos_cpi_rojo_otros', { n: cpiRojos })} danger={cpiRojos > 0} onClick={cpiRojos > 0 ? () => alternar('cpi_status') : undefined} />
+            <KpiCard icon={<Clock />} label={t('pagina_evm.spi_de_la_cartera')} value={fmtIdx(avgSpi)} sub={t(spiRojos === 1 ? 'pagina_evm.proyectos_spi_rojo_uno' : 'pagina_evm.proyectos_spi_rojo_otros', { n: spiRojos })} danger={spiRojos > 0} onClick={spiRojos > 0 ? () => alternar('spi_status') : undefined} />
             <KpiCard icon={<BarChart2 />} label={t('pagina_evm.presupuesto_total')} value={fmtMoneda(totalBac, { decimales: 0 })} sub={t('pagina_evm.gastado', { v1: fmtMoneda(totalAc, { decimales: 0 }) })} />
           </div>
         );
       })()}
+
+      {filtro && <div className="u-mb-16"><Button size="sm" variant="ghost" icon={<X />} onClick={() => setFiltro(null)}>
+        {t(filtro === 'health' ? 'pagina_evm.filtro_en_riesgo' : filtro === 'cpi_status' ? 'pagina_evm.filtro_cpi' : 'pagina_evm.filtro_spi')}</Button></div>}
 
       {/* Portfolio table */}
       {isLoading ? (
@@ -255,7 +263,7 @@ export default function EVMPage(): JSX.Element {
               </tr>
             </thead>
             <tbody>
-              {portfolio.map((p, i) => {
+              {portfolio.filter(p => !filtro || p[filtro] === 'red').map((p, i) => {
                 const health = p.health || 'grey'
                 const hc = HEALTH_COLOR[health];
                 const HIcon = HEALTH_ICON[health];
@@ -263,13 +271,13 @@ export default function EVMPage(): JSX.Element {
                   <tr key={p.project_id}
                     onClick={() => p.project_id != null && setSelected(p.project_id)}
                     tabIndex={0}
-                    onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && p.project_id != null) { e.preventDefault(); setSelected(p.project_id) } }}
+                    onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ') && p.project_id != null) { e.preventDefault(); setSelected(p.project_id) } }}
                     className={`evm-row-7 evm-fila ${i > 0 ? 'evmpage-sx3' : 'evmpage-sx4'}`}
                   >
                     <td className="evm-td" title={t(HEALTH_LABEL[health])}>
                       <HIcon size={14} color={hc} />
                     </td>
-                    <td className="evm-td-2">{p.project_name}</td>
+                    <td className="evm-td-2"><EnlaceAFicha tipo="proyecto" id={p.project_id == null ? null : String(p.project_id)} codigo={p.project_code} nombre={p.project_name} /></td>
                     <td className="evm-td" aria-label={`${p.pct_complete ?? 0}%`}>
                       <div className="u-row-center-8">
                         <div className="evm-card-7">

@@ -11,6 +11,9 @@ import type { ParamsPeriodoApi } from '../../utils/periodo'
 // selector (`desde`/`hasta`/`days`/`tz`). El registro pagina con `page_size`.
 export const aiGovernanceApi = {
   policies:      () => api.get('/ai-governance/policies'),
-  auditLog:      (params?: Partial<ParamsPeriodoApi> & { page?: number; page_size?: number }) => api.get('/ai-governance/audit-log', { params }),
+  createPolicy:  (d: unknown) => api.post('/ai-governance/policies', d),
+  updatePolicy:  (id: string, d: unknown) => api.patch(`/ai-governance/policies/${id}`, d),
+  piiTypes:      () => api.get('/ai-governance/pii-types').then(r => r.data.pii_types as string[]),
+  auditLog:      (params?: Partial<ParamsPeriodoApi> & { page?: number; page_size?: number; action_taken?: string }) => api.get('/ai-governance/audit-log', { params }),
   auditLogStats: (params?: Partial<ParamsPeriodoApi>) => api.get('/ai-governance/audit-log/stats', { params }),
 }

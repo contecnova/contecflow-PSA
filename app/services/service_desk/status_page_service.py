@@ -115,8 +115,27 @@ def list_status_components(db: Session):
 
 
 def list_status_components_payload(db: Session) -> list[dict]:
+    from sqlalchemy import func
     components = list_status_components(db)
-    return [serialize_status_component(component) for component in components]
+    abiertas = dict(db.query(StatusPageIncident.component_id, func.count(StatusPageIncident.id)).filter(
+        StatusPageIncident.resolved_at.is_(None)).group_by(StatusPageIncident.component_id).all())
+    return [{**serialize_status_component(c), "open_incidents": abiertas.get(c.id, 0)} for c in components]
+
+
+def incidencias_del_componente(db: Session, component_id: str, limite: int = 50) -> list[dict]:
+    """Lo publicado sobre un componente: primero lo abierto, luego lo último, con todas sus novedades."""
+    from app.models.service_desk import Ticket
+    get_status_component_or_404(db, component_id)
+    filas = db.query(StatusPageIncident, Ticket.ticket_number).outerjoin(Ticket, Ticket.id == StatusPageIncident.ticket_id).filter(
+        StatusPageIncident.component_id == component_id,
+    ).order_by(StatusPageIncident.resolved_at.isnot(None), StatusPageIncident.started_at.desc()).limit(limite).all()
+    return [{
+        "id": i.id, "title": i.title, "status": i.status, "impact": i.impact,
+        "started_at": i.started_at.isoformat() if i.started_at else None,
+        "resolved_at": i.resolved_at.isoformat() if i.resolved_at else None,
+        "updates": json.loads(i.updates or "[]"),
+        "ticket_id": i.ticket_id, "ticket_number": numero,
+    } for i, numero in filas]
 
 
 def serialize_status_component(component: StatusPageComponent) -> dict:

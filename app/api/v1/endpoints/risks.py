@@ -7,7 +7,7 @@ from app.core.deps import get_current_user, requiere_capacidad
 from app.core.abac_enforce import enforce_abac
 from app.core.responses import APIResponse, APIListResponse
 from app.models.user import User
-from app.services import risk_service
+from app.services import politica_de_visibilidad, risk_service
 from app.services.risk_scoring import matriz_de_niveles, risk_level, risk_score
 from app.services.risk_service import (
     serialize_risk as _risk_out,
@@ -33,6 +33,17 @@ def get_portfolio_risks(
         result.append(d)
     return APIListResponse.ok(items=result)
 
+
+
+@router.get("/all/one/{risk_id}", response_model=APIResponse[dict], summary="Un riesgo por su id, con su proyecto")
+def get_risk_anywhere(risk_id: str, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    """PENDIENTE 88: los enlaces (`/risks?id=`) no saben de qué proyecto es. Se ve si se ve su proyecto."""
+    risk = risk_service.get_risk_by_id(db, risk_id)
+    if not risk:
+        raise error_http(404, "no_encontrado", detail="Riesgo no encontrado", que="riesgo")
+    politica_de_visibilidad.exigir_proyecto_visible(db, current_user, risk.project_id)
+    return APIResponse.ok(data={**_risk_out(risk), "project_name": risk.project and risk.project.name,
+                                "project_code": risk.project and risk.project.code})
 
 
 @router.get("/all/scale", response_model=APIResponse[dict], summary="Escala de riesgos: nivel por probabilidad e impacto")

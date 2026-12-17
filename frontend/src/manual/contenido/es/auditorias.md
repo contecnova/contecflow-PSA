@@ -29,6 +29,8 @@ La auditoría aparece con su código y Diego la ve en {{aud.bandeja}}.
 
 ![La lista de auditorías](captura:auditorias-lista)
 
+Si cambia la fecha, el sitio o la persona, ábrela y pulsa {{common.edit}}. Se puede hasta que empieza a hacerse.
+
 ## Revisarla y cerrarla
 
 **Lo hace Ana**, cuando Diego la ha enviado.
@@ -52,6 +54,8 @@ Queda {{aud.estado_cerrada}}. Con {{aud.informe_pdf}} te llevas el informe. Con 
 7. Pulsa {{aud.marcar_corregido}} y, con otra persona, {{aud.cerrar_hallazgo}}.
 
 Con {{aud.destino}} el hallazgo puede pasar al registro de riesgos de un proyecto o guardarse como idea de mejora.
+
+Pulsa un hallazgo o una acción para ver todo su recorrido y corregirlo. Un hallazgo cerrado y una acción verificada ya no se editan: forman parte del registro.
 
 ## Programar las que se repiten
 
@@ -87,6 +91,8 @@ En {{aud.ext_pestana}}, {{aud.ext_asignar}} envía un formulario a varias empres
 ## Ver cómo vamos
 
 La pestaña {{aud.panel}} reúne la nota media, las vencidas, los hallazgos abiertos y los fallos que se repiten. Empieza por {{aud.nc_repetidas}}: si algo vuelve a salir, la causa no se arregló.
+
+Los recuentos se pulsan y abren la lista de lo que cuentan.
 
 ## Si algo no sale
 

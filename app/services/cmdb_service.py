@@ -8,7 +8,7 @@ from typing import Optional, List
 import json
 import logging
 
-from sqlalchemy.orm import Session, joinedload
+from sqlalchemy.orm import Session, joinedload, selectinload
 from sqlalchemy import func
 
 from app.models.service_desk._enums import ESTADOS_DE_TICKET_CERRADOS
@@ -454,10 +454,18 @@ def list_sprint_plans(project_id: str, db: Session) -> list:
     plans = db.query(SprintPlan).filter(
         SprintPlan.project_id == project_id,
         SprintPlan.is_active == True,
-    ).order_by(SprintPlan.created_at.desc()).all()
+    ).options(selectinload(SprintPlan.tasks)).order_by(SprintPlan.created_at.desc()).limit(100).all()
+    # PENDIENTE 88: el plan guardado enseña lo mismo que al generarlo (sus tareas y por qué).
+    ids = {pt.task_id for p in plans for pt in p.tasks}
+    tareas = {t.id: t for t in db.query(Task).filter(Task.id.in_(ids))} if ids else {}
     return [{"id": p.id, "name": p.name, "status": p.status,
              "total_points": p.total_points, "team_capacity": p.team_capacity,
              "task_count": len(p.tasks),
+             "ai_reasoning": (texto(p.ai_reasoning, **p.ai_reasoning_params)
+                              if p.ai_reasoning and p.ai_reasoning_params else p.ai_reasoning),
+             "tasks": [{"task_id": t.id, "code": t.code, "title": t.title, "story_points": t.story_points,
+                        "priority": t.priority, "unestimated": not t.story_points}
+                       for t in (tareas.get(pt.task_id) for pt in sorted(p.tasks, key=lambda x: x.priority or 0)) if t],
              "created_at": p.created_at.isoformat() if p.created_at else None}
             for p in plans]
 

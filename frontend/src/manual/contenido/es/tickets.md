@@ -18,6 +18,8 @@ Cada ticket lleva dos plazos, el de responder y el de resolver. Los pone la pol�
 
 El plazo te dice por dónde empezar: {{sd_cfg.sla_ok}}, {{sd_cfg.sla_at_risk}} o {{sd_cfg.sla_breached}}.
 
+Las personas, el cliente, el proyecto y el equipo afectado que salen en el ticket se abren al pulsarlos. Si copias la dirección de la página, quien la abra verá el mismo ticket y los mismos filtros.
+
 ## Abrir un ticket
 
 Ejemplo: te llaman de Acme Industries porque no les carga un informe.
@@ -52,6 +54,10 @@ Para contestar antes, {{ticketdetail.respuestas_rapidas}} pega un texto ya prepa
 | Esperas a un proveedor | Pon el estado {{service_desk.status_pending_third}}. Cuando conteste, pulsa {{sd_cfg.uc_vendor_responded}} |
 | Ya puedes seguir | Pulsa {{service_desk.qa_back_to_previous}} |
 
+### Corregir el tiempo
+
+En cada apunte tuyo puedes pulsar {{soporte88.tiempo_editar}} o {{soporte88.tiempo_quitar}}. Si pone {{soporte88.tiempo_en_partes}}, corrígelo en [tus horas](manual:registrar-horas).
+
 ## Resolverlo y cerrarlo
 
 1. Pulsa {{sd_cfg.qa_resolve}}.
@@ -59,11 +65,14 @@ Para contestar antes, {{ticketdetail.respuestas_rapidas}} pega un texto ya prepa
 3. Pulsa otra vez {{sd_cfg.qa_resolve}}. El ticket queda {{service_desk.status_resolved}}.
 4. Cuando el cliente lo dé por bueno, pulsa {{ticketdetail.cerrar}}.
 
+Si la solución puede servir a otros, pulsa {{soporte88.convertir_en_articulo}}. Se crea un borrador con el problema y cómo lo arreglaste.
+
 ## Juntar o separar tickets
 
 - **Dos tickets son el mismo problema:** abre el que quieres conservar, escribe el número del otro en {{sd_cfg.m_title}} y pulsa {{sd_cfg.m_do}}. No se puede deshacer.
 - **Un ticket trae dos problemas:** pulsa {{service_desk.qa_split}}, escribe el título del nuevo y pulsa {{service_desk.split_create_btn}}.
 - **Te interesa uno que lleva otra persona:** pulsa {{sd_cfg.w_follow}} y recibirás sus avisos.
+- **Dos tickets tienen relación, pero son distintos:** pulsa {{soporte88.vincular}}, di qué los une y busca el otro. Cada uno enlazará con el otro.
 
 ## Aprobar una petición
 
@@ -72,6 +81,8 @@ Algunos servicios necesitan un visto bueno antes de empezar. Si te toca darlo, v
 ## Ver cómo va el soporte
 
 [{{nav.support_dashboard}}](app:/support-dashboard) reúne los tickets abiertos y resueltos, el tiempo medio y los plazos incumplidos, también por persona. En {{sd_mercado.tab_mi_panel}}, dentro del Service Desk, puedes montar tu propio resumen con {{sd_mercado.personalizar}}.
+
+Pulsa una cifra, una barra o una persona para ver los tickets que hay detrás.
 
 ## Si algo no sale
 

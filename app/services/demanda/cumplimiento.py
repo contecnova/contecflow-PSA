@@ -17,7 +17,7 @@ from app.services.demanda.definicion import CON_JUSTIFICACION
 
 def controles(db, org, _control) -> list:
     from app.models.demanda import DemandRequest, DemandTransition
-    from app.services.demanda.motor import ABIERTOS, estado_del_plazo, verificar_cadena
+    from app.services.demanda.motor import ABIERTOS, cadenas_rotas, estado_del_plazo
     desde = datetime.now(timezone.utc) - timedelta(days=90)
     bypass = db.query(DemandTransition).filter(DemandTransition.organization_id == org,
                                                DemandTransition.is_bypass.is_(True),
@@ -30,8 +30,10 @@ def controles(db, org, _control) -> list:
         DemandTransition.organization_id == org,
         DemandTransition.decision.in_(CON_JUSTIFICACION),
         (DemandTransition.justification.is_(None)) | (DemandTransition.justification == "")).count()
-    rotos = [r.code for r in db.query(DemandRequest).filter(DemandRequest.organization_id == org)
-             .order_by(DemandRequest.created_at.desc()).limit(500).all() if not verificar_cadena(db, r)]
+    ultimos = db.query(DemandRequest.id, DemandRequest.code).filter(DemandRequest.organization_id == org) \
+        .order_by(DemandRequest.created_at.desc()).limit(500).all()
+    rotas = cadenas_rotas(db, [i for i, _c in ultimos])
+    rotos = [codigo for i, codigo in ultimos if i in rotas]
     return [
         _control("demand_committee_bypass", "attention" if sin_motivo else "info",
                  {"bypass_90d": len(bypass), "without_justification": len(sin_motivo)},

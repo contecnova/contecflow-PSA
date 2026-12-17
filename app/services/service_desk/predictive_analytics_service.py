@@ -77,6 +77,19 @@ _DEFAULT_RESOLUTION_MINUTES = {
 PREDICTIVE_BASELINES_KEY = "itsm.predictive.baselines"
 
 
+def _una_vez(memo: Optional[dict], clave: tuple, calcular):
+    """`calcular()`, o lo ya calculado con esa clave si se analizan muchos tickets seguidos (PENDIENTE 89)."""
+    if memo is None:
+        return calcular()
+    if clave not in memo:
+        memo[clave] = calcular()
+    return memo[clave]
+
+
+def _valor(v) -> str:
+    return getattr(v, "value", str(v or ""))
+
+
 def _setting_row(db: Session, key: str, organization_id: Optional[str]) -> Optional[AppSetting]:
     q = db.query(AppSetting).filter(AppSetting.key == key)
     if organization_id:
@@ -98,12 +111,19 @@ def _set_json(db: Session, key: str, organization_id: Optional[str], value: dict
     db.flush()
 
 
-def _ticket_org_id(db: Session, ticket: Ticket) -> Optional[str]:
-    user_id = ticket.requester_user_id or ticket.assigned_to_user_id or ticket.created_by_user_id
+def _persona_del_ticket(ticket: Ticket) -> Optional[str]:
+    return ticket.requester_user_id or ticket.assigned_to_user_id or ticket.created_by_user_id
+
+
+def _ticket_org_id(db: Session, ticket: Ticket, memo: Optional[dict] = None) -> Optional[str]:
+    user_id = _persona_del_ticket(ticket)
     if not user_id:
         return None
-    user = db.query(User.id, User.organization_id).filter(User.id == user_id).first()
-    return user.organization_id if user else None
+
+    def leer():
+        user = db.query(User.id, User.organization_id).filter(User.id == user_id).first()
+        return user.organization_id if user else None
+    return _una_vez(memo, ("empresa", user_id), leer)
 
 
 def _load_baseline_map(db: Session, organization_id: Optional[str]) -> dict:
@@ -118,10 +138,10 @@ def _load_baseline_map(db: Session, organization_id: Optional[str]) -> dict:
     return payload if isinstance(payload, dict) else {}
 
 
-def _baseline_lookup(db: Session, ticket: Ticket) -> tuple[Optional[float], Optional[float]]:
+def _baseline_lookup(db: Session, ticket: Ticket, memo: Optional[dict] = None) -> tuple[Optional[float], Optional[float]]:
     """Return (median_resolution_minutes, escalation_rate) from persisted baseline if available."""
-    org_id = _ticket_org_id(db, ticket)
-    baseline_map = _load_baseline_map(db, org_id)
+    org_id = _ticket_org_id(db, ticket, memo)
+    baseline_map = _una_vez(memo, ("linea_base", org_id), lambda: _load_baseline_map(db, org_id))
     by_bucket = baseline_map.get("by_bucket") or {}
     ticket_type = getattr(ticket.ticket_type, "value", str(ticket.ticket_type or ""))
     priority = getattr(ticket.priority, "value", str(ticket.priority or ""))
@@ -189,15 +209,20 @@ def _get_historical_resolution(
     db: Session,
     ticket: Ticket,
     sample_size: int = 100,
+    memo: Optional[dict] = None,
 ) -> Optional[float]:
     """Return median resolution minutes for similar closed tickets.
 
     Match on: same ticket_type + same priority (+ optionally same category).
     """
-    median_baseline, _ = _baseline_lookup(db, ticket)
+    median_baseline, _ = _baseline_lookup(db, ticket, memo)
     if median_baseline is not None:
         return median_baseline
+    return _una_vez(memo, ("mediana", _valor(ticket.ticket_type), _valor(ticket.priority)),
+                    lambda: _mediana_de_parecidos(db, ticket, sample_size))
 
+
+def _mediana_de_parecidos(db: Session, ticket: Ticket, sample_size: int) -> Optional[float]:
     q = (
         db.query(Ticket.resolution_minutes)
         .filter(
@@ -219,16 +244,19 @@ def _get_historical_resolution(
 def _get_escalation_history_rate(
     db: Session,
     ticket: Ticket,
-    sample_size: int = 200,
+    memo: Optional[dict] = None,
 ) -> float:
     """Return fraction of similar tickets that ended up P1/P2 (proxy for escalation).
 
     Returns 0.0 when no history is available.
     """
-    _, esc_baseline = _baseline_lookup(db, ticket)
+    _, esc_baseline = _baseline_lookup(db, ticket, memo)
     if esc_baseline is not None:
         return min(1.0, max(0.0, esc_baseline))
+    return _una_vez(memo, ("escalados", _valor(ticket.ticket_type)), lambda: _parte_de_escalados(db, ticket))
 
+
+def _parte_de_escalados(db: Session, ticket: Ticket) -> float:
     total = (
         db.query(func.count(Ticket.id))
         .filter(
@@ -258,7 +286,7 @@ def _get_escalation_history_rate(
 
 # ── Escalation risk prediction ────────────────────────────────────────────────
 
-def predict_escalation_risk(db: Session, ticket: Ticket) -> float:
+def predict_escalation_risk(db: Session, ticket: Ticket, memo: Optional[dict] = None) -> float:
     """Return a 0-1 probability that the ticket will be escalated.
 
     Components:
@@ -275,7 +303,7 @@ def predict_escalation_risk(db: Session, ticket: Ticket) -> float:
     impact_val = getattr(ticket.impact, "value", str(ticket.impact)).lower() if ticket.impact else "user"
     impact_score = _IMPACT_RISK.get(impact_val, 0.2)
 
-    hist_rate = _get_escalation_history_rate(db, ticket)
+    hist_rate = _get_escalation_history_rate(db, ticket, memo)
 
     score = (
         priority_score * 0.40
@@ -288,7 +316,7 @@ def predict_escalation_risk(db: Session, ticket: Ticket) -> float:
 
 # ── Time-to-resolve prediction ────────────────────────────────────────────────
 
-def predict_time_to_resolve(db: Session, ticket: Ticket) -> int:
+def predict_time_to_resolve(db: Session, ticket: Ticket, memo: Optional[dict] = None) -> int:
     """Return predicted resolution time in minutes.
 
     Algorithm:
@@ -296,7 +324,7 @@ def predict_time_to_resolve(db: Session, ticket: Ticket) -> int:
       2. Apply urgency/impact modifiers (+/- 20%).
       3. If no history, use hardcoded defaults by priority.
     """
-    historical = _get_historical_resolution(db, ticket)
+    historical = _get_historical_resolution(db, ticket, memo=memo)
     baseline = historical if historical else _DEFAULT_RESOLUTION_MINUTES.get(
         ticket.priority, 1440
     )
@@ -317,25 +345,26 @@ def predict_time_to_resolve(db: Session, ticket: Ticket) -> int:
 
 # ── Severity prediction ───────────────────────────────────────────────────────
 
-def predict_severity_label(db: Session, ticket: Ticket) -> str:
+def predict_severity_label(db: Session, ticket: Ticket, memo: Optional[dict] = None) -> str:
     """Return predicted severity label: critical | high | medium | low.
 
     Uses escalation risk score thresholded against severity buckets.
     """
     from app.core.escalas import nivel_por_probabilidad
-    risk = predict_escalation_risk(db, ticket)
-    return nivel_por_probabilidad(risk, db=db, org_id=getattr(ticket, "organization_id", None))
+    risk = predict_escalation_risk(db, ticket, memo)
+    org_id = getattr(ticket, "organization_id", None)
+    return _una_vez(memo, ("nivel", org_id, risk), lambda: nivel_por_probabilidad(risk, db=db, org_id=org_id))
 
 
 # ── KB recommendation count ───────────────────────────────────────────────────
 
-def _count_matching_kb_articles(db: Session, ticket: Ticket) -> int:
+def _count_matching_kb_articles(db: Session, ticket: Ticket, memo: Optional[dict] = None) -> int:
     """Count published KB articles that share the same category as the ticket."""
     try:
         from app.models.service_desk import KBArticle, KBStatus
         if not ticket.service_item_id:
             return 0
-        return (
+        return _una_vez(memo, ("articulos", ticket.service_item_id), lambda: (
             db.query(func.count(KBArticle.id))
             .filter(
                 KBArticle.service_item_id == ticket.service_item_id,
@@ -343,7 +372,7 @@ def _count_matching_kb_articles(db: Session, ticket: Ticket) -> int:
             )
             .scalar()
             or 0
-        )
+        ))
     except Exception:
         logger.warning("_count_matching_kb_articles: excepcion ignorada", exc_info=True)
         return 0
@@ -366,9 +395,9 @@ def _count_matching_kb_articles(db: Session, ticket: Ticket) -> int:
 #: —una cifra normal en un service desk con trafico— son **6.000 consultas en
 #: una sola peticion**.
 #:
-#: El tope no arregla el N+1; lo acota, que es lo que se puede hacer sin
-#: rediseñar los dos predictores. Y la respuesta dice cuantos analizo de cuantos
-#: hay, para que un numero truncado no se lea como completo.
+#: PENDIENTE 89 (17-12-2026): ya no hay consultas por ticket (`memoria_de`); el tope
+#: queda como limite de trabajo, y la respuesta dice cuantos analizo de cuantos hay,
+#: para que un numero truncado no se lea como completo.
 TOPE_DE_TICKETS_ANALIZADOS = int(_settings.PREDICTIVE_STATS_MAX_TICKETS)
 
 #: A partir de que probabilidad se cuenta un ticket como «SLA en riesgo».
@@ -414,13 +443,14 @@ def estadisticas_predictivas(db: Session, current_user) -> dict:
     en_riesgo = 0
     fallidos = 0
 
+    memo = memoria_de(db, abiertos)
     for ticket in abiertos:
         try:
-            prediccion = predict_ticket(db, ticket)
+            prediccion = predict_ticket(db, ticket, memo)
             severidad = prediccion.get("predicted_severity", "low")
             severidades[severidad] = severidades.get(severidad, 0) + 1
 
-            sla = predict_sla_breach(db, ticket)
+            sla = predict_sla_breach(db, ticket, memo)
             if sla.get("breach_probability", 0) >= UMBRAL_DE_RIESGO_DE_SLA:
                 en_riesgo += 1
         except Exception:
@@ -444,8 +474,19 @@ def estadisticas_predictivas(db: Session, current_user) -> dict:
     }
 
 
-def predict_ticket(db: Session, ticket: Ticket) -> dict:
-    """Run all predictive models for a single ticket.
+def memoria_de(db: Session, tickets: list[Ticket]) -> dict:
+    """Lo que comparten muchos tickets (empresa de cada persona, líneas base, medianas y artículos): se calcula una
+    vez por clave y no una vez por ticket. Vale para UNA pasada; no se guarda entre peticiones."""
+    personas = {p for p in map(_persona_del_ticket, tickets) if p}
+    memo: dict = {("empresa", p): None for p in personas}
+    if personas:
+        memo.update({("empresa", uid): org for uid, org in
+                     db.query(User.id, User.organization_id).filter(User.id.in_(personas))})
+    return memo
+
+
+def predict_ticket(db: Session, ticket: Ticket, memo: Optional[dict] = None) -> dict:
+    """Run all predictive models for a single ticket. `memo`: lo común a muchos tickets (`memoria_de`).
 
     Returns:
         {
@@ -458,13 +499,13 @@ def predict_ticket(db: Session, ticket: Ticket) -> dict:
           "confidence": str,               # low|medium|high (data quality)
         }
     """
-    escalation_risk = predict_escalation_risk(db, ticket)
-    resolution_min = predict_time_to_resolve(db, ticket)
-    severity = predict_severity_label(db, ticket)
-    kb_count = _count_matching_kb_articles(db, ticket)
+    escalation_risk = predict_escalation_risk(db, ticket, memo)
+    resolution_min = predict_time_to_resolve(db, ticket, memo)
+    severity = predict_severity_label(db, ticket, memo)
+    kb_count = _count_matching_kb_articles(db, ticket, memo)
 
     # Data quality / confidence assessment
-    hist = _get_historical_resolution(db, ticket)
+    hist = _get_historical_resolution(db, ticket, memo=memo)
     confidence = "high" if hist is not None else ("medium" if kb_count > 0 else "low")
 
     return {
@@ -518,6 +559,7 @@ def run_predictive_scan(db: Session) -> dict:
     )
 
     scanned = updated = 0
+    memo = memoria_de(db, open_tickets)
     for ticket in open_tickets:
         try:
             # Skip recently predicted (if column exists)
@@ -525,7 +567,7 @@ def run_predictive_scan(db: Session) -> dict:
                 if ticket.prediction_generated_at > cutoff:
                     continue
 
-            preds = predict_ticket(db, ticket)
+            preds = predict_ticket(db, ticket, memo)
             persist_predictions(db, ticket, preds)
             updated += 1
         except Exception as exc:
@@ -580,7 +622,7 @@ def _texto_de_fecha(valor) -> Optional[str]:
     return valor.isoformat() if hasattr(valor, "isoformat") else str(valor)
 
 
-def predict_sla_breach(db: Session, ticket: Ticket) -> dict:
+def predict_sla_breach(db: Session, ticket: Ticket, memo: Optional[dict] = None) -> dict:
     """Probabilidad y momento de incumplir el SLA de un ticket abierto.
 
     Algoritmo:
@@ -608,12 +650,12 @@ def predict_sla_breach(db: Session, ticket: Ticket) -> dict:
         ya_incumplido = restante <= 0
         minutos_restantes = 0 if ya_incumplido else int(restante / 60)
 
-    previstos = predict_time_to_resolve(db, ticket)
+    previstos = predict_time_to_resolve(db, ticket, memo)
 
     if ya_incumplido:
         probabilidad = 1.0
     elif minutos_restantes is None:
-        probabilidad = predict_escalation_risk(db, ticket)
+        probabilidad = predict_escalation_risk(db, ticket, memo)
     else:
         probabilidad = min(1.0, previstos / max(1, minutos_restantes))
 

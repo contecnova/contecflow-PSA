@@ -26,8 +26,9 @@
 | Altas y bajas de equipos y licencias (/alm/altas-y-bajas) | UAT-SOP-081 a UAT-SOP-086 |
 | Panel del agente (/agent-dashboard) | UAT-SOP-087 a UAT-SOP-088 |
 | Idioma y rendimiento del grupo | UAT-SOP-089 a UAT-SOP-090 |
+| Todo se abre, se edita y se enlaza | UAT-SOP-092 a UAT-SOP-099 |
 
-Total de casos: 91.
+Total de casos: 99.
 
 ## Estado del soporte (/support-dashboard)
 
@@ -240,6 +241,7 @@ Total de casos: 91.
   3. Revisar la hoja de horas de sara.lope.
 - **Esperado:**
   - Aviso «Añadido a tus partes (0,5 h)» o, si no puede pasar a partes, «Registrado en el ticket. No pasa a partes: <motivo>». El botón «Añadir» está deshabilitado con el tiempo vacío. Queda auditoría.
+  - Debajo sale cada apunte con quién, cuándo y cuánto (corregirlo: UAT-SOP-093).
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-SOP-020 · Asignar el ticket a otro agente
@@ -411,10 +413,13 @@ Total de casos: 91.
   3. Pulsar «Editar», cambiar el estado y guardar.
   4. Pulsar la acción de pasar a error conocido y confirmar «¿Pasar «<título>» a error conocido?».
   5. Crear otro problema y pulsar el icono «Eliminar <título>» confirmando.
-  6. Abrir la pestaña como pm (ana.torres).
+  6. Crear uno sin responsable, proyecto ni elemento afectado, y abrir la pestaña como pm (ana.torres).
+  7. Con admin, corregir la solución temporal del problema que ya es error conocido y abrir «Errores conocidos».
 - **Esperado:**
   - «Problema creado» con número PRB-… correlativo, «Problema actualizado», «El problema ya es un error conocido» y «Problema eliminado». Sin problemas: «Sin problemas registrados». El título vacío deshabilita el guardado. Queda auditoría.
   - Ana no ve «Nuevo problema», «Editar», «Causa raíz» ni «Eliminar»; con «Ver» consulta la ficha del problema.
+  - Ana ve también el que no tiene responsable, proyecto ni elemento. Una persona de otra empresa no ve ninguno.
+  - El error conocido enseña la solución temporal corregida.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-SOP-035 · Errores conocidos: crear y editar
@@ -688,7 +693,7 @@ Total de casos: 91.
   1. Pulsar «Nueva zona», escribir «Código», «Nombre», «Descripción» y los niveles «Nivel de seguridad objetivo (SL-T, 0-4)» y «Nivel de seguridad alcanzado (SL-A, 0-4)» por requisito fundamental; guardar.
   2. Repetir para una segunda zona.
   3. Pulsar «Nuevo conducto» (deshabilitado con menos de dos zonas), elegir «Zona de origen» y «Zona de destino», «Protocolos», marcar «Cifrado» y guardar.
-  4. En «Elemento en su zona» escribir el «Código del elemento» (por ejemplo CI-0001), elegir «Zona» y pulsar «Asignar».
+  4. En «Elemento en su zona» buscar el elemento por su nombre o su código, elegir «Zona» y pulsar «Asignar».
 - **Esperado:**
   - «Guardado» en cada paso; la tabla de zonas muestra «Zona», «Elementos» y «Nivel de seguridad» (alcanza el objetivo o tiene brecha); la de conductos «Entre» las dos zonas. Un conducto con la misma zona de origen y destino es rechazado. Cada elemento está en una sola zona. Sin zonas: «Sin zonas»; sin conductos: «Sin conductos». Queda auditoría de alta de zona y conducto y de la asignación.
 - **Resultado:** ☐ OK ☐ KO — notas:
@@ -1059,4 +1064,125 @@ Total de casos: 91.
   1. Abrir la lista «Todos», «Mi panel», «Estado del soporte» y la CMDB con la herramienta de red del navegador abierta.
 - **Esperado:**
   - Cada pantalla carga con menos de 30 consultas y la API principal en menos de 300 ms; las listas paginan sin cargar todos los tickets.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+## Todo se abre, se edita y se enlaza
+
+### UAT-SOP-092 · Del ticket a todo lo que lo rodea, y volver por enlace
+- **Ruta:** `/service-desk` · **Rol:** pm (ana.torres) · **Tipo:** funcional
+- **Precondición:** Un ticket con solicitante, agente, proyecto, cliente, CI y más de una docena de cambios en su historial.
+- **Pasos:**
+  1. Abrir el ticket y pulsar el solicitante, el agente, el proyecto, el cliente y el CI.
+  2. Pulsar el botón de ver todo el historial y después «Ver menos».
+  3. Abrir un artículo sugerido y un posible duplicado.
+  4. Copiar la dirección con el ticket abierto y unos filtros puestos, y abrirla en otra pestaña.
+  5. En «Estado del soporte» pulsar una tarjeta, una barra y un agente.
+- **Esperado:**
+  - Cada dato abre su ficha con código y nombre; si la persona no puede verlo, queda en texto.
+  - El historial se ve entero.
+  - La dirección abre el mismo ticket, pestaña y filtros.
+  - Las cifras llevan a la lista ya filtrada (por ejemplo «Fuera de plazo»); el agente, a su panel.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-SOP-093 · Corregir el tiempo registrado en un ticket
+- **Ruta:** `/service-desk` · **Rol:** employee (sara.lope) y admin · **Tipo:** seguridad
+- **Precondición:** Un ticket con un apunte de Sara que no ha pasado a partes, otro que sí y uno de otra persona.
+- **Pasos:**
+  1. Con Sara, pulsar «Corregir tiempo» en el suyo, cambiar los minutos y guardar.
+  2. Buscar la misma acción en el que dice «En partes de horas» y en el de otra persona.
+  3. Pulsar «Quitar tiempo» en el suyo y confirmar.
+  4. Con admin, corregir el de otra persona.
+- **Esperado:**
+  - El total del ticket cambia con cada corrección.
+  - El que ya está en partes no se toca desde aquí; el de otra persona, solo quien administra.
+  - Queda auditoría con el antes y el después.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-SOP-094 · Vincular tickets y convertir la solución en artículo
+- **Ruta:** `/service-desk` · **Rol:** pm (ana.torres) · **Tipo:** funcional
+- **Precondición:** Un ticket resuelto y otro relacionado.
+- **Pasos:**
+  1. Pulsar «Vincular», elegir «Tipo de vínculo», buscar el otro por su número y vincularlo.
+  2. Abrir el otro ticket y mirar el vínculo.
+  3. Quitar el vínculo y confirmar.
+  4. En la resolución pulsar «Convertir en artículo», revisar el título y pulsar «Crear borrador».
+- **Esperado:**
+  - El vínculo se ve en los dos tickets, cada uno con su sentido.
+  - El artículo nace en borrador con el problema y la solución, y el ticket enlaza con él («Ver artículo»).
+  - Queda auditoría.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-SOP-095 · Incidente mayor: ficha, corrección y cierre
+- **Ruta:** `/service-desk` · **Rol:** admin y pm (carlos.ruiz) · **Tipo:** funcional
+- **Precondición:** Un incidente mayor activo con un ticket vinculado.
+- **Pasos:**
+  1. Con Carlos, abrir el incidente desde la lista.
+  2. Con admin, editar el impacto y el «Responsable de comunicación».
+  3. Pulsar «Resolver», sin texto y después explicando la solución.
+  4. Pulsar «Cerrar incidente» y, en otro resuelto, «Reabrir».
+- **Esperado:**
+  - Carlos lo lee entero, con sus tickets, y ve «Solo quien administra el servicio puede cambiar el incidente».
+  - Sin explicar la solución no se puede resolver.
+  - La fecha de resolución se pone al resolver y se quita al reabrir. Queda auditoría con el antes y el después.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-SOP-096 · Problemas, cambios y base de conocimiento
+- **Ruta:** `/service-desk` · **Rol:** admin · **Tipo:** funcional
+- **Precondición:** Un problema con dos incidentes, un error conocido, un cambio en borrador y un artículo con dos versiones.
+- **Pasos:**
+  1. En el problema abrir un incidente y pulsar «Desvincular» en el otro.
+  2. Crear un problema con el estado de error conocido, sin solución temporal y después con ella. Después, editarlo y vaciar la solución temporal.
+  3. En el cambio pulsar «Cancelar cambio» y confirmar.
+  4. Abrir el artículo, pulsar «Versiones», leer la anterior y pulsar «Recuperar».
+  5. En «Calidad» corregir una respuesta con «Editar respuesta».
+- **Esperado:**
+  - El ticket desvinculado sigue existiendo.
+  - Sin solución temporal se avisa: «Un error conocido necesita una solución temporal». Con ella, aparece en «Errores conocidos». Al vaciarla después sale el mismo aviso y no se guarda.
+  - El cambio queda cancelado, no borrado.
+  - Recuperar crea una versión más: el texto que había queda en el historial.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-SOP-097 · CMDB: ficha del elemento, selector y zonas
+- **Ruta:** `/cmdb` · **Rol:** pm (ana.torres) · **Tipo:** funcional
+- **Precondición:** Un CI con atributos, relaciones, zona y tickets.
+- **Pasos:**
+  1. Pulsar un elemento del inventario y recorrer su ficha.
+  2. Abrir desde ella una relación, un ticket y la zona.
+  3. En la vista 3D elegir otro elemento escribiendo su nombre.
+  4. En «Zonas y conductos» pulsar el número de elementos de una zona.
+  5. En «Riesgo» pulsar una fila agrupada y cambiar una vista guardada con «Cambiar la vista».
+  6. Abrir el detalle de una vulnerabilidad y pulsar una máquina, un servicio y un cliente.
+- **Esperado:**
+  - La ficha enseña datos, atributos, zona, relaciones y solo los tickets que Ana puede ver.
+  - El buscador encuentra por código, nombre, host o IP desde dos letras.
+  - La fila agrupada filtra sus hallazgos. La vista se guarda con los filtros del momento.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-SOP-098 · Fusionar dos elementos duplicados de la CMDB
+- **Ruta:** `/cmdb` · **Rol:** admin y pm (ana.torres) · **Tipo:** seguridad
+- **Precondición:** Dos CI que el informe de duplicados da como el mismo, uno con tickets y relaciones.
+- **Pasos:**
+  1. Con Ana, abrir el informe de duplicados y los dos elementos.
+  2. Con admin, pulsar «Fusionar» y leer el aviso antes de confirmar.
+  3. Abrir el que se conserva y el retirado.
+- **Esperado:**
+  - Ana abre los elementos, pero no ve «Fusionar».
+  - Los tickets, las relaciones y los activos pasan al que se conserva, sin relaciones repetidas ni consigo mismo.
+  - El duplicado queda retirado, no borrado, y ya no se puede volver a fusionar. No hay acción para deshacerlo. El historial de los dos dice con quién se fusionó.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-SOP-099 · Licencias y activos: fichas que se enlazan entre sí
+- **Ruta:** `/alm` y `/alm/altas-y-bajas` · **Rol:** pm (ana.torres) · **Tipo:** funcional
+- **Precondición:** Un proveedor con un contrato, dos licencias y un equipo asignado.
+- **Pasos:**
+  1. Abrir el proveedor y, desde él, el contrato; desde el contrato, una licencia.
+  2. Pulsar el titular, el cliente y el proyecto.
+  3. Pulsar el correo, el teléfono y la web del proveedor.
+  4. Pulsar «Editar» en la ficha del contrato y guardar un cambio.
+  5. En «Costes» y «Renovaciones» pulsar un recurso.
+  6. En las altas y bajas abrir el equipo, la persona y el ticket; en «Catálogo», editar un elemento.
+- **Esperado:**
+  - Cada ficha enseña lo suyo: el contrato sus licencias y su documento; el proveedor sus contratos y licencias.
+  - La dirección de la ficha se puede copiar y abre lo mismo.
+  - Los cambios se guardan con auditoría.
 - **Resultado:** ☐ OK ☐ KO — notas:

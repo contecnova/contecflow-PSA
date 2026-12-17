@@ -17,6 +17,7 @@ import { extractErr, fmtDate, fmtDateTime } from '../../utils/helpers'
 import { CLAVES_CERT, certApi } from '../../services/api/certificaciones'
 import type { Acceso, Auditor, Entidad } from '../../services/api/certificaciones'
 import { descargarJson, useTerceros } from './comun'
+import SoloLectura from '../fichas/SoloLectura'
 import type { PropsDePestana } from './comun'
 
 const TIPOS_ENTIDAD = ['certificadora', 'proveedor_enx', 'consultora', 'auditor_sox', 'laboratorio_62443', 'autoridad', 'otra']
@@ -49,7 +50,7 @@ export default function ExternosCert({ programaId }: PropsDePestana) {
         <h3 className="cert-bloque__titulo"><Building2 size={16} aria-hidden />{t('cert.entidades')}</h3>
         {gestionar && <div className="cert-acciones"><Button size="sm" icon={<Plus />} onClick={() => setEntidad('nueva')}>
           {t('cert.entidad_nueva')}</Button></div>}
-        <Tabla<Entidad> etiqueta={t('cert.entidades')} filas={entidades} onFila={gestionar ? setEntidad : undefined}
+        <Tabla<Entidad> etiqueta={t('cert.entidades')} filas={entidades} onFila={setEntidad}
           vacio={{ titulo: t('cert.sin_entidades') }}
           columnas={[
             { key: 'nombre', label: t('cert.nombre'), cabeceraDeFila: true },
@@ -61,7 +62,7 @@ export default function ExternosCert({ programaId }: PropsDePestana) {
         <h3 className="cert-bloque__titulo"><UserCheck size={16} aria-hidden />{t('cert.auditores')}</h3>
         {gestionar && <div className="cert-acciones"><Button size="sm" icon={<Plus />} onClick={() => setAuditor('nuevo')}>
           {t('cert.auditor_nuevo')}</Button></div>}
-        <Tabla<Auditor> etiqueta={t('cert.auditores')} filas={auditores} onFila={gestionar ? (a => !a.suprimido && setAuditor(a)) : undefined}
+        <Tabla<Auditor> etiqueta={t('cert.auditores')} filas={auditores} onFila={a => !a.suprimido && setAuditor(a)}
           vacio={{ titulo: t('cert.sin_auditores') }}
           columnas={[
             { key: 'nombre', label: t('cert.nombre'), cabeceraDeFila: true },
@@ -110,6 +111,7 @@ export default function ExternosCert({ programaId }: PropsDePestana) {
 
 function FichaEntidad({ entidad, onClose }: { entidad: Entidad | null; onClose: () => void }) {
   const t = useAppT()
+  const editable = useAuth().puede('certificaciones.gestionar')
   const toast = useToast()
   const qc = useQueryClient()
   const terceros = useTerceros()
@@ -126,19 +128,22 @@ function FichaEntidad({ entidad, onClose }: { entidad: Entidad | null; onClose: 
   return (
     <Modal open title={entidad ? entidad.nombre : t('cert.entidad_nueva')} onClose={onClose} size="md">
       <div className="u-stack-12">
-        <SelectRico label={t('cert.ficha_de_proveedor')} valor={e.subcontractor_id} hint={t('cert.ficha_de_proveedor_ayuda')}
-          placeholder={t('cert.tercero_por_nombre')} onChange={v => setE({ ...e, subcontractor_id: v })} opciones={terceros} />
-        <Input label={t('cert.nombre')} value={e.nombre} onChange={x => setE({ ...e, nombre: x.target.value })} required={!e.subcontractor_id} />
-        <SelectRico label={t('cert.tipo')} valor={e.tipo} onChange={v => setE({ ...e, tipo: v })}
-          opciones={TIPOS_ENTIDAD.map(x => ({ valor: x, etiqueta: t(`cert.entidad_${x}`) }))} />
-        <Input label={t('cert.acreditaciones')} value={e.acreditaciones} hint={t('cert.separadas_por_comas')}
-          onChange={x => setE({ ...e, acreditaciones: x.target.value })} />
-        <Input label={t('cert.correo')} value={e.contacto_email} onChange={x => setE({ ...e, contacto_email: x.target.value })} />
-        <Input label={t('cert.web')} value={e.web} onChange={x => setE({ ...e, web: x.target.value })} />
-        <Textarea label={t('cert.notas')} value={e.notas} onChange={x => setE({ ...e, notas: x.target.value })} />
+        <SoloLectura si={!editable} className="u-stack-12">
+          <SelectRico label={t('cert.ficha_de_proveedor')} valor={e.subcontractor_id} hint={t('cert.ficha_de_proveedor_ayuda')}
+            placeholder={t('cert.tercero_por_nombre')} onChange={v => setE({ ...e, subcontractor_id: v })} opciones={terceros} />
+          <Input label={t('cert.nombre')} value={e.nombre} onChange={x => setE({ ...e, nombre: x.target.value })} required={!e.subcontractor_id} />
+          <SelectRico label={t('cert.tipo')} valor={e.tipo} onChange={v => setE({ ...e, tipo: v })}
+            opciones={TIPOS_ENTIDAD.map(x => ({ valor: x, etiqueta: t(`cert.entidad_${x}`) }))} />
+          <Input label={t('cert.acreditaciones')} value={e.acreditaciones} hint={t('cert.separadas_por_comas')}
+            onChange={x => setE({ ...e, acreditaciones: x.target.value })} />
+          <Input label={t('cert.correo')} value={e.contacto_email} onChange={x => setE({ ...e, contacto_email: x.target.value })} />
+          <Input label={t('cert.web')} value={e.web} onChange={x => setE({ ...e, web: x.target.value })} />
+          <Textarea label={t('cert.notas')} value={e.notas} onChange={x => setE({ ...e, notas: x.target.value })} />
+        </SoloLectura>
         <PieDeModal>
-          <Button disabled={!e.nombre.trim() && !e.subcontractor_id} loading={guardar.isPending} onClick={() => guardar.mutate()}>{t('cert.guardar')}</Button>
-          <Button variant="secondary" onClick={onClose}>{t('cert.cancelar')}</Button>
+          {editable && (
+            <Button disabled={!e.nombre.trim() && !e.subcontractor_id} loading={guardar.isPending} onClick={() => guardar.mutate()}>{t('cert.guardar')}</Button>)}
+          <Button variant="secondary" onClick={onClose}>{t(editable ? 'cert.cancelar' : 'cert.cerrar')}</Button>
         </PieDeModal>
       </div>
     </Modal>
@@ -147,6 +152,7 @@ function FichaEntidad({ entidad, onClose }: { entidad: Entidad | null; onClose: 
 
 function FichaAuditor({ auditor, entidades, onClose }: { auditor: Auditor | null; entidades: Entidad[]; onClose: () => void }) {
   const t = useAppT()
+  const editable = useAuth().puede('certificaciones.gestionar')
   const toast = useToast()
   const qc = useQueryClient()
   const [a, setA] = useState({ nombre: auditor?.nombre ?? '', entidad_id: auditor?.entidad_id ?? '', email: auditor?.email ?? '',
@@ -163,24 +169,27 @@ function FichaAuditor({ auditor, entidades, onClose }: { auditor: Auditor | null
   return (
     <Modal open title={auditor ? auditor.nombre : t('cert.auditor_nuevo')} subtitle={t('cert.auditor_ayuda_rgpd')} onClose={onClose} size="lg">
       <div className="u-stack-12">
-        <div className="cert-rejilla">
-          <Input label={t('cert.nombre')} value={a.nombre} onChange={x => setA({ ...a, nombre: x.target.value })} required />
-          <SelectRico label={t('cert.entidad')} valor={a.entidad_id} onChange={v => setA({ ...a, entidad_id: v })} opciones={[
-            { valor: '', etiqueta: t('cert.ninguna') }, ...entidades.map(e => ({ valor: e.id, etiqueta: e.nombre }))]} />
-          <Input label={t('cert.correo')} value={a.email} onChange={x => setA({ ...a, email: x.target.value })} />
-          <DateInput label={t('cert.nda')} value={a.nda_firmado_el} onChange={x => setA({ ...a, nda_firmado_el: x.target.value })} />
-          <DateInput label={t('cert.desde')} value={a.desde} onChange={x => setA({ ...a, desde: x.target.value })} />
-          <DateInput label={t('cert.hasta')} value={a.hasta} onChange={x => setA({ ...a, hasta: x.target.value })} />
-        </div>
-        <Input label={t('cert.cualificaciones')} value={a.cualificaciones} hint={t('cert.separadas_por_comas')}
-          onChange={x => setA({ ...a, cualificaciones: x.target.value })} />
-        <Checkbox checked={a.independencia_declarada} label={t('cert.independencia_declarada')}
-          onChange={v => setA({ ...a, independencia_declarada: v })} />
-        <Textarea label={t('cert.conflictos_interes')} value={a.conflictos_interes}
-          onChange={x => setA({ ...a, conflictos_interes: x.target.value })} />
+        <SoloLectura si={!editable} className="u-stack-12">
+          <div className="cert-rejilla">
+            <Input label={t('cert.nombre')} value={a.nombre} onChange={x => setA({ ...a, nombre: x.target.value })} required />
+            <SelectRico label={t('cert.entidad')} valor={a.entidad_id} onChange={v => setA({ ...a, entidad_id: v })} opciones={[
+              { valor: '', etiqueta: t('cert.ninguna') }, ...entidades.map(e => ({ valor: e.id, etiqueta: e.nombre }))]} />
+            <Input label={t('cert.correo')} value={a.email} onChange={x => setA({ ...a, email: x.target.value })} />
+            <DateInput label={t('cert.nda')} value={a.nda_firmado_el} onChange={x => setA({ ...a, nda_firmado_el: x.target.value })} />
+            <DateInput label={t('cert.desde')} value={a.desde} onChange={x => setA({ ...a, desde: x.target.value })} />
+            <DateInput label={t('cert.hasta')} value={a.hasta} onChange={x => setA({ ...a, hasta: x.target.value })} />
+          </div>
+          <Input label={t('cert.cualificaciones')} value={a.cualificaciones} hint={t('cert.separadas_por_comas')}
+            onChange={x => setA({ ...a, cualificaciones: x.target.value })} />
+          <Checkbox checked={a.independencia_declarada} label={t('cert.independencia_declarada')}
+            onChange={v => setA({ ...a, independencia_declarada: v })} />
+          <Textarea label={t('cert.conflictos_interes')} value={a.conflictos_interes}
+            onChange={x => setA({ ...a, conflictos_interes: x.target.value })} />
+        </SoloLectura>
         <PieDeModal>
-          <Button disabled={!a.nombre.trim()} loading={guardar.isPending} onClick={() => guardar.mutate()}>{t('cert.guardar')}</Button>
-          <Button variant="secondary" onClick={onClose}>{t('cert.cancelar')}</Button>
+          {editable && (
+            <Button disabled={!a.nombre.trim()} loading={guardar.isPending} onClick={() => guardar.mutate()}>{t('cert.guardar')}</Button>)}
+          <Button variant="secondary" onClick={onClose}>{t(editable ? 'cert.cancelar' : 'cert.cerrar')}</Button>
         </PieDeModal>
       </div>
     </Modal>

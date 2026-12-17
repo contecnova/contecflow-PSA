@@ -70,6 +70,8 @@ Si te llamamos por el portal, saldrá el aviso con {{portal:governedconversation
 
 ![Estado de tus servicios](captura:portal-soporte-estado)
 
+Pulsa una incidencia tuya para abrir su ticket. Las que ha abierto otra persona solo se ven por el nombre.
+
 ## Preguntar por tu cuenta
 
 1. Abre [{{portal:pv.nav_asistente}}](portal:asistente_cuenta).

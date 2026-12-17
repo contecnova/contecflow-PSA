@@ -10,7 +10,7 @@
 import { useState } from 'react'
 import type { CSSProperties } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Pencil, Tags, Trash2, X } from 'lucide-react'
+import { Check, Pencil, RotateCcw, Tags, Trash2, X } from 'lucide-react'
 import { Button, Spinner, Input, IconButton } from '../../components/ui'
 import SeccionDeAjustes from '../settings-sections/SeccionDeAjustes'
 import { useAppT } from '../../i18n/AppLangContext'
@@ -23,7 +23,10 @@ import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import { COLOR_DATO_POR_DEFECTO } from '../../constants/theme'
 import './CatalogosDeClave.css'
 
-const EDITABLES: NombreDeCatalogo[] = ['project-types', 'client-industries', 'expense-categories']
+const EDITABLES: NombreDeCatalogo[] = ['project-types', 'client-industries', 'expense-categories', 'project-statuses', 'task-statuses']
+/** Estados de proyecto y de tarea: los tableros y las transiciones solo conocen los del sistema, así que no se añaden ni
+ *  se quitan; cada empresa cambia su nombre, su color y su orden (PENDIENTE 88). */
+const SOLO_ASPECTO: NombreDeCatalogo[] = ['project-statuses', 'task-statuses']
 
 /** Clave técnica a partir del nombre: «Sector público» → `sector_publico`. */
 const claveDe = (nombre: string) => nombre.normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase()
@@ -38,6 +41,7 @@ export function Catalogo({ catalogo }: { catalogo: NombreDeCatalogo }) {
   const t = useAppT()
   const toast = useToast()
   const qc = useQueryClient()
+  const soloAspecto = SOLO_ASPECTO.includes(catalogo)
   const { etiqueta } = useCatalogo(catalogo)
   const { data = [], isLoading } = useQuery({ queryKey: claveDeConsultaDeCatalogo(catalogo), queryFn: () => catalogosApi.listar(catalogo) })
   const [nuevo, setNuevo] = useState({ label: '', color: COLOR_DATO_POR_DEFECTO })
@@ -49,7 +53,11 @@ export function Catalogo({ catalogo }: { catalogo: NombreDeCatalogo }) {
     onSuccess: () => { setNuevo({ label: '', color: COLOR_DATO_POR_DEFECTO }); refrescar() }, onError: alFallar,
   })
   const guardar = useMutation({
-    mutationFn: (v: ValorDeCatalogo) => catalogosApi.guardar(catalogo, v.id, { value: v.value, label: v.label, color: v.color, sort_order: v.sort_order }),
+    mutationFn: (v: ValorDeCatalogo) => {
+      const datos = { value: v.value, label: v.label.trim(), color: v.color, sort_order: v.sort_order, ...(soloAspecto ? { is_default: v.is_default } : {}) }
+      // Un valor del sistema no se toca: se guarda la versión de la empresa con la misma clave.
+      return v.organization_id ? catalogosApi.guardar(catalogo, v.id, datos) : catalogosApi.crear(catalogo, datos)
+    },
     onSuccess: () => { setEditando(null); refrescar() }, onError: alFallar,
   })
   const borrar = useMutation({ mutationFn: (id: string) => catalogosApi.borrar(catalogo, id), onSuccess: refrescar, onError: alFallar })
@@ -61,7 +69,7 @@ export function Catalogo({ catalogo }: { catalogo: NombreDeCatalogo }) {
   const titulo = t(`catalogos_ajustes.${catalogo.replace(/-/g, '_')}`)
 
   return (
-    <SeccionDeAjustes icon={<Tags size={18} />} title={titulo} description={t('catalogos_ajustes.ayuda')}>
+    <SeccionDeAjustes icon={<Tags size={18} />} title={titulo} description={t(soloAspecto ? 'catalogos_ajustes.ayuda_estados' : 'catalogos_ajustes.ayuda')}>
       {isLoading ? <Spinner /> : (
         <div className="set-stack-mb12">
           {data.map(v => (
@@ -70,6 +78,7 @@ export function Catalogo({ catalogo }: { catalogo: NombreDeCatalogo }) {
                 <>
                   <Input value={editando.label} onChange={e => setEditando({ ...editando, label: e.target.value })} aria-label={t('catalogos_ajustes.nombre')} autoFocus className="set-input--f2" />
                   <input type="color" value={editando.color} onChange={e => setEditando({ ...editando, color: e.target.value })} aria-label={t('catalogos_ajustes.color')} />
+                  <Input type="number" min={0} value={editando.sort_order} onChange={e => setEditando({ ...editando, sort_order: Number(e.target.value) })} aria-label={t('catalogos_ajustes.orden')} title={t('catalogos_ajustes.orden')} className="cat-orden" />
                   <IconButton variante="caja" tono="acento" onClick={() => guardar.mutate(editando)} disabled={!editando.label.trim()} ariaLabel={t('common.save')} title={t('common.save')}><Check aria-hidden /></IconButton>
                   <IconButton variante="caja" onClick={() => setEditando(null)} ariaLabel={t('common.cancel')} title={t('common.cancel')}><X aria-hidden /></IconButton>
                 </>
@@ -77,24 +86,24 @@ export function Catalogo({ catalogo }: { catalogo: NombreDeCatalogo }) {
                 <>
                   <span className="set-area-tag cat-punto" style={{ '--cat-color': v.color } as CSSProperties} aria-hidden>●</span>
                   <span className="u-base-600">{etiqueta(v.value)}</span>
-                  <span className="u-text2-sm">{v.value}</span>
-                  {v.organization_id
-                    ? <>
-                        <IconButton variante="caja" onClick={() => setEditando(v)} ariaLabel={t('settings_sections.editar_x', { nombre: v.label })} title={t('common.edit')}><Pencil aria-hidden /></IconButton>
-                        <IconButton variante="caja" tono="peligro" onClick={() => borrarValor(v)} ariaLabel={t('settings_sections.eliminar_x', { nombre: v.label })} title={t('common.delete')}><Trash2 aria-hidden /></IconButton>
-                      </>
-                    : <span className="u-text2-sm">{t('catalogos_ajustes.del_sistema')}</span>}
+                  {!v.organization_id && <span className="u-text2-sm">{t('catalogos_ajustes.del_sistema')}</span>}
+                  {(v.organization_id || soloAspecto) && <>
+                        <IconButton variante="caja" onClick={() => setEditando({ ...v, label: etiqueta(v.value) })} ariaLabel={t('settings_sections.editar_x', { nombre: v.label })} title={t('common.edit')}><Pencil aria-hidden /></IconButton>
+                        {v.organization_id && (soloAspecto
+                          ? <IconButton variante="caja" onClick={() => borrar.mutate(v.id)} ariaLabel={t('catalogos_ajustes.volver_al_original')} title={t('catalogos_ajustes.volver_al_original')}><RotateCcw aria-hidden /></IconButton>
+                          : <IconButton variante="caja" tono="peligro" onClick={() => borrarValor(v)} ariaLabel={t('settings_sections.eliminar_x', { nombre: v.label })} title={t('common.delete')}><Trash2 aria-hidden /></IconButton>)}
+                      </>}
                 </>
               )}
             </div>
           ))}
         </div>
       )}
-      <div className="set-add-inline">
+      {!soloAspecto && <div className="set-add-inline">
         <Input value={nuevo.label} onChange={e => setNuevo(n => ({ ...n, label: e.target.value }))} placeholder={t('catalogos_ajustes.nombre')} aria-label={t('catalogos_ajustes.nombre')} className="set-input--f2" />
         <input type="color" value={nuevo.color} onChange={e => setNuevo(n => ({ ...n, color: e.target.value }))} aria-label={t('catalogos_ajustes.color')} />
         <Button onClick={() => crear.mutate()} disabled={!claveDe(nuevo.label) || crear.isPending}>{t('settings.anadir')}</Button>
-      </div>
+      </div>}
     </SeccionDeAjustes>
   )
 }

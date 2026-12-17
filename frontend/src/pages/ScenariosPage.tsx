@@ -7,7 +7,7 @@
  * KPIs con KpiCard; botones del kit con icono (calcular, eliminar, añadir
  * proyecto); recomendación con icono lucide; campos con .ds-input.
  */
-import { useState, useId } from 'react'
+import { useState } from 'react'
 import { openConfirmGlobal } from '../context/ConfirmContext'
 import { extractErr, fmtDate, fmtHours, fmtPct } from '../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
@@ -15,43 +15,26 @@ import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { scenariosApi } from '../services/api'
 import type { EscenarioDetalle, EscenarioResumen, ResultadoDeEscenario } from '../services/api/tipos-finanzas'
-import { Button, Card, KpiCard, Modal, PieDeModal, Spinner, EmptyState, Pulsable, Input } from '../components/ui'
+import { Button, Card, KpiCard, Spinner, EmptyState, Pulsable } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
-import { AlertTriangle, CheckCircle2, Clock, Gauge, GitBranch, Lightbulb, MousePointerClick, Play, Plus, Trash2, XCircle } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Clock, Gauge, GitBranch, Lightbulb, MousePointerClick, Pencil, Play, Plus, Trash2, XCircle } from 'lucide-react'
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Cell } from 'recharts'
 import { useAppT } from '../i18n/AppLangContext'
 import useMediaQuery from '../hooks/useMediaQuery'
 import { useTono } from '../hooks/useOrgSettings'
-import DateInput from '../components/ui/DateInput'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
+import FormularioDeEscenario from '../components/escenarios/FormularioDeEscenario'
 import './ScenariosPage.css'
-
-/** Proyecto hipotético del formulario de alta (create_scenario). */
-interface ScenarioProject {
-  id?: string | number
-  name: string
-  start_date: string
-  end_date: string
-  total_hours: number
-  is_existing?: boolean
-}
 
 type ScenarioSummary = EscenarioResumen
 type ScenarioResults = ResultadoDeEscenario
 type ScenarioDetail = EscenarioDetalle
 
-interface ScenarioForm {
-  name: string
-  description: string
-  horizon_weeks: number
-  projects: ScenarioProject[]
-}
-
 /** Estados de ScenarioModel.status (draft | computed | archived). */
 const ESTADOS = ['draft', 'computed', 'archived']
 
 export default function ScenariosPage() {
-  const idCampo = useId()
   const t = useAppT()
   const tono = useTono()
   const narrow = useMediaQuery('(max-width: 900px)')
@@ -59,17 +42,11 @@ export default function ScenariosPage() {
   const toast = useToast()
   const [selected, setSelected] = useState<string | number | null>(null)
   const [showCreate, setShowCreate] = useState(false)
-  const [form, setForm] = useState<ScenarioForm>({ name:'', description:'', horizon_weeks:12, projects:[] })
-  const [newProject, setNewProject] = useState<ScenarioProject>({ name:'', start_date:'', end_date:'', total_hours:0 })
+  const [editando, setEditando] = useState(false)
 
   const { data: scenarios = [], isLoading } = useQuery<ScenarioSummary[]>({ queryKey:['scenarios'], queryFn:()=>scenariosApi.list().then(r=>r.data) })
   const { data: detail } = useQuery<ScenarioDetail>({ queryKey:['scenario-detail', selected], queryFn:()=>scenariosApi.get(selected).then(r=>r.data), enabled:!!selected })
 
-  const { mutate: create, isPending:creating } = useMutation({
-    mutationFn: (d: ScenarioForm) => scenariosApi.create(d),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['scenarios'] }); setShowCreate(false) },
-    onError: (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
-  })
   const { mutate: compute, isPending:computing } = useMutation({
     mutationFn: (id: string | number) => scenariosApi.compute(id).then(r=>r.data),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['scenario-detail', selected] }),
@@ -125,6 +102,7 @@ export default function ScenariosPage() {
                 </div>
                 <div className="u-row-8">
                   <Button icon={<Play />} onClick={()=>compute(selected)} loading={computing}>{computing ? t('scenarios.calculando') : t('scenarios.calcular')}</Button>
+                  <Button variant="secondary" icon={<Pencil />} onClick={() => setEditando(true)}>{t('common.edit')}</Button>
                   <Button variant="danger" icon={<Trash2 />} onClick={()=>{ openConfirmGlobal({ message: t('scenarios.confirmar_eliminar'), onConfirm: () => del(selected), danger: true }) }}>{t('common.delete')}</Button>
                 </div>
               </div>
@@ -146,12 +124,12 @@ export default function ScenariosPage() {
                     <div className="ds-card scn-card--mb">
                       <div className="scn-section-title">{t('scenarios.utilizacion_semanal')}</div>
                       <ResponsiveContainer width="100%" height={180}>
-                        <BarChart data={(results.capacity_timeline ?? []).slice(0,16)}>
+                        <BarChart data={results.capacity_timeline ?? []}>
                           <XAxis dataKey="week" tick={{ fontSize: "var(--text-3xs)" }} tickFormatter={w=>w.slice(-4)} />
                           <YAxis tick={{ fontSize: "var(--text-2xs)" }} tickFormatter={v=>`${v}%`} />
                           <Tooltip formatter={v=>[`${v}%`, t('scenarios.utilizacion')]} />
                           <Bar dataKey="utilization_pct" radius={[3,3,0,0]}>
-                            {(results.capacity_timeline||[]).slice(0,16).map((c,i)=>(
+                            {(results.capacity_timeline||[]).map((c,i)=>(
                               <Cell key={i} fill={c.is_overloaded?'var(--danger)':tono('carga', c.utilization_pct)==='success'?'var(--success)':'var(--warning)'} />
                             ))}
                           </Bar>
@@ -174,7 +152,7 @@ export default function ScenariosPage() {
                   {(detail.projects ?? []).map(p => (
                     <div key={p.id} className="scn-project-row">
                       <div>
-                        <span className="scn-project-name">{p.name}</span>
+                        <span className="scn-project-name"><EnlaceAFicha tipo="proyecto" id={p.project_id} nombre={p.name} /></span>
                         {p.is_existing && <span className="scn-tag">{t('scenarios.existente')}</span>}
                       </div>
                       <span className="u-text2">{fmtHours(p.total_hours)} · {fmtDate(p.start_date)} – {fmtDate(p.end_date)}</span>
@@ -187,44 +165,8 @@ export default function ScenariosPage() {
         </div>
       </div>
 
-      {showCreate && (
-        <Modal open title={t('scenarios.nuevo_escenario_2')} onClose={()=>setShowCreate(false)}>
-          <div className="u-stack-14">
-            <Input label={t('common.name')} id={`${idCampo}-1`} value={form.name} onChange={e=>setForm(f=>({...f,name:e.target.value}))} />
-            <Input label={t('scenarios.descripcion')} id={`${idCampo}-2`} value={form.description} onChange={e=>setForm(f=>({...f,description:e.target.value}))} />
-            <Input label={t('scenarios.horizonte_de_simulacion_semanas')} id={`${idCampo}-3`} type="number" min={4} max={52} value={form.horizon_weeks} onChange={e=>setForm(f=>({...f,horizon_weeks:+e.target.value}))} />
-
-            <div className="scn-form-block">
-              <div className="scn-form-title">{t('scenarios.anadir_proyectos_hipoteticos')}</div>
-              <div className="ui-rejilla-campos">
-                <Input label={t('scenarios.nombre_del_proyecto')} value={newProject.name} onChange={e=>setNewProject(p=>({...p,name:e.target.value}))} />
-                <Input label={t('scenarios.total_horas')} type="number" value={newProject.total_hours||''} onChange={e=>setNewProject(p=>({...p,total_hours:+e.target.value}))} />
-                <DateInput label={t('scenarios.inicio')} id={`${idCampo}-4`} value={newProject.start_date} onChange={e=>setNewProject(p=>({...p,start_date:e.target.value}))} />
-                <DateInput label={t('scenarios.fin')} id={`${idCampo}-5`} value={newProject.end_date} onChange={e=>setNewProject(p=>({...p,end_date:e.target.value}))} />
-              </div>
-              <Button variant="secondary" icon={<Plus />} disabled={!newProject.name}
-                onClick={()=>{ if(newProject.name){ setForm(f=>({...f,projects:[...f.projects,{...newProject}]})); setNewProject({name:'',start_date:'',end_date:'',total_hours:0}) }}}>
-                {t('scenarios.anadir_proyecto')}
-              </Button>
-              {form.projects.length > 0 && (
-                <div className="scn-added">
-                  {form.projects.map((p,i) => (
-                    <div key={i} className="scn-added-row">
-                      <span>{p.name}</span>
-                      <span className="u-text2">{fmtHours(p.total_hours)}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <PieDeModal>
-              <Button variant="secondary" onClick={()=>setShowCreate(false)}>{t('common.cancel')}</Button>
-              <Button onClick={()=>create(form)} disabled={!form.name} loading={creating}>{creating ? t('scenarios.creando') : t('scenarios.crear_escenario')}</Button>
-            </PieDeModal>
-          </div>
-        </Modal>
-      )}
+      {showCreate && <FormularioDeEscenario onClose={() => setShowCreate(false)} onHecho={id => { setShowCreate(false); setSelected(id) }} />}
+      {editando && detail && <FormularioDeEscenario escenario={detail} onClose={() => setEditando(false)} onHecho={() => setEditando(false)} />}
     </PageShell>
   )
 }

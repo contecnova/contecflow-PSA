@@ -51,6 +51,8 @@ Ya la puedes elegir al crear una alerta: por ejemplo, avisar si pasa de 80. Elig
 
 Si borras una métrica, las alertas que la usan dejan de funcionar.
 
+Una métrica ya creada se edita: no hace falta borrarla para corregir la fórmula.
+
 ## {{ajustes.s_runtime_flags}}: los ajustes finos
 
 Aquí están los valores de funcionamiento que no tienen pantalla propia, por grupos. Ejemplo: soporte te pide cambiar uno.

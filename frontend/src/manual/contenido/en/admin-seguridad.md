@@ -40,6 +40,8 @@ Ana has got her password wrong several times.
 
 Under {{seguridad_cuentas.p_sesiones}} you see who is signed in, from which device, and you can sign them out.
 
+Before approving someone else's change, look at the previous value and the one requested: both are shown together.
+
 ## {{ajustes.s_recertificacion}}
 
 Twice a year it is worth reviewing who has access to what.
@@ -83,6 +85,8 @@ For a lawsuit, create a {{grc.bloqueo_titulo}}: type the case reference, choose 
 | {{grc.acceso_pestana}} | Why a person can or can't do something: choose the person, find the action by its name and press {{grc.acceso_explicar}} |
 | {{grc.informe_pestana}} | {{grc.informe_regenerar}} and {{grc.informe_descargar}} for the auditor |
 | {{grc.evidencias_pestana}} | Evidence for each control: {{grc.evidencias_registrar}} |
+
+In {{pagina_grc.audit_log}}, {{grc.ver_detalle}} shows what it said before and what it says now. In a conflict, {{grc.ver_regla}} takes you to the rule that was broken.
 
 ## {{ajustes.s_certificaciones}}
 
@@ -142,6 +146,8 @@ It is in [{{ajustes.s_chat_admin}}](app:/settings/chat-admin). To delete old mes
 | {{chat_admin.tab_integrations}} and {{chat_admin.tab_webhooks}} | Linking the chat with other tools. For technical staff |
 | {{chat_admin.tab_audit}} | What has been done in the chat administration. {{chat_admin.verify_chain}} checks that nobody has tampered with it |
 | {{chat_admin.tab_ediscovery}} | Pulling messages from certain people, by words and dates, for a legal matter: {{chat_admin.export_json}} |
+
+A deletion rule can be limited to a team or a channel: choose it by name. It can also be edited, switched off and deleted. A legal hold cannot be changed: open another one and release the first.
 
 ## If something doesn't work
 

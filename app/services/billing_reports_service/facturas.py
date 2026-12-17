@@ -71,8 +71,8 @@ def crear_enlace_de_pago(db: Session, invoice_id: str) -> dict:
             invoice_number=invoice.number,
             amount=invoice.total or 0,
             currency=invoice.currency or moneda_de_empresa(db, registro=invoice),  # 18-11-2026: la de su empresa
-            success_url=f"{settings.FRONTEND_URL}/invoices/{invoice.id}?paid=1",
-            cancel_url=f"{settings.FRONTEND_URL}/invoices/{invoice.id}?canceled=1",
+            success_url=f"{settings.FRONTEND_URL}/invoices?id={invoice.id}&paid=1",
+            cancel_url=f"{settings.FRONTEND_URL}/invoices?id={invoice.id}&canceled=1",
             customer_email=invoice.client_email,
             db=db,
             org_id=org_factura,

@@ -14,6 +14,9 @@ import type { LucideIcon } from 'lucide-react'
 import { fmtDate, fmtNumber, extractErr } from '../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
 import { useAuth } from '../context/AuthContext'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
+import FichaDeEntregable from '../components/entregables/FichaDeEntregable'
+import { useFichaEnUrl } from '../hooks/useFichaEnUrl'
 import { useAppT } from '../i18n/AppLangContext'
 import DateInput from '../components/ui/DateInput'
 import { FULL_LIST_SIZE } from '../constants/pagination'
@@ -27,6 +30,7 @@ interface DeliverableFormState {
   owner_id: string
   client_contact: string
   acceptance_criteria: string
+  document_url: string
   sort_order: number
 }
 
@@ -42,6 +46,13 @@ const STATUS_CFG = {
 type EstadoEntregable = keyof typeof STATUS_CFG
 const estadoDe = (s?: string | null): EstadoEntregable => (s && s in STATUS_CFG ? s : 'planned') as EstadoEntregable
 const colorVar = (color: string) => ({ '--dlv-color': color } as CSSProperties)
+
+function EstadoDeEntregable({ estado }: { estado?: string | null }) {
+  const t = useAppT()
+  const clave = estadoDe(estado)
+  const { color, Icon } = STATUS_CFG[clave]
+  return <span className="dlv-ov__status" style={colorVar(color)}><Icon size={12} aria-hidden />{t(`deliverables.estado_${clave}`)}</span>
+}
 
 function StatusDropdown({ del, onUpdate }: { del: Entregable; onUpdate: (status: string) => void }) {
   const t = useAppT()
@@ -90,6 +101,7 @@ function DeliverableFormModal({ del, projectId, onClose }: { del?: Entregable | 
     owner_id: del?.owner_id != null ? String(del.owner_id) : '',
     client_contact: del?.client_contact || '',
     acceptance_criteria: del?.acceptance_criteria || '',
+    document_url: del?.document_url || '',
     sort_order: del?.sort_order || 0,
   })
   const set = <K extends keyof DeliverableFormState>(k: K) => (e: { target: { value: string } }) => { campos.limpiar(k); setForm((f) => ({ ...f, [k]: e.target.value as DeliverableFormState[K] })) }
@@ -97,8 +109,11 @@ function DeliverableFormModal({ del, projectId, onClose }: { del?: Entregable | 
   const campos = useErroresDeCampo()
   const { mutate, isPending } = useMutation({
     onMutate: () => campos.limpiar(),
-    mutationFn: (data: DeliverableFormState) => isEdit ? deliverablesApi.updateInProject(projectId, del!.id, data) : deliverablesApi.createForProject(projectId, data),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['deliverables', projectId] }); qc.invalidateQueries({ queryKey: ['deliverables-overview'] }); onClose() },
+    mutationFn: ({ document_url, ...resto }: DeliverableFormState) => {
+      const data = { ...resto, planned_date: resto.planned_date || null, owner_id: resto.owner_id || null }
+      return isEdit ? deliverablesApi.updateInProject(projectId, del!.id, { ...data, document_url: document_url.trim() || null }) : deliverablesApi.createForProject(projectId, data)
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['deliverables'] }); qc.invalidateQueries({ queryKey: ['deliverables-overview'] }); onClose() },
     onError: (e: unknown) => { if (!campos.recoger(e)) toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) },
   })
 
@@ -115,6 +130,7 @@ function DeliverableFormModal({ del, projectId, onClose }: { del?: Entregable | 
         <Input error={campos.de('client_contact')} label={t('deliverables.contacto_cliente')} id={`${idCampo}-a158`} value={form.client_contact} onChange={set('client_contact')} placeholder={t('deliverables.contacto_del_cliente')} />
         <Textarea className="ui-rejilla-campos__ancho" error={campos.de('description')} label={t('deliverables.descripcion')} id={`${idCampo}-3`} value={form.description} onChange={set('description')} rows={2} />
         <Textarea className="ui-rejilla-campos__ancho" error={campos.de('acceptance_criteria')} label={t('deliverables.criterios_de_aceptacion')} id={`${idCampo}-4`} value={form.acceptance_criteria} onChange={set('acceptance_criteria')} rows={2} placeholder={t('deliverables.criterios_de_aceptacion')} />
+        {isEdit && <Input className="ui-rejilla-campos__ancho" type="url" error={campos.de('document_url')} label={t('deliverables.documento_url')} value={form.document_url} onChange={set('document_url')} />}
       </div>
       <PieDeModal>
         <Button variant="secondary" onClick={onClose}>{t('deliverables.cancelar')}</Button>
@@ -150,30 +166,66 @@ export default function DeliverablesPage(): JSX.Element {
     enabled: tab === 'overview',
   })
 
+  const [abierto, abrirFicha, cerrarFicha] = useFichaEnUrl()
+  const [filtro, setFiltro] = useState('')
+  const gestiona = puede('proyectos.gestionar')
+  const refrescar = () => {
+    qc.invalidateQueries({ queryKey: ['deliverables'], predicate: c => c.queryKey[1] !== 'ficha' || c.queryKey[2] === abierto })
+    qc.invalidateQueries({ queryKey: ['deliverables-overview'] })
+    qc.invalidateQueries({ queryKey: ['deliverables-uat'] })
+  }
   const { mutate: updateStatus } = useMutation({
-    mutationFn: ({ id, status }: { id: string | number; status: string }) => deliverablesApi.updateInProject(selectedProject, id, { status }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['deliverables', selectedProject] }); qc.invalidateQueries({ queryKey: ['deliverables-overview'] }); qc.invalidateQueries({ queryKey: ['deliverables-uat'] }); },
+    mutationFn: ({ d, status }: { d: Entregable; status: string }) => deliverablesApi.updateInProject(d.project_id, d.id, { status }),
+    onSuccess: refrescar,
     onError: (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
   const { mutate: accept } = useMutation({
-    mutationFn: (id: string | number) => deliverablesApi.accept(selectedProject, id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['deliverables', selectedProject] }); qc.invalidateQueries({ queryKey: ['deliverables-overview'] }); qc.invalidateQueries({ queryKey: ['deliverables-uat'] }); },
+    mutationFn: (d: Entregable) => deliverablesApi.accept(d.project_id, d.id),
+    onSuccess: refrescar,
     onError: (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
   const { mutate: reject } = useMutation({
-    mutationFn: ({ id, reason }: { id: string | number; reason: string }) => deliverablesApi.reject(selectedProject, id, reason),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['deliverables', selectedProject] }); qc.invalidateQueries({ queryKey: ['deliverables-overview'] }); qc.invalidateQueries({ queryKey: ['deliverables-uat'] }); },
+    mutationFn: ({ d, reason }: { d: Entregable; reason: string }) => deliverablesApi.reject(d.project_id, d.id, reason),
+    onSuccess: refrescar,
     onError: (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
   const { mutate: del } = useMutation({
-    mutationFn: (id: string | number) => deliverablesApi.deleteFromProject(selectedProject, id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['deliverables', selectedProject] }); qc.invalidateQueries({ queryKey: ['deliverables-overview'] }); qc.invalidateQueries({ queryKey: ['deliverables-uat'] }); },
+    mutationFn: (d: Entregable) => deliverablesApi.deleteFromProject(d.project_id, d.id),
+    onSuccess: () => { cerrarFicha(); refrescar() },
     onError: (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
 
-  const deliverables = delivData?.deliverables || []
+  const todos = delivData?.deliverables || []
+  const deliverables = !filtro ? todos : todos.filter(d => (filtro === 'retraso' ? d.overdue : d.status === filtro))
+  const filtrar = (f: string) => () => setFiltro(v => (v === f ? '' : f))
   const summary = delivData?.summary
   const { sort: ovSort, setSort: setOvSort, sortedData: sortedOverview } = useSort(overview, 'name')
+
+  const acciones = (d: Entregable) => {
+    const loEntregoYo = !!d.delivered_by && d.delivered_by === user?.id
+    const aviso = loEntregoYo ? t('deliverables.sod_lo_entregaste_tu') : undefined
+    const rechazar = async () => {
+      const reason = await pedirTexto({ title: t('deliverables.rechazar_titulo'), message: t('deliverables.rechazar_mensaje'), label: t('deliverables.rechazar_motivo'), required: true, multiline: true, danger: true, confirmLabel: t('deliverables.rechazar_confirmar') })
+      if (reason) reject({ d, reason })
+    }
+    if (!gestiona) return <EstadoDeEntregable estado={d.status} />
+    return (
+      <>
+        <StatusDropdown del={d} onUpdate={status => updateStatus({ d, status })} />
+        <div className="u-row-6">
+          {d.status === 'delivered' && (
+            <>
+              <Button size="sm" disabled={loEntregoYo} title={aviso} onClick={() => accept(d)}>{t('deliverables.aceptar')}</Button>
+              <Button size="sm" variant="danger" disabled={loEntregoYo} title={aviso} onClick={() => { void rechazar() }}>{t('deliverables.rechazar')}</Button>
+            </>
+          )}
+          <IconButton variante="caja" onClick={() => setEditing(d)} ariaLabel={t('deliverables.editar_n', { nombre: d.name })}><Pencil aria-hidden /></IconButton>
+          <IconButton variante="caja" tono="peligro" onClick={() => openConfirmGlobal({ message: t('deliverables.confirmar_eliminar'), onConfirm: () => del(d), danger: true })}
+            ariaLabel={t('deliverables.eliminar_n', { nombre: d.name })}><Trash2 aria-hidden /></IconButton>
+        </div>
+      </>
+    )
+  }
 
   return (
     <PageShell>
@@ -203,17 +255,19 @@ export default function DeliverablesPage(): JSX.Element {
 
           {selectedProject && (summary?.total ?? 0) > 0 && (
             <div className="ds-grid-stats dlv-kpis">
-              <KpiCard icon={<Package />} label={t('deliverables.kpi_total')} value={fmtNumber(summary.total, 0)} />
-              <KpiCard icon={<CheckCircle2 />} label={t('deliverables.kpi_aceptados')} value={fmtNumber(summary.accepted, 0)} />
-              <KpiCard icon={<Send />} label={t('deliverables.kpi_entregados')} value={fmtNumber(summary.delivered, 0)} />
-              <KpiCard icon={<AlertTriangle />} label={t('deliverables.kpi_en_retraso')} value={fmtNumber(summary.overdue, 0)} danger={(summary.overdue ?? 0) > 0} />
+              <KpiCard icon={<Package />} label={t('deliverables.kpi_total')} value={fmtNumber(summary.total, 0)} onClick={() => setFiltro('')} />
+              <KpiCard icon={<CheckCircle2 />} label={t('deliverables.kpi_aceptados')} value={fmtNumber(summary.accepted, 0)} accent={filtro === 'accepted'} onClick={filtrar('accepted')} />
+              <KpiCard icon={<Send />} label={t('deliverables.kpi_entregados')} value={fmtNumber(summary.delivered, 0)} accent={filtro === 'delivered'} onClick={filtrar('delivered')} />
+              <KpiCard icon={<AlertTriangle />} label={t('deliverables.kpi_en_retraso')} value={fmtNumber(summary.overdue, 0)} danger={(summary.overdue ?? 0) > 0} onClick={filtrar('retraso')} />
               <KpiCard label={t('deliverables.kpi_completado')} value={`${fmtNumber(summary.completion_pct, 0)}%`} accent />
             </div>
           )}
 
           {!selectedProject ? (
             <EmptyState icon={<FolderKanban />} title={t('deliverables.selecciona_un_proyecto')} description={t('deliverables.elige_proyecto_desc')} />
-          ) : isLoading ? <Spinner /> : deliverables.length === 0 ? (
+          ) : isLoading ? <Spinner /> : filtro && deliverables.length === 0 ? (
+            <EmptyState icon={<Package />} title={t('deliverables.nada_con_filtro')} action={<Button variant="secondary" onClick={() => setFiltro('')}>{t('deliverables.ver_todos')}</Button>} />
+          ) : deliverables.length === 0 ? (
             <EmptyState icon={<Package />} title={t('deliverables.no_deliverables')} description={t('deliverables.sin_entregables_desc')}
               action={puede('proyectos.gestionar') ? <Button onClick={() => setShowCreate(true)} icon={<Plus />}>{t('deliverables.new_deliverable')}</Button> : undefined} />
           ) : (
@@ -226,7 +280,7 @@ export default function DeliverablesPage(): JSX.Element {
                       <div className="u-flex1">
                         <div className="dlv-card__head">
                           <span className="u-text2-mono-xs">{d.code}</span>
-                          <span className="u-md-700">{d.name}</span>
+                          <Pulsable className="u-md-700 ficha-enlace" onClick={() => abrirFicha(d.id)}>{d.name}</Pulsable>
                           {d.format && <span className="dlv-card__format">{d.format}</span>}
                           {d.overdue && <span className="dlv-overdue"><AlertTriangle size={12} aria-hidden />{t('deliverables.en_retraso')}</span>}
                         </div>
@@ -235,26 +289,13 @@ export default function DeliverablesPage(): JSX.Element {
                           {d.planned_date && <span className={d.overdue ? 'dlv-date--overdue' : undefined}><CalendarDays size={14} aria-hidden />{t('deliverables.planificado_el', { fecha: fmtDate(d.planned_date) })}</span>}
                           {d.delivered_date && <span className="dlv-date--delivered"><Send size={14} aria-hidden />{t('deliverables.entregado_el', { fecha: fmtDate(d.delivered_date) })}</span>}
                           {d.accepted_date && <span className="u-success"><CheckCircle2 size={14} aria-hidden />{t('deliverables.aceptado_el', { fecha: fmtDate(d.accepted_date) })}</span>}
-                          {d.owner_name && <span className="u-text2"><User size={14} aria-hidden />{d.owner_name}</span>}
+                          {d.owner_name && <span className="u-text2"><User size={14} aria-hidden /><EnlaceAFicha tipo="persona" id={d.owner_id} nombre={d.owner_name} /></span>}
                           {d.client_contact && <span className="u-text2"><Building2 size={14} aria-hidden />{d.client_contact}</span>}
                         </div>
                         {d.rejection_reason && <div className="dlv-card__rejection"><MessageSquare size={14} aria-hidden />{d.rejection_reason}</div>}
                         {d.acceptance_criteria && <div className="dlv-card__criteria"><Check size={14} aria-hidden />{d.acceptance_criteria}</div>}
                       </div>
-                      <div className="dlv-card__actions">
-                        <StatusDropdown del={d} onUpdate={(status) => updateStatus({ id: d.id, status })} />
-                        <div className="u-row-6">
-                          {d.status === 'delivered' && puede('proyectos.gestionar') && (
-                            <>
-                              <Button size="sm" disabled={!!d.delivered_by && d.delivered_by === user?.id} title={d.delivered_by && d.delivered_by === user?.id ? t('deliverables.sod_lo_entregaste_tu') : undefined} onClick={() => accept(d.id)}>{t('deliverables.aceptar')}</Button>
-                              <Button size="sm" variant="danger" disabled={!!d.delivered_by && d.delivered_by === user?.id} title={d.delivered_by && d.delivered_by === user?.id ? t('deliverables.sod_lo_entregaste_tu') : undefined} onClick={async () => { const r = await pedirTexto({ title: t('deliverables.rechazar_titulo'), message: t('deliverables.rechazar_mensaje'), label: t('deliverables.rechazar_motivo'), required: true, multiline: true, danger: true, confirmLabel: t('deliverables.rechazar_confirmar') }); if (r) reject({ id: d.id, reason: r }) }}>{t('deliverables.rechazar')}</Button>
-                            </>
-                          )}
-                          {puede('proyectos.gestionar') && <IconButton variante="caja" onClick={() => setEditing(d)}
-                            ariaLabel={t('deliverables.editar_n', { nombre: d.name })}><Pencil aria-hidden /></IconButton>}
-                          {puede('proyectos.gestionar') && <IconButton variante="caja" tono="peligro" onClick={() => { openConfirmGlobal({ message: t('deliverables.confirmar_eliminar'), onConfirm: () => del(d.id), danger: true }) }}
-                            ariaLabel={t('deliverables.eliminar_n', { nombre: d.name })}><Trash2 aria-hidden /></IconButton>}
-                        </div>
+                      <div className="dlv-card__actions">{acciones(d)}
                       </div>
                     </div>
                   </div>
@@ -280,20 +321,17 @@ export default function DeliverablesPage(): JSX.Element {
                 <SortableTH col="status" sort={ovSort} onSort={setOvSort}>{t('deliverables.col_estado')}</SortableTH>
               </div>
               {sortedOverview.map(d => {
-                const estado = estadoDe(d.status)
-                const cfg = STATUS_CFG[estado]
-                const Icono = cfg.Icon
                 return (
                   <div key={d.id} className="dlv-ov__row">
                     <div>
-                      <div className="u-base-600">{d.name}</div>
+                      <Pulsable className="u-base-600 ficha-enlace" onClick={() => abrirFicha(d.id)}>{d.name}</Pulsable>
                       {d.overdue && <span className="dlv-overdue dlv-overdue--sm"><AlertTriangle size={12} aria-hidden />{t('deliverables.en_retraso')}</span>}
                     </div>
-                    <span className="u-text2-sm">{d.project_code}</span>
-                    <span className="u-sm">{d.owner_name || '—'}</span>
+                    <span className="u-text2-sm"><EnlaceAFicha tipo="proyecto" id={d.project_id} codigo={d.project_code} nombre={d.project_name} /></span>
+                    <span className="u-sm"><EnlaceAFicha tipo="persona" id={d.owner_id} nombre={d.owner_name} /></span>
                     <span className={d.overdue ? 'dlv-ov__date dlv-ov__date--overdue' : 'dlv-ov__date'}>{d.planned_date ? fmtDate(d.planned_date) : '—'}</span>
                     <span className="dlv-ov__date dlv-ov__date--delivered">{d.delivered_date ? fmtDate(d.delivered_date) : '—'}</span>
-                    <span className="dlv-ov__status" style={colorVar(cfg.color)}><Icono size={12} aria-hidden />{t(`deliverables.estado_${estado}`)}</span>
+                    <EstadoDeEntregable estado={d.status} />
                   </div>
                 )
               })}
@@ -302,6 +340,7 @@ export default function DeliverablesPage(): JSX.Element {
         )
       )}
 
+      {abierto && !editing && <FichaDeEntregable key={abierto} id={abierto} onClose={cerrarFicha} acciones={acciones} />}
       {showCreate && selectedProject && <DeliverableFormModal projectId={selectedProject} onClose={() => setShowCreate(false)} />}
       {editing && <DeliverableFormModal del={editing} projectId={String(editing.project_id || selectedProject)} onClose={() => setEditing(null)} />}
     </PageShell>

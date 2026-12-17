@@ -18,6 +18,8 @@ Each ticket has two deadlines, one to respond and one to resolve. They are set b
 
 The deadline tells you where to start: {{sd_cfg.sla_ok}}, {{sd_cfg.sla_at_risk}} or {{sd_cfg.sla_breached}}.
 
+The people, the client, the project and the affected equipment shown in the ticket open when you press them. If you copy the page address, whoever opens it will see the same ticket and the same filters.
+
 ## Opening a ticket
 
 Example: someone from Acme Industries calls because a report will not load.
@@ -52,6 +54,10 @@ To reply faster, {{ticketdetail.respuestas_rapidas}} pastes a ready-made text an
 | You are waiting for a supplier | Set the status {{service_desk.status_pending_third}}. When they reply, press {{sd_cfg.uc_vendor_responded}} |
 | You can carry on now | Press {{service_desk.qa_back_to_previous}} |
 
+### Correcting the time
+
+On each entry of yours you can press {{soporte88.tiempo_editar}} or {{soporte88.tiempo_quitar}}. If it says {{soporte88.tiempo_en_partes}}, correct it in [your hours](manual:registrar-horas).
+
 ## Resolving and closing it
 
 1. Press {{sd_cfg.qa_resolve}}.
@@ -59,11 +65,14 @@ To reply faster, {{ticketdetail.respuestas_rapidas}} pastes a ready-made text an
 3. Press {{sd_cfg.qa_resolve}} again. The ticket becomes {{service_desk.status_resolved}}.
 4. When the client accepts it, press {{ticketdetail.cerrar}}.
 
+If the solution could help others, press {{soporte88.convertir_en_articulo}}. A draft is created with the problem and how you fixed it.
+
 ## Merging or splitting tickets
 
 - **Two tickets are the same problem:** open the one you want to keep, enter the other's number in {{sd_cfg.m_title}} and press {{sd_cfg.m_do}}. It cannot be undone.
 - **One ticket contains two problems:** press {{service_desk.qa_split}}, enter the new one's title and press {{service_desk.split_create_btn}}.
 - **You are interested in one that someone else is handling:** press {{sd_cfg.w_follow}} and you will receive its notifications.
+- **Two tickets are related, but different:** press {{soporte88.vincular}}, say what connects them and search for the other one. Each will link to the other.
 
 ## Approving a request
 
@@ -72,6 +81,8 @@ Some services need approval before they start. If it is your turn to give it, yo
 ## Seeing how support is doing
 
 [{{nav.support_dashboard}}](app:/support-dashboard) brings together open and resolved tickets, the average time and missed deadlines, also by person. In {{sd_mercado.tab_mi_panel}}, inside the Service Desk, you can build your own summary with {{sd_mercado.personalizar}}.
+
+Press a figure, a bar or a person to see the tickets behind it.
 
 ## If something goes wrong
 

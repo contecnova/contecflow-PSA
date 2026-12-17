@@ -23,6 +23,7 @@ import {
 import type { Asignacion, EventoRegla, NivelAsignacion, Regla } from '../../services/api/portalServicio'
 import { textoCliente, textoPersona, useAvisoDeErrorPS, useEtiquetaPS, useOpcionesPS } from './comun'
 import { useTextoPapel } from './destino'
+import EnlaceARuta from '../fichas/EnlaceARuta'
 
 /** Cursos publicados (lo único que se puede asignar) como opciones «código · título». */
 function useCursosPublicados() {
@@ -92,15 +93,48 @@ function NuevaAsignacion({ onClose }: { onClose: () => void }) {
               onChange={e => poner({ client_user_id: e.target.value })} />
           )}
           <Checkbox label={t('portalServicio.obligatoria')} ayuda={t('portalServicio.obligatoria_ayuda')} checked={f.obligatoria} onChange={m => poner({ obligatoria: m })} />
-          {f.obligatoria && <>
-            <Input label={t('portalServicio.plazo_dias')} type="number" min={1} max={3650} value={f.plazo_dias} onChange={e => poner({ plazo_dias: e.target.value, plazo: '' })} />
-            <CampoFecha label={t('portalServicio.plazo_fecha')} value={f.plazo} onChange={v => poner({ plazo: v, plazo_dias: '' })} />
-          </>}
+          {f.obligatoria && <CamposDePlazo valor={f} onChange={poner} />}
         </div>
         {!conOpciones && <p className="u-hint">{t('portalServicio.sin_personas_ayuda')}</p>}
         <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button loading={crear.isPending} disabled={!completo} onClick={() => crear.mutate()}>{t('portalServicio.asignar')}</Button>
+        </PieDeModal>
+      </div>
+    </Modal>
+  )
+}
+
+interface Plazo { plazo_dias: string; plazo: string }
+
+/** Días desde que se asigna o una fecha: poner uno quita el otro. */
+function CamposDePlazo({ valor, onChange }: { valor: Plazo; onChange: (v: Plazo) => void }) {
+  const t = useAppT()
+  return <>
+    <Input label={t('portalServicio.plazo_dias')} type="number" min={1} max={3650} value={valor.plazo_dias} onChange={e => onChange({ plazo_dias: e.target.value, plazo: '' })} />
+    <CampoFecha label={t('portalServicio.plazo_fecha')} value={valor.plazo} onChange={v => onChange({ plazo: v, plazo_dias: '' })} />
+  </>
+}
+
+function CambiarPlazo({ asignacion, onClose }: { asignacion: Asignacion; onClose: () => void }) {
+  const t = useAppT()
+  const toast = useToast()
+  const aviso = useAvisoDeErrorPS()
+  const qc = useQueryClient()
+  const [f, setF] = useState<Plazo>({ plazo_dias: asignacion.plazo_dias ? String(asignacion.plazo_dias) : '', plazo: asignacion.plazo ?? '' })
+  const guardar = useMutation({
+    mutationFn: () => formacionApi.cambiarPlazo(asignacion.clave, { plazo_dias: f.plazo_dias ? Number(f.plazo_dias) : null, plazo: f.plazo || null }),
+    onSuccess: r => { toast.success(t('portalServicio.plazo_cambiado', { n: r.inscripciones })); qc.invalidateQueries({ queryKey: CLAVES_PS.formacion }); onClose() },
+    onError: aviso,
+  })
+  return (
+    <Modal open onClose={onClose} size="sm" title={t('portalServicio.cambiar_plazo')} subtitle={asignacion.curso ? `${asignacion.curso.codigo} · ${asignacion.curso.titulo}` : undefined}>
+      <div className="u-stack-16">
+        <div className="ui-rejilla-campos"><CamposDePlazo valor={f} onChange={setF} /></div>
+        <p className="u-hint">{t('portalServicio.cambiar_plazo_ayuda')}</p>
+        <PieDeModal>
+          <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
+          <Button loading={guardar.isPending} onClick={() => guardar.mutate()}>{t('common.save')}</Button>
         </PieDeModal>
       </div>
     </Modal>
@@ -117,6 +151,7 @@ export function AsignacionesFormacion() {
   const cursos = useCursosPublicados()
   const [curso, setCurso] = useState('')
   const [nueva, setNueva] = useState(false)
+  const [conPlazo, setConPlazo] = useState<Asignacion | null>(null)
   const { data = [], isLoading } = useQuery({ queryKey: [...CLAVES_PS.formacion, 'asignaciones', curso], queryFn: () => formacionApi.asignaciones({ curso }) })
   const quitar = useMutation({
     mutationFn: (clave: string) => formacionApi.quitar(clave),
@@ -137,7 +172,7 @@ export function AsignacionesFormacion() {
       <Tabla<Asignacion> etiqueta={t('portalServicio.pestana_asignaciones')} filas={data} cargando={isLoading} claveDeFila={a => a.clave} ordenable
         vacio={{ icono: <UserCheck size={28} />, titulo: t('portalServicio.sin_asignaciones') }}
         columnas={[
-          { key: 'curso', label: t('portalServicio.curso'), cabeceraDeFila: true, render: (_, a) => (a.curso ? `${a.curso.codigo} · ${a.curso.titulo}` : '—'), valorOrden: a => a.curso?.codigo },
+          { key: 'curso', label: t('portalServicio.curso'), cabeceraDeFila: true, render: (_, a) => (a.curso ? <EnlaceARuta a={`/formacion-portal?curso=${encodeURIComponent(a.curso.codigo)}`}>{a.curso.codigo} · {a.curso.titulo}</EnlaceARuta> : '—'), valorOrden: a => a.curso?.codigo },
           { key: 'nivel', label: t('portalServicio.nivel_asignacion'), render: (_, a) => e('nivel_asig', a.nivel), valorOrden: a => a.nivel },
           { key: 'a_quien', label: t('portalServicio.a_quien'), render: (_, a) => aQuien(a), sortable: false },
           { key: 'obligatoria', label: t('portalServicio.obligatoria'), render: (_, a) => (
@@ -145,10 +180,14 @@ export function AsignacionesFormacion() {
           { key: 'plazo', label: t('portalServicio.plazo'), render: (_, a) => (a.plazo ? fmtDate(a.plazo) : a.plazo_dias ? t('portalServicio.n_dias', { n: a.plazo_dias }) : '—') },
           { key: 'origen', label: t('portalServicio.origen'), render: (_, a) => e('origen', a.origen) },
           { key: 'acciones', sortable: false, label: <span className="u-sr-only">{t('portalServicio.acciones')}</span>, render: (_, a) => (a.activa
-            ? <Button size="sm" variant="ghost" loading={quitar.isPending && quitar.variables === a.clave} onClick={() => quitar.mutate(a.clave)}>{t('portalServicio.quitar')}</Button>
+            ? <span className="u-actions-8">
+                {a.obligatoria && <Button size="sm" variant="ghost" onClick={() => setConPlazo(a)}>{t('portalServicio.cambiar_plazo')}</Button>}
+                <Button size="sm" variant="ghost" loading={quitar.isPending && quitar.variables === a.clave} onClick={() => quitar.mutate(a.clave)}>{t('portalServicio.quitar')}</Button>
+              </span>
             : <StatusBadge kind="neutral" caps={false}>{t('portalServicio.inactiva')}</StatusBadge>) },
         ]} />
       {nueva && <NuevaAsignacion onClose={() => setNueva(false)} />}
+      {conPlazo && <CambiarPlazo asignacion={conPlazo} onClose={() => setConPlazo(null)} />}
     </div>
   )
 }

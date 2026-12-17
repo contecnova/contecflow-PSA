@@ -520,6 +520,16 @@ class AIGuardrailEngine:
 
 # ── Policy & Audit CRUD service functions ────────────────────────────────────
 
+_CAMPOS_DE_POLITICA = ("name", "description", "applies_to_modules", "applies_to_roles", "scope", "action", "pii_entity_types",
+                       "redact_strategy", "forbidden_keywords", "max_prompt_tokens", "priority", "is_active")
+
+
+def _auditar_politica(db: Session, actor, accion: str, policy, antes: Optional[dict] = None) -> None:
+    from app.services.audit import audit_log
+    audit_log(db, actor, accion, "ai_guardrail_policy", policy.id, policy.name, old_values=antes,
+              new_values={c: getattr(policy, c) for c in _CAMPOS_DE_POLITICA if antes is None or antes.get(c) != getattr(policy, c)})
+
+
 def create_policy(
     db: Session,
     org_id: str,
@@ -536,6 +546,7 @@ def create_policy(
     max_prompt_tokens: int,
     priority: int,
     is_active: bool,
+    actor=None,
 ):
     policy = AIGuardrailPolicyModel(
         id                  = str(uuid.uuid4()),
@@ -555,6 +566,7 @@ def create_policy(
         created_by          = created_by,
     )
     db.add(policy)
+    _auditar_politica(db, actor, "CREATE", policy)
     db.commit()
     db.refresh(policy)
     return policy
@@ -577,16 +589,21 @@ def get_policy(db: Session, policy_id: str, org_id: str):
     ).first()
 
 
-def update_policy(db: Session, policy, updates: Dict[str, Any]):
+def update_policy(db: Session, policy, updates: Dict[str, Any], actor=None):
+    antes = {c: getattr(policy, c) for c in _CAMPOS_DE_POLITICA}
     for key, val in updates.items():
         setattr(policy, key, val)
+    _auditar_politica(db, actor, "UPDATE", policy, antes)
     db.commit()
     db.refresh(policy)
     return policy
 
 
-def deactivate_policy(db: Session, policy) -> None:
+def deactivate_policy(db: Session, policy, actor=None) -> None:
+    antes = {"is_active": policy.is_active}
     policy.is_active = False
+    from app.services.audit import audit_log
+    audit_log(db, actor, "DEACTIVATE", "ai_guardrail_policy", policy.id, policy.name, old_values=antes, new_values={"is_active": False})
     db.commit()
 
 

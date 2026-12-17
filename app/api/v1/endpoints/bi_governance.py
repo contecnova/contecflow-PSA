@@ -218,6 +218,19 @@ def list_fields(
     return APIResponse.ok(data={'items': items, 'count': len(items)})
 
 
+@router.delete('/bi/governance/field-sensitivity/{sensitivity_id}', summary='Quitar la sensibilidad de un campo BI')
+@limiter.limit("30/minute")
+def delete_field(
+    sensitivity_id: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(requiere_capacidad("bi.administrar")),
+):
+    if not svc.delete_field_sensitivity(db, organization_id=current_user.organization_id, sensitivity_id=sensitivity_id, current_user=current_user):
+        raise error_http(404, "no_encontrado", detail="Clasificación de campo no encontrada", que="clasificacion_de_campo")
+    return APIResponse.ok(data={'ok': True})
+
+
 @router.put('/bi/governance/field-sensitivity', summary='Crear/actualizar sensibilidad de campo BI')
 @limiter.limit("30/minute")
 def upsert_field(

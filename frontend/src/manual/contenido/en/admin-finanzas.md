@@ -25,6 +25,8 @@ Hours from that date are valued with it. To raise prices in January, {{ratecards
 
 ![The rate cards](captura:admin-finanzas-tarifas)
 
+To change the name or what it applies to, press {{tarifas_ui.editar_tabla}}. If a client or a project has a special price, add it with {{tarifas_ui.nueva_excepcion}}: it takes precedence over the table.
+
 ## {{ajustes.s_user_costs}}: what it costs you
 
 1. Open [{{ajustes.s_user_costs}}](app:/settings/user-costs). If there are no countries, press {{usercosts.cargar_predefinidos}}.
@@ -37,6 +39,8 @@ When there is a pay rise, create another version: past months keep their cost. {
 
 > [!importante] This is salary data. Every change is recorded with who made it.
 
+If you made a mistake in a version, edit it or use {{usercosts.borrar_version}}. When you delete it, the previous one covers its dates.
+
 ## {{ajustes.s_divisas}}: invoicing in another currency
 
 The application uses the European Central Bank's official rates, each amount with the rate of its date.
@@ -46,6 +50,8 @@ The application uses the European Central Bank's official rates, each amount wit
 3. If you are going to load old invoices, enter the date in {{divisas.cargar_desde}} and press {{divisas.cargar_historico}}.
 
 In the table below you look up a currency's rate on a given day. If the data gets old, a warning appears.
+
+The ones you entered by hand are corrected and deleted in the [{{nav.finance_dashboard}}](app:/finance-dashboard). The official ones cannot be deleted.
 
 ## {{ajustes.s_cierre_de_periodos}}: so nobody changes the past
 
@@ -83,6 +89,17 @@ Example: email costs €2,000 a month and three departments use it.
 4. Press {{common.save}} and then {{internos.vista_previa}} to see how much falls to each one.
 
 The month's charges will include it. More in [Internal clients](manual:clientes-internos). The accounting ledger account on this screen is only needed if you pass the charges to your accounting program.
+
+## {{ajustes.s_propuestas}}: the text of your offers
+
+Used by management and project managers.
+
+1. Open [{{ajustes.s_propuestas}}](app:/settings/propuestas) and press {{oportunidad88.nueva_plantilla}}.
+2. Give it a name, "Maintenance offer", and write the {{oportunidad88.texto}}.
+3. Below are the details that fill in on their own, such as the client or the amount. Copy them where you want them to appear.
+4. Press {{common.save}}.
+
+You choose it in the details of each opportunity. Changing it does not affect proposals already generated.
 
 ## If something doesn't work
 

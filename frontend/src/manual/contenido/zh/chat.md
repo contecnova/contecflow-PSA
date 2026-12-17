@@ -38,6 +38,8 @@ Luis 想向 Ana 询问 Acme Industries 的交付情况。
 
 要退出群组，请打开 {{chat.mas_acciones}} 并点击 {{chat.leave_group}}。使用 {{chat.mute}} 则留在群里，但不再收到通知。
 
+频道的名称、主题和说明使用 {{chat.editar_canal}} 修改。
+
 ## 提醒某人并发送文件
 
 - 输入 **@** 和姓名。即使对方关闭了聊天，也会收到通知。
@@ -54,6 +56,8 @@ Luis 想向 Ana 询问 Acme Industries 的交付情况。
 - {{chat.edit}} 和 {{chat.delete}} 用于修改自己的消息。
 
 要查找较早的内容，请点击 {{chat.search_messages}}，输入至少两个字符。
+
+点击已置顶或已保存的消息，可以跳转到它在对话中的位置。不再需要时，请使用 {{chat.desfijar}} 或 {{chat.quitar_guardado}}。
 
 ## 发起通话
 

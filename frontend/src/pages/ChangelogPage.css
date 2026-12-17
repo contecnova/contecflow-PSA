@@ -31,9 +31,9 @@
   font-size: var(--text-2xs); padding: 1px var(--space-1-5); border-radius: var(--radius-md);
   background: var(--surface-3); color: var(--text-3);
 }
-.chl-card-title { font-size: var(--text-md); font-weight: 700; color: var(--text-1); overflow-wrap: anywhere; }
+.chl-card-title { font-size: var(--text-md); font-weight: 700; color: var(--text-1); overflow-wrap: anywhere; text-align: left; }
 .chl-card-side { display: flex; align-items: center; gap: var(--space-2); flex-shrink: 0; }
-.chl-card-desc { font-size: var(--text-sm); color: var(--text-2); line-height: 1.5; overflow-wrap: anywhere; }
+.chl-card-desc { font-size: var(--text-sm); color: var(--text-2); line-height: 1.5; overflow-wrap: anywhere; white-space: pre-line; }
 .chl-card-author { font-size: var(--text-xs); color: var(--text-3); margin-top: var(--space-2); }
 
 /* Formularios de los modales */
@@ -49,3 +49,7 @@
 .chl-note--empty { --chl-color: var(--warning); font-size: var(--text-base); font-weight: 500; }
 
 /* Barra de filtros */
+
+/* La tarjeta enseña el principio de la nota; entera, en su ficha (PENDIENTE 88). */
+.chl-card-desc--corta { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+.chl-card-title:hover { color: var(--accent); }

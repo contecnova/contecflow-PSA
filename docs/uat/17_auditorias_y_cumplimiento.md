@@ -22,8 +22,9 @@
 | Formularios de auditoría (/auditorias/formularios) | UAT-AUD-037 a UAT-AUD-046 |
 | Certificaciones (/certificaciones) | UAT-AUD-047 a UAT-AUD-063 |
 | Idioma y rendimiento del grupo | UAT-AUD-064 a UAT-AUD-065 |
+| Todo se abre, se edita y se enlaza | UAT-AUD-067 a UAT-AUD-069 |
 
-Total de casos: 65.
+Total de casos: 69.
 
 ## Auditorías: estructura y acceso (/auditorias)
 
@@ -90,7 +91,7 @@ Total de casos: 65.
 - **Precondición:** tipos de auditoría y formularios publicados.
 - **Pasos:**
   1. Pulsar «Nueva auditoría».
-  2. Elegir «Tipo» (el botón «Crear» sigue deshabilitado hasta hacerlo), «Formulario» (o «El del tipo»), escribir «Título» y elegir «Ámbito», «Auditor», «Auditado», «Fecha prevista», «Hacer como tarde el» e «Idioma».
+  2. Elegir «Tipo» (el botón «Crear» sigue deshabilitado hasta hacerlo), «Formulario» (o «El del tipo»), escribir «Título» y elegir «Ámbito», «Auditor», «Auditado», «Responsable», «Fecha prevista», «Hacer como tarde el» e «Idioma».
   3. Pulsar «Crear».
 - **Esperado:**
   - La auditoría aparece con código correlativo AUD-… y estado Planificada; el auditor recibe aviso y la ve en «Mi bandeja». Si el auditor es la misma persona que el auditado se impide. Queda auditoría.
@@ -776,4 +777,52 @@ Total de casos: 65.
   1. Abrir la lista de auditorías, el panel, el calendario, el catálogo de Certificaciones y la matriz.
 - **Esperado:**
   - Cada pantalla carga con menos de 30 consultas y la API principal en menos de 300 ms; las listas largas paginan.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+## Todo se abre, se edita y se enlaza
+
+### UAT-AUD-067 · Editar la auditoría, el hallazgo y la acción
+- **Ruta:** `/auditorias` y `/auditorias/:id` · **Rol:** pm (carlos.ruiz) · **Tipo:** negativo
+- **Precondición:** Una auditoría planificada, otra cerrada, un hallazgo abierto, uno cerrado y una acción verificada.
+- **Pasos:**
+  1. En la planificada pulsar «Editar la auditoría», cambiar auditor, fechas y ámbito y guardar.
+  2. Buscar el botón en la cerrada.
+  3. Abrir el hallazgo abierto, editarlo y abrir su acción con el análisis de causa.
+  4. Abrir el hallazgo cerrado y la acción verificada.
+  5. En el panel pulsar un recuento.
+- **Esperado:**
+  - El cambio queda en la auditoría con el antes y el después.
+  - La cerrada no se edita.
+  - El hallazgo cerrado dice «Está cerrado: ya es parte del registro y no se edita» y la acción, «Está verificada: ya es parte del registro y no se edita».
+  - El recuento abre la lista filtrada.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-AUD-068 · Ámbitos y escalado en solo lectura
+- **Ruta:** `/auditorias` (pestaña «Planificación») · **Rol:** pm (ana.torres) y admin · **Tipo:** seguridad
+- **Precondición:** Ámbitos con sedes y plantas.
+- **Pasos:**
+  1. Con Ana, abrir los ámbitos y el escalado.
+  2. Con `admin`, cambiar el ámbito padre de una planta.
+  3. Intentar poner como padre uno de sus propios hijos.
+- **Esperado:**
+  - Ana lo lee y ve «Estos ajustes y las reglas solo los cambia quien administra las auditorías».
+  - Lo que cuelga de la planta se mueve con ella.
+  - El tercer paso se rechaza.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-AUD-069 · Certificaciones: programa, evidencia, incidente y certificado
+- **Ruta:** `/certificaciones` · **Rol:** pm (ana.torres) y team_lead · **Tipo:** negativo
+- **Precondición:** Un programa con controles, una evidencia manual, otra medida por la plataforma, un incidente NIS2 y un certificado.
+- **Pasos:**
+  1. Abrir el programa, editarlo y pulsar su proyecto y «Ver sus controles».
+  2. En el panel pulsar una cifra y en la matriz una celda.
+  3. Editar la evidencia manual; abrir la medida.
+  4. En un control pulsar «Vincular tarea».
+  5. Editar el incidente y abrir su ticket.
+  6. Como jefe de equipo, abrir un certificado y un proveedor crítico.
+- **Esperado:**
+  - Cada cifra y cada celda llevan a su lista o a su control.
+  - La medida se lee y dice «Es una medida del sistema, de una tarea o del GRC: no se edita».
+  - Cambiar la detección del incidente recalcula sus plazos.
+  - El jefe de equipo lo lee todo sin botones de guardar.
 - **Resultado:** ☐ OK ☐ KO — notas:

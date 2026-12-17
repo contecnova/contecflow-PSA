@@ -13,11 +13,12 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { BookOpen, Gauge, History, ListChecks, MessagesSquare, Plus } from 'lucide-react'
 import PageShell from '../../components/layout/PageShell'
 import PageHeader from '../../components/layout/PageHeader'
-import { Button, Select, SelectorDeContexto, StatusBadge, Tabla, Tabs } from '../../components/ui'
+import { Button, DatosDeFicha, Modal, Select, SelectorDeContexto, StatusBadge, Tabla, Tabs } from '../../components/ui'
 import Pagination from '../../components/ui/Pagination'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useAuth } from '../../context/AuthContext'
 import { fmtDateTime } from '../../utils/helpers'
+import { humanizar } from '../../lib/legible'
 import { CLAVES_ANALITICA, analiticaApi } from '../../services/api/analitica'
 import type { Metrica, PreguntaAuditada } from '../../services/api/analitica'
 import { EstadoDeMetrica, TONO_ESTADO_PREGUNTA, useTextoDelMotor } from '../../components/analitica/comun'
@@ -125,6 +126,9 @@ function AuditoriaDePreguntas() {
   const [estado, setEstado] = useState('')
   const [page, setPage] = useState(1)
   const [recibo, setRecibo] = useState<string | null>(null)
+  const [sinRecibo, setSinRecibo] = useState<PreguntaAuditada | null>(null)
+  const { data: catalogo = [] } = useQuery({ queryKey: CLAVES_ANALITICA.metricas(), queryFn: () => analiticaApi.metricas() })
+  const nombreDeMetrica = (clave?: string | null) => (clave ? catalogo.find(m => m.clave === clave)?.etiqueta || humanizar(clave) : '—')
   const filtro = { estado: estado || undefined, page, page_size: TAMANO_DE_PAGINA }
   const { data, isLoading } = useQuery({ queryKey: CLAVES_ANALITICA.auditoria(filtro), queryFn: () => analiticaApi.auditoria(filtro) })
   const total = data?.total ?? 0
@@ -137,12 +141,12 @@ function AuditoriaDePreguntas() {
       </SelectorDeContexto>
       <Tabla<PreguntaAuditada> etiqueta={t('analitica.tab_auditoria')} filas={data?.items ?? []} cargando={isLoading}
         vacio={{ icono: <History />, titulo: t('analitica.sin_auditoria') }}
-        onFila={p => p.recibo_id && setRecibo(p.recibo_id)}
+        onFila={p => (p.recibo_id ? setRecibo(p.recibo_id) : setSinRecibo(p))}
         columnas={[
           { key: 'created_at', label: t('analitica.fecha'), render: (_v, p) => fmtDateTime(p.created_at) },
           { key: 'pregunta', label: t('analitica.pregunta'), cabeceraDeFila: true },
           { key: 'canal', label: t('analitica.canal'), render: (_v, p) => t(`analitica.canal_${p.canal}`, p.canal) },
-          { key: 'metrica', label: t('analitica.metrica'), render: (_v, p) => (p.metrica ? <span className="u-mono">{p.metrica}</span> : '—') },
+          { key: 'metrica', label: t('analitica.metrica'), render: (_v, p) => nombreDeMetrica(p.metrica) },
           { key: 'motor', label: t('analitica.como_motor'), render: (_v, p) => (p.motor ? textoDelMotor({ motor: p.motor, motivo: p.motivo_motor ?? '',
             frescura: p.frescura, en_directo: p.motor !== 'duckdb' }).motor : '—') },
           { key: 'estado', label: t('analitica.estado'), render: (_v, p) => (
@@ -153,6 +157,17 @@ function AuditoriaDePreguntas() {
           { key: 'ms', label: t('analitica.como_tiempo'), alinear: 'derecha', render: (_v, p) => (p.ms == null ? '—' : t('analitica.ms', { n: p.ms })) },
         ]} />
       <Pagination page={page} totalPages={Math.max(1, Math.ceil(total / TAMANO_DE_PAGINA))} onChange={setPage} total={total} pageSize={TAMANO_DE_PAGINA} />
+      {sinRecibo && (
+        <Modal open title={sinRecibo.pregunta} onClose={() => setSinRecibo(null)}>
+          <DatosDeFicha datos={[
+            { clave: 'fecha', etiqueta: t('analitica.fecha'), valor: fmtDateTime(sinRecibo.created_at) },
+            { clave: 'canal', etiqueta: t('analitica.canal'), valor: t(`analitica.canal_${sinRecibo.canal}`, sinRecibo.canal) },
+            { clave: 'metrica', etiqueta: t('analitica.metrica'), valor: nombreDeMetrica(sinRecibo.metrica) },
+            { clave: 'estado', etiqueta: t('analitica.estado'), valor: t(`analitica.estado_pregunta_${sinRecibo.estado}`, sinRecibo.estado) },
+            { clave: 'motivo', etiqueta: t('analitica.motivo_sin_recibo'), valor: <span className="u-prewrap">{sinRecibo.motivo_rechazo || t('analitica.pregunta_sin_recibo')}</span> },
+          ]} />
+        </Modal>
+      )}
       {recibo && <ReciboAnalitico id={recibo} onClose={() => setRecibo(null)} />}
     </div>
   )

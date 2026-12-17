@@ -1,5 +1,8 @@
 /* Controles.tsx: barra de filtros, chip, segmentado y pulsable. Solo tokens. */
-.ui-barra-filtros__acciones { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+/* No encoge: si no cabe junto a los filtros, baja entera a la fila siguiente (antes se partía en columna). */
+.ui-barra-filtros__acciones { flex: 0 0 auto; max-width: 100%; display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+/* Un desplegable suelto mide lo que su texto: su mínimo del kit no contaba en el ancho del grupo y mandaba los botones a otra fila. */
+.ui-barra-filtros__acciones > select.ui-select--suelto { width: auto; min-width: var(--ancho-min-desplegable-suelto); flex: 0 0 auto; max-width: 100%; }
 
 /* Fila de filtros ancha (BarraDeFiltros / ds-toolbar), 23-11-2026: el buscador
    crece hasta un máximo legible; cada desplegable mide lo que su texto más

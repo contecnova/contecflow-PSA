@@ -6,7 +6,7 @@
  * El PM del proyecto y administración asignan y liberan; el resto solo mira
  * (quien no ve fichas ajenas, solo lo suyo del equipo).
  */
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Boxes, Euro, KeyRound, Laptop, Plus, Users } from 'lucide-react'
 import { almIntegracionApi } from '../../services/api/almIntegracion'
@@ -20,6 +20,11 @@ import { useToast } from '../../context/ToastContext'
 import { fmtCurrency, fmtDate } from '../../utils/helpers'
 import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
 import DateInput from '../ui/DateInput'
+import { useAuth } from '../../context/AuthContext'
+import { Pulsable } from '../ui'
+import EnlaceAFicha from '../fichas/EnlaceAFicha'
+import FichaLicencia from './FichaLicencia'
+import FichaActivo from './FichaActivo'
 import { Estado, etiqueta, mensajeDeError } from './almComun'
 import './almIntegracion.css'
 
@@ -84,13 +89,30 @@ export default function RecursosTecnicosDelProyecto({ projectId }: { projectId: 
   )
 }
 
+/** El nombre de una licencia o un equipo: abre su ficha a quien gestiona licencias y equipos. */
+function Recurso({ tipo, id, children }: { tipo: string; id?: string | null; children: ReactNode }) {
+  const { puede } = useAuth()
+  const [abierta, setAbierta] = useState(false)
+  if (!id || !puede('alm.ver')) return <>{children}</>
+  const cerrar = () => setAbierta(false)
+  return <>
+    <Pulsable className="ficha-enlace" onClick={() => setAbierta(true)}>{children}</Pulsable>
+    {abierta && (tipo === 'license' ? <FichaLicencia licenseId={id} onClose={cerrar} /> : <FichaActivo assetId={id} onClose={cerrar} />)}
+  </>
+}
+
+const FICHA_DEL_TITULAR = { user: 'persona', project: 'proyecto', client: 'cliente' } as const
+
 function TablaDeAsignaciones({ filas, gestionar, projectId, titular }: { filas: AsignacionAlm[]; gestionar: boolean; projectId: string; titular?: boolean }) {
   const t = useAppT()
   return <DataTable<AsignacionAlm> data={filas} emptyTitle={t('almint.sin_asignaciones')} columns={[
     { key: 'resource_name', label: t('almint.col_recurso'), render: (_v, f) => <span className="almint-pastillas">
       {f.resource_type === 'license' ? <KeyRound size={14} aria-hidden /> : <Laptop size={14} aria-hidden />}
-      <span>{f.resource_name}{f.asset_tag ? ` · ${f.asset_tag}` : ''}</span></span> },
-    ...(titular ? [{ key: 'holder_name', label: t('almint.col_titular') }] : []),
+      <Recurso tipo={f.resource_type} id={f.license_id ?? f.asset_id}>{f.resource_name}{f.asset_tag ? ` · ${f.asset_tag}` : ''}</Recurso></span> },
+    ...(titular ? [{ key: 'holder_name', label: t('almint.col_titular'), render: (_v: never, f: AsignacionAlm) => {
+      const tipo = FICHA_DEL_TITULAR[f.holder_type as keyof typeof FICHA_DEL_TITULAR]
+      return tipo ? <EnlaceAFicha tipo={tipo} id={f.holder_id} nombre={f.holder_name} /> : f.holder_name || '—'
+    } }] : []),
     { key: 'mode', label: t('almint.col_modo'), render: (_v, f) => etiqueta(t, 'modo', f.mode) },
     { key: 'quantity', label: t('almint.col_cantidad') },
     { key: 'status', label: t('almint.col_estado'), render: (_v, f) => <span className="almint-pastillas"><Estado t={t} codigo={f.status} />{f.overdue && <Estado t={t} codigo="vencido" />}</span> },
@@ -104,7 +126,7 @@ function TablaDeCoste({ filas }: { filas: CosteAgrupado[] }) {
   const t = useAppT()
   const monedaEmpresa = useFormatoMoneda().moneda
   return <DataTable<CosteAgrupado> data={filas} columns={[
-    { key: 'resource_name', label: t('almint.col_recurso') },
+    { key: 'resource_name', label: t('almint.col_recurso'), render: (_v, f) => <Recurso tipo={f.resource_type} id={f.resource_id}>{f.resource_name}</Recurso> },
     { key: 'kind', label: t('almint.col_tipo_coste'), render: (_v, f) => etiqueta(t, 'tipo_coste', f.kind) },
     { key: 'days', label: t('almint.col_dias') },
     { key: 'amount', label: t('almint.col_importe'), render: (_v, f) => fmtCurrency(f.amount, f.currency || monedaEmpresa) },

@@ -35,6 +35,8 @@ Si mueves una tarea ya cerrada, se te pide el {{tasks.motivo}}. Escríbelo: el e
 
 Las horas reales salen solas de lo que apuntas en [Registrar tus horas](manual:registrar-horas).
 
+La ficha dice también a qué proyecto, épica y sprint pertenece la tarea. Con {{common.edit}} cambias la {{tasks.fase}} y el {{tasks.avance_pct}}. Si te equivocas al comentar, pulsa {{tasks.editar_comentario}} en tu mensaje.
+
 ## Avisar de que estás bloqueado
 
 1. En la ficha, pulsa {{common.edit}}.
@@ -77,6 +79,8 @@ La tarea aparece en el tablero con su código y Luis recibe un aviso.
 | {{planificador.vista_workload}} | Saber quién va sobrado y quién no llega |
 
 En las cuatro últimas puedes guardar tus filtros con {{planificador.guardar_vista}} para no repetirlos.
+
+En cualquiera de ellas, pulsa una tarea para abrirla. A una vista tuya le cambias el nombre con {{planificador.renombrar_vista}}. Dirección y los jefes de proyecto pueden marcarla como {{planificador.compartir_vista}}.
 
 ## Si algo no sale
 

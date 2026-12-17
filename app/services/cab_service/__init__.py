@@ -57,6 +57,8 @@ from app.services.cab_service.webhooks_entrantes import (  # noqa: F401
 
 from app.services.cab_service.correo import (  # noqa: F401
     SYSTEM_EMAIL_TEMPLATES,
+    update_email_template,
+    delete_email_template,
     render_template,
     send_email_smtp,
     list_email_templates,
@@ -100,6 +102,9 @@ from app.services.cab_service.cab import (  # noqa: F401
     close_cab_vote,
     list_maintenance_windows,
     create_maintenance_window,
+    update_maintenance_window,
+    delete_maintenance_window,
+    ventanas_de_cambio,
     schedule_cr_in_window,
 )
 

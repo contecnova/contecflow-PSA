@@ -46,6 +46,9 @@ ESTADOS = ("borrador", "en_revision", "validada", "archivada")
 TIPOS = ("evitar", "repetir")
 SEVERIDADES = ("baja", "media", "alta")
 VALORES_DE_USO = ("util", "aplicada", "no_aplica")
+#: Valorar desde la propia ficha (PENDIENTE 88): un voto por persona, sin proyecto ni ticket de por medio.
+CONTEXTO_FICHA = "leccion"
+_USOS_EN_LA_FICHA = 50
 ESTADOS_DE_ACCION = ("abierta", "en_curso", "hecha", "descartada")
 
 
@@ -445,17 +448,36 @@ def _dict(db: Session, l: Leccion, usuario=None, detalle: bool = False) -> dict:
             for h in d["hechos"]:
                 if isinstance(h, dict) and h.get("clave"):
                     h["etiqueta"] = _tx(h["clave"], idioma)
-        d["acciones"] = [_accion_dict(a) for a in db.query(LeccionAccion).filter(LeccionAccion.leccion_id == l.id)
-                         .order_by(LeccionAccion.created_at).all()]
+        acciones_ = db.query(LeccionAccion).filter(LeccionAccion.leccion_id == l.id).order_by(LeccionAccion.created_at).all()
+        usos_ = (db.query(LeccionUso).filter(LeccionUso.leccion_id == l.id)
+                 .order_by(LeccionUso.created_at.desc()).limit(_USOS_EN_LA_FICHA).all())
+        nombres = _nombres(db, l, [a.responsable_id for a in acciones_] + [u.user_id for u in usos_])
+        d.update(nombres.pop("de_la_leccion"))
+        d["acciones"] = [{**_accion_dict(a), "responsable_nombre": nombres.get(a.responsable_id)} for a in acciones_]
         d["historial_usos"] = [{"valor": u.valor, "contexto_tipo": u.contexto_tipo, "contexto_id": u.contexto_id,
-                                "nota": u.nota, "user_id": u.user_id,
-                                "created_at": u.created_at.isoformat() if u.created_at else None}
-                               for u in db.query(LeccionUso).filter(LeccionUso.leccion_id == l.id)
-                               .order_by(LeccionUso.created_at.desc()).limit(50).all()]
+                                "nota": u.nota, "user_id": u.user_id, "user_nombre": nombres.get(u.user_id),
+                                "created_at": u.created_at.isoformat() if u.created_at else None} for u in usos_]
         if usuario is not None:
             d["puedo_editar"] = puede_editar(db, usuario, l)
             d["puedo_validar"] = puede_validar(db, usuario)
+            d["mi_valoracion"] = _mis_valoraciones(db, usuario, CONTEXTO_FICHA, l.id).get(l.id)
+            for a in d["acciones"]:
+                a["puedo_editar"] = d["puedo_editar"] or a["responsable_id"] == usuario.id
     return d
+
+
+def _nombres(db: Session, l: Leccion, personas: list) -> dict:
+    """Los nombres que enseña la ficha (PENDIENTE 88: nada de identificadores ni códigos sin nombre)."""
+    from app.models.clients import Client
+    from app.models.project import Project
+    from app.models.user import User
+    ids = {i for i in [*personas, l.autor_id, l.validada_por] if i}
+    nombres: dict = dict(db.query(User.id, User.full_name).filter(User.id.in_(ids)).all()) if ids else {}
+    proyecto = db.query(Project.code, Project.name).filter(Project.id == l.proyecto_id).first() if l.proyecto_id else None
+    cliente = db.query(Client.name).filter(Client.id == l.cliente_id).scalar() if l.cliente_id else None
+    return {**nombres, "de_la_leccion": {
+        "autor_nombre": nombres.get(l.autor_id), "validada_por_nombre": nombres.get(l.validada_por),
+        "proyecto_codigo": proyecto and proyecto.code, "proyecto_nombre": proyecto and proyecto.name, "cliente_nombre": cliente}}
 
 
 def puede_editar(db: Session, usuario, l: Leccion) -> bool:
@@ -825,6 +847,10 @@ def valorar(db: Session, usuario, leccion_id: str, contexto_tipo: str, contexto_
     if valor not in VALORES_DE_USO:
         raise error(400, "valor_no_valido", valor=valor)
     l = _cargar(db, leccion_id)
+    if not _puede_ver(db, usuario, l):   # solo se valora lo que se puede leer
+        raise error(404, "no_encontrado", detail="Lección no encontrada", que="leccion")
+    if contexto_tipo == CONTEXTO_FICHA:
+        contexto_id = l.id
     if contexto_tipo in ("project", "ticket") and contexto_id:
         hechos_de(db, usuario, contexto_tipo, str(contexto_id))
     previo = db.query(LeccionUso).filter(LeccionUso.leccion_id == l.id, LeccionUso.contexto_tipo == contexto_tipo,
@@ -902,13 +928,15 @@ def editar_accion(db: Session, usuario, accion_id: str, datos: dict) -> dict:
 
 
 def acciones(db: Session, usuario, *, solo_mias: bool = False, solo_abiertas: bool = True) -> list[dict]:
-    qry = db.query(LeccionAccion, Leccion.codigo, Leccion.titulo).join(Leccion, Leccion.id == LeccionAccion.leccion_id)
+    from app.models.user import User
+    qry = (db.query(LeccionAccion, Leccion.codigo, Leccion.titulo, User.full_name)
+           .join(Leccion, Leccion.id == LeccionAccion.leccion_id).outerjoin(User, User.id == LeccionAccion.responsable_id))
     if solo_mias:
         qry = qry.filter(LeccionAccion.responsable_id == usuario.id)
     if solo_abiertas:
         qry = qry.filter(LeccionAccion.estado.in_(("abierta", "en_curso")))
-    return [{**_accion_dict(a), "leccion_codigo": c, "leccion_titulo": t}
-            for a, c, t in qry.order_by(LeccionAccion.fecha_limite.is_(None), LeccionAccion.fecha_limite).all()]
+    return [{**_accion_dict(a), "leccion_codigo": c, "leccion_titulo": t, "responsable_nombre": nombre}
+            for a, c, t, nombre in qry.order_by(LeccionAccion.fecha_limite.is_(None), LeccionAccion.fecha_limite).all()]
 
 
 # ── Indicadores ───────────────────────────────────────────────────────────────

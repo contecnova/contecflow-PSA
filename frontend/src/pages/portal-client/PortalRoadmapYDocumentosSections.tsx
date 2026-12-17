@@ -1,5 +1,5 @@
 // Secciones de hoja de ruta, documentos y wiki del portal de cliente. 23-11-2026: troceado de PortalAdvancedSections sin cambio de comportamiento.
-import { type CSSProperties, useEffect, useState } from 'react'
+import { type CSSProperties, type ReactNode, useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Map, BookOpen, FileText, Search, ArrowLeft, FileSignature, Download, CheckCircle2, Package, Wallet, CalendarDays, Eye, ThumbsUp, Tag, MessageSquareText } from 'lucide-react'
 import { useToast } from '../../context/ToastContext'
@@ -9,7 +9,7 @@ import type { ApiError } from '../../services/api'
 import PortalKbArticulo from './PortalKbArticulo'
 import PortalPreguntarALaDocumentacion, { useConocimientoDelPortalActivo, type CitaDelPortal, type TurnoDelPortal } from './PortalPreguntarALaDocumentacion'
 import { MarcaDeTraduccion, textoDe } from './TraduccionAutomatica'
-import { Buscador, Cargando } from '../../components/ui'
+import { Buscador, Cargando, Pulsable } from '../../components/ui'
 import { PortalPageHeader, PortalCard, PortalSection, PortalEmpty, PortalBadge, PortalButton, PortalModal, PortalField, PortalInput, PortalProgress, PortalBanner, PortalTabs } from './PortalUI'
 import { isSafeUrl, sanitizeUrl } from '../../utils/security'
 import { type ClientDocument, type ClientProjectDetail, type KbArticle, type RoadmapDeliverable, type RoadmapMilestone, StatusBadge, type WikiPageDetail, type WikiPageSummary } from './PortalAdvancedComun'
@@ -17,6 +17,8 @@ import { type ClientDocument, type ClientProjectDetail, type KbArticle, type Roa
 // ════════════════════════════════════════════════════════════════════════════
 // PortalRoadmap
 // ════════════════════════════════════════════════════════════════════════════
+type ElementoDelPlan = (RoadmapMilestone & { is_completed: boolean }) | RoadmapDeliverable
+
 export function PortalRoadmap() {
   const traducir = useLang()
   const t = useLang()
@@ -28,6 +30,7 @@ export function PortalRoadmap() {
     }),
   })
 
+  const [abierto, setAbierto] = useState<ElementoDelPlan | null>(null)
   const milestones: RoadmapMilestone[] = data?.milestones || []
   const deliverables: RoadmapDeliverable[] = data?.deliverables || []
   const completedMs = milestones.filter(m => m.is_completed).length
@@ -81,7 +84,7 @@ export function PortalRoadmap() {
                         )}
                       </div>
                       <div className="poadse-box-17">
-                        <div className={`poadse-txt-8 ${m.is_completed ? 'portal-advanced-sections-m14' : 'portal-advanced-sections-m15'}`}>{m.name}</div>
+                        <Pulsable className={`ficha-enlace poadse-txt-8 ${m.is_completed ? 'portal-advanced-sections-m14' : 'portal-advanced-sections-m15'}`} onClick={() => setAbierto({ ...m, is_completed: !!m.is_completed })}>{m.name}</Pulsable>
                         <div className="poadse-row-20">
                           {m.due_date && <span className="poadse-con-icono"><CalendarDays size={12} aria-hidden="true" />{fmtDate(m.due_date)}</span>}
                           {m.billing_pct && <span className="u-warning poadse-con-icono"><Wallet size={12} aria-hidden="true" />{m.billing_pct}%</span>}
@@ -104,7 +107,7 @@ export function PortalRoadmap() {
                     <div key={d.id} className="ds-card ds-card--inset poadse-row-21">
                       <Package size={16} className="portalad-sx7" />
                       <div className="u-flex1-min0">
-                        <div className="poadse-box-18">{d.name}</div>
+                        <Pulsable className="ficha-enlace poadse-box-18" onClick={() => setAbierto(d)}>{d.name}</Pulsable>
                         <div className="u-text3-xs">
                           {d.format && `${d.format} · `}{fmtDate(d.planned_date)}
                         </div>
@@ -118,7 +121,35 @@ export function PortalRoadmap() {
           </PortalCard>
         </div>
       )}
+      {abierto && <DetalleDelPlan elemento={abierto} onClose={() => setAbierto(null)} />}
     </div>
+  )
+}
+
+function DetalleDelPlan({ elemento: e, onClose }: { elemento: ElementoDelPlan; onClose: () => void }) {
+  const t = useLang()
+  const dato = (etiqueta: string, valor: ReactNode) => <div className="u-stack-6"><span className="u-text3-xs">{etiqueta}</span><span>{valor}</span></div>
+  const esHito = 'is_completed' in e
+  return (
+    <PortalModal open onClose={onClose} size="md" avisarSinGuardar={false} title={e.name} subtitle={esHito ? undefined : e.code ?? undefined}
+      footer={<PortalButton variant="secondary" onClick={onClose}>{t('common.close')}</PortalButton>}>
+      <div className="u-stack-16">
+        <div className="ui-rejilla-campos">
+          {dato(t('pv.estado'), <StatusBadge status={esHito ? (e.is_completed ? 'completed' : 'pending') : e.status} />)}
+          {esHito ? <>
+            {dato(t('pv.fecha_prevista'), e.due_date ? fmtDate(e.due_date) : '—')}
+            {e.completed_date && dato(t('st_completed'), fmtDate(e.completed_date))}
+            {e.billing_pct ? dato(t('nav_invoices'), `${e.billing_pct}%`) : null}
+          </> : <>
+            {dato(t('pv.fecha_prevista'), e.planned_date ? fmtDate(e.planned_date) : '—')}
+            {e.delivered_date && dato(t('st_delivered'), fmtDate(e.delivered_date))}
+            {e.accepted_date && dato(t('st_accepted'), fmtDate(e.accepted_date))}
+            {e.format && dato(t('pv.tipo'), e.format)}
+          </>}
+        </div>
+        {!esHito && <p className="u-prewrap">{e.description || t('pv.sin_descripcion')}</p>}
+      </div>
+    </PortalModal>
   )
 }
 

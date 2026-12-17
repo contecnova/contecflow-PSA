@@ -43,7 +43,7 @@ export default function FichaDeMetrica({ clave, onClose }: { clave: string; onCl
   const [explicando, setExplicando] = useState(false)
   const { data: m, isLoading, error } = useQuery({ queryKey: CLAVES_ANALITICA.metrica(clave), queryFn: () => analiticaApi.metrica(clave) })
   const { data: usuarios = [] } = useListaDeUsuarios(undefined, { enabled: catalogo || certificador })
-  const nombre = (id: string | null | undefined) => (id ? usuarios.find(u => u.id === id)?.full_name ?? id : '—')
+  const nombre = (id: string | null | undefined) => (id ? usuarios.find(u => u.id === id)?.full_name ?? t('legible.persona_no_disponible') : '—')
   const refrescar = () => qc.invalidateQueries({ queryKey: CLAVES_ANALITICA.todo })
   const accion = useMutation({
     mutationFn: (que: 'ensayar' | 'certificar' | 'retirar') => analiticaApi[que](clave).then(() => que),

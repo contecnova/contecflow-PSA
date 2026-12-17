@@ -34,6 +34,8 @@ resumen: 及时发现成本或工期超支的项目，并读懂每张图表的�
 
 > [!consejo] 请看趋势，不要只看某一天。刚开始的项目可能连续几周出现异常数值。
 
+点击上方的数字，列表中只保留情况不佳的项目。在明细中可以打开项目本身。
+
 ## 找出风险最高的项目
 
 1. 打开[项目风险](app:/risk-scores)，进入 {{risk_scores_page.tab_senales}} 选项卡。
@@ -68,6 +70,8 @@ resumen: 及时发现成本或工期超支的项目，并读懂每张图表的�
 3. 点击 {{smartalerts.crear}}。{{smartalerts.evaluar_ahora}} 会立即检查该规则。
 
 如果您还没有任何规则，{{smartalerts.cargar_por_defecto}} 会加入常用规则。运营类警报的限值，例如超额工时或预算，可在[设置](manual:admin-sistema)中修改。
+
+要查看已处理的内容，请选择 {{alerts.resueltas}}。如果您的某个警报触发过于频繁，请点击 {{common.edit}} 并更改限值。指标和条件不能更改：如有需要，请另建一个。
 
 ## 展望未来
 

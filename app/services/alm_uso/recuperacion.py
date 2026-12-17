@@ -29,7 +29,7 @@ import logging
 from datetime import timedelta
 from typing import Optional
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.core import timeutil
 from app.core.errores import ErrorDeDominio
@@ -37,7 +37,7 @@ from app.models.alm import ALMLicense
 from app.models.alm import ALMLicenseAssignment as Asignacion
 from app.models.alm_uso import ALMUsoRecuperacion
 from app.services.alm_uso._comun import (
-    ahora, aware, cargar_json, coste_unitario_anual, exigir_org, moneda_de_licencia, umbrales, volcar_json,
+    ahora, aware, cargar_json, coste_unitario_anual, exigir_org, moneda_de_empresa, umbrales, volcar_json,
 )
 from app.core.codigos_de_error import error
 from app.services.textos_de_salida import texto
@@ -50,15 +50,41 @@ TIPO_DE_APROBACION = "license_reclaim"
 
 # ── Contexto del dominio ──────────────────────────────────────────────────────
 
-def contexto_de_asignacion(db: Session, a: Asignacion, fila: Optional[dict] = None) -> dict:
+class _Fichas:
+    """Las licencias, personas y procesos de muchas asignaciones, leídos de una vez (PENDIENTE 89)."""
+
+    def __init__(self, db: Session, org: str, asignaciones: list[Asignacion]):
+        from app.models.user import User
+        self.db, self.org = db, org
+        self.licencias = {lic.id: lic for lic in db.query(ALMLicense).options(joinedload(ALMLicense.contract)).filter(
+            ALMLicense.id.in_({a.license_id for a in asignaciones} or {""}))}
+        personas = {a.holder_user_id for a in asignaciones if a.holder_user_id}
+        self.personas = {u.id: u for u in db.query(User.id, User.role, User.department, User.team).filter(
+            User.id.in_(personas or {""}))}
+        self._monedas: dict = {}
+
+    def moneda(self, lic) -> str:
+        if lic.id not in self._monedas:
+            contrato = lic.contract
+            if contrato is not None and contrato.currency:
+                self._monedas[lic.id] = contrato.currency.upper()
+            else:
+                if None not in self._monedas:
+                    self._monedas[None] = moneda_de_empresa(self.db, self.org).upper()
+                self._monedas[lic.id] = self._monedas[None]
+        return self._monedas[lic.id]
+
+
+def contexto_de_asignacion(db: Session, a: Asignacion, fila: Optional[dict] = None,
+                           fichas: Optional[_Fichas] = None) -> dict:
     """El contexto del dominio `licencias` para una asignación (solo lectura)."""
-    from app.models.user import User
     from app.services.alm_uso.estado import Lector
     org = a.organization_id
     if fila is None:
         fila = Lector(db, org, [a.license_id]).de_asignacion(a)
-    lic = db.query(ALMLicense).filter(ALMLicense.id == a.license_id).first()
-    u = db.query(User).filter(User.id == a.holder_user_id).first() if a.holder_user_id else None
+    fichas = fichas or _Fichas(db, org, [a])
+    lic = fichas.licencias.get(a.license_id)
+    u = fichas.personas.get(a.holder_user_id)
     rol = getattr(getattr(u, "role", None), "value", getattr(u, "role", None))
     unit = coste_unitario_anual(lic)
     hoy = timeutil.today()
@@ -70,7 +96,7 @@ def contexto_de_asignacion(db: Session, a: Asignacion, fila: Optional[dict] = No
         "licencia": a.license_id, "producto": getattr(lic, "product_name", None) or getattr(lic, "name", None),
         "proveedor": getattr(lic, "vendor_id", None), "metrica": getattr(lic, "metric", None),
         "tipo_de_licencia": getattr(getattr(lic, "type", None), "value", getattr(lic, "type", None)),
-        "coste_anual": {"cantidad": unit, "moneda": moneda_de_licencia(db, lic, org)} if unit is not None else None,
+        "coste_anual": {"cantidad": unit, "moneda": fichas.moneda(lic)} if unit is not None else None,
         "dias_desde_asignacion": (hoy - a.valid_from).days if a.valid_from else None,
         "en_ausencia": bool(fila.get("en_ausencia")),
         "titular": "persona" if a.holder_type == "user" else "dispositivo",
@@ -101,17 +127,17 @@ def _recuperar_de(evaluacion: dict) -> Optional[dict]:
     return next((p for p in propios if p.get("tipo") == "recuperar"), None)
 
 
-def _conservada(db: Session, org: str, assignment_id: str) -> Optional[ALMUsoRecuperacion]:
-    hoy = timeutil.today()
-    return db.query(ALMUsoRecuperacion).filter(
-        ALMUsoRecuperacion.organization_id == org, ALMUsoRecuperacion.assignment_id == assignment_id,
-        ALMUsoRecuperacion.estado == "conservada", ALMUsoRecuperacion.conservar_hasta >= hoy).first()
+def _conservadas(db: Session, org: str) -> set:
+    """Las asignaciones que alguien dijo que sigue necesitando y cuyo plazo no ha vencido."""
+    return {i for (i,) in db.query(ALMUsoRecuperacion.assignment_id).filter(
+        ALMUsoRecuperacion.organization_id == org, ALMUsoRecuperacion.estado == "conservada",
+        ALMUsoRecuperacion.conservar_hasta >= timeutil.today())}
 
 
-def _abierta(db: Session, org: str, assignment_id: str) -> Optional[ALMUsoRecuperacion]:
-    return db.query(ALMUsoRecuperacion).filter(
-        ALMUsoRecuperacion.organization_id == org, ALMUsoRecuperacion.assignment_id == assignment_id,
-        ALMUsoRecuperacion.estado.in_(ABIERTOS)).first()
+def _abiertas(db: Session, org: str) -> dict:
+    """{asignación: su proceso abierto} de la empresa."""
+    return {r.assignment_id: r for r in db.query(ALMUsoRecuperacion).filter(
+        ALMUsoRecuperacion.organization_id == org, ALMUsoRecuperacion.estado.in_(ABIERTOS))}
 
 
 # ── Avisos ────────────────────────────────────────────────────────────────────
@@ -273,10 +299,12 @@ def _evaluaciones(db: Session, org: str):
                                                Asignacion.status == "active",
                                                Asignacion.holder_type.in_(("user", "asset"))).all()
     lector = Lector(db, org, sorted({a.license_id for a in asignaciones}))
+    fichas = _Fichas(db, org, asignaciones)
+    compiladas = politicas.publicadas(db, org, "licencias")
     for a in asignaciones:
-        ctx = contexto_de_asignacion(db, a, lector.de_asignacion(a))
+        ctx = contexto_de_asignacion(db, a, lector.de_asignacion(a), fichas)
         ev = politicas.evaluar(db, "licencias", contexto={k: v for k, v in ctx.items() if k != "_uso"},
-                               organization_id=org)
+                               organization_id=org, compiladas=compiladas)
         yield a, ctx, ev
 
 
@@ -285,9 +313,10 @@ def pasada(db: Session, org: str) -> dict:
     exigir_org(org)
     gracia = umbrales(db, org).gracia_dias
     cuenta = {"evaluadas": 0, "abiertas": 0, "avanzadas": 0, "cerradas_por_uso": 0, "protegidas": 0}
+    abiertas, conservadas = _abiertas(db, org), _conservadas(db, org)
     for a, ctx, ev in _evaluaciones(db, org):
         cuenta["evaluadas"] += 1
-        rec = _abierta(db, org, a.id)
+        rec = abiertas.get(a.id)
         if rec is not None:
             if ctx.get("estado_de_uso") == "en_uso":
                 _cerrar(db, rec, "cancelada", "volvió a usarla")
@@ -305,7 +334,7 @@ def pasada(db: Session, org: str) -> dict:
         recuperar = _recuperar_de(ev)
         if recuperar is None:
             continue
-        if proteccion(ctx, a, gracia) or _conservada(db, org, a.id):
+        if proteccion(ctx, a, gracia) or a.id in conservadas:
             cuenta["protegidas"] += 1
             continue
         _abrir(db, a, ctx, recuperar)
@@ -321,8 +350,9 @@ def previsualizar(db: Session, org: str) -> dict:
     items = []
     resumen = {"iniciaria": 0, "avanzaria": 0, "cerraria_por_uso": 0, "protegida": 0, "sin_politica": 0,
                "ahorro_anual_potencial": 0.0}
+    abiertas, conservadas = _abiertas(db, org), _conservadas(db, org)
     for a, ctx, ev in _evaluaciones(db, org):
-        rec = _abierta(db, org, a.id)
+        rec = abiertas.get(a.id)
         recuperar = _recuperar_de(ev)
         accion, motivo = None, None
         if rec is not None:
@@ -331,7 +361,7 @@ def previsualizar(db: Session, org: str) -> dict:
             elif rec.estado != "pendiente_aprobacion" and rec.siguiente_paso_at and aware(rec.siguiente_paso_at) <= ahora():
                 accion = "avanzaria"
         elif recuperar is not None:
-            motivo = proteccion(ctx, a, gracia) or ("conservada" if _conservada(db, org, a.id) else None)
+            motivo = proteccion(ctx, a, gracia) or ("conservada" if a.id in conservadas else None)
             accion = "protegida" if motivo else "iniciaria"
         elif ctx.get("estado_de_uso") in ("sin_uso", "infrautilizada"):
             accion = "sin_politica"

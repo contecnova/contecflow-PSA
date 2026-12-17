@@ -25,6 +25,14 @@ Lo usan dirección y los jefes de proyecto. Si quieres ver la venta entera, hast
 
 Si se pierde, muévela a {{pipeline.stage_lost}} en lugar de borrarla: así la {{pagina_pipe.win_rate}} dice la verdad.
 
+### Apuntar lo que vas hablando
+
+1. Pulsa la tarjeta para abrir la ficha y ve a {{oportunidad88.actividades}}.
+2. Elige si ha sido una nota, una llamada, un correo o una reunión.
+3. Cuenta {{oportunidad88.que_ha_pasado}} y pulsa {{oportunidad88.apuntar}}.
+
+Así, quien siga con la venta sabe dónde quedó. En {{oportunidad88.plantilla}} eliges con qué texto se genera la propuesta; se preparan en [{{ajustes.s_propuestas}}](app:/settings/propuestas).
+
 ## Convertirla en proyecto
 
 1. En la ficha de la oportunidad, pulsa {{pagina_pipe.convertir_a_proyecto}} y confirma.
@@ -57,6 +65,12 @@ Si el contrato es un marco y el trabajo se encarga por partes, usa órdenes de t
 1. Abre el contrato y pulsa {{contracts.nueva_ot}}.
 2. Escribe el {{contracts.nombre_de_la_orden}}, el importe, las horas y las fechas.
 3. Pulsa {{contractspage.crear_ot}}. Cambia su estado según avance.
+
+### Cambiar o eliminar un contrato
+
+Ábrelo y pulsa {{common.edit}}. El cliente, el tipo y la fecha de inicio solo se cambian mientras es un borrador; después, cancélalo y crea otro. Una orden de trabajo se corrige igual, desde el contrato.
+
+Eliminar un contrato es cosa de dirección, y solo se puede si no tiene órdenes de trabajo.
 
 ## Revisar un contrato con IA
 

@@ -15,6 +15,7 @@ from app.models.advanced_config import CustomFieldValue
 
 from app.services.advanced_config_service._comun import NotFoundError, logger
 from app.services.advanced_config_service.semillas import seed_numbering
+from app.services.audit import audit_log
 from app.core.codigos_de_error import error
 from app.core.codigos_de_error import ErrorConCodigo
 
@@ -132,12 +133,18 @@ def create_custom_field(data: dict, db: Session) -> dict:
     return {"id": f.id}
 
 
-def update_custom_field(field_id: str, data: dict, db: Session) -> dict:
+def update_custom_field(field_id: str, data: dict, db: Session, user=None) -> dict:
+    """Cambia solo lo enviado; nombre, obligatorio y orden no se vacían."""
     f = _de_empresa(db.query(CustomField).filter(CustomField.id == field_id)).first()
     if not f:
         raise NotFoundError("No encontrado")
-    for k, v in data.items():
-        setattr(f, k, json.dumps(v) if k in ("options", "visible_to_roles") and v else v)
+    data = {k: v for k, v in data.items() if v is not None or k not in ("name", "is_required", "sort_order")}
+    nuevos = {k: (json.dumps(v) if v else None) if k in ("options", "visible_to_roles") else v for k, v in data.items()}
+    antes = {k: getattr(f, k) for k in nuevos}
+    if nuevos != antes:
+        for k, v in nuevos.items():
+            setattr(f, k, v)
+        audit_log(db, user, "UPDATE", "custom_fields", f.id, f.name, antes, nuevos)
     db.commit()
     db.refresh(f)
     return {"id": f.id}

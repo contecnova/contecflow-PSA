@@ -16,6 +16,7 @@ import { useConfirm } from '../../context/ConfirmContext'
 import { extractErr } from '../../utils/helpers'
 import { CLAVES_AUD_PLAN, audPlanApi } from '../../services/api/auditoriasPlanificacion'
 import type { CoberturaNivel, NivelLpa } from '../../services/api/auditoriasPlanificacion'
+import SoloLectura from '../fichas/SoloLectura'
 import { textoEn } from './comun'
 
 const IDIOMAS = ['es', 'en', 'zh'] as const
@@ -46,7 +47,7 @@ export default function Lpa() {
           {administra && <Button icon={<Plus />} onClick={() => setAbierto('nuevo')}>{t('aud.lpa_nuevo_nivel')}</Button>}
         </div>
         <Tabla<NivelLpa> etiqueta={t('aud.lpa_niveles')} filas={niveles} cargando={isLoading} claveDeFila={n => n.id}
-          onFila={administra ? n => setAbierto(n) : undefined} vacio={{ icono: <Layers />, titulo: t('aud.lpa_sin_niveles') }}
+          onFila={setAbierto} vacio={{ icono: <Layers />, titulo: t('aud.lpa_sin_niveles') }}
           columnas={[
             { key: 'nivel', label: t('aud.lpa_nivel'), cabeceraDeFila: true },
             { key: 'nombres', label: t('aud.pl_nombre'), render: (_v, n) => textoEn(n.nombres, lang) },
@@ -95,6 +96,7 @@ function ModalNivel({ nivel, niveles, onClose }: { nivel: NivelLpa | null; nivel
   const toast = useToast()
   const qc = useQueryClient()
   const { confirmar } = useConfirm()
+  const editable = useAuth().puede('auditorias.administrar')
   const [d, setD] = useState({
     nivel: String(nivel?.nivel ?? (Math.max(0, ...niveles.map(n => n.nivel)) + 1)),
     es: nivel?.nombres.es ?? '', en: nivel?.nombres.en ?? '', zh: nivel?.nombres.zh ?? '', rol: nivel?.rol ?? '',
@@ -115,8 +117,9 @@ function ModalNivel({ nivel, niveles, onClose }: { nivel: NivelLpa | null; nivel
   const borrar = useMutation({ mutationFn: () => audPlanApi.borrarNivel(nivel!.id), onSuccess: hecho, onError: e => toast.error(extractErr(e)) })
   const completo = IDIOMAS.every(i => d[i].trim())
   return (
-    <Modal open title={nivel ? `${t('aud.lpa_nivel')} ${nivel.nivel}` : t('aud.lpa_nuevo_nivel')} onClose={onClose} size="lg" cambiosSinGuardar={completo}>
+    <Modal open title={nivel ? `${t('aud.lpa_nivel')} ${nivel.nivel}` : t('aud.lpa_nuevo_nivel')} onClose={onClose} size="lg" cambiosSinGuardar={editable && completo}>
       <div className="u-stack-12">
+        <SoloLectura si={!editable} className="u-stack-12">
         <div className="ui-rejilla-campos">
           <Input label={t('aud.lpa_nivel')} type="number" min={1} max={20} value={d.nivel} disabled={!!nivel} onChange={e => set('nivel', e.target.value)} />
           {IDIOMAS.map(i => <Input key={i} label={`${t('aud.pl_nombre')} (${i.toUpperCase()})`} value={d[i]} required maxLength={200} onChange={e => set(i, e.target.value)} />)}
@@ -129,13 +132,14 @@ function ModalNivel({ nivel, niveles, onClose }: { nivel: NivelLpa | null; nivel
         <Input label={t('aud.pl_recurrencia')} value={d.frecuencia} maxLength={300} hint={t('aud.pl_regla_ayuda')}
           onChange={e => set('frecuencia', e.target.value.toUpperCase())} />
         <Switch label={t('aud.pl_activo')} checked={!!d.activo} onChange={v => set('activo', v)} />
+        </SoloLectura>
         {nivel && nivel.planes > 0 && <Aviso tono="info">{t('aud.lpa_nivel_con_planes', { n: nivel.planes })}</Aviso>}
         <PieDeModal>
-          <Button disabled={!completo} loading={guardar.isPending} onClick={() => guardar.mutate()}>{t('aud.pl_guardar')}</Button>
-          {nivel && <Button variant="danger" icon={<Trash2 />} loading={borrar.isPending} onClick={async () => {
+          {editable && <Button disabled={!completo} loading={guardar.isPending} onClick={() => guardar.mutate()}>{t('aud.pl_guardar')}</Button>}
+          {editable && nivel && <Button variant="danger" icon={<Trash2 />} loading={borrar.isPending} onClick={async () => {
             if (await confirmar({ title: t('aud.lpa_borrar_nivel'), message: t('aud.lpa_borrar_nivel_ayuda'), danger: true, confirmLabel: t('aud.pl_borrar') })) borrar.mutate()
           }}>{t('aud.pl_borrar')}</Button>}
-          <Button variant="secondary" onClick={onClose}>{t('aud.cancelar')}</Button>
+          <Button variant="secondary" onClick={onClose}>{t(editable ? 'aud.cancelar' : 'common.close')}</Button>
         </PieDeModal>
       </div>
     </Modal>

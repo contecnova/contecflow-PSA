@@ -24,13 +24,16 @@ import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import {
   AlertTriangle, ArrowRight, CalendarDays, Check, CheckCircle2, Circle, Clock, Files, Flag, FolderKanban,
-  FolderOpen, Inbox, ListTodo, Plus, Receipt, RotateCcw, Send, X, XCircle,
+  FolderOpen, Inbox, ListTodo, Pencil, Plus, Receipt, RotateCcw, Send, Trash2, X, XCircle,
 } from 'lucide-react'
-import { Button, Card, EmptyState, FormField, Input, Modal, PieDeModal, Select, Switch, Tabs, useErroresDeCampo, Textarea, SelectorDeContexto } from '../components/ui'
+import { Button, Card, EmptyState, FormField, IconButton, Pulsable, Input, Modal, PieDeModal, Select, Switch, Tabs, useErroresDeCampo, Textarea, SelectorDeContexto } from '../components/ui'
 import { useAppT } from '../i18n/AppLangContext'
 import DsBadge from '../components/ui/StatusBadge'
 import type { StatusBadgeKind } from '../components/ui/StatusBadge'
 import DateInput from '../components/ui/DateInput'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
+import { useAuth } from '../context/AuthContext'
+import { openConfirmGlobal } from '../context/ConfirmContext'
 import FichaDeHito from '../components/documentos/FichaDeHito'
 
 import { useFormatoMoneda } from '../hooks/useFormatoMoneda'
@@ -38,7 +41,7 @@ import { useListaDeProyectos } from '../hooks/useListas'
 import './MilestoneBillingPage.css'
 type BillingStatus = EstadoDeFacturacionDeHito
 /** El hito de la lista del proyecto o del panel de pendientes (que añade el proyecto). */
-type MilestoneItem = HitoDeFacturacion & { project_name?: string }
+type MilestoneItem = HitoDeFacturacion & { project_name?: string; project_code?: string }
 
 
 // ── Estado: etiqueta, tipo de badge e icono ───────────────────────────────────
@@ -89,13 +92,15 @@ function RejectModal({ milestone, onClose, onReject }: { milestone: MilestoneIte
 }
 
 // ── Tarjeta de hito ───────────────────────────────────────────────────────────
-function MilestoneCard({ m, projectName, onRefresh }: { m: MilestoneItem; projectName: string; onRefresh: () => void | Promise<unknown> }) {
+function MilestoneCard({ m, projectName, projectCode, onRefresh }: { m: MilestoneItem; projectName: string; projectCode?: string; onRefresh: () => void | Promise<unknown> }) {
   const fmtMoneda = useFormatoMoneda()
   const t = useAppT()
   const toast = useToast()
   const [showReject, setShowReject] = useState(false)
   // F5 del gestor documental: ficha del hito (resumen y pestaña Documentos).
-  const [ficha, setFicha] = useState(false)
+  const [ficha, setFicha] = useState<'resumen' | 'documentos' | null>(null)
+  const [editando, setEditando] = useState(false)
+  const gestiona = useAuth().puede('proyectos.responsables')
   const [loading, setLoading] = useState<'complete' | 'uncomplete' | 'request' | 'approve' | 'reject' | 'invoice' | null>(null)
 
   const act = async (action: 'complete' | 'uncomplete' | 'request' | 'approve' | 'reject' | 'invoice', payload?: string) => {
@@ -119,6 +124,14 @@ function MilestoneCard({ m, projectName, onRefresh }: { m: MilestoneItem; projec
   }
 
 
+  const eliminar = () => openConfirmGlobal({
+    message: t('hitos.confirmar_eliminar', { nombre: m.name }), danger: true,
+    onConfirm: async () => {
+      try { await milestonesApi.delete(m.id); toast.success(t('hitos.eliminado')); await onRefresh() }
+      catch (e) { toast.error(extractErr(e, t('pagina_mbill.error'))) }
+    },
+  })
+
   return (
     <Card className="mbill-hito">
       <div className="mbill-hito__fila">
@@ -130,9 +143,9 @@ function MilestoneCard({ m, projectName, onRefresh }: { m: MilestoneItem; projec
               <span className="mbill-meta"><CalendarDays size={14} aria-hidden />{fmtDate(m.due_date)}</span>
             )}
           </div>
-          <div className="mbill-hito__nombre">{m.name}</div>
+          <Pulsable className="ficha-enlace mbill-hito__nombre" onClick={() => setFicha('resumen')}>{m.name}</Pulsable>
           <div className="mbill-hito__datos">
-            {projectName && <span className="mbill-meta"><FolderOpen size={14} aria-hidden />{projectName}</span>}
+            {projectName && <span className="mbill-meta"><FolderOpen size={14} aria-hidden /><EnlaceAFicha tipo="proyecto" id={m.project_id} codigo={projectCode} nombre={projectName} /></span>}
             {m.billing_amount ? (
               <span className="mbill-importe">{fmtMoneda(m.billing_amount)}</span>
             ) : m.billing_pct ? (
@@ -148,17 +161,19 @@ function MilestoneCard({ m, projectName, onRefresh }: { m: MilestoneItem; projec
           {m.invoice_id && (
             <div className="mbill-aviso mbill-aviso--factura">
               <Receipt size={14} aria-hidden />
-              <span>{t('pagina_mbill.factura_generada')}</span>
+              <EnlaceAFicha tipo="factura" id={m.invoice_id} nombre={t('pagina_mbill.factura_generada')} />
             </div>
           )}
         </div>
 
         {/* Acciones según estado */}
         <div className="mbill-hito__acciones">
-          <Button size="sm" variant="ghost" icon={<Files />} onClick={() => setFicha(true)}
+          <Button size="sm" variant="ghost" icon={<Files />} onClick={() => setFicha('documentos')}
             title={t('documentos.ficha_de_hito', { nombre: m.name })}>
             {t('documentos.hito_documentos')}
           </Button>
+          {gestiona && <IconButton variante="caja" ariaLabel={t('hitos.editar', { nombre: m.name })} onClick={() => setEditando(true)}><Pencil /></IconButton>}
+          {gestiona && !m.invoice_id && <IconButton variante="caja" tono="peligro" ariaLabel={t('hitos.eliminar', { nombre: m.name })} onClick={eliminar}><Trash2 /></IconButton>}
           {m.billing_status === 'pending' && (
             <Button size="sm" icon={<Check />} onClick={() => act('complete')} loading={loading === 'complete'}>
               {t('pagina_mbill.marcar_completado')}
@@ -204,8 +219,9 @@ function MilestoneCard({ m, projectName, onRefresh }: { m: MilestoneItem; projec
           onReject={reason => act('reject', reason)}
         />
       )}
+      {editando && <FormularioDeHito projectId={m.project_id} hito={m} onClose={() => setEditando(false)} onSave={() => { setEditando(false); void onRefresh() }} />}
       {ficha && (
-        <FichaDeHito hito={m} proyecto={projectName || null} pestanaInicial="documentos" onClose={() => setFicha(false)}
+        <FichaDeHito hito={m} proyecto={projectName || null} pestanaInicial={ficha} onClose={() => setFicha(null)}
           estado={<StatusBadge status={m.billing_status} />}
           importe={m.billing_amount ? fmtMoneda(m.billing_amount) : m.billing_pct ? `${m.billing_pct}${t('milestonebilling.del_contrato')}` : null} />
       )}
@@ -213,27 +229,36 @@ function MilestoneCard({ m, projectName, onRefresh }: { m: MilestoneItem; projec
   )
 }
 
-// ── Formulario de nuevo hito ──────────────────────────────────────────────────
-function NewMilestoneModal({ projectId, onClose, onSave }: { projectId: string; onClose: () => void; onSave: () => void }) {
+// ── Alta y edición de un hito ─────────────────────────────────────────────────
+/** Estados en los que el servidor ya no deja tocar el importe (se pidió aprobar, se aprobó o se facturó). */
+const IMPORTE_FIJO: BillingStatus[] = ['pending_approval', 'approved', 'invoiced']
+
+function FormularioDeHito({ projectId, hito, onClose, onSave }: { projectId: string; hito?: MilestoneItem; onClose: () => void; onSave: () => void }) {
   const fmtMoneda = useFormatoMoneda()
   const t = useAppT()
   const toast = useToast()
-  const [form, setForm] = useState({ name: '', description: '', due_date: '', billing_amount: '', billing_pct: '', is_go_live: false })
+  const [form, setForm] = useState({
+    name: hito?.name ?? '', description: hito?.description ?? '', due_date: hito?.due_date ?? '',
+    // Con porcentaje, el importe que llega es el calculado: no se escribe como importe fijo.
+    billing_amount: hito?.billing_pct ? '' : String(hito?.billing_amount ?? ''), billing_pct: String(hito?.billing_pct ?? ''),
+    is_go_live: !!hito?.is_go_live,
+  })
+  const importeFijo = !!hito && IMPORTE_FIJO.includes(hito.billing_status)
   const campos = useErroresDeCampo()
   const msg = (k: string) => campos.de(k) ? <div className="u-field-error">{campos.de(k)}</div> : null
   const { mutate, isPending } = useMutation({
     onMutate: () => campos.limpiar(),
-    mutationFn: () => milestonesApi.create(projectId, {
-      ...form,
-      billing_amount: form.billing_amount ? +form.billing_amount : null,
-      billing_pct:    form.billing_pct    ? +form.billing_pct    : null,
-    }),
-    onSuccess: () => { toast.success(t('pagina_mbill.milestone_creado')); onSave() },
+    mutationFn: () => {
+      const { billing_amount, billing_pct, ...datos } = form
+      const importe = importeFijo ? {} : { billing_amount: billing_amount ? +billing_amount : null, billing_pct: billing_pct ? +billing_pct : null }
+      return hito ? milestonesApi.update(hito.id, { ...datos, ...importe }) : milestonesApi.create(projectId, { ...datos, ...importe })
+    },
+    onSuccess: () => { toast.success(t(hito ? 'hitos.guardado' : 'pagina_mbill.milestone_creado')); onSave() },
     onError: (e: unknown) => { if (!campos.recoger(e)) toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) },
   })
 
   return (
-    <Modal open title={t('milestonebilling.nuevo_milestone')} onClose={onClose} size="md">
+    <Modal open title={hito ? t('hitos.editar', { nombre: hito.name }) : t('milestonebilling.nuevo_milestone')} onClose={onClose} size="md">
       <div className="mbill-form">
         <Input error={campos.de('name')} label={t('pagina_mbill.nombre')} value={form.name} onChange={e => { campos.limpiar('name'); setForm(f => ({ ...f, name: e.target.value })) }}
           placeholder={t('milestonebilling.nombre_del_milestone')} />
@@ -242,11 +267,12 @@ function NewMilestoneModal({ projectId, onClose, onSave }: { projectId: string; 
         </FormField>
         {msg('due_date')}
         <div className="mbill-form__dos">
-          <Input error={campos.de('billing_amount')} type="number" label={`${t('pagina_mbill.importe_a_facturar_2')} (${fmtMoneda.simbolo})`} value={form.billing_amount}
+          <Input error={campos.de('billing_amount')} type="number" label={`${t('pagina_mbill.importe_a_facturar_2')} (${fmtMoneda.simbolo})`} value={form.billing_amount} disabled={importeFijo}
             onChange={e => { campos.limpiar('billing_amount'); setForm(f => ({ ...f, billing_amount: e.target.value })) }} placeholder={t('pagina_mbill.importe_a_facturar_2')} />
-          <Input error={campos.de('billing_pct')} type="number" label={t('milestonebilling.o_del_contrato')} value={form.billing_pct}
+          <Input error={campos.de('billing_pct')} type="number" label={t('milestonebilling.o_del_contrato')} value={form.billing_pct} disabled={importeFijo}
             onChange={e => { campos.limpiar('billing_pct'); setForm(f => ({ ...f, billing_pct: e.target.value })) }} placeholder={t('milestonebilling.porcentaje_del_contrato')} />
         </div>
+        {importeFijo && <p className="u-text2-sm">{t('hitos.importe_fijo')}</p>}
         <FormField label={t('milestonebilling.descripcion')}>
           <Textarea value={form.description} onChange={e => { campos.limpiar('description'); setForm(f => ({ ...f, description: e.target.value })) }} inputClassName="mbill-textarea" />
         </FormField>
@@ -257,7 +283,7 @@ function NewMilestoneModal({ projectId, onClose, onSave }: { projectId: string; 
       </div>
       <PieDeModal>
         <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-        <Button icon={<Plus />} onClick={() => mutate()} loading={isPending} disabled={!form.name}>{t('pagina_mbill.crear_milestone')}</Button>
+        <Button icon={hito ? undefined : <Plus />} onClick={() => mutate()} loading={isPending} disabled={!form.name}>{t(hito ? 'common.save' : 'pagina_mbill.crear_milestone')}</Button>
       </PieDeModal>
     </Modal>
   )
@@ -285,7 +311,9 @@ export default function MilestoneBillingPage({ projectId }: { projectId?: string
     enabled: !projectId,
   })
 
-  const projectName = projectId ? '' : (projects.find(p => String(p.id) === String(selectedProject))?.name || '')
+  const proyecto = projectId ? undefined : projects.find(p => String(p.id) === String(selectedProject))
+  const projectName = proyecto?.name ?? ''
+  const [estado, setEstado] = useState<string | null>(null)
 
   // Agrupados por estado
   const byStatus = milestones.reduce<Record<string, MilestoneItem[]>>((acc, m) => {
@@ -320,14 +348,15 @@ export default function MilestoneBillingPage({ projectId }: { projectId?: string
       ) : (
         <>
           {/* Flujo visual */}
-          <div className="mbill-flujo" aria-hidden>
+          <div className="mbill-flujo" role="group" aria-label={t('hitos.filtrar_por_estado')}>
             {Object.entries(STATUS).map(([k, v], i) => (
               <div key={k} className="mbill-flujo__paso">
-                <span className={(byStatus[k]?.length ?? 0) > 0 ? '' : 'mbill-flujo__vacio'}>
+                <Pulsable className={(byStatus[k]?.length ?? 0) > 0 ? (estado && estado !== k ? 'mbill-flujo__vacio' : '') : 'mbill-flujo__vacio'}
+                  disabled={!byStatus[k]?.length} aria-pressed={estado === k} onClick={() => setEstado(e => (e === k ? null : k))}>
                   <DsBadge kind={v.kind} caps={false}>
                     <span className="mbill-badge">{v.icon}{t(v.label)}{(byStatus[k]?.length ?? 0) > 0 ? ` (${byStatus[k].length})` : ''}</span>
                   </DsBadge>
-                </span>
+                </Pulsable>
                 {i < Object.keys(STATUS).length - 1 && <ArrowRight size={14} className="mbill-flujo__flecha" />}
               </div>
             ))}
@@ -335,9 +364,9 @@ export default function MilestoneBillingPage({ projectId }: { projectId?: string
 
           {/* Hitos ordenados por flujo */}
           <div className="mbill-lista">
-            {['pending_approval', 'approved', 'completed', 'pending', 'rejected', 'invoiced'].map(status =>
+            {['pending_approval', 'approved', 'completed', 'pending', 'rejected', 'invoiced'].filter(s => !estado || !byStatus[estado]?.length || s === estado).map(status =>
               byStatus[status]?.map(m => (
-                <MilestoneCard key={m.id} m={m} projectName={projectName} onRefresh={refetch} />
+                <MilestoneCard key={m.id} m={m} projectName={projectName} projectCode={proyecto?.code ?? undefined} onRefresh={refetch} />
               ))
             )}
           </div>
@@ -347,7 +376,7 @@ export default function MilestoneBillingPage({ projectId }: { projectId?: string
   )
 
   const modalNuevo = showNew && (
-    <NewMilestoneModal
+    <FormularioDeHito
       projectId={selectedProject}
       onClose={() => setShowNew(false)}
       onSave={() => { setShowNew(false); refetch() }}
@@ -396,7 +425,7 @@ export default function MilestoneBillingPage({ projectId }: { projectId?: string
                 {dashboard.map(m => (
                   <MilestoneCard
                     key={m.id} m={m}
-                    projectName={m.project_name || ''}
+                    projectName={m.project_name || ''} projectCode={m.project_code}
                     onRefresh={refetchDash}
                   />
                 ))}

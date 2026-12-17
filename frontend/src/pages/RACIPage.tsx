@@ -23,6 +23,7 @@ import { Shield, Plus, X, FolderSearch, Grid3x3 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { useToast } from '../context/ToastContext'
 import { extractErr } from '../utils/helpers'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
 import { useAppT } from '../i18n/AppLangContext'
 import { openConfirmGlobal } from '../context/ConfirmContext'
 import { alpha } from '../constants/theme'
@@ -51,6 +52,8 @@ interface RaciAssignment {
   role?: string
   entry_id: IdType
 }
+
+type EntradaRaci = { item_type: string; item_label: string; user_id: string; role: string }
 
 interface RaciItem {
   item_type: string
@@ -112,12 +115,13 @@ function RoleCell({ role, onClick, editable }: { role?: string; onClick?: () => 
   )
 }
 
-function AddEntryModal({ projectId, users, onClose, onSaved }: { projectId: IdType; users: PersonaVisible[]; onClose: () => void; onSaved: () => void }) {
+/** Alta de una entrada y cambio de papel: el servidor reconoce elemento y persona y solo cambia el papel. */
+function AddEntryModal({ projectId, users, inicial, onClose, onSaved }: { projectId: IdType; users: PersonaVisible[]; inicial?: EntradaRaci; onClose: () => void; onSaved: () => void }) {
   const idCampo = useId()
   const traducir = useAppT()
   const t = useAppT()
   const toast = useToast()
-  const [form, setForm] = useState({ item_type: 'deliverable', item_label: '', user_id: '', role: 'R' })
+  const [form, setForm] = useState<EntradaRaci>(inicial ?? { item_type: 'deliverable', item_label: '', user_id: '', role: 'R' })
 
   const camposB = useErroresDeCampo()
   const { mutate: save, isPending } = useMutation({
@@ -136,13 +140,13 @@ function AddEntryModal({ projectId, users, onClose, onSaved }: { projectId: IdTy
   return (
     <div className="u-stack-14">
       <div className="ui-rejilla-campos">
-        <Select error={camposB.de('item_type')} label={t('raci_ui.tipo')} placeholder={false} id={`${idCampo}-1`} value={form.item_type} onChange={onField('item_type')}>
+        <Select error={camposB.de('item_type')} label={t('raci_ui.tipo')} placeholder={false} id={`${idCampo}-1`} disabled={!!inicial} value={form.item_type} onChange={onField('item_type')}>
           {ITEM_TYPES.map(it => <option key={it.value} value={it.value}>{t(it.label)}</option>)}
         </Select>
-        <Input error={camposB.de('item_label')} label={traducir('raci.nombre_del_elemento')} id={`${idCampo}-4`} value={form.item_label} onChange={onField('item_label')} placeholder={traducir('raci.nombre_del_elemento')} />
+        <Input error={camposB.de('item_label')} label={traducir('raci.nombre_del_elemento')} id={`${idCampo}-4`} disabled={!!inicial} value={form.item_label} onChange={onField('item_label')} placeholder={traducir('raci.nombre_del_elemento')} />
       </div>
       <div className="ui-rejilla-campos">
-        <Select error={camposB.de('user_id')} label={t('raci_ui.persona')} placeholder={false} id={`${idCampo}-2`} value={form.user_id} onChange={onField('user_id')}>
+        <Select error={camposB.de('user_id')} label={t('raci_ui.persona')} placeholder={false} id={`${idCampo}-2`} disabled={!!inicial} value={form.user_id} onChange={onField('user_id')}>
           <option value="">{t('raci_ui.selecciona_persona')}</option>
           {users.map(u => <option key={u.id} value={u.id}>{u.full_name}{(u.job_title || u.role) ? ` (${u.job_title || u.role})` : ''}</option>)}
         </Select>
@@ -152,8 +156,8 @@ function AddEntryModal({ projectId, users, onClose, onSaved }: { projectId: IdTy
       </div>
       <div className="u-actions-10">
         <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-        <Button icon={<Plus />} onClick={() => save()} disabled={!form.item_label || !form.user_id} loading={isPending}>
-          {isPending ? t('common.saving') : t('raci_ui.anadir_entrada')}
+        <Button icon={inicial ? undefined : <Plus />} onClick={() => save()} disabled={!form.item_label || !form.user_id} loading={isPending}>
+          {isPending ? t('common.saving') : t(inicial ? 'common.save' : 'raci_ui.anadir_entrada')}
         </Button>
       </div>
     </div>
@@ -168,6 +172,8 @@ export default function RACIPage({ projectId }: { projectId?: string } = {}) {
   const qc = useQueryClient()
   const [selectedProject, setSelectedProject] = useState<IdType | ''>(projectId ?? '')
   const [showAdd, setShowAdd] = useState(false)
+  const [cambiando, setCambiando] = useState<EntradaRaci | null>(null)
+  const cerrarModal = () => { setShowAdd(false); setCambiando(null) }
   // 15-12-2026: lo que la API reserva no se ofrece (antes el botón salía para todos y acababa en 403).
   const gestiona = useAuth().puede('proyectos.responsables')
 
@@ -246,7 +252,7 @@ export default function RACIPage({ projectId }: { projectId?: string } = {}) {
                   <th className="raci-th-3" key={u.id}>
                     <div className="raci-stack">
                       <Avatar name={u.full_name} size={22} url={undefined} />
-                      <span className="raci-box">{u.full_name.split(' ')[0]}</span>
+                      <EnlaceAFicha tipo="persona" id={String(u.id)} className="raci-box" ariaLabel={u.full_name}>{u.full_name.split(' ')[0]}</EnlaceAFicha>
                     </div>
                   </th>
                 ))}
@@ -271,7 +277,7 @@ export default function RACIPage({ projectId }: { projectId?: string } = {}) {
                           {a ? (
                             <div className="raci-row-5">
                               <div className="raci-box-2">
-                                <RoleCell role={a.role} editable={false} />
+                                <RoleCell role={a.role} editable={gestiona} onClick={() => setCambiando({ item_type: item.item_type, item_label: item.item_label, user_id: String(u.id), role: a.role ?? 'R' })} />
                                 {gestiona && <Pulsable /* eslint-disable-line contec/sin-boton-de-icono-propio -- excepción: aspa de quitar dentro de una celda densa de la matriz RACI */ className="raci-btn-3xs" aria-label={t('raci_ui.quitar')} onClick={() => { openConfirmGlobal({ message: t('raci_ui.quitar_confirm'), onConfirm: () => deleteEntry(a.entry_id), danger: true }) }}
                                   title={t('raci_ui.quitar')}>
                                   <X size={12} aria-hidden />
@@ -295,12 +301,13 @@ export default function RACIPage({ projectId }: { projectId?: string } = {}) {
     </div>
   )
 
-  const modal = showAdd && (
-        <Modal open title={t('raci_ui.anadir_entrada_raci')} onClose={() => setShowAdd(false)}>
+  const modal = (showAdd || cambiando) && (
+        <Modal open title={t(cambiando ? 'raci_ui.cambiar_papel' : 'raci_ui.anadir_entrada_raci')} onClose={cerrarModal}>
           <AddEntryModal
             projectId={selectedProject}
             users={usersData}
-            onClose={() => setShowAdd(false)}
+            inicial={cambiando ?? undefined}
+            onClose={cerrarModal}
             onSaved={() => qc.invalidateQueries({ queryKey: ['raci', selectedProject] })}
           />
         </Modal>

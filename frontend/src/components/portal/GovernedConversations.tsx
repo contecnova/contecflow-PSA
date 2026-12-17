@@ -118,14 +118,15 @@ export function GovernedConversationInbox({
   })
   const conversations: Conversation[] = conversationsData || EMPTY_LIST
 
+  const pedida = new URLSearchParams(window.location.search).get('conversation')   // enlace de un aviso
   useEffect(() => {
     if (!conversations.length) {
       setSelectedConversationId(null)
       return
     }
     const exists = conversations.some((conversation) => conversation.id === selectedConversationId)
-    if (!exists) setSelectedConversationId(conversations[0].id)
-  }, [conversations, selectedConversationId])
+    if (!exists) setSelectedConversationId((conversations.find(c => c.id === pedida) ?? conversations[0]).id)
+  }, [conversations, pedida, selectedConversationId])
 
   // Al cambiar de conversación se olvidan la respuesta y la edición en curso.
   useEffect(() => { setReplyTo(null); setEditing(null) }, [selectedConversationId])

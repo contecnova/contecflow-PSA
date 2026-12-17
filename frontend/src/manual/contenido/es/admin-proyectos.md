@@ -17,6 +17,8 @@ Ana quiere distinguir los proyectos de auditoría energética.
 
 El tipo ya sale al crear un proyecto y en los filtros. Aquí están también los sectores de cliente y las categorías de gasto. Los valores marcados {{catalogos_ajustes.del_sistema}} no se tocan.
 
+En {{catalogos_ajustes.project_statuses}} y {{catalogos_ajustes.task_statuses}} cambias el nombre, el color y el orden, pero no puedes añadir estados nuevos. {{catalogos_ajustes.volver_al_original}} deshace el cambio.
+
 ## {{ajustes.s_project_templates}}: no empezar de cero
 
 Si haces varias veces el mismo tipo de proyecto, guarda su esqueleto.
@@ -30,6 +32,8 @@ Si haces varias veces el mismo tipo de proyecto, guarda su esqueleto.
 Para usarla: {{project_templates.create_from_template}}, escribe el nombre, elige cliente y fecha, y pulsa {{project_templates.create_project}}. El proyecto nace con todo dentro.
 
 ![Las plantillas de proyecto](captura:admin-proyectos-plantillas)
+
+Pulsa una plantilla para verla entera, corregirla o borrarla. Los proyectos que ya nacieron de ella no cambian.
 
 ## {{ajustes.s_issue_types}}
 
@@ -65,6 +69,8 @@ En [{{ajustes.s_custom_fields}}](app:/settings/custom-fields) hay dos pestañas:
 
 El campo sale en la ficha en cuanto guardas. Si lo marcas obligatorio, no se podrá guardar una tarea sin él. Al borrar un campo se pierde lo que se había escrito.
 
+Un campo ya creado se puede cambiar: su nombre, su {{settings_sections.valor_por_defecto}} y, si es una lista, sus {{settings_sections.opciones_del_selector}}, una por línea.
+
 ## {{ajustes.s_project_permissions}}: quién entra en cada proyecto
 
 Luis no es del proyecto, pero tiene que seguir cómo va.
@@ -91,6 +97,8 @@ Lo que decidas aquí manda sobre el rol de la persona. {{permisos_proyecto_ui.re
 4. Guarda. Las propuestas se puntúan con los pesos nuevos.
 
 Cómo se usa: [Cartera de proyectos](manual:cartera).
+
+Para cambiar un criterio o una fase que ya existe, pulsa el lápiz de su fila.
 
 ## {{ajustes.s_pir}}
 

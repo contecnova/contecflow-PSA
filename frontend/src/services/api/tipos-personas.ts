@@ -424,6 +424,9 @@ export type Mencion = {
   entity_id: string
   /** «código · título» de lo mencionado (30-11-2026, sin ids a la vista). */
   entity_label?: string | null
+  /** La página, si la mención está en un comentario de la wiki. */
+  page_id?: string | null
+  mentioned_by?: string | null
   mentioned_by_name: string
   context_text: string | null
   /** @deprecated alias de `context_text`; se conserva para clientes externos. */
@@ -476,6 +479,31 @@ export type Oportunidad = {
   proposal_generated_at: string | null
   proposal_sent_at: string | null
   created_at: string | null
+}
+
+/** `GET /pipeline/{id}/activities`. */
+export type ActividadDeOportunidad = { id: string; type: string; content: string; user_name: string; created_at: string }
+
+/** `serialize_template` (app/services/proposal_service.py). */
+export type PlantillaDePropuesta = {
+  id: string
+  name: string
+  description: string | null
+  contract_type: string | null
+  content: string | null
+  is_active: boolean
+  created_at: string | null
+}
+
+/** `GET /nps/{id}/responses`. */
+export type RespuestaNps = {
+  id: number
+  score: number
+  category: 'promoter' | 'passive' | 'detractor'
+  comment: string | null
+  respondent: string | null
+  source: string | null
+  created_at: string
 }
 
 /** `POST /pipeline/{id}/generate-proposal`. */

@@ -7,7 +7,7 @@
  */
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Database, Plus, Undo2 } from 'lucide-react'
+import { Check, Database, Pencil, Plus, Undo2 } from 'lucide-react'
 import { AccionesDeFila, BarraDeFiltros, Button, CampoFecha, Card, EmptyState, Input, LoadBar, Modal, PieDeModal, Select, Spinner, Textarea } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
@@ -17,21 +17,25 @@ import type { Fase, FaseIn, Fuente } from '../../services/api/fde'
 import { EstadoFde, SelectorDeCuenta, useAvisoDeError, useEtiquetaFde, useOpcionesFde } from './comun'
 import { useContactosDelCliente } from './ValorFde'
 
-function NuevaFuente({ cuenta, onClose }: { cuenta: string; onClose: () => void }) {
+/** Alta de una fuente y, con `fuente`, su edición. */
+function FormularioDeFuente({ cuenta, fuente, onClose }: { cuenta: string; fuente?: Fuente; onClose: () => void }) {
   const t = useAppT()
   const toast = useToast()
   const aviso = useAvisoDeError()
   const qc = useQueryClient()
   const contactos = useContactosDelCliente(cuenta)
   const despliegues = useQuery({ queryKey: CLAVES_FDE.despliegues(cuenta, false), queryFn: () => fdeApi.despliegues({ client_id: cuenta }) })
-  const [f, setF] = useState({ nombre: '', responsable_contacto_id: '', despliegue: '' })
-  const crear = useMutation({
-    mutationFn: () => fdeApi.crearFuente({ client_id: cuenta, nombre: f.nombre.trim(), responsable_contacto_id: f.responsable_contacto_id || null, despliegue: f.despliegue || null }),
-    onSuccess: r => { toast.success(t('fde.fuente_creada', { codigo: r.codigo })); qc.invalidateQueries({ queryKey: CLAVES_FDE.incorporacion(cuenta) }); onClose() },
+  const [f, setF] = useState({ nombre: fuente?.nombre ?? '', responsable_contacto_id: fuente?.responsable_contacto_id ?? '', despliegue: fuente?.despliegue?.codigo ?? '' })
+  const guardar = useMutation({
+    mutationFn: () => {
+      const d = { nombre: f.nombre.trim(), responsable_contacto_id: f.responsable_contacto_id || null, despliegue: f.despliegue || null }
+      return fuente ? fdeApi.cambiarFuente(fuente.codigo, d) : fdeApi.crearFuente({ client_id: cuenta, ...d })
+    },
+    onSuccess: r => { toast.success(fuente ? t('fde.guardado') : t('fde.fuente_creada', { codigo: r.codigo })); qc.invalidateQueries({ queryKey: CLAVES_FDE.incorporacion(cuenta) }); onClose() },
     onError: aviso,
   })
   return (
-    <Modal open onClose={onClose} size="md" title={t('fde.nueva_fuente')} subtitle={t('fde.nueva_fuente_ayuda')}>
+    <Modal open onClose={onClose} size="md" title={fuente ? `${fuente.codigo} · ${fuente.nombre}` : t('fde.nueva_fuente')} subtitle={fuente ? t('fde.editar_fuente') : t('fde.nueva_fuente_ayuda')}>
       <div className="u-stack-16">
         <div className="ui-rejilla-campos">
           <Input className="ui-rejilla-campos__ancho" label={t('fde.fuente_nombre')} required maxLength={255} value={f.nombre} onChange={ev => setF(x => ({ ...x, nombre: ev.target.value }))} />
@@ -42,7 +46,7 @@ function NuevaFuente({ cuenta, onClose }: { cuenta: string; onClose: () => void 
         </div>
         <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button loading={crear.isPending} disabled={!f.nombre.trim()} onClick={() => crear.mutate()}>{t('fde.guardar')}</Button>
+          <Button loading={guardar.isPending} disabled={!f.nombre.trim()} onClick={() => guardar.mutate()}>{t('fde.guardar')}</Button>
         </PieDeModal>
       </div>
     </Modal>
@@ -88,7 +92,7 @@ function MarcarFase({ fuente, fase, cuenta, onClose }: { fuente: Fuente; fase: F
   )
 }
 
-function TarjetaDeFuente({ fuente, cuenta, onMarcar }: { fuente: Fuente; cuenta: string; onMarcar: (fase: Fase) => void }) {
+function TarjetaDeFuente({ fuente, cuenta, onMarcar, onEditar }: { fuente: Fuente; cuenta: string; onMarcar: (fase: Fase) => void; onEditar: () => void }) {
   const t = useAppT()
   const e = useEtiquetaFde()
   const aviso = useAvisoDeError()
@@ -104,8 +108,11 @@ function TarjetaDeFuente({ fuente, cuenta, onMarcar }: { fuente: Fuente; cuenta:
     <Card>
       <div className="ds-row-between">
         <span className="u-base-700">{fuente.codigo} · {fuente.nombre}</span>
-        <span className="u-text3-sm">{fuente.responsable ? t('fde.responsable_es', { nombre: fuente.responsable }) : ''}</span>
+        <AccionesDeFila><Button variant="ghost" icon={<Pencil />} onClick={onEditar}>{t('common.edit')}</Button></AccionesDeFila>
       </div>
+      {(fuente.responsable || fuente.despliegue) && (
+        <span className="u-text3-sm">{[fuente.responsable ? t('fde.responsable_es', { nombre: fuente.responsable }) : '', fuente.despliegue ? `${fuente.despliegue.codigo} · ${fuente.despliegue.nombre}` : ''].filter(Boolean).join(' · ')}</span>
+      )}
       <LoadBar modo="avance" value={fuente.avance} label={t('fde.avance_de', { pct: fmtPct(fuente.avance) })} />
       <span className="u-text3-sm">{t('fde.avance_de', { pct: fmtPct(fuente.avance) })}</span>
       <ol className="fde-fases">
@@ -139,6 +146,7 @@ function TarjetaDeFuente({ fuente, cuenta, onMarcar }: { fuente: Fuente; cuenta:
 export default function DatosFde({ cuenta, onCuenta }: { cuenta: string; onCuenta: (clientId: string) => void }) {
   const t = useAppT()
   const [nueva, setNueva] = useState(false)
+  const [editar, setEditar] = useState<Fuente | null>(null)
   const [marcar, setMarcar] = useState<{ fuente: Fuente; fase: Fase } | null>(null)
   const { data = [], isLoading } = useQuery({ queryKey: CLAVES_FDE.incorporacion(cuenta), queryFn: () => fdeApi.fuentes(cuenta), enabled: !!cuenta })
   return (
@@ -149,8 +157,9 @@ export default function DatosFde({ cuenta, onCuenta }: { cuenta: string; onCuent
       {!cuenta ? <EmptyState icon={<Database />} title={t('fde.elige_cuenta')} description={t('fde.elige_cuenta_datos')} />
         : isLoading ? <Spinner />
         : data.length === 0 ? <EmptyState icon={<Database />} title={t('fde.sin_fuentes')} description={t('fde.sin_fuentes_desc')} />
-        : <div className="ds-grid-cards">{data.map(f => <TarjetaDeFuente key={f.codigo} fuente={f} cuenta={cuenta} onMarcar={fase => setMarcar({ fuente: f, fase })} />)}</div>}
-      {nueva && <NuevaFuente cuenta={cuenta} onClose={() => setNueva(false)} />}
+        : <div className="ds-grid-cards">{data.map(f => <TarjetaDeFuente key={f.codigo} fuente={f} cuenta={cuenta} onMarcar={fase => setMarcar({ fuente: f, fase })} onEditar={() => setEditar(f)} />)}</div>}
+      {nueva && <FormularioDeFuente cuenta={cuenta} onClose={() => setNueva(false)} />}
+      {editar && <FormularioDeFuente cuenta={cuenta} fuente={editar} onClose={() => setEditar(null)} />}
       {marcar && <MarcarFase fuente={marcar.fuente} fase={marcar.fase} cuenta={cuenta} onClose={() => setMarcar(null)} />}
     </div>
   )

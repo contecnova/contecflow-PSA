@@ -45,6 +45,21 @@ function PedirTexto({ titulo, etiqueta, boton, peligro, onClose, onAceptar, carg
   )
 }
 
+/** Leer una traducción que ya no se corrige (PENDIENTE 88). */
+function VerTraduccion({ alerta, idioma, onClose }: { alerta: AlertaFicha; idioma: string; onClose: () => void }) {
+  const t = useAppT()
+  const e = useEtiquetaPS()
+  const tr = alerta.traducciones[idioma]
+  return (
+    <Modal open onClose={onClose} size="lg" title={`${tr?.titulo ?? ''} · ${e('idioma', idioma)}`}>
+      <div className="u-stack-16">
+        <Section title={t('portalServicio.cuerpo')}><p className="u-prewrap">{tr?.cuerpo || '—'}</p></Section>
+        {tr?.pasos && <Section title={t('portalServicio.pasos')}><p className="u-prewrap">{tr.pasos}</p></Section>}
+      </div>
+    </Modal>
+  )
+}
+
 function CorregirTraduccion({ alerta, idioma, onClose }: { alerta: AlertaFicha; idioma: string; onClose: () => void }) {
   const t = useAppT()
   const e = useEtiquetaPS()
@@ -129,6 +144,7 @@ export default function FichaDeAlerta({ codigo, onClose }: { codigo: string; onC
   const qc = useQueryClient()
   const aprueba = useAuth().puede('portal.alertas.aprobar')
   const [editar, setEditar] = useState(false)
+  const [ver, setVer] = useState<string | null>(null)
   const [corregir, setCorregir] = useState<string | null>(null)
   const [pedir, setPedir] = useState<'aprobar' | 'rechazar' | 'retirar' | null>(null)
   const { data: a, isLoading, error } = useQuery({ queryKey: CLAVES_PS.alerta(codigo), queryFn: () => alertasApi.ver(codigo) })
@@ -240,7 +256,8 @@ export default function FichaDeAlerta({ codigo, onClose }: { codigo: string; onC
               { key: 'idioma', label: t('portalServicio.idioma'), cabeceraDeFila: true, render: (_, f) => e('idioma', f.idioma) },
               { key: 'titulo', label: t('portalServicio.titulo'), render: (_, f) => a.traducciones[f.idioma]?.titulo ?? <span className="u-text3">{t('portalServicio.sin_traducir')}</span> },
               { key: 'acciones', label: <span className="u-sr-only">{t('portalServicio.acciones')}</span>, render: (_, f) => (borrador
-                ? <Button size="sm" variant="secondary" onClick={() => setCorregir(f.idioma)}>{t('portalServicio.corregir')}</Button> : null) },
+                ? <Button size="sm" variant="secondary" onClick={() => setCorregir(f.idioma)}>{t('portalServicio.corregir')}</Button>
+                : a.traducciones[f.idioma] ? <Button size="sm" variant="secondary" onClick={() => setVer(f.idioma)}>{t('alm88.ver')}</Button> : null) },
             ]} />
         </Section>
 
@@ -249,6 +266,7 @@ export default function FichaDeAlerta({ codigo, onClose }: { codigo: string; onC
 
       {editar && <EditorDeAlerta alerta={a} onClose={() => setEditar(false)}
         onGuardada={() => { setEditar(false); qc.invalidateQueries({ queryKey: CLAVES_PS.alerta(a.codigo) }) }} />}
+      {ver && <VerTraduccion alerta={a} idioma={ver} onClose={() => setVer(null)} />}
       {corregir && <CorregirTraduccion alerta={a} idioma={corregir} onClose={() => setCorregir(null)} />}
       {pedir === 'aprobar' && <PedirTexto titulo={t('portalServicio.aprobar_titulo', { codigo: a.codigo })} etiqueta={t('portalServicio.nota_opcional')}
         boton={t('portalServicio.aprobar')} cargando={accion.isPending} onClose={() => setPedir(null)}

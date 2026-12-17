@@ -416,3 +416,10 @@ ficha en un panel lateral (`frontend/src/pages/aprobaciones/FichaDeAprobacion.ts
   (`app/core/invalidacion_por_tablas.py`). Sin Redis va en la memoria del proceso; con la caché apagada se calcula
   siempre. Errores → 0, sin romper la barra.
 - Índice `ix_approval_requests_organization_id_status` (migración 361).
+
+## Historial y datos del flujo (17-12-2026, PENDIENTE 88)
+
+- **Historial**: pestaña de `/approvals` con las solicitudes que la persona puede ver, por estado y por quién las pidió. Cada
+  una abre la misma ficha, sin botones de decidir.
+- El nombre y la descripción de un flujo se editan sin versión nueva: no cambian su recorrido.
+- Cada plantilla enseña sus pasos antes de usarla y cada grupo, sus personas. Del cuello de botella se va al flujo.

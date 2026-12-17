@@ -102,8 +102,7 @@
   padding: var(--space-1-5) var(--space-2);
   cursor: pointer;
 }
-.orgc-resultado--fijo { cursor: default; }
-.orgc-resultado:not(.orgc-resultado--fijo):hover { background: var(--surface-2); }
+.orgc-resultado:hover { background: var(--surface-2); }
 .orgc-resultado__nombre { font-size: var(--text-sm); font-weight: 600; color: var(--text-1); }
 .orgc-resultado__meta { font-size: var(--text-xs); color: var(--text-3); }
 

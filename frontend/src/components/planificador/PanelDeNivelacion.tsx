@@ -13,6 +13,7 @@ import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { extractErr, fmtDate } from '../../utils/helpers'
 import { STALE_DEFAULT_MS } from '../../constants/timings'
+import EnlaceAFicha from '../fichas/EnlaceAFicha'
 import './planificador.css'
 
 export default function PanelDeNivelacion({ projectId }: { projectId: string }) {
@@ -78,8 +79,8 @@ export default function PanelDeNivelacion({ projectId }: { projectId: string }) 
                 {prop.moves.map(m => (
                   <tr key={m.task_id}>
                     <td><Checkbox aria-label={m.title} checked={marcadas.has(m.task_id)} onChange={() => conmutar(m.task_id)} /></td>
-                    <td>{m.code} {m.title}</td>
-                    <td>{(m.assignee_id && nombre[m.assignee_id]) || '—'}</td>
+                    <td><EnlaceAFicha tipo="tarea" id={m.task_id} codigo={m.code} nombre={m.title} /></td>
+                    <td><EnlaceAFicha tipo="persona" id={m.assignee_id} nombre={m.assignee_id ? nombre[m.assignee_id] : null} /></td>
                     <td>{fmtDate(m.old_start)} – {fmtDate(m.old_due)}</td>
                     <td>{fmtDate(m.new_start)} – {fmtDate(m.new_due)}</td>
                     <td className="plan-num">{t('planificador.n_dias', { n: m.delay_days ?? 0 })}</td>
@@ -100,9 +101,9 @@ export default function PanelDeNivelacion({ projectId }: { projectId: string }) 
         <div className="ds-card plan-card">
           <h3 className="plan-card__titulo">{t('planificador.sobrecarga_que_queda')}</h3>
           <ul className="plan-lista">
-            {prop.overallocations_after.slice(0, 50).map(o => (
+            {prop.overallocations_after.map(o => (
               <li key={`${o.user_id}-${o.date}`}>
-                <span>{nombre[o.user_id] ?? t('legible.persona_no_disponible')} · {fmtDate(o.date)}</span>
+                <span><EnlaceAFicha tipo="persona" id={o.user_id} nombre={nombre[o.user_id] ?? t('legible.persona_no_disponible')} /> · {fmtDate(o.date)}</span>
                 <span className="plan-critica">{o.hours} / {o.capacity} h</span>
               </li>
             ))}

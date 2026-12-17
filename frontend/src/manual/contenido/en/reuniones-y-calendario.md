@@ -36,11 +36,15 @@ Ana and Luis meet Acme Industries to settle the delivery schedule. Luis records.
 
 The tasks appear in [Tasks](app:/tasks). If something is a client's problem, press {{reuniones.acciones.crear_ticket}}.
 
+If the AI has worded an action badly, press {{reuniones.editar_texto_accion}} and correct it before creating the task. Afterwards, the action links to the task or ticket that came out of it.
+
 ## Making the minutes and searching what was said
 
 - {{reuniones.detalle.generar_acta}} creates the minutes and saves them in [Documents](app:/documents).
 - {{reuniones.detalle.enviar_al_cuaderno}} copies the summary and the actions into your notebook.
 - In {{reuniones.preguntar.titulo}}, type “What date was agreed?” and press {{reuniones.preguntar.enviar}}. It answers only with what was said.
+
+Once the minutes exist, {{reuniones.abrir_acta}} takes you to them.
 
 ## Seeing your dates in the calendar
 
@@ -53,6 +57,8 @@ You will see {{calendar.type_task}}, {{calendar.type_milestone}}, {{calendar.typ
 ![The month's calendar](captura:reuniones-y-calendario-mes)
 
 > [!consejo] The calendar only shows dates. To change them, go to the task, the sprint or the absence.
+
+Press an event to open what is behind it: the task, the milestone, the sprint or the absence. If a day has many, press the number of extra ones and you will see them all.
 
 ## Being on a video call
 

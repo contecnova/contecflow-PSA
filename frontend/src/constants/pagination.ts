@@ -55,7 +55,6 @@ export const MENTION_SUGGESTIONS_COMPACT_LIMIT = 8
 export const SEARCH_RESULTS_PER_ENTITY = 8
 /** Candidatos al vincular un ticket por número/búsqueda. */
 export const TICKET_LINK_SEARCH_LIMIT = 5
-export const INVOICES_BATCH_SIZE = 500
 export const ACCOUNTING_PUSH_BATCH_SIZE = 100
 /** Opciones de contexto (clientes/servicios/CIs) en formularios dinámicos. */
 export const DYNAMIC_FORM_OPTIONS_LIMIT = 60

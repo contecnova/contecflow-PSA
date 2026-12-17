@@ -17,6 +17,8 @@ Anyone can look. To sign, request changes or see the budget you need a permissio
 
 The dates for each milestone and each delivery are in [{{portal:nav_roadmap}}](portal:roadmap).
 
+Press a milestone or a delivery to read what it involves and its dates.
+
 ## Testing a delivery
 
 Before treating something as finished, we ask you to test it. Example: Pedro García, from Acme Industries, checks the sales portal.
@@ -30,6 +32,8 @@ Before treating something as finished, we ask you to test it. Example: Pedro Gar
 
 > [!importante] The marks are saved when you submit the result. If you leave halfway, you will have to enter them again.
 
+The failures you have reported stay in the test, with their status: that way you know which ones are already fixed.
+
 ## Signing an approval
 
 Quotes, changes, milestones, minutes and go-live are signed in a single place.
@@ -42,6 +46,8 @@ Quotes, changes, milestones, minutes and go-live are signed in a single place.
 To say no, press {{portal:pv.rechazar}} and explain the reason: the team reads it in order to correct things. Everything decided is kept in {{portal:pv.historial}}, with who signed it and when.
 
 ![Pending approvals](captura:portal-proyecto-aprobaciones)
+
+Before signing, press the request to read all of it. In those already decided you will see who signed.
 
 ## Asking for something new
 

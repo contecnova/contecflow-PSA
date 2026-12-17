@@ -1211,3 +1211,27 @@ El historial del ticket, la línea del SLA y el historial de cada CI ya no son t
   confirmar o deshacer.
 - **Lista de tickets**: carga el elemento de servicio con `selectinload` (una consulta en lugar de una por ticket) e
   índice `ix_sd_tickets_organization_id_created_at` (migración 361): la consulta de la página, 310 ms → 4 ms.
+
+## Fichas, enlaces y correcciones (17-12-2026, PENDIENTE 88)
+
+- **Direcciones**: pestaña, ticket, problema, cambio, artículo, filtros y herramienta (`?herramienta=`) van en la URL.
+  `GET /sd/tickets` admite `abiertos`, `desde` y `hasta`.
+- **Incidente mayor**: `GET /sd/major-incidents/{id}` (tickets con el alcance de quien mira) y `PATCH` (`sd.administrar`,
+  auditado). `resolved_at` se pone al resolver y se quita al reabrir. Las personas elegidas tienen que ser de la empresa.
+- **Tiempo del ticket**: `GET /sd/tickets/{id}/time-logs`; `PATCH` y `DELETE …/{log}` (`sd.trabajar`). Solo el autor o
+  `sd.administrar` (403 `tiempo_de_otro`) y nunca lo que ya pasó a partes (409 `tiempo_en_partes`). El total del ticket se
+  ajusta con la diferencia.
+- **Problemas**: `DELETE /sd/problems/{pid}/link-ticket/{tid}` desvincula sin borrar el ticket. Crear o pasar un problema a
+  «error conocido» lo publica a la vez en la lista de errores conocidos, y exige solución temporal (400
+  `error_conocido_sin_solucion_temporal`); tampoco se puede vaciar después. Lo que se corrige después en el problema (título, descripción, causa y solución
+  temporal) se copia a su error conocido activo.
+- **Quién ve los problemas**: toda la empresa (`scope_problem_query`). Antes se acotaba por responsable, proyecto o CI, y uno
+  sin ninguno de los tres no lo veía nadie. Crear, editar y desvincular siguen en `sd.administrar`.
+- **Conocimiento**: `PUT /sd/kb/corrections/{id}` (`sd.completo`) corrige una respuesta guardada; si cambia la pregunta, se
+  vuelve a indexar. Las versiones de un artículo se leen y se recuperan.
+- **CMDB**: `GET /sd/cmdb/{id}/detail` (datos, zona y hasta 50 tickets visibles) y `POST /sd/cmdb/{id}/merge`
+  (`cmdb.administrar`): todo lo que apunta al duplicado (tickets, relaciones, activos, cambios, problemas…) pasa al que se
+  conserva, se quitan las relaciones repetidas y el duplicado queda **retirado, no borrado**. Los dos historiales dicen con
+  quién se fusionó. Un elemento ya retirado no se fusiona (409). **No hay forma de deshacerlo.** La fusión masiva del informe
+  de duplicados usa el mismo servicio (`app/services/cmdb/fusion.py`).
+- **Límite**: el selector de cambio de los planes de despliegue enseña los 200 primeros.

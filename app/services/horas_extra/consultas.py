@@ -116,6 +116,15 @@ def _proyectos(db: Session, ids) -> dict:
     return dict(db.query(Project.id, Project.name).filter(Project.id.in_(ids)).all()) if ids else {}
 
 
+def _ticket(db: Session, ticket_id) -> Optional[str]:
+    """«Número · título» del ticket de la petición; None si no tiene o ya no existe."""
+    if not ticket_id:
+        return None
+    from app.models.service_desk.tickets import Ticket
+    fila = db.query(Ticket.number, Ticket.title).filter(Ticket.id == ticket_id).first()
+    return f"{fila[0]} · {fila[1]}" if fila else None
+
+
 def _pendientes_en_bandeja(db: Session, ids) -> set:
     from app.models.billing_reports import ApprovalRequest
     ids = list({i for i in ids if i})
@@ -288,7 +297,7 @@ def detalle(db: Session, usuario, p) -> dict:
     ficha = serializar(db, usuario, [p], {(p.user_id, p.fecha): e["exceso_real"]})[0]
     from app.services.horario import tramos as tr
     return {
-        "peticion": ficha,
+        "peticion": {**ficha, "ticket": _ticket(db, p.ticket_id)},
         "linea_de_tiempo": [{"tipo": x.tipo, "quien": nombres.get(x.actor_id),
                              "cuando": x.created_at.isoformat() if x.created_at else None,
                              "datos": _json_o_vacio(x.datos)} for x in eventos],
@@ -297,7 +306,7 @@ def detalle(db: Session, usuario, p) -> dict:
         "dia": {"horario_horas": e["horario"], "tramos": tr.a_lista(d.libres) if d is not None else [],
                 "festivo": d.festivo if d is not None else None, "imputado": e["imputado"],
                 "exceso_real": e["exceso_real"], "autorizadas_del_dia": e["autorizadas"]},
-        "imputaciones": [{"id": i.id, "proyecto": proyectos.get(i.project_id), "horas": i.hours,
+        "imputaciones": [{"id": i.id, "project_id": i.project_id, "proyecto": proyectos.get(i.project_id), "horas": i.hours,
                           "descripcion": i.description, "aprobada": bool(i.is_approved)} for i in imps],
         "compensacion": {"tipo": p.compensacion, "horas_ponderadas": calculo.horas_ponderadas(p),
                          "movimiento_bolsa": mov, "liquidacion": ficha["liquidacion"]},

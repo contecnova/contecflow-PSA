@@ -67,6 +67,8 @@ New tickets now come with their due date; those already open keep theirs. If a c
 
 Each tab is saved separately and applies to whatever happens from then on.
 
+In {{sd_cfg.tab_status_page}}, open a service to say how an outage is going: choose the {{sd_cfg.sp_fase}}, write the text and press {{sd_cfg.sp_publicar_novedad}}. Templates you switched off come back with {{sd_cfg.ver_inactivas}} and {{sd_cfg.reactivar}}. An on-call shift cannot be edited: remove it and add another.
+
 ## What happens on its own
 
 ### {{ajustes.s_sd_workflows}}

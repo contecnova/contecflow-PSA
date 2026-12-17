@@ -121,6 +121,7 @@ export const problemasApi = {
   revisarKedb: (id: string, extend_days?: number) => D<unknown>(api.post(`/sd/problems/${id}/kedb-review`, { extend_days })),
   efectividadKedb: (id: string) => D<{ problem_id: string; problem_number: string; effectiveness_score: number | null }>(api.get(`/sd/problems/${id}/kedb-effectiveness`)),
   promoverKedb: (id: string, data: { workaround?: string; review_days?: number; auto_kb?: boolean }) => D<unknown>(api.post(`/sd/problems/${id}/promote-kedb`, data)),
+  desvincular: (id: string, ticketId: string) => D<unknown>(api.delete(`/sd/problems/${id}/link-ticket/${ticketId}`)),
   plantillas: () => D<PlantillaRca[]>(api.get('/sd/rca/templates')),
   crearPlantilla: (data: { name: string; template_type: string; steps_json: string; description?: string }) => D<{ id: string }>(api.post('/sd/rca/templates', data)),
   editarPlantilla: (id: string, data: { name?: string; description?: string; steps_json?: string; is_active?: boolean }) => D<unknown>(api.put(`/sd/rca/templates/${id}`, data)),
@@ -240,6 +241,7 @@ export const cmdbMercadoApi = {
   aprobarLineaBase: (id: string) => D<Record<string, unknown>>(api.post(`/sd/cmdb/discovery/providers/${id}/approve-baseline`)),
   saludDeReconciliacion: () => D<Record<string, unknown>>(api.get('/sd/cmdb/discovery/reconciliation-health')),
   candidatosDeReconciliacion: (min_confidence: number) => D<{ items: Record<string, unknown>[]; count: number }>(api.get('/sd/cmdb/discovery/reconciliation-candidates', { params: { min_confidence } })),
+  fusionarEn: (conserva: string, duplicado: string) => D<{ id: string }>(api.post(`/sd/cmdb/${conserva}/merge`, { duplicado_id: duplicado })),
   fusionarDuplicados: (min_confidence: number) => D<Record<string, unknown>>(api.post('/sd/cmdb/discovery/reconciliation-merge', null, { params: { min_confidence } })),
   // Periodo libre (16-11-2026): `desde`/`hasta`/`days`/`tz` del selector (sigue aceptando `hours`).
   deriva: (params: Partial<ParamsPeriodoApi> & { hours?: number }) => D<Record<string, unknown>>(api.get('/sd/cmdb/discovery/drift-report', { params })),

@@ -14,6 +14,7 @@ import {
   useRef,
   useState,
 } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { Hash, MessageSquare, Users, AtSign, MoreVertical, Pencil } from 'lucide-react'
 import { useToast } from '../../context/ToastContext'
@@ -28,6 +29,7 @@ import { POLL_FREQUENT_MS, TYPING_IDLE_MS, TYPING_SWEEP_MS } from '../../constan
 import { CHAT_MESSAGES_PAGE_SIZE } from '../../constants/pagination'
 import { type ChatBot, type Conv, IconBtn, type LinkPicker, type Msg, tituloConv, type TypingDetail, type UserLike, abrirVentanaDeLlamada } from './compartido'
 import { AddGroupMembersModal, ConvHeaderMenu } from './ModalesDeConversacion'
+import { EditarCanalModal, useCanalDe } from './FichasDeConversacion'
 import { Loader } from './PanelDeContexto'
 import { MentionMenu, MessageBubble, SlashMenu, ThreadPanel } from './Mensajes'
 import { LinkPickerModal } from './BusquedaYEnlaces'
@@ -45,6 +47,11 @@ export function ConversationPane({ onBack, newConvAction, conv, currentUser, _bo
   const fileRef = useRef<HTMLInputElement>(null)
   const composerRef = useRef<HTMLTextAreaElement>(null)
   const messagesEndRef = useRef<HTMLDivElement>(null)
+  // `?msg=`: el mensaje al que se salta desde fijados, menciones y guardados.
+  const [params, setParams] = useSearchParams()
+  const mensajePedido = params.get('msg')
+  const [resaltado, setResaltado] = useState<string | null>(null)
+  const canal = useCanalDe(conv)
   const [editing, setEditing] = useState<{ id: string; body: string } | null>(null)
   const [mentionState, setMentionState] = useState<{ query: string; items: UserLike[] } | null>(null)
   const [activeThreadRoot, setActiveThreadRoot] = useState<string | null>(null)
@@ -54,12 +61,12 @@ export function ConversationPane({ onBack, newConvAction, conv, currentUser, _bo
   // panelUi agrupa flags de UI puramente locales del pane (popovers/modales
   // disparados desde el header o desde una acción de mensaje). No interactúan
   // con el WebSocket; agruparlos reduce ruido sin tocar la lógica realtime.
-  type PanelUi = { headerMenuOpen: boolean; showAddMembers: boolean; linkPicker: LinkPicker | null }
+  type PanelUi = { headerMenuOpen: boolean; showAddMembers: boolean; editarCanal: boolean; linkPicker: LinkPicker | null }
   const [panelUi, setPanelUi] = useReducer(
     (s: PanelUi, patch: Partial<PanelUi>) => ({ ...s, ...patch }),
-    { headerMenuOpen: false, showAddMembers: false, linkPicker: null } as PanelUi,
+    { headerMenuOpen: false, showAddMembers: false, editarCanal: false, linkPicker: null } as PanelUi,
   )
-  const { headerMenuOpen, showAddMembers, linkPicker } = panelUi
+  const { headerMenuOpen, showAddMembers, editarCanal, linkPicker } = panelUi
 
   const { data: messages = [], isLoading } = useQuery({
     queryKey: ['collab-messages', conv?.id],
@@ -67,6 +74,15 @@ export function ConversationPane({ onBack, newConvAction, conv, currentUser, _bo
     enabled:  !!conv?.id,
     refetchInterval: POLL_FREQUENT_MS, // fallback polling — WS invalida casi siempre
   })
+
+  useEffect(() => {
+    if (!mensajePedido || messages.length === 0) return
+    const destino = document.getElementById(`mensaje-${mensajePedido}`)
+    // Tras el salto al final que hace la propia carga de la conversación.
+    if (destino) { setResaltado(mensajePedido); window.setTimeout(() => destino.scrollIntoView({ block: 'center' }), 0) }
+    else toast.info(traducir('chat.mensaje_no_cargado'))
+    setParams(p => { const q = new URLSearchParams(p); q.delete('msg'); return q }, { replace: true })
+  }, [mensajePedido, messages, setParams, toast, traducir])
 
   // Parse @mentions from raw text → { mention_user_ids, is_everyone }
   const parseMentions = (text: string) => {
@@ -366,11 +382,13 @@ export function ConversationPane({ onBack, newConvAction, conv, currentUser, _bo
               currentUser={currentUser as UserLike}
               onClose={() => setPanelUi({ headerMenuOpen: false })}
               onAddMembers={() => setPanelUi({ headerMenuOpen: false, showAddMembers: true })}
+              onEditarCanal={canal ? () => setPanelUi({ headerMenuOpen: false, editarCanal: true }) : undefined}
             />
           )}
         </>}
       />
-      {showAddMembers && conv.kind === 'group' && (
+      {editarCanal && canal && <EditarCanalModal canal={canal} onClose={() => setPanelUi({ editarCanal: false })} />}
+      {showAddMembers && conv.kind !== 'direct' && (
         <AddGroupMembersModal
           conv={conv}
           onClose={() => setPanelUi({ showAddMembers: false })}
@@ -401,17 +419,19 @@ export function ConversationPane({ onBack, newConvAction, conv, currentUser, _bo
           return (
             <Fragment key={m.id}>
             {nuevoDia && <SeparadorDeDia fecha={m.sent_at} />}
+            <div id={`mensaje-${m.id}`} className={`chat-ancla${resaltado === m.id ? ' chat-ancla--resaltada' : ''}`}>
             <MessageBubble msg={m} compact={compact}
               isMine={!!currentUser?.id && m.user_id === currentUser.id}
               showName={conv.kind !== 'direct'}
               onReact={(emoji) => react.mutate({ id: m.id, emoji })}
               onEdit={() => { setEditing({ id: m.id, body: m.body || '' }); setDraft(m.body || ''); composerRef.current?.focus() }}
               onDelete={async () => { if (await confirmar({ message: traducir('chat.delete_message_confirm'), danger: true, confirmLabel: traducir('chat.delete') })) delMsg.mutate(m.id) }}
-              onPin={() => collabApi.pinMessage(conv.id, m.id).then(() => qc.invalidateQueries({ queryKey: ['collab-messages', conv.id] }))}
-              onSave={() => collabApi.saveMessage(m.id, undefined).then(() => toast.success(traducir('chat.saved')))}
+              onPin={() => collabApi.pinMessage(conv.id, m.id).then(() => { for (const clave of ['collab-messages', 'collab-pins']) qc.invalidateQueries({ queryKey: [clave, conv.id] }) })}
+              onSave={() => collabApi.saveMessage(m.id, undefined).then(() => { qc.invalidateQueries({ queryKey: ['collab-saved'] }); toast.success(traducir('chat.saved')) })}
               onReplyThread={() => setActiveThreadRoot(m.id)}
               onLink={(kind) => setPanelUi({ linkPicker: { messageId: m.id, kind } })}
             />
+            </div>
             </Fragment>
           )
         })}

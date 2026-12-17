@@ -24,9 +24,10 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Optional
 
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, lazyload
 
 from app.core.codigos_de_error import error
+from app.db.precarga import precargar
 from app.models.auditorias import (
     CLASES_ACCION, CLASIFICACIONES, ORIGEN_MODULO, AudAccion, AudAmbito, AudAuditoria, AudHallazgo, AudRespuesta,
 )
@@ -67,6 +68,31 @@ def ser_accion(db: Session, x: AudAccion) -> dict:
             "hecho_por": x.hecho_por, "hecho": nombre_de(db, x.hecho_por), "hecho_en": iso(x.hecho_en),
             "verificar_el": iso(x.verificar_el), "verificacion": x.verificacion, "verificado_por": x.verificado_por,
             "verificado": nombre_de(db, x.verificado_por), "verificado_en": iso(x.verificado_en)}
+
+
+def _fichas_de_acciones(db: Session, acciones: list[AudAccion]) -> list:
+    """Las tareas y personas que `ser_accion` nombra, de una vez (PENDIENTE 89). Quien llama guarda la lista."""
+    from app.models.task import Task
+    from app.models.user import User
+    return [precargar(db, Task, (x.task_id for x in acciones), lazyload("*")),
+            precargar(db, User, (i for x in acciones for i in (x.responsable_id, x.hecho_por, x.verificado_por)),
+                      lazyload("*"))]
+
+
+def ser_hallazgos(db: Session, filas: list[AudHallazgo]) -> list[dict]:
+    """Una lista de hallazgos con sus acciones, sin consultas por fila (PENDIENTE 89)."""
+    from app.models.user import User
+    ids = [h.id for h in filas]
+    acciones: dict[str, list[AudAccion]] = {i: [] for i in ids}
+    if ids:
+        for x in db.query(AudAccion).filter(AudAccion.organization_id == filas[0].organization_id,
+                                            AudAccion.hallazgo_id.in_(ids)).order_by(AudAccion.created_at):
+            acciones[x.hallazgo_id].append(x)
+    _fichas = [_fichas_de_acciones(db, [x for grupo in acciones.values() for x in grupo]),
+               precargar(db, AudAuditoria, (h.auditoria_id for h in filas)),
+               precargar(db, AudRespuesta, (h.respuesta_id for h in filas)),
+               precargar(db, User, (i for h in filas for i in (h.corregido_por, h.cerrado_por)), lazyload("*"))]
+    return [ser_hallazgo(db, h) | {"acciones": [ser_accion(db, x) for x in acciones[h.id]]} for h in filas]
 
 
 def ser_hallazgo(db: Session, h: AudHallazgo, con_acciones: bool = False) -> dict:
@@ -149,15 +175,14 @@ def listar_hallazgos(db: Session, usuario, *, auditoria_id: Optional[str] = None
         q = q.filter(AudHallazgo.origen == origen)
     if solo_abiertos:
         q = q.filter(AudHallazgo.estado != "cerrado")
-    gestiona = puede(db, usuario, "auditorias.gestionar")
-    salida = []
-    for h in q.order_by(AudHallazgo.created_at.desc()).limit(max(1, min(int(limite or 300), 1000))).all():
-        if not gestiona:
-            a = db.get(AudAuditoria, h.auditoria_id)
-            if not (a is not None and participa(a, usuario.id)) and not _es_responsable_de_alguna(db, h, usuario.id):
-                continue
-        salida.append(ser_hallazgo(db, h, con_acciones=True))
-    return salida
+    filas = q.order_by(AudHallazgo.created_at.desc()).limit(max(1, min(int(limite or 300), 1000))).all()
+    if not puede(db, usuario, "auditorias.gestionar"):
+        auditorias = {a.id: a for a in precargar(db, AudAuditoria, (h.auditoria_id for h in filas))}
+        suyos = {i for (i,) in db.query(AudAccion.hallazgo_id).filter(AudAccion.organization_id == org,
+                                                                      AudAccion.responsable_id == usuario.id)}
+        filas = [h for h in filas if h.id in suyos
+                 or (h.auditoria_id in auditorias and participa(auditorias[h.auditoria_id], usuario.id))]
+    return ser_hallazgos(db, filas)
 
 
 def listar_acciones(db: Session, usuario, *, estado: Optional[str] = None, origen: Optional[str] = None,
@@ -172,8 +197,9 @@ def listar_acciones(db: Session, usuario, *, estado: Optional[str] = None, orige
         q = q.filter(AudAccion.origen == origen)
     if mias or not puede(db, usuario, "auditorias.gestionar"):
         q = q.filter(AudAccion.responsable_id == usuario.id)
-    filas = [ser_accion(db, x) for x in q.order_by(AudAccion.fecha_limite.asc().nullslast())
-             .limit(max(1, min(int(limite or 300), 1000))).all()]
+    acciones = q.order_by(AudAccion.fecha_limite.asc().nullslast()).limit(max(1, min(int(limite or 300), 1000))).all()
+    _fichas = _fichas_de_acciones(db, acciones)
+    filas = [ser_accion(db, x) for x in acciones]
     return [f for f in filas if f["vencida"]] if solo_vencidas else filas
 
 
@@ -245,7 +271,7 @@ def editar_hallazgo(db: Session, usuario, hallazgo_id: str, datos: dict) -> dict
     if h.estado == "cerrado":
         raise error(409, "aud_hallazgo_cerrado")
     a = db.get(AudAuditoria, h.auditoria_id)
-    antes = {"tipo": h.tipo, "estado": h.estado}
+    antes = {"tipo": h.tipo, "estado": h.estado, "titulo": h.titulo, "fecha_limite": iso(h.fecha_limite)}
     for k in ("titulo", "descripcion"):
         if k in datos and datos[k] is not None:
             setattr(h, k, str(datos[k])[:300] if k == "titulo" else datos[k])
@@ -257,8 +283,8 @@ def editar_hallazgo(db: Session, usuario, hallazgo_id: str, datos: dict) -> dict
         h.fecha_limite = fecha(datos["fecha_limite"], "fecha_limite")
     if datos.get("estado") in ("abierto", "en_correccion"):
         h.estado = datos["estado"]
-    auditar(db, usuario, "UPDATE", "hallazgo", h.id, h.codigo, antes=antes, despues={"tipo": h.tipo,
-                                                                                     "estado": h.estado})
+    auditar(db, usuario, "UPDATE", "hallazgo", h.id, h.codigo, antes=antes,
+            despues={"tipo": h.tipo, "estado": h.estado, "titulo": h.titulo, "fecha_limite": iso(h.fecha_limite)})
     db.commit()
     return ser_hallazgo(db, h, True)
 
@@ -514,6 +540,11 @@ def _responsable_o_gestor(db: Session, usuario, x: AudAccion) -> None:
         exigir_capacidad(db, usuario, "auditorias.gestionar")
 
 
+def _resumen_de_accion(x: AudAccion) -> dict:
+    return {"estado": x.estado, "clase": x.clase, "metodo": x.metodo, "plan": x.plan, "responsable_id": x.responsable_id,
+            "fecha_limite": iso(x.fecha_limite)}
+
+
 def editar_accion(db: Session, usuario, accion_id: str, datos: dict) -> dict:
     x = _accion(db, usuario, accion_id)
     if _de_certificacion(db, usuario, x):
@@ -522,6 +553,7 @@ def editar_accion(db: Session, usuario, accion_id: str, datos: dict) -> dict:
     _responsable_o_gestor(db, usuario, x)
     if x.estado == "verificada":
         raise error(409, "aud_accion_verificada")
+    antes = _resumen_de_accion(x)
     if "metodo" in datos or "analisis" in datos:
         metodo = datos.get("metodo") or x.metodo
         x.analisis = validar_analisis(metodo, datos.get("analisis", x.analisis))
@@ -538,16 +570,18 @@ def editar_accion(db: Session, usuario, accion_id: str, datos: dict) -> dict:
     if "responsable_id" in datos:
         exigir_capacidad(db, usuario, "auditorias.gestionar")
         x.responsable_id = usuario_de_la_empresa(db, x.organization_id, datos["responsable_id"], "responsable_id")
+    estado_antes = x.estado
     if datos.get("estado") in ("abierta", "en_curso"):
         x.estado = datos["estado"]
-    _sincronizar_tarea(db, x)
-    auditar(db, usuario, "UPDATE", "accion", x.id, x.hallazgo_id, despues={"estado": x.estado, "metodo": x.metodo})
+    sincronizar_tarea(db, x, con_estado=x.estado != estado_antes)
+    auditar(db, usuario, "UPDATE", "accion", x.id, x.hallazgo_id, antes=antes, despues=_resumen_de_accion(x))
     db.commit()
     return ser_accion(db, x)
 
 
-def _sincronizar_tarea(db: Session, x: AudAccion) -> None:
-    """La tarea refleja la acción (responsable, plazo y estado): es la misma cosa en el gestor de tareas."""
+def sincronizar_tarea(db: Session, x: AudAccion, *, con_estado: bool = True) -> None:
+    """La tarea refleja la acción (responsable, plazo y estado): es la misma cosa en el gestor de tareas.
+    `con_estado=False`: corregir el plan o el plazo no devuelve a «por hacer» una tarea ya empezada."""
     if not x.task_id:
         return
     from app.models.task import Task, TaskStatus
@@ -556,6 +590,8 @@ def _sincronizar_tarea(db: Session, x: AudAccion) -> None:
         return
     t.assignee_id = x.responsable_id
     t.due_date = x.fecha_limite
+    if not con_estado:
+        return
     if x.estado == "en_curso":
         t.status = TaskStatus.in_progress
     elif x.estado in ("hecha", "verificada"):
@@ -577,7 +613,7 @@ def marcar_hecha(db: Session, usuario, accion_id: str) -> dict:
     x.hecho_en = ahora()
     dias = config(db, x.organization_id).dias_verificacion_eficacia if x.clase in CLASES_CON_ESPERA else 0
     x.verificar_el = hoy() + timedelta(days=int(dias or 0))
-    _sincronizar_tarea(db, x)
+    sincronizar_tarea(db, x)
     auditar(db, usuario, "DONE", "accion", x.id, x.hallazgo_id, despues={"verificar_el": iso(x.verificar_el)})
     db.commit()
     return ser_accion(db, x)
@@ -599,7 +635,7 @@ def verificar(db: Session, usuario, accion_id: str, eficaz: bool, verificacion: 
     x.verificacion = (verificacion or "").strip()[:4000] or None
     x.verificado_por = usuario.id
     x.verificado_en = ahora()
-    _sincronizar_tarea(db, x)
+    sincronizar_tarea(db, x)
     auditar(db, usuario, "VERIFY", "accion", x.id, x.hallazgo_id, despues={"eficaz": bool(eficaz)})
     db.commit()
     return ser_accion(db, x)

@@ -1,7 +1,7 @@
 // Dividido desde `_core.ts` (PENDIENTE 72, propuesta G): cliente por dominio, cargable aparte del arranque.
 import type { AxiosRequestConfig, AxiosResponse } from 'axios'
 import type { DisponibilidadDeRecursos, MapaDeCarga, ProyeccionDePersona, ResumenDeCapacidad } from './tipos-personas'
-import type { AnalisisDeContratoIa, AnalisisDelOraculo, BorradorDeFacturaDesdePartes, CargaDePresetsDePais, CierreAsc606, ConfigDeFirma, ContratoAsc606, ContratoDeServicio, ContratoIa, ContratoIaDetalle, CobrosDeFactura, EntradaAsc606, EntradaAsc606DelDiario, EscenarioCreado, EscenarioDetalle, EscenarioResumen, EstadoDeSincronizacionContable, Factura, FinOk, FinOkConMensaje, Gasto, GastosDelEquipo, HitoConMensaje, HitoDeFacturacion, HitoDeRentabilidad, HitoFacturado, HitoPendiente, NuevoCobro, ObligacionAsc606, OrdenDeTrabajoCreada, PanelAsc606, PerfilDeCoste, PrediccionDelOraculo, PresetDePais, ReciboEscaneado, ReconocimientoMensual, RentabilidadCalculada, RentabilidadDetallada, ResultadoDeEscenario, ResultadoSmartMatch, ResumenDeCostes, ResumenDeFacturas, ResumenDeRentabilidad, RevisionDeGasto, SincronizacionContableEnLote, TablaDeTarifas, TarifaEfectiva, TarifaEntrada, TipoDeCambio, TipoDeCambioGuardado } from './tipos-finanzas'
+import type { AnalisisDeContratoIa, AnalisisDelOraculo, BorradorDeFacturaDesdePartes, CargaDePresetsDePais, CierreAsc606, ConfigDeFirma, ContratoAsc606, ContratoDeServicio, ContratoIa, ContratoIaDetalle, CobrosDeFactura, EntradaAsc606, EntradaAsc606DelDiario, EscenarioCreado, EscenarioDetalle, EscenarioResumen, EstadoDeSincronizacionContable, Factura, FinOk, FinOkConMensaje, Gasto, GastosDelEquipo, HitoConMensaje, HitoDeFacturacion, HitoDeRentabilidad, HitoFacturado, HitoPendiente, NuevoCobro, ObligacionAsc606, OrdenDeTrabajoCreada, PanelAsc606, PerfilDeCoste, PrediccionDelOraculo, PresetDePais, ReciboEscaneado, ReconocimientoMensual, RentabilidadCalculada, RentabilidadDetallada, ResultadoDeEscenario, ResultadoSmartMatch, ResumenDeCostes, ResumenDeFacturas, ResumenDeRentabilidad, RevisionDeGasto, SincronizacionContableEnLote, TablaDeTarifas, TarifaEfectiva, TarifaEntrada, TarifaExcepcion, TipoDeCambio, TipoDeCambioGuardado } from './tipos-finanzas'
 import api, { type PathId, type QueryParams } from './_core'
 
 // ── Rate Cards ────────────────────────────────────────────────────────────────
@@ -15,6 +15,8 @@ export const rateCardsApi = {
   addEntry:        (id: PathId, d: unknown): Promise<AxiosResponse<TarifaEntrada>> => api.post(`/rate-cards/${id}/entries`, d),
   updateEntry:     (id: PathId,eid: PathId,d: unknown): Promise<AxiosResponse<TarifaEntrada>> => api.patch(`/rate-cards/${id}/entries/${eid}`, d),
   deleteEntry:     (id: PathId,eid: PathId): Promise<AxiosResponse<FinOkConMensaje>> => api.delete(`/rate-cards/${id}/entries/${eid}`),
+  addOverride:     (id: PathId, d: unknown): Promise<AxiosResponse<TarifaExcepcion>> => api.post(`/rate-cards/${id}/overrides`, d),
+  deleteOverride:  (id: PathId, oid: PathId): Promise<AxiosResponse<FinOkConMensaje>> => api.delete(`/rate-cards/${id}/overrides/${oid}`),
   effectiveRate:   (params?: QueryParams): Promise<AxiosResponse<TarifaEfectiva>> => api.get('/rate-cards/effective', { params }),
 }
 // ── Milestones (SOW flow) ─────────────────────────────────────────────────────
@@ -45,6 +47,7 @@ export const contractsApi = {
   update:              (id: PathId, data: unknown): Promise<AxiosResponse<ContratoDeServicio>> => api.patch(`/contracts/${id}`, data),
   delete:              (id: PathId): Promise<AxiosResponse<FinOkConMensaje>> => api.delete(`/contracts/${id}`),
   createWorkOrder:     (id: PathId, data: unknown): Promise<AxiosResponse<OrdenDeTrabajoCreada>> => api.post(`/contracts/${id}/work-orders`, data),
+  updateWorkOrder:     (id: PathId, woId: PathId, data: unknown): Promise<AxiosResponse<{ id: string; code: string; status: string }>> => api.patch(`/contracts/${id}/work-orders/${woId}`, data),
   updateWorkOrderStatus:(id: PathId, woId: PathId, status: string): Promise<AxiosResponse<FinOk>> => api.patch(`/contracts/${id}/work-orders/${woId}/status`, null, { params: { status } }),
 }
 // ── Expenses ──────────────────────────────────────────────────────────────────
@@ -80,6 +83,8 @@ export const invoicesApi = {
   cobros:        (id: PathId): Promise<AxiosResponse<CobrosDeFactura>> => api.get(`/invoices/${id}/cobros`),
   registrarCobro:(id: PathId, data: NuevoCobro): Promise<AxiosResponse<CobrosDeFactura>> => api.post(`/invoices/${id}/cobros`, data),
   conciliarCobro:(id: PathId, cobroId: PathId, conciliado: boolean): Promise<AxiosResponse<CobrosDeFactura>> => api.post(`/invoices/${id}/cobros/${cobroId}/conciliar`, { conciliado }),
+  /** Enlace de cobro de Stripe: reutiliza el abierto si cobra el total actual. */
+  enlaceDePago:  (id: PathId): Promise<AxiosResponse<{ url: string; id: string; reused: boolean }>> => api.post(`/invoices/${id}/payment-link`),
   quitarCobro:   (id: PathId, cobroId: PathId): Promise<AxiosResponse<CobrosDeFactura>> => api.delete(`/invoices/${id}/cobros/${cobroId}`),
 }
 // ── Accounting Hub (Xero / QuickBooks) ────────────────────────────────────────
@@ -116,12 +121,15 @@ export const currencyApi = {
   // Canonical platform routes go first to avoid dev-console 404 noise from legacy probes.
   rates:   (params?: QueryParams)        => getWithFallback<TipoDeCambio[]>(['/currency/rates', '/currency-rates/currency/rates', '/bookings/currency/rates'], { params }),
   upsert:  (data: unknown)          => postWithFallback<TipoDeCambioGuardado>(['/currency/rates', '/currency-rates/currency/rates', '/bookings/currency/rates'], data),
+  borrar:  (id: PathId)             => api.delete(`/currency/rates/${id}`),
 }
 // ── Revenue Recognition (ASC 606) ─────────────────────────────────────────────
 export const revenueRecognitionApi = {
   dashboard:           (year: PathId, months?: number): Promise<AxiosResponse<PanelAsc606>> => api.get('/revenue-recognition/dashboard', { params: { year, months } }),
   contracts:           (params?: QueryParams): Promise<AxiosResponse<ContratoAsc606[]>> => api.get('/revenue-recognition/contracts', { params }),
   createContract:      (data: unknown): Promise<AxiosResponse<ContratoAsc606>> => api.post('/revenue-recognition/contracts', data),
+  updateContract:      (id: PathId, data: unknown): Promise<AxiosResponse<ContratoAsc606>> => api.patch(`/revenue-recognition/contracts/${id}`, data),
+  deleteContract:      (id: PathId): Promise<AxiosResponse<FinOk>> => api.delete(`/revenue-recognition/contracts/${id}`),
   obligations:         (contractId: PathId): Promise<AxiosResponse<ObligacionAsc606[]>> => api.get(`/revenue-recognition/contracts/${contractId}/obligations`),
   createObligation:    (contractId: PathId, d: unknown): Promise<AxiosResponse<ObligacionAsc606>> => api.post(`/revenue-recognition/contracts/${contractId}/obligations`, d),
   updateObligation:    (id: PathId, data: unknown): Promise<AxiosResponse<ObligacionAsc606>> => api.patch(`/revenue-recognition/obligations/${id}`, data),
@@ -154,6 +162,7 @@ export const scenariosApi = {
   list:    (): Promise<AxiosResponse<EscenarioResumen[]>> => api.get('/scenarios'),
   get:     (id: PathId): Promise<AxiosResponse<EscenarioDetalle>> => api.get(`/scenarios/${id}`),
   create:  (data: unknown): Promise<AxiosResponse<EscenarioCreado>> => api.post('/scenarios', data),
+  update:  (id: PathId, data: unknown): Promise<AxiosResponse<EscenarioCreado>> => api.patch(`/scenarios/${id}`, data),
   compute: (id: PathId): Promise<AxiosResponse<ResultadoDeEscenario>> => api.post(`/scenarios/${id}/compute`),
   delete:  (id: PathId): Promise<AxiosResponse<FinOk>> => api.delete(`/scenarios/${id}`),
 }
@@ -187,6 +196,8 @@ export const userCostsApi = {
   // User profiles
   listProfiles:     (uid: PathId): Promise<AxiosResponse<PerfilDeCoste[]>> => api.get(`/user-costs/users/${uid}/profiles`),
   createProfile:    (uid: PathId, d: unknown): Promise<AxiosResponse<PerfilDeCoste>> => api.post(`/user-costs/users/${uid}/profiles`, d),
+  updateProfile:    (id: PathId, d: unknown): Promise<AxiosResponse<PerfilDeCoste>> => api.patch(`/user-costs/profiles/${id}`, d),
+  deleteProfile:    (id: PathId): Promise<AxiosResponse<FinOk>> => api.delete(`/user-costs/profiles/${id}`),
   // Bulk summary
   summary:          (on?: string): Promise<AxiosResponse<ResumenDeCostes>> => api.get('/user-costs/summary', { params: { on } }),
 }

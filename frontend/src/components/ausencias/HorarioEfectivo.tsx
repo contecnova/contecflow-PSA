@@ -24,6 +24,7 @@ import { STALE_5_MIN_MS } from '../../constants/timings'
 import { AvisoDeError } from './admin/comun'
 import { Filtros } from './admin/MapaDeCobertura'
 import { num, textoDeTramos, useTa, useTipos, nombreDeTipo } from './comun'
+import { enlaceAPersona } from '../fichas/enlaceAPersona'
 
 const PRIVADA = 'private'
 
@@ -116,6 +117,7 @@ export function RejillaDeHorario({ datos, titulo }: { datos: HorarioEfectivo; ti
     <RejillaPersonaDia
       titulo={titulo ?? ta('horario_titulo')}
       cabeceraFilas={ta('persona')}
+      enlaceDeFila={enlaceAPersona}
       filas={datos.personas.map(p => ({
         ...p, sub: [p.equipo, ta('horas_de', { h: num(p.horas), t: num(p.horas_teoricas) })].filter(Boolean).join(' · '),
       }))}

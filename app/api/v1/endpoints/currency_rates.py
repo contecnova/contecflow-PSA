@@ -50,9 +50,11 @@ def list_exchange_rates(
     current_user: User = Depends(get_current_user),
 ):
     rates = currency_rates_service.list_exchange_rates(db, base_currency, target_currency)
+    from app.services.exchange_rate_service import es_propio
     items = [
         {
             "id": r.id,
+            "own": es_propio(db, r),
             "from_currency": r.from_currency,
             "to_currency": r.to_currency,
             "rate": r.rate,
@@ -103,6 +105,16 @@ def upsert_exchange_rate(
         "source": rate_obj.source,
         "updated": True,
     })
+
+
+@router.delete("/currency/rates/{rate_id}", summary="Borrar un tipo de cambio propio de la empresa")
+def delete_exchange_rate(
+    rate_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(requiere_capacidad("divisas.administrar")),
+):
+    currency_rates_service.borrar_tipo_de_cambio(db, current_user, rate_id)
+    return APIResponse.ok(data={"ok": True})
 
 
 def _convert_currency_impl(

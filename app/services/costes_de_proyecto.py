@@ -51,7 +51,8 @@ def _gastos_con_coste(db: Session, ids: list, desde, hasta) -> list:
     from app.models.expenses import Expense, ExpenseAllocation
     from app.models.alm import ALMFacturaProveedor
     from app.services.gastos_avanzados import COSTE
-    q = db.query(Expense).filter(Expense.status.in_(COSTE), Expense.is_active.isnot(False), or_(
+    q = db.query(Expense.id, Expense.project_id, Expense.amount, Expense.currency, Expense.expense_date).filter(
+        Expense.status.in_(COSTE), Expense.is_active.isnot(False), or_(
         Expense.project_id.in_(ids),
         Expense.id.in_(db.query(ExpenseAllocation.expense_id).filter(ExpenseAllocation.project_id.in_(ids)))))
     q = _en_periodo(q, Expense.expense_date, desde, hasta)

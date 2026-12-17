@@ -188,6 +188,8 @@ class ImportJobHistoryOut(BaseModel):
     failed_rows: int
     started_at: Optional[str] = None
     completed_at: Optional[str] = None
+    #: Filas que no entraron: `{row, field, error}` (las primeras 50).
+    errors: List[dict] = []
 
 
 class WorkflowStepConfigOut(BaseModel):
@@ -230,11 +232,20 @@ class WorkflowExecutionOut(BaseModel):
 class ScheduledReportOut(BaseModel):
     id: str
     name: str
+    report_type: Optional[str] = None
+    informe_clave: Optional[str] = None
     metric: Optional[str] = None
     frequency: str
     recipients: List[str] = []
+    recipients_extra: List[str] = []
     include_pdf: bool = True
+    include_narrative: bool = False
+    day_of_week: Optional[int] = None
+    day_of_month: Optional[int] = None
+    send_hour: Optional[int] = None
     is_active: bool = True
+    last_status: Optional[str] = None
+    last_error: Optional[str] = None
     last_run_at: Optional[str] = None
     next_run_at: Optional[str] = None
     created_at: Optional[str] = None

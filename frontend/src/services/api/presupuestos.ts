@@ -86,6 +86,8 @@ export interface Traspaso {
   solicitante_id: string; motivo_rechazo?: string | null; created_at?: string | null
 }
 export interface Apunte { origen: 'imputacion' | 'gasto' | 'pedido' | 'subcontrata'; id: string; fecha: string; tipo: string; quien?: string | null
+  /** Ficha de `quien`: la persona, o el proveedor en una subcontrata. */
+  quien_id?: string | null
   concepto: string; horas?: number; importe: number }
 export interface RenglonDelCuadro {
   id: string; name: string; ambito: Ambito; estado: string; version: number; escenario: string; currency: string

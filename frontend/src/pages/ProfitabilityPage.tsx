@@ -10,6 +10,8 @@
 import { useState, type CSSProperties, useId } from 'react'
 import { openConfirmGlobal } from '../context/ConfirmContext'
 import { useToast } from '../context/ToastContext'
+import { useAuth } from '../context/AuthContext'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
 import { Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { profitabilityApi } from '../services/api'
@@ -18,7 +20,7 @@ import { Card, Button, Modal, PieDeModal, Spinner, EmptyState, Input, KpiCard, C
 import StatusBadge from '../components/ui/StatusBadge'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
-import { TrendingUp, Plus, Trash2, CalendarDays, Wallet, Receipt, PieChart, Percent, FolderOpen, Users, Flag, Coins, ArrowRight } from 'lucide-react'
+import { TrendingUp, Pencil, Plus, Trash2, CalendarDays, Wallet, Receipt, PieChart, Percent, FolderOpen, Users, Flag, Coins, ArrowRight } from 'lucide-react'
 import { fmtCurrency, fmtHours, fmtDate, extractErr } from '../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid, Cell } from 'recharts'
@@ -78,7 +80,8 @@ function MarginBar({ margin_pct }: { margin_pct: number }) {
   )
 }
 
-function MilestoneRow({ m, projectId, onUpdate }: { m: MilestoneItem; projectId: string | number; onUpdate?: () => void }) {
+function MilestoneRow({ m, projectId, gestiona }: { m: MilestoneItem; projectId: string | number; gestiona: boolean }) {
+  const [editando, setEditando] = useState(false)
   const qc = useQueryClient()
   // El importe del hito se da en la moneda de la empresa (el formulario la pide con su símbolo).
   const monedaEmpresa = useFormatoMoneda().moneda
@@ -86,7 +89,7 @@ function MilestoneRow({ m, projectId, onUpdate }: { m: MilestoneItem; projectId:
   const t = useAppT()
   const { mutate: update } = useMutation({
     mutationFn: (data: Partial<MilestoneItem>) => profitabilityApi.updateMilestone(projectId, m.id, data),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['profitability-detail', projectId] }); if (onUpdate) onUpdate() },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['profitability-detail', projectId] }) },
     onError: (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
   const { mutate: del } = useMutation({
@@ -95,9 +98,10 @@ function MilestoneRow({ m, projectId, onUpdate }: { m: MilestoneItem; projectId:
     onError: (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
 
+  if (editando) return <FormularioDeHito projectId={projectId} hito={m} onClose={() => setEditando(false)} />
   return (
     <div className={`ds-card ds-card--compacto prof-hito${m.is_completed ? ' prof-hito--hecho' : ''}`}>
-      <Checkbox aria-label={m.name} checked={!!m.is_completed} onChange={v => update({ is_completed: v, completed_date: v ? new Date().toISOString().split('T')[0] : null })} />
+      <Checkbox aria-label={m.name} disabled={!gestiona} checked={!!m.is_completed} onChange={v => update({ is_completed: v, completed_date: v ? new Date().toISOString().split('T')[0] : null })} />
       <div className="u-flex1-min0">
         <div className="prof-hito__nombre">{m.name}</div>
         {m.due_date && <div className={`prof-hito__fecha${new Date(m.due_date) < new Date() && !m.is_completed ? ' prof-hito__fecha--vencida' : ''}`}><CalendarDays size={12} aria-hidden /> {fmtDate(m.due_date)}</div>}
@@ -114,20 +118,57 @@ function MilestoneRow({ m, projectId, onUpdate }: { m: MilestoneItem; projectId:
           <Link to="/milestone-billing" className="prof-enlace">{t('rentabilidad_ui.facturar_en_hitos')} <ArrowRight size={12} aria-hidden /></Link>
         )}
         {m.is_billed && <StatusBadge kind="success" caps={false}>{t('rentabilidad_ui.facturado')}</StatusBadge>}
-        <IconButton variante="caja" tono="peligro" ariaLabel={t('rentabilidad_ui.eliminar_hito')} title={t('rentabilidad_ui.eliminar_hito')} onClick={() => { openConfirmGlobal({ message: t('rentabilidad_ui.eliminar_hito_confirm'), onConfirm: () => del(), danger: true }) }}><Trash2 aria-hidden /></IconButton>
+        {gestiona && !m.is_billed && <IconButton variante="caja" ariaLabel={t('hitos.editar', { nombre: m.name })} onClick={() => setEditando(true)}><Pencil aria-hidden /></IconButton>}
+        {gestiona && !m.is_billed && <IconButton variante="caja" tono="peligro" ariaLabel={t('rentabilidad_ui.eliminar_hito')} title={t('rentabilidad_ui.eliminar_hito')} onClick={() => { openConfirmGlobal({ message: t('rentabilidad_ui.eliminar_hito_confirm'), onConfirm: () => del(), danger: true }) }}><Trash2 aria-hidden /></IconButton>}
       </div>
     </div>
   )
 }
 
-function ProjectDetail({ projectId, onClose }: { projectId: string | number; onClose: () => void }) {
-  const fmtMoneda = useFormatoMoneda()
+/** Alta y edición de un hito; al editar solo se manda lo cambiado (con porcentaje, el importe que llega puede ser el calculado). */
+function FormularioDeHito({ projectId, hito, onClose }: { projectId: string | number; hito?: MilestoneItem; onClose: () => void }) {
   const idCampo = useId()
   const t = useAppT()
   const toast = useToast()
   const qc = useQueryClient()
+  const { simbolo } = useFormatoMoneda()
+  const inicial = { name: hito?.name ?? '', due_date: hito?.due_date ?? '', billing_amount: String(hito?.billing_amount ?? ''), billing_pct: String(hito?.billing_pct ?? '') }
+  const [form, setForm] = useState(inicial)
+  const { mutate: guardar, isPending } = useMutation({
+    mutationFn: async () => {
+      const claves = Object.keys(form) as (keyof typeof form)[]
+      const cambios = Object.fromEntries(claves.filter(k => !hito || form[k] !== inicial[k]).map(k => [k, form[k] || null]))
+      if (hito) await profitabilityApi.updateMilestone(projectId, hito.id, cambios)
+      else await profitabilityApi.createMilestone(projectId, { ...cambios, sort_order: 0 })
+    },
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['profitability-detail', projectId] }); onClose() },
+    onError: (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
+  })
+  return (
+    <div className="ds-card ds-card--compacto">
+      <div className="ui-rejilla-campos">
+        <Input label={t('rentabilidad_ui.nombre')} value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder={t('profitability.nombre_del_hito')} />
+        <DateInput label={t('rentabilidad_ui.fecha')} id={`${idCampo}-1`} value={form.due_date} onChange={e => setForm(f => ({ ...f, due_date: e.target.value }))} />
+        <Input label={t('rentabilidad_ui.importe_moneda', { moneda: simbolo })} type="number" value={form.billing_amount} onChange={e => setForm(f => ({ ...f, billing_amount: e.target.value }))} placeholder={t('profitability.importe_del_hito')} />
+        <Input label={t('rentabilidad_ui.pct_contrato_label')} type="number" value={form.billing_pct} onChange={e => setForm(f => ({ ...f, billing_pct: e.target.value }))} placeholder={t('profitability.porcentaje_del_contrato')} />
+      </div>
+      <PieDeModal>
+        <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
+        <Button icon={hito ? undefined : <Plus />} onClick={() => guardar()} loading={isPending} disabled={!form.name.trim()}>{t(hito ? 'common.save' : 'profitability.anadir')}</Button>
+      </PieDeModal>
+    </div>
+  )
+}
+
+/** Personas que se ven de entrada; el resto, con «ver todas». */
+const PERSONAS_VISIBLES = 6
+
+function ProjectDetail({ projectId, onClose }: { projectId: string | number; onClose: () => void }) {
+  const fmtMoneda = useFormatoMoneda()
+  const t = useAppT()
   const [showAddMilestone, setShowAddMilestone] = useState(false)
-  const [msForm, setMsForm] = useState({ name: '', due_date: '', billing_amount: '', billing_pct: '', sort_order: 0 })
+  const [todas, setTodas] = useState(false)
+  const gestiona = useAuth().puede('finanzas.gestionar')
 
   const { data, isLoading } = useQuery<RentabilidadDetallada>({
     queryKey: ['profitability-detail', projectId],
@@ -135,12 +176,6 @@ function ProjectDetail({ projectId, onClose }: { projectId: string | number; onC
   })
   // Las cifras vienen en la moneda de informe (la de la empresa: `reporting_currency`).
   const moneda = data?.reporting_currency || fmtMoneda.moneda
-
-  const { mutate: addMilestone } = useMutation({
-    mutationFn: (d: { name: string; due_date: string; billing_amount: string; billing_pct: string; sort_order: number }) => profitabilityApi.createMilestone(projectId, d),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['profitability-detail', projectId] }); setShowAddMilestone(false); setMsForm({ name: '', due_date: '', billing_amount: '', billing_pct: '', sort_order: 0 }) },
-    onError: (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
-  })
 
   if (isLoading) return <Modal open title={t('rentabilidad_ui.cargando')} onClose={onClose}><Spinner /></Modal>
   if (!data) return null
@@ -155,6 +190,10 @@ function ProjectDetail({ projectId, onClose }: { projectId: string | number; onC
     <Modal open title={`${data.project_code} — ${data.project_name}`} onClose={onClose} size="lg">
       {/* KPIs */}
       <div className="u-stack-16">
+      <div className="u-text2-sm u-wrap-8">
+        <EnlaceAFicha tipo="proyecto" id={data.project_id} codigo={data.project_code} nombre={data.project_name} />
+        {data.client_name && <EnlaceAFicha tipo="cliente" id={data.client_id} nombre={data.client_name} />}
+      </div>
       <div className="ds-grid-stats">
         <KpiCard icon={<Wallet />} label={t('rentabilidad_ui.ingresos')} value={fmtCurrency(data.billing_revenue, moneda)} />
         <KpiCard icon={<Receipt />} label={t('rentabilidad_ui.coste')} value={fmtCurrency(data.total_cost ?? data.internal_cost, moneda)} />
@@ -213,15 +252,20 @@ function ProjectDetail({ projectId, onClose }: { projectId: string | number; onC
         <Card className="prof-seccion">
           <h4 className="prof-seccion__titulo">{t('profitability.por_persona')}</h4>
           {!data.by_person?.length ? <EmptyState icon={<Users />} title={t('profitability.sin_detalle_por_persona')} description={t('rentabilidad_ui.sin_personas_desc')} /> : (
-            data.by_person?.slice(0, 6).map(p => (
+            <>{(todas ? data.by_person : data.by_person.slice(0, PERSONAS_VISIBLES)).map(p => (
               <div className="prof-dato" key={p.user_id}>
-                <span className="u-min0">{p.user_name}</span>
+                <span className="u-min0"><EnlaceAFicha tipo="persona" id={p.user_id} nombre={p.user_name} /></span>
                 <div className="u-row-center-12">
                   <span className="u-text2">{fmtHours(p.hours)}</span>
                   <span className="prof-cifra">{fmtCurrency(p.cost, moneda)}</span>
                 </div>
               </div>
-            ))
+            ))}
+            {data.by_person.length > PERSONAS_VISIBLES && (
+              <Button size="sm" variant="ghost" onClick={() => setTodas(v => !v)}>
+                {todas ? t('finanzas88.ver_menos') : t('finanzas88.ver_todos', { n: data.by_person.length })}
+              </Button>
+            )}</>
           )}
         </Card>
       </div>
@@ -246,14 +290,14 @@ function ProjectDetail({ projectId, onClose }: { projectId: string | number; onC
       <Card className="prof-seccion">
         <div className="prof-seccion__cabecera">
           <h4 className="prof-seccion__titulo">{t('profitability.hitos_de_facturacion')}</h4>
-          <Button size="sm" onClick={() => setShowAddMilestone(true)} icon={<Plus />}>{t('profitability.anadir_hito')}</Button>
+          {gestiona && <Button size="sm" onClick={() => setShowAddMilestone(true)} icon={<Plus />}>{t('profitability.anadir_hito')}</Button>}
         </div>
         {!data.milestones?.length ? (
           <EmptyState icon={<Flag />} title={t('profitability.sin_hitos_de_facturacion')} description={t('rentabilidad_ui.sin_hitos_desc')} />
         ) : (
           <div className="u-stack-8">
             {(data.milestones ?? []).map(m => (
-              <MilestoneRow key={m.id} m={m} projectId={projectId} />
+              <MilestoneRow key={m.id} m={m} projectId={projectId} gestiona={gestiona} />
             ))}
             <div className="prof-total">
               <span className="u-text2">{t('rentabilidad_ui.total_facturado')}</span>
@@ -264,20 +308,7 @@ function ProjectDetail({ projectId, onClose }: { projectId: string | number; onC
           </div>
         )}
 
-        {showAddMilestone && (
-          <div className="ds-card ds-card--compacto">
-            <div className="ui-rejilla-campos">
-              <Input label={t('rentabilidad_ui.nombre')} value={msForm.name} onChange={e => setMsForm(f => ({ ...f, name: e.target.value }))} placeholder={t('profitability.nombre_del_hito')} />
-              <DateInput label={t('rentabilidad_ui.fecha')} id={`${idCampo}-1`} value={msForm.due_date} onChange={e => setMsForm(f => ({ ...f, due_date: e.target.value }))} />
-              <Input label={t('rentabilidad_ui.importe_moneda', { moneda: fmtMoneda.simbolo })} type="number" value={msForm.billing_amount} onChange={e => setMsForm(f => ({ ...f, billing_amount: e.target.value }))} placeholder={t('profitability.importe_del_hito')} />
-              <Input label={t('rentabilidad_ui.pct_contrato_label')} type="number" value={msForm.billing_pct} onChange={e => setMsForm(f => ({ ...f, billing_pct: e.target.value }))} placeholder={t('profitability.porcentaje_del_contrato')} />
-            </div>
-            <PieDeModal>
-              <Button variant="secondary" onClick={() => setShowAddMilestone(false)}>{t('common.cancel')}</Button>
-              <Button icon={<Plus />} onClick={() => addMilestone(msForm)} disabled={!msForm.name}>{t('profitability.anadir')}</Button>
-            </PieDeModal>
-          </div>
-        )}
+        {showAddMilestone && <FormularioDeHito projectId={projectId} onClose={() => setShowAddMilestone(false)} />}
       </Card>
       </div>
     </Modal>

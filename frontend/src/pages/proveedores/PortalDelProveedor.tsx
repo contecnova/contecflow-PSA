@@ -18,19 +18,20 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Briefcase, ClipboardCheck, ClipboardList, FileBarChart, Gauge, Globe, Layers, Plus, Receipt, Scale } from 'lucide-react'
+import { Briefcase, ClipboardCheck, ClipboardList, FileBarChart, Gauge, Globe, Layers, Plus, Receipt, Scale, Pencil, Trash2 } from 'lucide-react'
 import { Button, Card, EmptyState, Input, KpiCard, Modal, PieDeModal, Select, Spinner, TablaSimple, Tabs, useErroresDeCampo, Textarea, Aviso } from '../../components/ui'
 import StatusBadge from '../../components/ui/StatusBadge'
 import PageHeader from '../../components/layout/PageHeader'
 import PageShell from '../../components/layout/PageShell'
 import { useToast } from '../../context/ToastContext'
 import { portalProveedorApi } from '../../services/api/proveedores'
-import type { InformeIn, PaqueteDeTrabajo, ServicioDeProveedor, TipoDeInforme } from '../../services/api/tipos-proveedores'
+import type { InformeDeProveedor, InformeIn, PaqueteDeTrabajo, ServicioDeProveedor, TipoDeInforme } from '../../services/api/tipos-proveedores'
 import { useCatalogo } from '../../hooks/useCatalogo'
 import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
+import { openConfirmGlobal } from '../../context/ConfirmContext'
 import { extractErr, fmtDate, fmtNumber } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
-import { TIPOS_DE_INFORME, TONO_CUENTA, TONO_PAQUETE, conRespaldo, mesDe, numeroONull, textoONull } from './logica'
+import { TIPOS_DE_INFORME, TONO_CUENTA, TONO_PAQUETE, conRespaldo, mesDe, numeroONull, texto, textoONull } from './logica'
 import { etiquetaDe, useT } from './comunes'
 import { AdjuntosDeInforme } from './PestanaPaquetes'
 import PestanaSolicitudes from './PestanaSolicitudes'
@@ -45,15 +46,17 @@ export function destinosDeInforme(tipo: TipoDeInforme, paquetes: PaqueteDeTrabaj
     : servicios.filter(s => s.status !== 'ended').map(s => ({ value: s.id, label: s.name }))
 }
 
-function SubirInforme({ paquetes, servicios, onClose }: { paquetes: PaqueteDeTrabajo[]; servicios: ServicioDeProveedor[]; onClose: () => void }) {
+/** Alta de un informe o corrección de uno sin revisar (`informe`): entonces tipo y destino no cambian. */
+function SubirInforme({ paquetes, servicios, informe, onClose }: { paquetes: PaqueteDeTrabajo[]; servicios: ServicioDeProveedor[]; informe?: InformeDeProveedor; onClose: () => void }) {
   const t = useT()
   const toast = useToast()
   const qc = useQueryClient()
   const campos = useErroresDeCampo()
   const tiposPosibles = TIPOS_DE_INFORME.filter(x => (x === 'progress' ? paquetes.length > 0 : servicios.length > 0))
   const [f, setF] = useState({
-    report_type: (tiposPosibles[0] || 'progress') as TipoDeInforme, destino: '', period_start: '', period_end: '',
-    progress_pct: '', summary: '', risks: '', enlace: '',
+    report_type: (informe?.report_type || tiposPosibles[0] || 'progress') as TipoDeInforme, destino: informe?.work_package_id || informe?.service_id || '',
+    period_start: texto(informe?.period_start), period_end: texto(informe?.period_end),
+    progress_pct: texto(informe?.progress_pct), summary: texto(informe?.summary), risks: texto(informe?.risks), enlace: '',
   })
   const [ficheros, setFicheros] = useState<File[]>([])
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => { campos.limpiar(k); setF(x => ({ ...x, [k]: e.target.value })) }
@@ -61,6 +64,14 @@ function SubirInforme({ paquetes, servicios, onClose }: { paquetes: PaqueteDeTra
   const subir = useMutation({
     onMutate: () => campos.limpiar(),
     mutationFn: async () => {
+      if (informe) {
+        const r = await portalProveedorApi.editarInforme(informe.id, {
+          period_start: f.period_start || null, period_end: f.period_end || null, summary: f.summary.trim(), risks: textoONull(f.risks),
+          ...(f.report_type === 'progress' ? { progress_pct: numeroONull(f.progress_pct) } : {}),
+        })
+        for (const fichero of ficheros) await portalProveedorApi.adjuntar(informe.id, fichero)
+        return r
+      }
       const d: InformeIn = {
         report_type: f.report_type,
         work_package_id: f.report_type === 'progress' ? f.destino : null,
@@ -74,19 +85,21 @@ function SubirInforme({ paquetes, servicios, onClose }: { paquetes: PaqueteDeTra
       for (const fichero of ficheros) await portalProveedorApi.adjuntar(r.data.id, fichero)
       return r
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ['supplier-portal'] }); toast.success(t('proveedores.portal_informe_enviado')); onClose() },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['supplier-portal'] }); toast.success(informe ? t('prov88.informe_guardado') : t('proveedores.portal_informe_enviado')); onClose() },
     onError: (e: unknown) => { qc.invalidateQueries({ queryKey: ['supplier-portal'] }); if (!campos.recoger(e)) toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) },
   })
   return (
-    <Modal open title={t('proveedores.portal_subir_informe')} onClose={onClose}>
+    <Modal open title={informe ? t('prov88.corregir_informe') : t('proveedores.portal_subir_informe')} onClose={onClose}>
       <div className="u-stack-8">
         <div className="ui-rejilla-campos">
+          {!informe && <>
           <Select label={t('proveedores.tipo_de_informe')} value={f.report_type} placeholder={false}
             onChange={e => setF(x => ({ ...x, report_type: e.target.value as TipoDeInforme, destino: '' }))}
             options={tiposPosibles.map(x => ({ value: x, label: etiquetaDe(t, 'informe_tipo_', x) }))} />
           <Select label={f.report_type === 'progress' ? t('proveedores.paquete') : t('proveedores.servicio')} required value={f.destino}
             onChange={set('destino')} placeholder={t('proveedores.elegir')} options={destinos}
             error={campos.de(f.report_type === 'progress' ? 'work_package_id' : 'service_id')} />
+          </>}
           <Input label={t('proveedores.desde')} type="date" value={f.period_start} onChange={set('period_start')} error={campos.de('period_start')} />
           <Input label={t('proveedores.hasta')} type="date" value={f.period_end} onChange={set('period_end')} error={campos.de('period_end')} />
           {f.report_type === 'progress' && (
@@ -99,7 +112,7 @@ function SubirInforme({ paquetes, servicios, onClose }: { paquetes: PaqueteDeTra
           {campos.de('summary') && <div className="u-field-error" role="alert">{campos.de('summary')}</div>}
         </div>
         <Textarea label={t('proveedores.riesgos')} id="prv-portal-riesgos" value={f.risks} onChange={set('risks')} />
-        <Input label={t('proveedores.evidencia_enlace')} value={f.enlace} onChange={set('enlace')} placeholder="https://" error={campos.de('attachments')} />
+        {!informe && <Input label={t('proveedores.evidencia_enlace')} value={f.enlace} onChange={set('enlace')} placeholder="https://" error={campos.de('attachments')} />}
         <div className="ui-field">
           <label htmlFor="prv-portal-ficheros" className="uiinde-estiloetiqueta">{t('proveedores.evidencias')}</label>
           <input id="prv-portal-ficheros" type="file" multiple className="ds-input" onChange={e => setFicheros(Array.from(e.target.files || []))} />
@@ -107,7 +120,7 @@ function SubirInforme({ paquetes, servicios, onClose }: { paquetes: PaqueteDeTra
         <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={() => subir.mutate()} loading={subir.isPending} disabled={!f.summary.trim() || !f.destino || subir.isPending}>
-            {t('proveedores.portal_enviar')}
+            {informe ? t('common.save') : t('proveedores.portal_enviar')}
           </Button>
         </PieDeModal>
       </div>
@@ -117,7 +130,16 @@ function SubirInforme({ paquetes, servicios, onClose }: { paquetes: PaqueteDeTra
 
 function Informes({ puedeEscribir, paquetes, servicios }: { puedeEscribir: boolean; paquetes: PaqueteDeTrabajo[]; servicios: ServicioDeProveedor[] }) {
   const t = useT()
-  const [subiendo, setSubiendo] = useState(false)
+  const toast = useToast()
+  const qc = useQueryClient()
+  const [subiendo, setSubiendo] = useState<InformeDeProveedor | 'nuevo' | null>(null)
+  const retirar = (r: InformeDeProveedor) => openConfirmGlobal({
+    message: t('prov88.confirmar_retirar_informe'), danger: true,
+    onConfirm: async () => {
+      try { await portalProveedorApi.retirarInforme(r.id); await qc.invalidateQueries({ queryKey: ['supplier-portal'] }) }
+      catch (e) { toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) }
+    },
+  })
   const { data: informes = [], isLoading } = useQuery({ queryKey: ['supplier-portal', 'reports'], queryFn: () => portalProveedorApi.informes().then(r => r.data) })
   const nombres: Record<string, string> = Object.fromEntries([...paquetes.map(w => [w.id, w.title]), ...servicios.map(s => [s.id, s.name])])
   if (isLoading) return <Spinner />
@@ -125,7 +147,7 @@ function Informes({ puedeEscribir, paquetes, servicios }: { puedeEscribir: boole
     <div className="u-stack-8">
       {puedeEscribir && (
         <div className="sub-toolbar-end">
-          <Button size="sm" icon={<Plus />} disabled={!paquetes.length && !servicios.length} onClick={() => setSubiendo(true)}>{t('proveedores.portal_subir_informe')}</Button>
+          <Button size="sm" icon={<Plus />} disabled={!paquetes.length && !servicios.length} onClick={() => setSubiendo('nuevo')}>{t('proveedores.portal_subir_informe')}</Button>
         </div>
       )}
       {informes.length === 0 ? (
@@ -138,12 +160,20 @@ function Informes({ puedeEscribir, paquetes, servicios }: { puedeEscribir: boole
             <StatusBadge kind={r.status === 'reviewed' ? 'success' : 'warning'} caps={false}>{etiquetaDe(t, 'informe_estado_', r.status)}</StatusBadge>
             {r.progress_pct != null && <span className="u-text2-sm">{fmtNumber(r.progress_pct, 0)}%</span>}
           </div>
-          <div className="prv-sub">{(r.period_start || r.period_end) ? `${fmtDate(r.period_start)} – ${fmtDate(r.period_end)} · ` : ''}{r.summary}</div>
+          <div className="prv-sub">{(r.period_start || r.period_end) ? `${fmtDate(r.period_start)} – ${fmtDate(r.period_end)}` : ''}</div>
+          <p className="u-sm u-prewrap">{r.summary}</p>
+          {r.risks && <div className="u-text3-xs u-prewrap">{t('proveedores.riesgos')}: {r.risks}</div>}
           {r.review_notes && <div className="u-text3-xs">{t('proveedores.notas_revision')}: {r.review_notes}</div>}
           <AdjuntosDeInforme informe={r} abrir={portalProveedorApi.abrirAdjunto} />
+          {puedeEscribir && r.status === 'submitted' && (
+            <div className="u-row-6">
+              <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setSubiendo(r)}>{t('prov88.corregir')}</Button>
+              <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => retirar(r)}>{t('prov88.retirar')}</Button>
+            </div>
+          )}
         </Card>
       ))}
-      {subiendo && <SubirInforme paquetes={paquetes} servicios={servicios} onClose={() => setSubiendo(false)} />}
+      {subiendo && <SubirInforme paquetes={paquetes} servicios={servicios} informe={subiendo === 'nuevo' ? undefined : subiendo} onClose={() => setSubiendo(null)} />}
     </div>
   )
 }

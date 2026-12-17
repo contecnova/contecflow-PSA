@@ -17,7 +17,7 @@ import api, { type PathId, type QueryParams } from './_core'
 export const solicitudesDeFirmaApi = {
   crear: <T>(datos: Record<string, unknown>): Promise<AxiosResponse<T>> => api.post('/esign', datos),
   estadisticas: <T>(): Promise<AxiosResponse<T>> => api.get('/esign/summary/stats'),
-  listar: <T>(): Promise<AxiosResponse<T>> => api.get('/esign'),
+  listar: <T>(params?: QueryParams): Promise<AxiosResponse<T>> => api.get('/esign', { params }),
   anular: (id: string): Promise<AxiosResponse<unknown>> => api.delete(`/esign/${id}`),
   marcarFirmado: (sobreId: string, firmanteId: string): Promise<AxiosResponse<unknown>> =>
     api.patch(`/esign/${sobreId}/signers/${firmanteId}/signed`),
@@ -39,6 +39,7 @@ export const changelogApi = {
   crear: (proyecto: PathId, datos: unknown): Promise<AxiosResponse<unknown>> => api.post(`/projects/${proyecto}/changelog`, datos),
   generar: (proyecto: PathId, datos: { weeks: number; version_tag: string | null }): Promise<AxiosResponse<unknown>> =>
     api.post(`/projects/${proyecto}/changelog/generate`, datos),
+  editar: (proyecto: PathId, id: PathId, datos: unknown): Promise<AxiosResponse<unknown>> => api.patch(`/projects/${proyecto}/changelog/${id}`, datos),
   borrar: (proyecto: PathId, id: PathId): Promise<AxiosResponse<unknown>> => api.delete(`/projects/${proyecto}/changelog/${id}`),
 }
 

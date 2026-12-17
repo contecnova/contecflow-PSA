@@ -111,6 +111,14 @@ class TaskOut(TaskBase):
     is_critical: Optional[bool] = Field(default=False, description="En el camino crítico")
     baseline_start: FechaOpcional = Field(default=None, description="Inicio en la línea base vigente")
     baseline_end: FechaOpcional = Field(default=None, description="Fin en la línea base vigente")
+    # PENDIENTE 88: dónde está la tarea, para enlazarlo en su ficha (solo en el detalle).
+    project_code: Optional[str] = Field(default=None, description="Código del proyecto")
+    project_name: Optional[str] = Field(default=None, description="Nombre del proyecto")
+    phase_name: Optional[str] = Field(default=None, description="Fase del proyecto")
+    epic_id: Optional[str] = Field(default=None, description="Épica a la que pertenece")
+    epic_title: Optional[str] = Field(default=None, description="Título de la épica")
+    sprint_id: Optional[str] = Field(default=None, description="Sprint más reciente que la incluye")
+    sprint_name: Optional[str] = Field(default=None, description="Nombre del sprint")
 
     class Config:
         from_attributes = True

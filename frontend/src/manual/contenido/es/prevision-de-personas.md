@@ -20,6 +20,8 @@ Para que los números digan algo, cada persona necesita su capacidad semanal en 
 
 La vista {{prevision_recursos_ui.vista_resumen}} junta a todo el equipo en una barra por semana. Va bien para decidir si un proyecto nuevo cabe el mes que viene.
 
+Pulsa una semana o la cifra de personas saturadas para quedarte solo con quien necesita ayuda. Los proyectos del detalle se abren al pulsarlos.
+
 ## Reservar sobre el calendario
 
 Ejemplo: Ana reserva a Luis dos semanas para un proyecto.

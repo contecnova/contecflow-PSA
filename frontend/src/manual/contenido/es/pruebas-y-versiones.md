@@ -53,6 +53,8 @@ Salen las tareas terminadas en ese tiempo, cada una con su tipo. Se guardan al m
 
 **Para añadir algo a mano:** pulsa {{changelog.add_entry}}, elige el tipo, escribe el título y guarda.
 
+**Para leer una nota entera,** pulsa su título. **Para corregirla,** pulsa el lápiz.
+
 | Tipo | Cuándo se usa |
 |---|---|
 | {{changelog.type_feature}} | Algo que antes no existía |
@@ -67,9 +69,11 @@ Salen las tareas terminadas en ese tiempo, cada una con su tipo. Se guardan al m
 - En la primera pestaña están las propuestas de cambio del código, quién las hizo y si ya se han incorporado.
 - En la segunda están los despliegues: qué se ha publicado, dónde y si ha ido bien.
 
-Si {{git_integration.kpi_deploys_ko}} no está a cero, pregunta al equipo antes de anunciar la versión.
+Si {{git_integration.kpi_deploys_ko}} no está a cero, pulsa la tarjeta para ver cuáles son y pregunta al equipo antes de anunciar la versión.
 
-> [!importante] Para que un cambio salga junto a su tarea, el desarrollador tiene que poner el código de la tarea en el nombre de la rama o en el título.
+Pulsa cualquier fila para ver todos los datos y abrir el cambio en el repositorio.
+
+> [!importante] Para que un cambio salga junto a su tarea, el desarrollador tiene que poner el código de la tarea en el nombre de la rama o en el título. Si se le olvidó, abre la fila, escribe el código en {{git_integration.codigo_de_la_tarea}} y pulsa {{git_integration.enlazar}}.
 
 ## Si algo no sale
 

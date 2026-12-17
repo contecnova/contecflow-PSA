@@ -1,4 +1,4 @@
-import { useState, useId } from 'react'
+import { useId } from 'react'
 import type { ReactElement } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts'
@@ -6,6 +6,9 @@ import { cmdbApi } from '../services/api'
 import { useListaDeUsuarios } from '../hooks/useListas'
 import { Page, KpiCard, EmptyState, EstadoDeError, SelectorDePeriodo, Select, Cargando } from '../components/ui'
 import { usePeriodo } from '../hooks/usePeriodo'
+import { useFichaEnUrl } from '../hooks/useFichaEnUrl'
+import { useNavigate } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext'
 import { CON_HORA, codigoDeErrorDePeriodo, formatearTramo } from '../utils/periodo'
 import { useAppT } from '../i18n/AppLangContext'
 import { BarChart2, CheckCircle2, Clock, Inbox, ShieldCheck, Star, User } from 'lucide-react'
@@ -19,8 +22,11 @@ export default function AgentDashboardPage(): JSX.Element {
   const idCampo = useId()
   const t = useAppT()
   const tono = useTono()
-  const [agentId, setAgentId] = useState('')
-  const [_inputId, _setInputId] = useState('')
+  // PENDIENTE 88: la persona vive en la dirección (`?id=`), para enlazarla desde el panel del soporte.
+  const [elegido, setAgentId] = useFichaEnUrl()
+  const agentId = elegido ?? ''
+  const navigate = useNavigate()
+  const { puede } = useAuth()
   // Periodo libre (16-11-2026): antes 7/14/30/60/90 días propios y tendencia siempre por día.
   const periodo = usePeriodo({ defecto: '30d', granularidades: CON_HORA })
 
@@ -99,7 +105,8 @@ export default function AgentDashboardPage(): JSX.Element {
         <>
           {/* KPI row */}
           <div className="ds-grid-stats">
-            <KpiCard icon={<Inbox />} label={t('agent_dashboard.kpi_open_tickets')} value={dash.current?.open_tickets || 0} />
+            <KpiCard icon={<Inbox />} label={t('agent_dashboard.kpi_open_tickets')} value={dash.current?.open_tickets || 0}
+              onClick={puede('sd.ver') ? () => navigate(`/service-desk?tab=all&abiertos=1&assigned_to=${agentId}`) : undefined} />
             <KpiCard icon={<CheckCircle2 />} label={t('agent_dashboard.kpi_resolved_period')} value={kpis.total_resolved || 0} accent />
             <KpiCard icon={<Clock />} label={t('agent_dashboard.kpi_avg_time_hours')} value={kpis.avg_resolution_hours || 0} />
             <KpiCard

@@ -1,6 +1,7 @@
 """Service Desk — Tickets subdomain router."""
 from fastapi import APIRouter, Depends, Query, Header, Body, BackgroundTasks, Response
 from sqlalchemy.orm import Session
+from datetime import datetime
 from typing import Optional
 
 from pydantic import BaseModel, Field
@@ -13,7 +14,7 @@ from app.core.responses import APIResponse, APIListResponse
 from app.services.service_desk.ticket_ops_service import commit_or_rollback as _commit_or_rollback
 from app.services.sla_service import ticket_out as _ticket_out
 from app.schemas.service_desk import (
-    TicketCreateIn, TicketUpdateIn, CommentIn, TimeLogIn, CSATIn, MergeIn, SplitTicketIn,
+    TicketCreateIn, TicketUpdateIn, CommentIn, TimeLogIn, TimeLogUpdateIn, CSATIn, MergeIn, SplitTicketIn,
 )
 from app.services.service_desk.ticket_read_service import (
     list_tickets_payload, my_queue_payload, my_queue_prioritized_payload, client_my_tickets_payload,
@@ -33,6 +34,7 @@ from app.services.service_desk.csat_service import submit_ticket_csat
 from app.services.service_desk.ticket_ops_service import (
     get_scoped_ticket_or_404 as get_scoped_ticket_for_ops_or_404,
     add_ticket_time, escalate_ticket_level, restore_pending_snapshot,
+    list_ticket_time, update_ticket_time, delete_ticket_time,
 )
 from app.services.service_desk.link_service import (
     list_ticket_links_payload, create_ticket_link_record,
@@ -68,6 +70,9 @@ def list_tickets(
     group_id: Optional[str] = None, project_id: Optional[str] = None,
     support_level: Optional[str] = None, sla_breached: Optional[bool] = None,
     search: Optional[str] = None,
+    abiertos: bool = Query(False, description="Solo los que no están resueltos, cerrados ni cancelados"),
+    desde: Optional[datetime] = Query(None, description="Creados a partir de este momento"),
+    hasta: Optional[datetime] = Query(None, description="Creados antes de este momento"),
     archivo: Optional[Archivo] = Query(None, description="activos | archivados | todos (PENDIENTE 79, app/core/archivo.py)"),
     page: int = Query(1, ge=1), page_size: int = Query(25, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db), current_user: User = Depends(get_current_user),
@@ -78,6 +83,7 @@ def list_tickets(
         assigned_to=assigned_to, group_id=group_id, project_id=project_id,
         support_level=support_level, sla_breached=sla_breached,
         search=search, page=page, page_size=page_size, archivo=archivo,
+        abiertos=abiertos, desde=desde, hasta=hasta,
     )
     return APIListResponse.ok(
         items=payload["tickets"], total=payload["total"],
@@ -282,6 +288,32 @@ def log_time(ticket_id: str, payload: TimeLogIn, db: Session = Depends(get_db), 
     ticket = get_scoped_ticket_for_ops_or_404(db, current_user, ticket_id)
     result = add_ticket_time(db, ticket, ticket_id, current_user, payload.minutes, payload.description,
                              payload.unit, billable=payload.billable)
+    _commit_or_rollback(db)
+    return APIResponse.ok(data=result)
+
+
+@router.get("/tickets/{ticket_id}/time-logs", summary="Tiempo registrado en el ticket: quién, cuándo y cuánto")
+def list_time_logs(ticket_id: str, db: Session = Depends(get_db),
+                   current_user: User = Depends(requiere_capacidad("sd.trabajar"))):
+    ticket = get_scoped_ticket_for_ops_or_404(db, current_user, ticket_id)
+    return APIListResponse.ok(items=list_ticket_time(db, ticket, current_user))
+
+
+@router.patch("/tickets/{ticket_id}/time-logs/{log_id}", summary="Corregir un apunte de tiempo del ticket")
+def edit_time_log(ticket_id: str, log_id: str, payload: TimeLogUpdateIn, db: Session = Depends(get_db),
+                  current_user: User = Depends(requiere_capacidad("sd.trabajar"))):
+    ticket = get_scoped_ticket_for_ops_or_404(db, current_user, ticket_id)
+    cambios = {k: v for k, v in payload.model_dump(exclude_unset=True).items() if v is not None or k == "description"}
+    result = update_ticket_time(db, ticket, log_id, current_user, cambios)
+    _commit_or_rollback(db)
+    return APIResponse.ok(data=result)
+
+
+@router.delete("/tickets/{ticket_id}/time-logs/{log_id}", summary="Quitar un apunte de tiempo del ticket")
+def remove_time_log(ticket_id: str, log_id: str, db: Session = Depends(get_db),
+                    current_user: User = Depends(requiere_capacidad("sd.trabajar"))):
+    ticket = get_scoped_ticket_for_ops_or_404(db, current_user, ticket_id)
+    result = delete_ticket_time(db, ticket, log_id, current_user)
     _commit_or_rollback(db)
     return APIResponse.ok(data=result)
 

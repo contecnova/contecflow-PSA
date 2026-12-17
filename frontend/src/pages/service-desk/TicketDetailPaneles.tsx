@@ -9,6 +9,7 @@ import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import { Button, Input, Textarea } from '../../components/ui'
 import { COLOR } from '../../constants/theme'
 import { sdApprovalsApi, ticketsApi } from '../../services/api'
+import { ArticuloKb } from '../../components/servicedesk/EnlacesDeTicket'
 import { useAuth } from '../../context/AuthContext'
 import { TICKET_LINK_SEARCH_LIMIT } from '../../constants/pagination'
 import { type Aprobacion, type Sugerencia, colorVar } from './TicketDetailComun'
@@ -72,7 +73,7 @@ export function ApoyoDeLaSugerencia({ s }: { s: Sugerencia }) {
       {(s.kb_matches ?? []).length > 0 && (
         <div>
           <div className="tkd-ai-title">{t('sd_cfg.ai_related')}</div>
-          {(s.kb_matches ?? []).map(k => <div key={k.id}><strong>{k.number}</strong> {k.title}</div>)}
+          {(s.kb_matches ?? []).map(k => <div key={k.id}><ArticuloKb id={k.id} numero={k.number} titulo={k.title} /></div>)}
         </div>
       )}
     </div>

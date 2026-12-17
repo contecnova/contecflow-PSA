@@ -4,6 +4,7 @@
  * cada uno. Las listas llegan ya desenvueltas por el interceptor de _core.ts.
  * Columnas con valor por defecto en el modelo se tipan sin `null`.
  */
+import type { Cobro } from './tipos-finanzas'
 import type { ClasificacionDeProveedor } from './tipos-proveedores'
 
 /** `{"ok": True, "message": ...}` de los borrados y desvinculados. */
@@ -35,6 +36,15 @@ export interface AlmProveedor {
   notes: string | null
   contracts_count: number
 }
+
+export interface AlmLicenciaBreve { id: string; name: string; status: string }
+/** Ficha de un proveedor (`GET /alm/vendors/{id}`): con sus contratos y licencias activos. */
+export interface AlmProveedorDetalle extends AlmProveedor {
+  contracts: { id: string; title: string; status: string }[]
+  licenses: AlmLicenciaBreve[]
+}
+/** Ficha de un contrato (`GET /alm/contracts/{id}`): con sus licencias activas. */
+export interface AlmContratoDetalle extends AlmContrato { licenses: AlmLicenciaBreve[] }
 
 /** ContractSerializer + `linked_clients` (serialize_contract). */
 export interface AlmContrato {
@@ -456,6 +466,16 @@ export interface SubFactura {
   status: string
   paid_date: string | null
   description: string | null
+}
+
+/** `cobros_service.listar_pagos`: pagos (parciales o no) de una factura de proveedor. */
+export interface PagosDeFactura {
+  total: number
+  pagado: number
+  saldo: number
+  moneda: string | null
+  pagable: boolean
+  pagos: Cobro[]
 }
 
 /** get_subcontractors_dashboard. */
@@ -884,6 +904,22 @@ export interface PortalDocumento {
   created_at: string
 }
 
+/** facturas.list_public_share_links: enlaces públicos con el estado de un proyecto (sin su dirección). */
+export interface PortalEnlacePublico {
+  id: string
+  project_id: string
+  created_by: string | null
+  created_by_name: string | null
+  created_at: string
+  expires_at: string
+  revoked_at: string | null
+  revoked_by_name: string | null
+  active: boolean
+}
+
+/** facturas.create_public_share_link: la dirección solo viaja aquí. */
+export interface PortalEnlaceCreado { id: string; url: string; expires_at: string }
+
 /** panel.get_portal_stats (+ _portal_stats_survey_aggregates). */
 export interface PortalEstadisticas {
   client_count: number
@@ -995,6 +1031,15 @@ export interface WikiVersion {
   change_note: string | null
   created_by: string | null
   created_at: string | null
+}
+
+/** GET /wiki/pages/{id}/versions/{n}: con su contenido, para leerla antes de restaurarla. */
+export interface WikiVersionCompleta extends WikiVersion { content: WikiBloque[] }
+
+/** GET /wiki/pages/{id}/comments (epics_service.list_wiki_page_comments). */
+export interface WikiComentario {
+  id: string; content: string; created_by: string | null; created_by_name: string | null
+  is_resolved: boolean; created_at: string | null; replies: WikiComentario[]
 }
 
 /** POST /wiki/pages/{id}/restore/{n} (epics_service.restore_wiki_version). */

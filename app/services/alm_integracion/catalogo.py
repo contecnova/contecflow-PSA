@@ -31,7 +31,8 @@ import json
 import logging
 from typing import Optional
 
-from sqlalchemy.orm import Session
+from sqlalchemy.dialects import postgresql as dialecto_pg, sqlite as dialecto_sqlite
+from sqlalchemy.orm import Session, lazyload
 
 from app.core import timeutil
 from app.db.precarga import precargar
@@ -52,6 +53,10 @@ CUMPLIBLE = ("pendiente", "en_compra", "error")
 
 
 # ── Ítems del catálogo que son de ALM ─────────────────────────────────────────
+
+#: Peticiones que se dan de alta por sentencia (los parámetros de una sentencia tienen tope en la base).
+LOTE_DE_ALTA = 500
+
 
 def item_de(db: Session, service_item_id: Optional[str]) -> Optional[ALMItemDeCatalogo]:
     if not service_item_id:
@@ -242,6 +247,20 @@ def pedir(db: Session, actor, datos: dict) -> dict:
     return serializar(db, p)
 
 
+def _datos_de_peticion(ticket, mapeo: ALMItemDeCatalogo, campos: dict) -> dict:
+    """Las columnas de la petición de un ticket: lo que pidió la persona o, si no lo dijo, lo del ítem."""
+    return {
+        "organization_id": ticket.organization_id, "ticket_id": ticket.id, "tipo": mapeo.tipo,
+        "beneficiario_id": campos.get("alm_beneficiario_id") or ticket.requester_user_id,
+        "solicitante_id": ticket.requester_user_id or ticket.created_by_user_id,
+        "license_id": campos.get("alm_license_id") or mapeo.license_id,
+        "asset_type": campos.get("alm_asset_type") or mapeo.asset_type,
+        "project_id": campos.get("alm_project_id") or ticket.project_id,
+        "motivo": campos.get("alm_motivo") or None,
+        "detalle": json.dumps({"hasta": campos["alm_hasta"]}) if campos.get("alm_hasta") else None,
+    }
+
+
 def registrar(db: Session, ticket, campos: Optional[dict] = None) -> Optional[ALMPeticion]:
     """La petición del ticket (idempotente). Sin datos propios toma los del ítem."""
     existente = db.query(ALMPeticion).filter(ALMPeticion.ticket_id == ticket.id).first()
@@ -252,17 +271,8 @@ def registrar(db: Session, ticket, campos: Optional[dict] = None) -> Optional[AL
         return None
     if campos is None:
         from app.services.service_desk.dynamic_ticket_fields_service import get_ticket_dynamic_fields
-        campos = {k: v for k, v in (get_ticket_dynamic_fields(db, ticket.id) or {}).items() if k in CAMPOS}
-    p = ALMPeticion(
-        organization_id=ticket.organization_id, ticket_id=ticket.id, tipo=mapeo.tipo,
-        beneficiario_id=campos.get("alm_beneficiario_id") or ticket.requester_user_id,
-        solicitante_id=ticket.requester_user_id or ticket.created_by_user_id,
-        license_id=campos.get("alm_license_id") or mapeo.license_id,
-        asset_type=campos.get("alm_asset_type") or mapeo.asset_type,
-        project_id=campos.get("alm_project_id") or ticket.project_id,
-        motivo=campos.get("alm_motivo") or None,
-        detalle=json.dumps({"hasta": campos.get("alm_hasta")}) if campos.get("alm_hasta") else None,
-    )
+        campos = get_ticket_dynamic_fields(db, ticket.id) or {}
+    p = ALMPeticion(**_datos_de_peticion(ticket, mapeo, campos))
     db.add(p)
     db.flush()
     return p
@@ -346,18 +356,29 @@ def reintentar(db: Session, peticion_id: str, actor) -> dict:
 
 def _registrar_pendientes(db: Session, user_id: Optional[str]) -> None:
     """Las peticiones hechas desde el portal se registran al cumplirse; para
-    verlas antes (mientras se aprueban) se registran al listarlas."""
+    verlas antes (mientras se aprueban) se registran al listarlas.
+
+    PENDIENTE 89 (17-12-2026): de una vez y sin chocar con otra persona que liste a la vez. Antes iba ticket a ticket:
+    con un ítem enlazado a miles de tickets, la primera apertura tardaba minutos y la segunda persona recibía un 409."""
     from app.models.service_desk import Ticket
-    items = [m.service_item_id for m in db.query(ALMItemDeCatalogo).all()]
+    from app.services.service_desk.dynamic_ticket_fields_service import get_tickets_dynamic_fields
+    items = {m.service_item_id: m for m in db.query(ALMItemDeCatalogo).all()}
     if not items:
         return
-    q = db.query(Ticket).filter(Ticket.service_item_id.in_(items),
+    q = db.query(Ticket).options(lazyload("*")).filter(Ticket.service_item_id.in_(list(items)),
                                 ~Ticket.id.in_(db.query(ALMPeticion.ticket_id)))
     if user_id:
         q = q.filter(Ticket.requester_user_id == user_id)
-    nuevas = [registrar(db, t) for t in q.all()]
-    if any(nuevas):
-        db.commit()
+    tickets = q.all()
+    if not tickets:
+        return
+    campos = get_tickets_dynamic_fields(db, tickets)
+    filas = [_datos_de_peticion(t, items[t.service_item_id], campos.get(t.id) or {}) for t in tickets]
+    insertar = dialecto_pg.insert if db.get_bind().dialect.name == "postgresql" else dialecto_sqlite.insert
+    for i in range(0, len(filas), LOTE_DE_ALTA):
+        db.execute(insertar(ALMPeticion.__table__).values(filas[i:i + LOTE_DE_ALTA])
+                   .on_conflict_do_nothing(index_elements=["ticket_id"]))
+    db.commit()
 
 
 def _al_dia(db: Session, p: ALMPeticion, t) -> None:
@@ -375,7 +396,7 @@ def listar(db: Session, *, user_id: Optional[str] = None, estado: Optional[str] 
         q = q.filter(ALMPeticion.estado == estado)
     filas = q.order_by(ALMPeticion.created_at.desc(), ALMPeticion.id).all()
     from app.models.service_desk import Ticket
-    en_sesion = (precargar(db, Ticket, (i for p in filas for i in (p.ticket_id, p.compra_ticket_id))),
+    en_sesion = (precargar(db, Ticket, (i for p in filas for i in (p.ticket_id, p.compra_ticket_id)), lazyload("*")),
                  precargar(db, ALMLicense, (p.license_id for p in filas)),
                  precargar(db, User, (p.beneficiario_id for p in filas)))
     salida = [serializar(db, p) for p in filas]

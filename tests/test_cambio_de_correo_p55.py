@@ -59,3 +59,15 @@ def test_correo_ocupado_y_admin_tampoco_cambia_el_suyo_sin_enlace(client, db, ad
     # El de otra persona, sí (auditado).
     r = client.patch("/api/v1/users/pm-test-id", json={"email": "pm2@ejemplo.com"}, headers=auth(admin_token))
     assert r.status_code == 200, r.text
+
+
+def test_correo_de_otra_empresa_da_400_y_no_500(client, db, dev_token, monkeypatch):
+    """La comprobación previa solo ve la empresa propia; la unicidad es de toda la plataforma."""
+    from app.models.user import User
+    enviados = _enviados(monkeypatch)
+    monkeypatch.setattr(cambio_de_correo, "_exigir_libre", lambda *a: None)
+    client.patch("/api/v1/users/me", json={"email": "pm@contecflow.com"}, headers=auth(dev_token))
+    r = client.post("/api/v1/users/me/confirmar-correo", json={"token": _token(enviados)}, headers=auth(dev_token))
+    assert r.status_code == 400 and "email_ya_registrado" in r.text
+    db.expire_all()
+    assert db.get(User, "dev-test-id").email == "dev@contecflow.com"

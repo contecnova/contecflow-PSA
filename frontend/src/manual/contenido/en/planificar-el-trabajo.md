@@ -26,6 +26,8 @@ Ana is planning Acme Industries' online shop.
 
 The epic's progress comes from its finished tasks. {{epics.roadmap}} shows them all over time.
 
+Press the name of an epic to read all of it, edit it and open its tasks.
+
 ## Preparing and starting a sprint
 
 A sprint is a short period, almost always two weeks, with a closed set of work.
@@ -45,6 +47,8 @@ When it ends, Ana presses {{sprints.cerrar_sprint}}. {{sprints.velocity}} shows 
 
 > [!consejo] In [Sprint Planning AI](app:/sprint-planning), the AI suggests which tasks fit. It changes nothing until you press {{sprint_planning.accept_btn}}.
 
+If the goal or the dates change, use {{common.edit}}. Finished sprints can be opened too, with their tasks and what was said when they were closed.
+
 ## Saying what goes before what
 
 The payment gateway cannot be tested without the catalogue.
@@ -53,6 +57,8 @@ The payment gateway cannot be tested without the catalogue.
 2. In {{dependencies.from_task}}, choose the one that goes first: the catalogue.
 3. In {{dependencies.to_task}}, choose the one that waits: the gateway.
 4. Leave the type as {{pagina_deps.bloquea_fin_inicio}} and press {{pagina_deps.crear_dependencia}}.
+
+To change the type or the waiting days, use {{dependencies.editar_dependencia}}.
 
 ## Placing the tasks in time
 
@@ -64,6 +70,8 @@ The payment gateway cannot be tested without the catalogue.
 ![The project's Gantt](captura:planificar-el-trabajo-gantt)
 
 > [!importante] Moving a task does not move the ones that depend on it. Schedule again to reposition them.
+
+Press a task's name or bar to open it without leaving the plan.
 
 ## Saving the plan for comparison
 

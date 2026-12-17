@@ -5,10 +5,10 @@
  */
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import PageShell from '../components/layout/PageShell'
 import PageHeader from '../components/layout/PageHeader'
-import { BarChart2, Database, GitCompare, Radio, RefreshCw, Save } from 'lucide-react'
+import { BarChart2, Database, Radio } from 'lucide-react'
 import { Button, Select, EstadoDeError, EmptyState } from '../components/ui'
 import { useToast } from '../context/ToastContext'
 import { useAppLang } from '../i18n/AppLangContext'
@@ -16,9 +16,9 @@ import { useAuth } from '../context/AuthContext'
 import { biEtlApi, biIntelligenceApi, biPlatformApi, wsApi, apiWsUrl } from '../services/api'
 import { CLAVES_ANALITICA, informesApi } from '../services/api/analitica'
 import { RUTAS_DEL_MOTOR } from './analitica/rutas'
-import type { DiferenciaDeInstantaneasBi } from '../services/api/tipos-bi'
 import BiEtlPanel from '../components/bi/BiEtlPanel'
 import BiO365Panel from '../components/bi/BiO365Panel'
+import VersionesDeDatos from '../components/bi/VersionesDeDatos'
 import { extractErr, formateadorDeFecha } from '../utils/helpers'
 import { STALE_DEFAULT_MS, STALE_PREVIEW_MS, WS_STREAM_RECONNECT_MS } from '../constants/timings'
 import './DataPlatformPage.css'
@@ -45,9 +45,7 @@ export default function DataPlatformPage(): JSX.Element {
   const [streamLive, setStreamLive] = useState(false)
   const [streamSnapshot, setStreamSnapshot] = useState<StreamFrame | null>(null)
 
-  const [phase3Tick, setPhase3Tick] = useState(0)
   const [datasetKey, setDatasetKey] = useState('')
-  const [snapshotDiff, setSnapshotDiff] = useState<DiferenciaDeInstantaneasBi | null>(null)
 
   // 23-11-2026 (04 M6): las consultas ya no se tragan el error con `.catch`; avisa el onError global
   // y la pantalla pinta el estado de error de la que alimenta cada tarjeta.
@@ -63,8 +61,8 @@ export default function DataPlatformPage(): JSX.Element {
     queryFn: () => biIntelligenceApi.deliveryOverview().then(r => r.data),
     staleTime: STALE_PREVIEW_MS,
   })
-  const { data: phase3Lineage, refetch: refetchPhase3Lineage, isError: lineageError, error: lineageErr } = useQuery({
-    queryKey: ['data-platform-lineage', phase3Tick],
+  const { data: linaje, isError: lineageError, error: lineageErr, refetch: refetchLinaje } = useQuery({
+    queryKey: ['data-platform-lineage'],
     queryFn: () => biPlatformApi.lineage().then(r => r.data),
     staleTime: STALE_PREVIEW_MS,
   })
@@ -75,14 +73,6 @@ export default function DataPlatformPage(): JSX.Element {
   })
   const conectores = conectoresEtl?.connectors ?? []
   const datasetEfectivo = datasetKey || conectores[0]?.connector_id || ''
-  // Más reciente primero.
-  const { data: phase3SnapshotItems = [], refetch: refetchPhase3Snapshots } = useQuery({
-    queryKey: ['data-platform-snapshots', datasetEfectivo, phase3Tick],
-    queryFn: () => biPlatformApi.listSnapshots(datasetEfectivo).then(r => r.data?.versions ?? []),
-    enabled: !!datasetEfectivo,
-    staleTime: STALE_PREVIEW_MS,
-  })
-  
   // WebSocket realtime stream
   useEffect(() => {
     if (!streamLive) return undefined
@@ -111,24 +101,6 @@ export default function DataPlatformPage(): JSX.Element {
     return () => { closed = true; if (ws) ws.close() }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- toast y t son estables en la práctica; reconectar por ellos reabriría el flujo
   }, [streamLive])
-
-  const phase3LineageEdges = phase3Lineage?.edges ?? []
-
-  async function handleCreateSnapshot() {
-    try {
-      await biPlatformApi.createSnapshot(datasetEfectivo)
-      setPhase3Tick(x => x + 1); await refetchPhase3Snapshots()
-      toast.success(t('dataplatform.version_creada'))
-    } catch (e) { toast.error(extractErr(e, t('dataplatform.error_crear_version'))) }
-  }
-  async function handleDiffLastSnapshots() {
-    const items = phase3SnapshotItems
-    if (items.length < 2) return
-    const fromId = items[1]?.version_id
-    const toId = items[0]?.version_id
-    if (!fromId || !toId) return
-    try { const res = await biPlatformApi.diffSnapshots(datasetEfectivo, fromId, toId); setSnapshotDiff(res?.data || null) } catch (e) { toast.error(extractErr(e, t('dataplatform.error_comparar_versiones'))) }
-  }
 
   return (
     <PageShell className="dpl-page">
@@ -162,7 +134,9 @@ export default function DataPlatformPage(): JSX.Element {
                 </>
               ) : <div className="u-text3-xs">{t('dataplatform.sin_informes')}</div>}
               <div className="u-text3-xs">
-                {t('dataplatform.envios', { activos: deliveryOverview?.active ?? 0, errores: deliveryOverview?.errored ?? 0 })}
+                {puede('informes.programar')
+                  ? <Link to="/reports?modo=scheduled">{t('dataplatform.envios', { activos: deliveryOverview?.active ?? 0, errores: deliveryOverview?.errored ?? 0 })}</Link>
+                  : t('dataplatform.envios', { activos: deliveryOverview?.active ?? 0, errores: deliveryOverview?.errored ?? 0 })}
               </div>
             </div>
           </div>
@@ -182,22 +156,15 @@ export default function DataPlatformPage(): JSX.Element {
             </div>
           </div>
           <div className="ds-card ds-card--plano dpl-card">
-            <div className="dpl-card-head"><div className="dpl-section-title">{t('dataplatform.linaje')}</div></div>
+            <div className="dpl-card-head"><div className="dpl-section-title">{t('dataplatform.linaje')}</div>
+              <span className="u-text3-xs">{t('dataplatform.relaciones', { n: linaje?.edges?.length ?? 0 })}</span></div>
             <div className="dpl-card-body dpl-card-body--tight">
-              <div className="u-text2-sm">
-                {t('dataplatform.aristas_y_versiones', { aristas: phase3LineageEdges.length, versiones: phase3SnapshotItems.length })}
-              </div>
-              {lineageError && <EstadoDeError error={lineageErr} onReintentar={() => { void refetchPhase3Lineage() }} />}
-              <Select suelto placeholder={false} aria-label={t('dataplatform.dataset')} value={datasetEfectivo} onChange={e => { setDatasetKey(e.target.value); setSnapshotDiff(null) }} className="dpl-input" disabled={conectores.length === 0}>
+              {lineageError && <EstadoDeError error={lineageErr} onReintentar={() => { void refetchLinaje() }} />}
+              <Select suelto placeholder={false} aria-label={t('dataplatform.dataset')} value={datasetEfectivo} onChange={e => setDatasetKey(e.target.value)} className="dpl-input" disabled={conectores.length === 0}>
                 {conectores.map(c => <option key={c.connector_id} value={c.connector_id}>{c.nombre || t('legible.sin_nombre')}</option>)}
               </Select>
               {conectores.length === 0 && <EmptyState compacto icon={<Database />} title={t('dataplatform.sin_conectores')} />}
-              <div className="u-wrap-8">
-                <Button size="sm" icon={<Save />} onClick={handleCreateSnapshot} disabled={!datasetEfectivo}>{t('dataplatform.crear_version')}</Button>
-                <Button size="sm" variant="secondary" icon={<GitCompare />} onClick={handleDiffLastSnapshots} disabled={phase3SnapshotItems.length < 2}>{t('dataplatform.diff_ultimos_2')}</Button>
-                <Button size="sm" variant="ghost" icon={<RefreshCw />} onClick={() => refetchPhase3Lineage()}>{t('dataplatform.refrescar')}</Button>
-              </div>
-              {snapshotDiff && <div className="u-text3-xs">{t('dataplatform.cambios_de_filas', { anadidas: snapshotDiff.added_count, quitadas: snapshotDiff.removed_count })}</div>}
+              <VersionesDeDatos key={datasetEfectivo} conjunto={datasetEfectivo} />
             </div>
           </div>
         </div>

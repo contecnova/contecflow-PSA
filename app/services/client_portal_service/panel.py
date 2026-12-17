@@ -317,6 +317,7 @@ def get_project_info(project_id: Optional[str], current_client, db: Session) -> 
         } for m in milestones],
         "deliverables": [{
             "id": d.id, "code": d.code, "name": d.name, "format": d.format,
+            "description": d.description,
             "status": d.status,
             "planned_date": str(d.planned_date) if d.planned_date else None,
             "delivered_date": str(d.delivered_date) if d.delivered_date else None,

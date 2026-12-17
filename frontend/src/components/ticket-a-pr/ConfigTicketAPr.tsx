@@ -15,8 +15,9 @@
  *   instrucción, prueba de conexión real y coste por proyecto.
  */
 import { useEffect, useState } from 'react'
+import EnlaceAFicha from '../fichas/EnlaceAFicha'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { GitPullRequest, KeyRound, ListChecks, PlugZap, Shield, Trash2, Wallet } from 'lucide-react'
+import { GitPullRequest, KeyRound, ListChecks, Pencil, PlugZap, Shield, Trash2, Wallet } from 'lucide-react'
 import { Button, Card, IconButton, Input, Select, Spinner, StatusBadge, Switch, TablaSimple, Textarea, EmptyState, EstadoDeError } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
@@ -142,25 +143,36 @@ function Repositorios() {
   const [nuevo, setNuevo] = useState({ project_id: '', provider: 'github', repo_full_name: '', default_branch: 'main', test_command: '',
     download_mode: '' as ModoDeDescarga | '', sparse_paths: '' })
   const refrescar = () => void qc.invalidateQueries({ queryKey: CLAVES_TICKET_A_PR.repos })
+  // Editar usa el mismo formulario: el proyecto, el proveedor y el repositorio no cambian (quitar y añadir).
+  const [editado, setEditado] = useState<string | null>(null)
+  const soltar = () => { setEditado(null); setNuevo({ ...nuevo, repo_full_name: '', test_command: '', sparse_paths: '' }) }
+  const editar = (r: typeof repos[number]) => {
+    setEditado(r.id)
+    setNuevo({ project_id: r.project_id, provider: r.provider, repo_full_name: r.repo_full_name, default_branch: r.default_branch,
+      test_command: r.test_command ?? '', download_mode: r.download_mode ?? '', sparse_paths: r.sparse_paths.join('\n') })
+  }
   const crear = useMutation({
-    mutationFn: () => ticketAPrApi.crearRepo({ ...nuevo, test_command: nuevo.test_command || undefined,
-      download_mode: nuevo.download_mode || null, sparse_paths: lineas(nuevo.sparse_paths) }),
-    onSuccess: () => { setNuevo({ ...nuevo, repo_full_name: '', test_command: '', sparse_paths: '' }); refrescar() },
+    mutationFn: () => {
+      const comunes = { default_branch: nuevo.default_branch, download_mode: nuevo.download_mode || null, sparse_paths: lineas(nuevo.sparse_paths) }
+      return editado ? ticketAPrApi.editarRepo(editado, { ...comunes, test_command: nuevo.test_command })
+        : ticketAPrApi.crearRepo({ ...nuevo, ...comunes, test_command: nuevo.test_command || undefined })
+    },
+    onSuccess: () => { soltar(); refrescar() },
     onError: e => toast.error(extractErr(e)),
   })
   const quitar = useMutation({ mutationFn: (id: string) => ticketAPrApi.quitarRepo(id), onSuccess: refrescar, onError: e => toast.error(extractErr(e)) })
-  const nombre = (id: string) => proyectos.find(p => p.id === id)?.name ?? id
+  const nombre = (id: string) => proyectos.find(p => p.id === id)?.name ?? t('legible.proyecto_no_disponible')
   return (
     <Card>
       <h3 className="u-row-center-8"><ListChecks size={16} aria-hidden />{t('ticket_pr.repos_titulo')}</h3>
       <div className="u-stack-12">
         <p className="u-text2-sm">{t('ticket_pr.repos_intro')}</p>
         <div className="u-wrap-8">
-          <Select label={t('ticket_pr.proyecto')} value={nuevo.project_id} onChange={e => setNuevo({ ...nuevo, project_id: e.target.value })}
+          <Select label={t('ticket_pr.proyecto')} value={nuevo.project_id} disabled={!!editado} onChange={e => setNuevo({ ...nuevo, project_id: e.target.value })}
             options={proyectos.map(p => ({ value: p.id, label: p.code ? `${p.code} · ${p.name}` : p.name }))} />
-          <Select label={t('ticket_pr.proveedor_git')} value={nuevo.provider} placeholder={false} onChange={e => setNuevo({ ...nuevo, provider: e.target.value })}
+          <Select label={t('ticket_pr.proveedor_git')} value={nuevo.provider} disabled={!!editado} placeholder={false} onChange={e => setNuevo({ ...nuevo, provider: e.target.value })}
             options={[{ value: 'github', label: 'GitHub' }, { value: 'gitlab', label: 'GitLab' }]} />
-          <Input label={t('ticket_pr.repositorio')} value={nuevo.repo_full_name} maxLength={256}
+          <Input label={t('ticket_pr.repositorio')} value={nuevo.repo_full_name} maxLength={256} disabled={!!editado}
             placeholder={nuevo.provider === 'gitlab' ? 'grupo/subgrupo/proyecto' : 'owner/repo'}
             onChange={e => setNuevo({ ...nuevo, repo_full_name: e.target.value })} />
           <Input label={t('ticket_pr.rama_base')} value={nuevo.default_branch} maxLength={200} onChange={e => setNuevo({ ...nuevo, default_branch: e.target.value })} />
@@ -175,7 +187,9 @@ function Repositorios() {
             onChange={e => setNuevo({ ...nuevo, sparse_paths: e.target.value })} />
         )}
         <div className="u-actions-8">
-          <Button onClick={() => crear.mutate()} loading={crear.isPending} disabled={!nuevo.project_id || !nuevo.repo_full_name.trim()}>{t('ticket_pr.anadir_repo')}</Button>
+          <Button onClick={() => crear.mutate()} loading={crear.isPending} disabled={!nuevo.project_id || !nuevo.repo_full_name.trim() || !nuevo.default_branch.trim()}>
+            {t(editado ? 'ticket_pr.guardar' : 'ticket_pr.anadir_repo')}</Button>
+          {editado && <Button variant="secondary" onClick={soltar}>{t('common.cancel')}</Button>}
         </div>
         {isLoading ? <Spinner /> : repos.filter(r => r.is_active).length === 0 ? <EmptyState compacto title={t('ticket_pr.sin_repos')} /> : (
           <TablaSimple etiqueta={t('ticket_pr.repos_titulo')} densidad="compacta">
@@ -186,13 +200,14 @@ function Repositorios() {
             <tbody>
               {repos.filter(r => r.is_active).map(r => (
                 <tr key={r.id}>
-                  <td>{nombre(r.project_id)}</td>
+                  <td><EnlaceAFicha tipo="proyecto" id={r.project_id} nombre={nombre(r.project_id)} /></td>
                   <td><code className="u-mono">{r.provider} · {r.repo_full_name}</code></td>
                   <td>{r.default_branch}</td>
                   <td><code className="u-mono">{r.test_command || '—'}</code></td>
                   <td>{r.download_mode ? t(`ticket_pr.modo_${r.download_mode}`) : t('ticket_pr.modo_de_la_empresa')}
                     {r.sparse_paths.length > 0 && <span className="u-text3-xs"> · {t('ticket_pr.rutas_n', { n: r.sparse_paths.length })}</span>}</td>
-                  <td>
+                  <td className="u-row-center-8">
+                    <IconButton variante="caja" ariaLabel={t('ticket_pr.editar_repo', { repo: r.repo_full_name })} onClick={() => editar(r)}><Pencil /></IconButton>
                     <IconButton variante="caja" tono="peligro" ariaLabel={t('ticket_pr.quitar')}
                       onClick={async () => { if (await confirmar({ message: t('ticket_pr.quitar_confirmar', { repo: r.repo_full_name }), danger: true })) quitar.mutate(r.id) }}>
                       <Trash2 />

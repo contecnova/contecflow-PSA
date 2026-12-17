@@ -131,7 +131,8 @@ export interface MedicionIn { fecha?: string | null; valor: number; fuente: Fuen
 // ── Del campo al producto ────────────────────────────────────────────────────
 export interface Peticion {
   id: string; codigo: string; titulo: string; estado: string; prioridad: Prioridad | null; origen: string | null
-  proyecto: string | null; proyecto_nombre: string | null; client_id: string | null; cliente: string | null
+  project_id?: string | null; proyecto: string | null; proyecto_nombre: string | null; client_id: string | null; cliente: string | null
+  descripcion?: string | null; justificacion?: string | null; area?: string | null
   creada: string | null
 }
 export interface PeticionIn {
@@ -174,7 +175,7 @@ export interface FaseDeFuente {
 }
 export interface Fuente {
   codigo: string; nombre: string; client_id: string; responsable_contacto_id: string | null; responsable: string | null
-  fases: FaseDeFuente[]; siguiente: Fase | null; avance: number
+  despliegue?: { codigo: string; nombre: string } | null; fases: FaseDeFuente[]; siguiente: Fase | null; avance: number
 }
 export interface FuenteIn { client_id?: string; nombre?: string; responsable_contacto_id?: string | null; despliegue?: string | null }
 export interface FaseIn {

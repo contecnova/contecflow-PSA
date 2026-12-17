@@ -26,6 +26,7 @@ import type { LucideIcon } from 'lucide-react'
 import { useAppT } from '../i18n/AppLangContext'
 import { etiquetaCodigo } from '../i18n/etiquetaCodigo'
 import { useListaDeProyectos, useListaDeUsuarios } from '../hooks/useListas'
+import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
 import './ProjectPermissionsPage.css'
 
 type IdType = string | number
@@ -161,6 +162,7 @@ export default function ProjectPermissionsPage() {
   const toast = useToast()
   const qc = useQueryClient()
   const [selectedProject, setSelectedProject] = useState<string>('')
+  const [nivel, setNivel] = useState<string | null>(null)
   const [showForm, setShowForm] = useState(false)
   const [editingPerm, setEditingPerm] = useState<PermisoDeProyecto | null>(null)
 
@@ -203,7 +205,7 @@ export default function ProjectPermissionsPage() {
       <div className="u-stack-16">
       {/* Selector de proyecto */}
       <SelectorDeContexto>
-          <Select label={t('permisos_proyecto_ui.proyecto')} placeholder={false} id={`${idCampo}-1`} value={selectedProject} onChange={e => setSelectedProject(e.target.value)}>
+          <Select label={t('permisos_proyecto_ui.proyecto')} placeholder={false} id={`${idCampo}-1`} value={selectedProject} onChange={e => { setSelectedProject(e.target.value); setNivel(null) }}>
             <option value="">{t('projectpermissions.selecciona_un_proyecto')}</option>
             {projects.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
           </Select>
@@ -232,7 +234,8 @@ export default function ProjectPermissionsPage() {
           {/* Resumen */}
           <div className="ds-grid-stats">
             {LEVELS.map(l => (
-              <KpiCard key={l.value} icon={<l.Icon size={16} />} label={t(l.label)} value={byLevel[l.value]?.length || 0} />
+              <KpiCard key={l.value} icon={<l.Icon size={16} />} label={t(l.label)} value={byLevel[l.value]?.length || 0}
+                accent={nivel === l.value} onClick={() => setNivel(v => (v === l.value ? null : l.value))} />
             ))}
           </div>
 
@@ -251,7 +254,7 @@ export default function ProjectPermissionsPage() {
                 </tr>
               </thead>
               <tbody>
-                {perms.map(perm => {
+                {perms.filter(p => !nivel || p.level === nivel).map(perm => {
                   const level = LEVELS.find(l => l.value === perm.level)
                   return (
                     <tr className="pperm-tr" key={perm.id}>
@@ -259,7 +262,7 @@ export default function ProjectPermissionsPage() {
                         <div className="u-row-center-10">
                           <Avatar name={perm.user?.full_name} size={30} url={undefined} />
                           <div className="u-min0">
-                            <div className="pperm-usuario__nombre">{perm.user?.full_name || t('legible.persona_no_disponible')}</div>
+                            <div className="pperm-usuario__nombre"><EnlaceAFicha tipo="persona" id={String(perm.user_id)} nombre={perm.user?.full_name || t('legible.persona_no_disponible')} /></div>
                             <div className="u-text2-xs">{perm.user?.job_title || etiquetaCodigo(t, 'rol_usuario', perm.user?.role)}</div>
                           </div>
                         </div>

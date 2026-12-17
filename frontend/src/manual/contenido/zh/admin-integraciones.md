@@ -107,9 +107,24 @@ resumen: 邮件、签名、许可证、Microsoft 365、Git、Jira、单点登录
 | {{pagina_ent.auditoria}} | 确认没有人改动过记录：{{enterprise.cadena_verificar}} |
 | {{pagina_ent.api_keys}} | 给其他程序一个密钥：{{enterprise.nueva_api_key}}。请复制，它只显示一次。{{pagina_ent.revocar}} 会使其失效 |
 
+### 更正已有的设置
+
+- **您自己的邮件模板**可以编辑和删除；内置模板不可以。
+- **Webhook 的地址**：如果您认为已被不该知道的人获得，请用 {{pagina_ent.rotar_direccion}} 更换。旧地址会立即失效。
+- **提供给其他程序的密钥**可以设置 {{pagina_ent.limite_por_dia}} 和 {{pagina_ent.caduca_el}} 日期。
+- **集成**可以直接编辑，无需重新输入密钥：留空则保留原有密钥。
+
 ## {{ajustes.s_webhook_log}}：查看通知是否送达
 
 打开[{{ajustes.s_webhook_log}}](app:/settings/webhook-log)并选择 {{webhook_log_page.solo_fallidas}}。打开某一行，可以看到发送了什么以及对方系统的回复。如果某个因多次失败而停用，请修复后点击 {{webhook_log_page.reactivar}}。
+
+### 创建发往其他系统的通知
+
+1. 点击 {{webhook_log_page.nuevo_webhook}}，填写名称，并粘贴对方系统提供的地址。
+2. 选择对方需要的 {{webhook_log_page.eventos}} 并保存。
+3. 点击 {{webhook_log_page.probar}}。如果能送达，就表示可以使用了。
+
+您可以随时编辑、暂停或删除。
 
 ## {{ajustes.s_developer}}：注册您的应用
 
@@ -141,6 +156,8 @@ resumen: 邮件、签名、许可证、Microsoft 365、Git、Jira、单点登录
 
 每个项目的花费在 {{ticket_pr.costes_titulo}} 中。
 
+已添加的仓库可以在列表中编辑；无需为了修改某项信息而将其移除。
+
 ## {{ajustes.s_import}}：导入您的数据
 
 1. 打开[{{ajustes.s_import}}](app:/settings/import)并选择 {{import_data.type_label}}：项目、任务、用户、工时或费用。
@@ -151,6 +168,8 @@ resumen: 邮件、签名、许可证、Microsoft 365、Git、Jira、单点登录
 会显示 {{import_data.import_completed}} 及导入的行数。请从用户和项目开始：任务和工时依赖它们。
 
 ![从文件导入数据](captura:admin-integraciones-importar)
+
+在历史记录中打开某次导入，可以查看导入了多少行以及其余行失败的原因。
 
 ## 遇到问题时
 

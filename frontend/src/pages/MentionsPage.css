@@ -233,3 +233,13 @@
 }
 
 /* <<< estilos-en-linea */
+
+.ment-sugerencia {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  text-align: left;
+}
+
+.ment-sugerencia:hover {
+  background: var(--surface-2);
+}

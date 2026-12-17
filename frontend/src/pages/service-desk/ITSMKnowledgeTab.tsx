@@ -9,6 +9,10 @@
  * temporal», «error conocido»). Sin estilos en línea con valores fijos.
  */
 import SeguimientoDeHueco from '../../components/servicedesk/SeguimientoDeHueco'
+import { useFichaEnUrl } from '../../hooks/useFichaEnUrl'
+import LecturaDeArticulo from '../../components/servicedesk/LecturaDeArticulo'
+import { ArticuloKb, ListaDeTickets } from '../../components/servicedesk/EnlacesDeTicket'
+import '../../components/fichas/EnlaceAFicha.css'
 import { useEffect, useId, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useAppLang, useAppT as useAppTSimple } from '../../i18n/AppLangContext'
@@ -29,11 +33,10 @@ import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import { useToast } from '../../context/ToastContext'
 import { useAuth } from '../../context/AuthContext'
 import { sdKbApi, problemsApi } from '../../services/api'
-import type { SdArticuloKb, SdArticuloKbDetalle, SdCalidadKb, SdErrorConocido, SdTicketDeErrorConocido } from '../../services/api/tipos-sd'
-import { Buscador, Button, Checkbox, Spinner, EmptyState, Modal, PieDeModal, Select, StatusBadge, Tabs, IconButton, useErroresDeCampo, Input, Textarea, Cargando } from '../../components/ui'
+import type { SdArticuloKb, SdCalidadKb, SdErrorConocido, SdTicketDeErrorConocido } from '../../services/api/tipos-sd'
+import { Aviso, Buscador, Button, Checkbox, Spinner, EmptyState, Modal, PieDeModal, Select, StatusBadge, Tabs, IconButton, Pulsable, useErroresDeCampo, Input, Textarea, Cargando } from '../../components/ui'
 import type { StatusBadgeKind } from '../../components/ui/StatusBadge'
-import MarkdownText from '../../components/ui/MarkdownText'
-import { etiquetaSd, PBadge, PRIORITY_LABEL, SBadge } from './sdUtils'
+import { etiquetaSd, PBadge, PRIORITY_LABEL } from './sdUtils'
 import { DELAYED_REFETCH_MS, STALE_SHORT_MS } from '../../constants/timings'
 import './ITSMKnowledgeTab.css'
 
@@ -86,15 +89,7 @@ function KELinkedTickets({ kedbId }: { kedbId: string | number }) {
   return (
     <div className="itk-linked">
       <div className="itk-linked__title">{t('itsmknowledge.tickets_vinculados')}</div>
-      <div className="u-stack-6">
-        {tickets.map((tk) => (
-          <div key={tk.id} className="itk-linked__row">
-            <span className="itk-linked__number">{tk.number}</span>
-            <span className="itk-linked__text">{tk.title}</span>
-            <SBadge v={String(tk.status ?? '')} />
-          </div>
-        ))}
-      </div>
+      <ListaDeTickets tickets={tickets} />
     </div>
   )
 }
@@ -228,11 +223,12 @@ function KEDBModal({ item, onClose, onSaved }: KEDBModalProps) {
         <Textarea label={t('itsmknowledge.solucion_definitiva_2')} id={`${idPrefix}-fix-description`} value={form.fix_description} onChange={set('fix_description')} rows={2} placeholder={t('itsmknowledge.solucion_definitiva_aplicada')} />
         <div className="ui-rejilla-campos">
           <Select label={t('itsmknowledge.prioridad')} placeholder={false} id={`${idPrefix}-priority`} value={form.priority} onChange={set('priority')}>{PRIORIDADES.map(p => <option key={p} value={p}>{PRIORITY_LABEL[p]}</option>)}</Select>
-          <Select label={t('itsmknowledge.estado')} placeholder={false} id={`${idPrefix}-status`} value={form.status} onChange={set('status')}>{['open', 'investigating', 'known_error', 'resolved'].map(v => <option key={v} value={v}>{etiquetaSd('prb_st', v)}</option>)}</Select>
+          <Select label={t('itsmknowledge.estado')} placeholder={false} id={`${idPrefix}-status`} value={form.status} onChange={set('status')}>{['open', 'investigating', 'known_error', 'resolved'].filter(v => isEdit || v === 'known_error').map(v => <option key={v} value={v}>{etiquetaSd('prb_st', v)}</option>)}</Select>
         </div>
+        {form.status === 'known_error' && !form.workaround.trim() && <p className="u-hint">{t('soporte88.ke_sin_solucion')}</p>}
         <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('itsmknowledge.cancelar')}</Button>
-          <Button onClick={() => onSaved(form)} disabled={!form.title.trim()}>{isEdit ? t('itsmknowledge.guardar_cambios') : t('itsmknowledge.crear_ke')}</Button>
+          <Button onClick={() => onSaved(form)} disabled={!form.title.trim() || !form.description.trim() || (form.status === 'known_error' && !form.workaround.trim())}>{isEdit ? t('itsmknowledge.guardar_cambios') : t('itsmknowledge.crear_ke')}</Button>
         </PieDeModal>
       </div>
     </Modal>
@@ -247,7 +243,8 @@ function Problems() {
   const [editing, setEditing] = useState<ProblemRecord | null>(null)
   const [rcaWizardProblem, setRcaWizardProblem] = useState<ProblemRecord | null>(null)
   // Mejoras de mercado 16-11-2026: el ciclo completo del problema y las plantillas RCA.
-  const [gestionando, setGestionando] = useState<ProblemRecord | null>(null)
+  // PENDIENTE 88: el problema abierto vive en la dirección (`?problema=`).
+  const [abierto, abrirProblema, cerrarProblema] = useFichaEnUrl('problema')
   const [verPlantillas, setVerPlantillas] = useState(false)
   const { puede } = useAuth()
   // Crear, editar, investigar, promover y borrar: la misma capacidad que exige el servidor (16-12-2026).
@@ -258,6 +255,7 @@ function Problems() {
     queryKey: ['sd-problems'],
     queryFn: () => problemsApi.list().then(r => r.data),
   })
+  const gestionando = problems.find(p => String(p.id) === abierto)
   const { mutate: createProblem, isPending: creating } = useMutation({
     mutationFn: (data: Partial<ProblemRecord>) => problemsApi.create(data),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['sd-problems'] }); setShowModal(false); toast.success(t('itsmknowledge.problema_creado')) },
@@ -310,15 +308,13 @@ function Problems() {
                         <StatusBadge kind={KIND_PROBLEMA[p.status ?? ''] ?? 'neutral'} caps={false}>{etiquetaSd('prb_st', p.status)}</StatusBadge>
                         <PBadge v={p.priority} />
                         {(p.related_ticket_count ?? 0) > 0 && (
-                          <span className="u-text2-xs">
-                            {t('itsmknowledge.n_tickets', { n: p.related_ticket_count ?? 0 })}
-                          </span>
+                          <Pulsable className="ficha-enlace" onClick={() => abrirProblema(String(p.id))}>{t('itsmknowledge.n_tickets', { n: p.related_ticket_count ?? 0 })}</Pulsable>
                         )}
                       </div>
-                      <div className="itk-card__title">{p.title}</div>
+                      <Pulsable className="itk-card__title ficha-enlace" onClick={() => abrirProblema(String(p.id))}>{p.title}</Pulsable>
                     </div>
                     <div className="itk-card__actions">
-                      <Button size="sm" variant="secondary" icon={<Wrench />} onClick={() => setGestionando(p)}>{gestiona ? ts('sd_mercado.gestionar') : ts('sd_mercado.ver_ficha')}</Button>
+                      <Button size="sm" variant="secondary" icon={<Wrench />} onClick={() => abrirProblema(String(p.id))}>{gestiona ? ts('sd_mercado.gestionar') : ts('sd_mercado.ver_ficha')}</Button>
                       {gestiona && <>
                       <Button size="sm" variant="secondary" icon={<Search />} onClick={() => setRcaWizardProblem(p)}>{t('itsmknowledge.rca')}</Button>
                       {p.status !== 'known_error' && (
@@ -372,7 +368,8 @@ function Problems() {
           onCompleted={() => qc.invalidateQueries({ queryKey: ['sd-problems'] })}
         />
       )}
-      {gestionando && <GestionDelProblema problema={gestionando} onClose={() => { setGestionando(null); qc.invalidateQueries({ queryKey: ['sd-problems'] }) }} />}
+      {abierto && !isLoading && !gestionando && <Aviso tono="aviso">{t('soporte88.problema_no_visible')}</Aviso>}
+      {gestionando && <GestionDelProblema problema={gestionando} onClose={() => { cerrarProblema(); qc.invalidateQueries({ queryKey: ['sd-problems'] }) }} />}
       {verPlantillas && <PlantillasRca onClose={() => setVerPlantillas(false)} />}
     </div>
   )
@@ -425,6 +422,8 @@ function KB() {
   const { t } = useAppLang()
   const qc = useQueryClient()
   const toast = useToast()
+  // Escribir en la base: la capacidad que pide el servidor.
+  const escribe = useAuth().puede('sd.completo')
   const [search, setSearch] = useState('')
   const [showNew, setShowNew] = useState(false)
   const [editing, setEditing] = useState<KbArticle | null>(null)
@@ -467,7 +466,7 @@ function KB() {
 
   if (vista === 'calidad') return <div className="u-stack-16"><SelectorDeVista vista={vista} setVista={setVista} /><CalidadKB /></div>
 
-  const nuevo = <Button icon={<Plus />} onClick={() => { setEditing(null); setShowNew(true) }}>{t('itsmknowledge.nuevo_articulo')}</Button>
+  const nuevo = escribe ? <Button icon={<Plus />} onClick={() => { setEditing(null); setShowNew(true) }}>{t('itsmknowledge.nuevo_articulo')}</Button> : undefined
 
   return (
     <div className="u-stack-16">
@@ -482,7 +481,7 @@ function KB() {
         {articles.map((a) => (
           <div key={a.id} className="ds-card">
             <div className="itk-article__head">
-              <div className="itk-article__title">{a.title}</div>
+              <Pulsable className="itk-article__title ficha-enlace" onClick={() => setLeyendo(a.id)}>{a.title}</Pulsable>
               {a.status && <StatusBadge kind={KIND_KB[a.status] ?? 'neutral'} caps={false} className="itk-nowrap">{ts(`sd_cfg.kb_status_${a.status}`)}</StatusBadge>}
             </div>
             {a.summary && <div className="itk-article__summary">{a.summary}</div>}
@@ -491,10 +490,11 @@ function KB() {
               <span className="itk-stat" title={t('itsmknowledge.utiles')}><ThumbsUp size={12} aria-hidden /> {a.helpful_count || 0}</span>
               <span className="itk-stat" title={t('itsmknowledge.vistas_n')}><Eye size={12} aria-hidden /> {a.view_count || 0}</span>
               {(a.deflection_count ?? 0) > 0 && <span>{ts('sd_cfg.kb_deflections', { n: a.deflection_count ?? 0 })}</span>}
-              {a.tags && <span className="itk-stat"><Tag size={12} aria-hidden /> {a.tags.split(',').slice(0, 2).join(', ')}</span>}
+              {a.tags && <span className="itk-stat"><Tag size={12} aria-hidden /> {a.tags}</span>}
             </div>
             <div className="itk-article__actions">
               <Button size="sm" variant="secondary" icon={<BookOpen />} onClick={() => setLeyendo(a.id)}>{ts('itsmknowledge.leer')}</Button>
+              {escribe && <>
               <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => { setEditing(a); setShowNew(true) }}>{t('itsmknowledge.editar')}</Button>
               {a.status === 'in_review' ? <>
                 {a.puede_publicar && <Button size="sm" variant="secondary" icon={<Play />} onClick={() => revisar({ id: a.id, publish: true })}>{ts('sd_cfg.kb_publish')}</Button>}
@@ -504,6 +504,7 @@ function KB() {
                 {a.status === 'draft' && <Button size="sm" variant="secondary" icon={<Send />} onClick={() => enviarARevision(a.id)}>{ts('sd_cfg.kb_submit')}</Button>}
               </>}
               <IconButton variante="caja" tono="peligro" ariaLabel={t('itsmknowledge.eliminar_x', { title: a.title })} onClick={() => { openConfirmGlobal({ message: t('itsmknowledge.confirmar_eliminar_articulo'), onConfirm: () => deleteArticle(a.id), danger: true }) }}><Trash2 aria-hidden /></IconButton>
+              </>}
             </div>
           </div>
         ))}
@@ -628,11 +629,18 @@ function CalidadKB() {
   const [respuesta, setRespuesta] = useState('')
   const [publica, setPublica] = useState(true)
   const [articuloDe, setArticuloDe] = useState<Hueco | null>(null)
+  const [corrigiendo, setCorrigiendo] = useState<Calidad['corrections'][number] | null>(null)
+  const [pregunta, setPregunta] = useState('')
   const refrescar = () => qc.invalidateQueries({ queryKey: ['sd-kb-quality'] })
   const alFallar = (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK))
   const { mutate: responder, isPending } = useMutation({
     mutationFn: (h: Hueco) => sdKbApi.createCorrection({ question: h.question, answer: respuesta.trim(), is_public: publica, gap_id: h.id }),
     onSuccess: () => { refrescar(); setRespondiendo(null); setRespuesta(''); toast.success(t('itsmknowledge.correccion_guardada')) },
+    onError: alFallar,
+  })
+  const { mutate: corregir, isPending: corrigiendose } = useMutation({
+    mutationFn: (id: string) => sdKbApi.updateCorrection(id, { question: pregunta.trim(), answer: respuesta.trim(), is_public: publica }),
+    onSuccess: () => { refrescar(); setCorrigiendo(null); setRespuesta(''); toast.success(t('itsmknowledge.correccion_guardada')) },
     onError: alFallar,
   })
   const { mutate: estado } = useMutation({
@@ -695,6 +703,10 @@ function CalidadKB() {
                     ? <><Clock size={14} aria-hidden className="itk-q-title__icon" />{t('itsmknowledge.caducado', { kb: f.article_number ?? '' })}</>
                     : <><ArrowLeftRight size={14} aria-hidden className="itk-q-title__icon" />{t('itsmknowledge.contradiccion', { a: f.article_number ?? '', b: f.other_article_number ?? '' })}</>}
                 </div>
+                <div className="u-wrap-8">
+                  {f.article_id && <ArticuloKb id={f.article_id} titulo={t('soporte88.leer_articulo', { n: f.article_number ?? '' })} />}
+                  {f.other_article_id && <ArticuloKb id={f.other_article_id} titulo={t('soporte88.leer_articulo', { n: f.other_article_number ?? '' })} />}
+                </div>
                 {f.detail && <div className="itk-q-detail">{f.detail}</div>}
               </div>
               <div className="itk-q-actions">
@@ -718,7 +730,10 @@ function CalidadKB() {
                   {c.is_public ? t('itsmknowledge.tambien_clientes') : t('itsmknowledge.solo_interna')} · {t('itsmknowledge.usada', { n: c.usage_count })}
                 </div>
               </div>
-              <Button size="sm" variant="ghost" onClick={() => estado({ tipo: 'correction', id: c.id, status: 'archived' })}>{t('itsmknowledge.archivar')}</Button>
+              <div className="itk-q-actions">
+                <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => { setCorrigiendo(c); setPregunta(c.question); setRespuesta(c.answer); setPublica(c.is_public) }}>{t('itsmknowledge.editar')}</Button>
+                <Button size="sm" variant="ghost" onClick={() => estado({ tipo: 'correction', id: c.id, status: 'archived' })}>{t('itsmknowledge.archivar')}</Button>
+              </div>
             </div>
           ))}
         </div>
@@ -734,6 +749,19 @@ function CalidadKB() {
             <PieDeModal>
               <Button variant="secondary" onClick={() => setRespondiendo(null)}>{t('common.cancel')}</Button>
               <Button disabled={isPending || !respuesta.trim()} loading={isPending} onClick={() => responder(respondiendo)}>{t('itsmknowledge.guardar_respuesta')}</Button>
+            </PieDeModal>
+          </div>
+        </Modal>
+      )}
+      {corrigiendo && (
+        <Modal open title={t('soporte88.editar_respuesta')} onClose={() => setCorrigiendo(null)}>
+          <div className="u-stack-10">
+            <Textarea label={t('soporte88.pregunta')} rows={3} value={pregunta} onChange={e => setPregunta(e.target.value)} />
+            <Textarea label={t('itsmknowledge.respuesta')} rows={8} value={respuesta} onChange={e => setRespuesta(e.target.value)} />
+            <Checkbox className="itk-check-sm" checked={publica} onChange={setPublica} label={t('itsmknowledge.tambien_clientes')} />
+            <PieDeModal>
+              <Button variant="secondary" onClick={() => setCorrigiendo(null)}>{t('common.cancel')}</Button>
+              <Button loading={corrigiendose} disabled={pregunta.trim().length < 3 || respuesta.trim().length < 3} onClick={() => corregir(corrigiendo.id)}>{t('itsmknowledge.guardar_respuesta')}</Button>
             </PieDeModal>
           </div>
         </Modal>
@@ -756,27 +784,4 @@ export default function ITSMKnowledgeTab({ mode }: { mode: 'problems' | 'kedb' |
   if (mode === 'problems') return <Problems />
   if (mode === 'kedb') return <KnownErrors />
   return <KB />
-}
-
-
-/** Lectura de un artículo sin entrar en el formulario (revisión 2026-11). */
-/** `publico` viene de la lista: el detalle (`GET /sd/kb/{id}`) no trae `is_public`. */
-export function LecturaDeArticulo({ id, publico, onClose }: { id: string | number; publico?: boolean; onClose: () => void }) {
-  const ts = useAppTSimple()
-  const { data } = useQuery<SdArticuloKbDetalle>({ queryKey: ['sd-kb-articulo', id], queryFn: () => sdKbApi.get(id).then(r => r.data) })
-  return (
-    <Modal open onClose={onClose} title={data?.title || '…'} size="lg">
-      {data ? (
-        <div>
-          <MarkdownText text={data.body || data.summary || ''} className="itk-read-body" />
-          <div className="itk-read-stats">
-            <span className="itk-stat" title={ts('itsmknowledge.utiles')}><ThumbsUp size={12} aria-hidden /> {data.helpful_count || 0}</span>
-            <span className="itk-stat" title={ts('itsmknowledge.vistas_n')}><Eye size={12} aria-hidden /> {data.view_count || 0}</span>
-            {data.tags && <span className="itk-stat"><Tag size={12} aria-hidden /> {data.tags}</span>}
-            {publico !== undefined && <span>{publico ? ts('itsmknowledge.publico') : ts('itsmknowledge.interno')}</span>}
-          </div>
-        </div>
-      ) : <Spinner />}
-    </Modal>
-  )
 }

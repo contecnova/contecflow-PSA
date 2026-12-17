@@ -17,9 +17,9 @@ from app.db.session import get_db, sesion_de_sistema
 from app.models.user import User
 from app.schemas.collaboration import (
     BotMessageIn, BotOut,
-    IntegrationCreate, IntegrationOut,
+    IntegrationCreate, IntegrationOut, IntegrationUpdate,
     SlashCommandIn, SlashCommandOut,
-    WebhookCreate, WebhookOut,
+    WebhookCreate, WebhookOut, WebhookUpdate,
 )
 from app.services.collaboration import bots as bot_svc
 from app.services.collaboration import webhooks as svc
@@ -126,6 +126,13 @@ def create_integration(payload: IntegrationCreate, current_user: User = Depends(
     return APIResponse.ok(data=_integration_out(row))
 
 
+@router.patch("/integrations/{integration_id}", response_model=APIResponse[IntegrationOut], summary="Cambiar una integración (nombre, activa)")
+def update_integration(integration_id: str, payload: IntegrationUpdate, db: Session = Depends(get_db),
+                       current_user: User = Depends(requiere_capacidad("colaboracion.usar"))):
+    return APIResponse.ok(data=_integration_out(
+        svc.update_integration(db, current_user, integration_id, payload.model_dump(exclude_unset=True))))
+
+
 @router.delete("/integrations/{integration_id}", summary="Eliminar integración")
 def delete_integration(integration_id: str, current_user: User = Depends(get_current_user), db: Session = Depends(get_db),
     _rol: User = Depends(requiere_capacidad("colaboracion.usar")),  # auditoria 2026-09: dominio: trabajo interno diario; lo que hay que excluir es al subcontratado
@@ -162,6 +169,21 @@ def create_webhook(payload: WebhookCreate, current_user: User = Depends(get_curr
     )
     # 23-11-2026: única vez que el secreto sale entero (no se guarda en claro).
     return APIResponse.ok(data=_webhook_out(row, secreto))
+
+
+@router.patch("/webhooks/{webhook_id}", response_model=APIResponse[WebhookOut], summary="Cambiar un webhook (nombre, canal, activo)")
+def update_webhook(webhook_id: str, payload: WebhookUpdate, db: Session = Depends(get_db),
+                   current_user: User = Depends(requiere_capacidad("colaboracion.administrar"))):
+    return APIResponse.ok(data=_webhook_out(
+        svc.update_webhook(db, current_user, webhook_id, payload.model_dump(exclude_unset=True))))
+
+
+@router.delete("/webhooks/{webhook_id}", summary="Eliminar un webhook")
+def delete_webhook(webhook_id: str, db: Session = Depends(get_db),
+                   current_user: User = Depends(requiere_capacidad("colaboracion.administrar"))):
+    enforce_abac(db, current_user, "collaboration_webhook", webhook_id, action="delete")
+    svc.delete_webhook(db, current_user, webhook_id)
+    return APIResponse.ok(data={"ok": True})
 
 
 @router.post("/webhooks/incoming/{token}", summary="Hook entrante (push externo a canal)")
