@@ -9,8 +9,7 @@ fecha) y los meses partidos (una tarifa empieza o acaba a mitad).
 Con el resumen mensual (`resumen_de_imputaciones`), los meses cerrados salen de él y solo se suman en vivo:
 
 - desde la frontera del resumen, los meses partidos y los que el periodo corta a medias;
-- las parejas proyecto y persona cuyo coste no está convertido con sus monedas de hoy, enteras;
-- las horas no facturables: el resumen no las separa (PENDIENTE 87: con esa columna sobraría esta consulta).
+- las parejas proyecto y persona cuyo coste no está convertido con sus monedas de hoy, enteras.
 """
 from __future__ import annotations
 
@@ -173,11 +172,11 @@ class _Suma:
         tramo = self._tramo(R.project_id, R.mes, por_meses)
         cerradas = self._del_periodo(q, R.mes).with_entities(
             R.project_id, R.user_id, R.moneda_origen, R.moneda_destino, R.convertido, func.min(R.mes),
-            func.sum(R.horas), func.sum(R.coste), func.sum(R.coste_convertido), *tramo).group_by(
+            func.sum(R.horas), func.sum(R.horas_facturables), func.sum(R.coste), func.sum(R.coste_convertido), *tramo).group_by(
             R.project_id, R.user_id, R.moneda_origen, R.moneda_destino, R.convertido, *tramo).all()
         autores = personas(self.db, {f.user_id for f in filas} | {f[1] for f in cerradas})
         sin_convertir = self._sin_convertir(cerradas, autores)
-        filas += self._repartir(cerradas, self._no_facturables(not_(del_vivo), por_meses), sin_convertir, autores)
+        filas += self._repartir(cerradas, sin_convertir, autores)
         if sin_convertir:
             pids, uids = ({p[i] for p in sin_convertir} for i in (0, 1))
             filas += [f for f in self.en_vivo(not_(del_vivo), Imputation.project_id.in_(pids),
@@ -206,26 +205,14 @@ class _Suma:
                 salida.add((pid, uid))
         return salida
 
-    def _no_facturables(self, cerrado, por_meses: bool) -> dict[tuple, float]:
-        """``{(proyecto, persona, *tramo): horas}`` no facturables de los meses que salen del resumen."""
-        tramo = self._tramo(Imputation.project_id, Imputation.date, por_meses)
-        q = self.db.query(Imputation.project_id, Imputation.user_id, *tramo, func.sum(Imputation.hours)).filter(
-            Imputation.project_id.in_(self.ids), Imputation.is_active.is_(True),
-            Imputation.is_billable.isnot(True), cerrado)
-        return {tuple(f[:-1]): float(f[-1] or 0) for f in self._del_periodo(q, Imputation.date).group_by(
-            Imputation.project_id, Imputation.user_id, *tramo).all()}
-
-    def _repartir(self, cerradas: list, no_facturables: dict, sin_convertir: set, autores: dict) -> list[Fila]:
+    def _repartir(self, cerradas: list, sin_convertir: set, autores: dict) -> list[Fila]:
+        """Lo facturable y lo que no, en filas aparte; el coste va entero en la primera."""
         filas = []
-        for pid, uid, _, _, _, fecha, horas, bruto, convertido, *tramo in cerradas:
+        for pid, uid, _, _, _, fecha, horas, facturables, bruto, convertido, *_ in cerradas:
             if (pid, uid) in sin_convertir:
                 continue
             coste = bruto if self._origen(pid, uid, autores) == self.moneda[pid] else convertido
-            # Una pareja puede venir en dos filas del mismo tramo (cambió de moneda): lo no facturable se gasta una vez.
-            clave = (pid, uid, *tramo)
-            resto = min(no_facturables.get(clave, 0.0), horas)
-            no_facturables[clave] = no_facturables.get(clave, 0.0) - resto
-            facturables = round(horas - resto, 6)
+            resto = round(horas - facturables, 6)
             if facturables:
                 filas.append(Fila(pid, uid, True, fecha, facturables, coste, True))
             if resto or not facturables:

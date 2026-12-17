@@ -30,6 +30,7 @@
 | NPS y salud del cliente (/nps) | UAT-CLI-130 a UAT-CLI-133 |
 | Idioma y rendimiento del grupo | UAT-CLI-134 a UAT-CLI-135 |
 | Todo se abre, se edita y se enlaza | UAT-CLI-136 a UAT-CLI-147 |
+| Paneles al instante y cifras al día | UAT-CLI-148 |
 
 Total de casos: 147.
 
@@ -1697,4 +1698,17 @@ Total de casos: 147.
   - Salen todos los proyectos. El tipo de cambio se corrige. El puesto a mano se borra, con auditoría; el oficial no tiene esa acción.
   - Las respuestas se leen enteras; las anónimas dicen «Sin nombre».
   - El escenario pierde su resultado y pide calcularlo otra vez.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CLI-148 · Paneles al instante y cifras al día tras un cambio
+- **Ruta:** `/budgets`, `/profitability`, `/resource-forecast` · **Rol:** admin · **Tipo:** funcional
+- **Precondición:** Un presupuesto de proyecto del año en curso y un proyecto con horas. Redis en marcha.
+- **Pasos:**
+  1. Abrir Presupuestos, esperar dos minutos y volver a abrirlo.
+  2. Imputar 2 horas en el proyecto del presupuesto, esperar un minuto y abrir Presupuestos.
+  3. Aprobar un gasto del proyecto y abrir Presupuestos enseguida.
+- **Esperado:**
+  - La segunda apertura es inmediata y con las mismas cifras.
+  - Las horas suman en el real pasado un minuto como mucho.
+  - El gasto aparece en el acto.
 - **Resultado:** ☐ OK ☐ KO — notas:

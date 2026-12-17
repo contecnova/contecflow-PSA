@@ -13,6 +13,7 @@ Datos DERIVADOS de `imputations`: se pueden borrar y rehacer en cualquier moment
   `Rate` (NUMERIC(18, 6)) desde la migración 375 (antes `Float`): son sumas intermedias que el panel vuelve a sumar;
   con 2 decimales (`Money`) cada fila redondeaba y, medido con la demo de 10 años, 15 de 366 proyectos se iban
   hasta 0,03 € de la cifra en vivo. Con 6 decimales, iguales al céntimo.
+  `horas_facturables` y `horas_sin_tarifa` (sin coste ni tarifa en su foto) son parte de `horas` (migración 376).
 - `resumen_imputaciones_total`: lo mismo sin mes, sumado hasta el `hasta` de la empresa (lo que leen el panel y
   la lista de proyectos: una fila por proyecto, persona y tarea, que no crece con los años).
 - `resumen_imputaciones_estado`: por empresa, `hasta` = primer día del primer mes que NO está en el resumen
@@ -39,6 +40,8 @@ class _Cifras:
     horas = Column(Float, nullable=False, default=0.0, server_default="0")
     coste = Column(Rate, nullable=False, default=0.0, server_default="0")
     imputaciones = Column(Integer, nullable=False, default=0, server_default="0")
+    horas_facturables = Column(Float, nullable=False, default=0.0, server_default="0")
+    horas_sin_tarifa = Column(Float, nullable=False, default=0.0, server_default="0")
     horas_todas = Column(Float, nullable=False, default=0.0, server_default="0")
     importe_todas = Column(Money, nullable=True)
     imputaciones_todas = Column(Integer, nullable=False, default=0, server_default="0")

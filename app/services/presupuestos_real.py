@@ -28,7 +28,7 @@ from datetime import date, datetime, time, timezone
 from functools import cached_property
 from typing import Iterable, Optional
 
-from sqlalchemy import Date, Float, String, and_, case, false, func, literal, or_, select, union_all
+from sqlalchemy import Float, func, or_
 from sqlalchemy.orm import Session
 
 from app.models.mfa import Budget, BudgetClose, BudgetCommitment, BudgetTransfer, BudgetVarianceNote
@@ -175,66 +175,30 @@ class RealEnLote:
         """Condición «de alguno de los proyectos o de alguna de las personas del lote»."""
         return or_(proyecto.in_(self.proyectos or NINGUNO), persona.in_(self._todas_las_personas or NINGUNO))
 
-    @staticmethod
-    def _en_mes_partido(dia, presupuestos: Iterable[Budget]):
-        """Condición «el día cae en un mes que algún presupuesto empieza a medias»: ahí no basta con el total del mes."""
-        primeros = {b.periodo_desde.replace(day=1) for b in presupuestos
-                    if b.periodo_desde and b.periodo_hasta and b.periodo_desde.day != 1}
-        return or_(false(), *(and_(dia >= d, dia < primer_dia_tras(d)) for d in sorted(primeros)))
+    def _imputaciones(self, columna: str, ids_de) -> dict:
+        """{(proyecto o persona, moneda del presupuesto, año): [Horas]} (`imputaciones_de_presupuestos`)."""
+        from app.services.imputaciones_de_presupuestos import Ambito, por_persona_y_mes
+        por_moneda: dict = defaultdict(Ambito)
+        for b in self.presupuestos:
+            if b.periodo_desde and b.periodo_hasta:
+                por_moneda[self.moneda(b)].anotar(ids_de(b), b.periodo_desde)
+        salida: dict = defaultdict(list)
+        for moneda, ambito in por_moneda.items():
+            for f in por_persona_y_mes(self.db, columna, ambito, moneda, self.desde, self.hasta, self._empresa):
+                salida[(f.ambito, moneda, f.anio)].append(f)
+        return salida
 
-    @staticmethod
-    def _tabla(nombre: str, columnas: dict, filas: Iterable[tuple]):
-        """Las `filas` como tabla para unirse a ella, en cualquier base."""
-        return union_all(*(select(*(literal(v, t).label(c) for v, (c, t) in zip(fila, columnas.items(), strict=True)))
-                           for fila in sorted(filas))).cte(nombre)
-
-    def _horas_y_coste(self, claves: tuple, dia_aparte, divisa):
-        """Consulta de horas y coste de las imputaciones del periodo por `claves`, persona, mes y, solo donde hace
-        falta (`dia_aparte`, o la persona no cobra en `divisa` y cuenta el tipo del día), por día. `divisa`: la de
-        los presupuestos, o None si tienen varias."""
-        from app.models.imputation import Imputation as I
-        from app.models.user import User
-        tarifa = func.coalesce(func.nullif(I.hourly_rate_snapshot, 0), User.hourly_rate, 0)
-        propia = func.upper(func.coalesce(func.nullif(User.currency, ""), divisa)) == divisa
-        dia = I.date if divisa is None else case((propia & ~dia_aparte, None), else_=I.date)
-        grupo = (*claves, I.user_id, User.currency, func.extract("year", I.date), func.extract("month", I.date), dia)
-        return self.db.query(
-            *claves, I.user_id.label("persona"), User.currency.label("moneda"), grupo[-3].label("anio"),
-            grupo[-2].label("mes"), dia.label("dia"), func.sum(I.hours).label("horas"),
-            # `Float`: con el tipo de la columna (`Money`) cada suma parcial llegaría redondeada al céntimo.
-            func.sum(func.coalesce(I.cost_amount, func.coalesce(I.hours, 0) * tarifa), type_=Float).label("coste")
-        ).select_from(I).outerjoin(User, User.id == I.user_id).filter(
-            I.date >= self.desde, I.date < self.hasta, I.is_active.is_(True)).group_by(*grupo)
+    @property
+    def _empresa(self) -> Optional[str]:
+        return self.presupuestos[0].organization_id
 
     @cached_property
     def _imputaciones_de_proyecto(self) -> dict:
-        """{(proyecto, desde, moneda): horas y coste por persona y mes}, desde el día en que empieza el presupuesto."""
-        from app.models.imputation import Imputation as I
-        periodos: dict = {}      # {(proyecto, desde, moneda): el fin más tardío}
-        for b in self.presupuestos:
-            if b.ambito in DE_PROYECTO and b.project_id and b.periodo_desde and b.periodo_hasta:
-                clave = (b.project_id, b.periodo_desde, self.moneda(b))
-                periodos[clave] = max(primer_dia_tras(b.periodo_hasta), periodos.get(clave, date.min))
-        if not periodos:
-            return {}
-        t = self._tabla("inicios", {"clave": String, "desde": Date, "divisa": String, "hasta": Date},
-                        ((*clave, hasta) for clave, hasta in periodos.items()))
-        salida: dict = defaultdict(list)
-        for f in self._horas_y_coste((t.c.clave, t.c.desde, t.c.divisa), false(), t.c.divisa).join(
-                t, (t.c.clave == I.project_id) & (I.date >= t.c.desde) & (I.date < t.c.hasta)).all():
-            salida[(f.clave, f.desde, f.divisa)].append(f)
-        return salida
+        return self._imputaciones("project_id", lambda b: [p] if (p := self.proyecto(b)) else [])
 
     @cached_property
     def _imputaciones_de_persona(self) -> dict:
-        from app.models.imputation import Imputation as I
-        if not self._todas_las_personas:
-            return {}
-        de_personas = [b for b in self.presupuestos if b.ambito not in DE_PROYECTO]
-        monedas = {self.moneda(b) for b in de_personas}
-        divisa = monedas.pop() if len(monedas) == 1 else None
-        return _agrupar(self._horas_y_coste((), self._en_mes_partido(I.date, de_personas), divisa).filter(
-            I.user_id.in_(self._todas_las_personas)).all(), "persona", lambda f: int(f.anio))
+        return self._imputaciones("user_id", lambda b: self.usuarios(b) or [])
 
     @cached_property
     def _gastos(self) -> tuple[dict, dict]:
@@ -298,20 +262,25 @@ class RealEnLote:
     def _horas_de_persona(self) -> dict:
         """{(persona, desde): horas del mes de `desde` a partir de ese día}, de quien usó la IA sin indicar proyecto:
         los meses enteros (`desde` es día 1) y los que algún presupuesto de proyecto empieza a medias."""
-        from app.models.imputation import Imputation as I
-        gente = I.user_id.in_(list(self._usos_de_ia[2]) or NINGUNO)
-        anio, mes = func.extract("year", I.date), func.extract("month", I.date)
-        salida = {(uid, date(int(a), int(m), 1)): float(h or 0) for uid, a, m, h in self.db.query(
-            I.user_id, anio, mes, func.sum(I.hours)).filter(
-            gente, I.date >= self.desde, I.date < self.hasta, I.is_active.is_(True)).group_by(I.user_id, anio, mes).all()}
-        partidos = {(desde, primer_dia_tras(desde)) for _, desde, _ in self._imputaciones_de_proyecto if desde.day != 1}
-        if partidos:
-            t = self._tabla("meses_partidos", {"desde": Date, "hasta": Date}, partidos)
-            salida.update({(uid, _dia(d)): float(h or 0) for uid, d, h in self.db.query(
-                I.user_id, t.c.desde, func.sum(I.hours)).join(
-                t, (I.date >= t.c.desde) & (I.date < t.c.hasta)).filter(
-                gente, I.is_active.is_(True)).group_by(I.user_id, t.c.desde).all()})
+        from app.services.imputaciones_de_presupuestos import horas_por_dia, horas_por_mes
+        salida = horas_por_mes(self.db, list(self._usos_de_ia[2]), self.desde, self.hasta, self._empresa)
+        inicios: dict = defaultdict(set)      # {día en que empieza un presupuesto: su gente con uso ese mes}
+        for b in self.presupuestos:
+            pid = self.proyecto(b)
+            if pid and b.periodo_desde and b.periodo_desde.day != 1:
+                inicios[b.periodo_desde].update(
+                    f.persona for f in self._imputaciones_de_proyecto.get((pid, self.moneda(b), b.periodo_desde.year), ())
+                    if f.mes == _mes(b.periodo_desde) and (f.persona, f.mes) in self._con_uso_sin_proyecto)
+        por_dia = horas_por_dia(self.db, inicios)
+        for desde, personas in inicios.items():
+            fin = primer_dia_tras(desde)
+            for uid in personas:
+                salida[(uid, desde)] = sum(h for dia, h in por_dia.get(uid, ()) if desde <= dia < fin)
         return salida
+
+    @cached_property
+    def _con_uso_sin_proyecto(self) -> set:
+        return {(persona, _mes(_dia(f.dia))) for persona, usos in self._usos_de_ia[2].items() for f in usos}
 
     def _precargar_tipos(self) -> None:
         """Los tipos de cambio de las monedas que salen en lo leído, en una consulta y no en una por moneda."""
@@ -449,24 +418,19 @@ class _Suma:
         return self.desde <= dia < self.hasta
 
     @cached_property
-    def _imputaciones(self) -> list[tuple]:
-        """[(fila, día o None, mes)] de las imputaciones del ámbito dentro del periodo."""
-        if self.proyecto:
-            filas = self.lote._imputaciones_de_proyecto.get((self.proyecto, self.desde, self.moneda), ())
-        else:
-            filas = self._mias({}, self.lote._imputaciones_de_persona)
-        salida = []
-        for f in filas:
-            dia, anio, mes = _dia(f.dia), int(f.anio), int(f.mes)
-            if (dia or date(anio, mes, 1)) < self.hasta and (
-                    dia >= self.desde if dia else (anio, mes) >= (self.desde.year, self.desde.month)):
-                salida.append((f, dia, f"{anio}-{mes:02d}"))
-        return salida
+    def _imputaciones(self) -> list:
+        """Las `Horas` del ámbito dentro del periodo."""
+        de = self.lote._imputaciones_de_proyecto if self.proyecto else self.lote._imputaciones_de_persona
+        anios = range(self.desde.year, self.hasta.year + 1)
+        filas = (f for i in ([self.proyecto] if self.proyecto else self.personas)
+                 for a in anios for f in de.get((i, self.moneda, a), ()))
+        primero, tope = _mes(self.desde), _mes(self.hasta)      # `hasta` es siempre un día 1
+        return [f for f in filas if primero <= f.mes < tope and (f.dia is None or f.dia >= self.desde)]
 
     def personal(self) -> None:
         if "personal" in self.validos:
-            for f, dia, mes in self._imputaciones:
-                self._sumar(mes, "personal", self._convertir(f.coste or 0, f.moneda, dia))
+            for f in self._imputaciones:
+                self._sumar(f.mes, "personal", self._convertir(f.coste, f.moneda, f.dia))
 
     def gastos(self) -> None:
         tipos: dict = {}
@@ -502,9 +466,9 @@ class _Suma:
         """El uso sin proyecto de la gente del proyecto, en proporción a las horas del mes que le dedicó."""
         usos = self.lote.usos_sin_proyecto(self.moneda)
         mias: dict = defaultdict(float)     # {(persona, mes): horas en el proyecto}
-        for f, _, mes in self._imputaciones:
-            if (f.persona, mes) in usos:
-                mias[(f.persona, mes)] += float(f.horas or 0)
+        for f in self._imputaciones:
+            if (f.persona, f.mes) in usos:
+                mias[(f.persona, f.mes)] += f.horas
         for (persona, mes), horas in mias.items():
             desde = max(date(int(mes[:4]), int(mes[5:]), 1), self.desde)
             todas = self.lote._horas_de_persona.get((persona, desde))

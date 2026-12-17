@@ -45,7 +45,7 @@ _redis = None
 _redis_fallo_en = 0.0
 
 
-def _cliente():
+def cliente():
     """Cliente de Redis o `None` (sin URL, o caído: se reintenta cada 30 s, sin tormenta de conexiones)."""
     global _redis, _redis_fallo_en
     if _redis is not None:
@@ -87,7 +87,7 @@ def obtener(nombre: str, organization_id: Any, partes: Any = None) -> Any | None
     if not settings.CACHE_COMPARTIDA_ACTIVA:
         return None
     k = clave(nombre, organization_id, partes)
-    r = _cliente()
+    r = cliente()
     if r is not None:
         try:
             valor = r.get(k)
@@ -112,7 +112,7 @@ def guardar(nombre: str, organization_id: Any, valor: Any, ttl_s: int | None = N
     ttl = max(1, int(ttl_s or settings.CACHE_COMPARTIDA_TTL_S))
     k = clave(nombre, organization_id, partes)
     texto = json.dumps(valor, default=str, separators=(",", ":"))
-    r = _cliente()
+    r = cliente()
     if r is not None:
         try:
             r.set(k, texto, ex=ttl)
@@ -135,6 +135,11 @@ def obtener_o_calcular(nombre: str, organization_id: Any, calcular: Callable[[],
         return valor
     valor = calcular()
     guardar(nombre, organization_id, valor, ttl_s, partes)
+    return como_json(valor)
+
+
+def como_json(valor: Any) -> Any:
+    """El valor tal como se leería de la caché (fechas como texto)."""
     return json.loads(json.dumps(valor, default=str))
 
 
@@ -143,7 +148,7 @@ def invalidar(prefijo: str, organization_id: Any = None) -> int:
     Devuelve cuántas borró (en Redis, por SCAN: no bloquea el servidor como KEYS)."""
     patron = f"{PREFIJO}:{organization_id if organization_id else '*'}:{prefijo}"
     borradas = 0
-    r = _cliente()
+    r = cliente()
     if r is not None:
         try:
             lote = []

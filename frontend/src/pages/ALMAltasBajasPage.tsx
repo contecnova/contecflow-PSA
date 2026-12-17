@@ -14,13 +14,15 @@
  */
 import { useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Boxes, CalendarClock, ClipboardCheck, KeyRound, Laptop, ListChecks, PackageCheck, Pencil, Plus, Send, Trash2, UserMinus } from 'lucide-react'
 import { almIntegracionApi } from '../services/api/almIntegracion'
 import type { Baja, Devolucion, ElementoDeKit, ItemDeCatalogoAlm, Kit, Peticion, PropuestaDeKit } from '../services/api/almIntegracion'
 import { licensesApi, sdCatalogApi, usersApi } from '../services/api'
 import { Button, DataTable, EmptyState, KpiCard, Modal, PieDeModal, Page, Select, Spinner, Tabs, Pulsable, Checkbox, useErroresDeCampo, Textarea, Input } from '../components/ui'
 import DateInput from '../components/ui/DateInput'
+import Pagination from '../components/ui/Pagination'
+import { DEFAULT_PAGE_SIZE } from '../constants/pagination'
 import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
 import EnlaceAlm from '../components/alm/EnlaceAlm'
 import { useAppLang, useAppT } from '../i18n/AppLangContext'
@@ -390,7 +392,13 @@ function Peticiones() {
   const toast = useToast()
   const qc = useQueryClient()
   const [estado, setEstado] = useState('')
-  const q = useQuery({ queryKey: ['alm-peticiones', estado], queryFn: () => almIntegracionApi.peticiones(estado || undefined) })
+  const [pagina, setPagina] = useState(1)
+  const q = useQuery({
+    queryKey: ['alm-peticiones', estado, pagina],
+    queryFn: () => almIntegracionApi.peticiones({ estado: estado || undefined, page: pagina, page_size: DEFAULT_PAGE_SIZE }),
+    placeholderData: keepPreviousData,
+  })
+  const total = q.data?.total ?? 0
   const reintentar = useMutation({
     mutationFn: (id: string) => almIntegracionApi.reintentar(id),
     onSuccess: r => { toast.success(etiqueta(t, 'estado', r.estado)); qc.invalidateQueries({ queryKey: ['alm-peticiones'] }) },
@@ -398,10 +406,10 @@ function Peticiones() {
   })
   return <div className="almint-lista">
     <div className="almint-filtros">
-      <Select label={t('almint.col_estado')} value={estado} onChange={e => setEstado(e.target.value)}
+      <Select label={t('almint.col_estado')} value={estado} onChange={e => { setEstado(e.target.value); setPagina(1) }}
         options={['pendiente', 'cumplida', 'en_compra', 'rechazada', 'error'].map(v => ({ value: v, label: etiqueta(t, 'estado', v) }))} />
     </div>
-    {q.isLoading ? <Spinner /> : <DataTable<Peticion> data={q.data ?? []} emptyIcon={<Send size={28} />} emptyTitle={t('almint.sin_peticiones')} columns={[
+    {q.isLoading ? <Spinner /> : <DataTable<Peticion> data={q.data?.items ?? []} emptyIcon={<Send size={28} />} emptyTitle={t('almint.sin_peticiones')} columns={[
       { key: 'beneficiario_name', label: t('almint.persona'), render: (_v, f) => <EnlaceAFicha tipo="persona" id={f.beneficiario_id} nombre={f.beneficiario_name} /> },
       { key: 'tipo', label: t('almint.col_que'), render: (_v, f) => f.tipo === 'licencia' ? <EnlaceAlm tipo="licencia" id={f.license_id} nombre={f.license_name} /> : f.asset_id ? <EnlaceAFicha tipo="activo" id={f.asset_id} nombre={etiqueta(t, 'tipo_equipo', f.asset_type)} /> : etiqueta(t, 'tipo_equipo', f.asset_type) },
       { key: 'estado', label: t('almint.col_estado'), render: (_v, f) => <span className="almint-pastillas"><Estado t={t} codigo={f.estado} />{f.aprobacion === 'pending' && <Estado t={t} codigo="en_aprobacion" />}</span> },
@@ -411,6 +419,7 @@ function Peticiones() {
       { key: 'acciones', label: '', sortable: false, render: (_v, f) => ['en_compra', 'error'].includes(f.estado)
         ? <Button size="sm" variant="secondary" loading={reintentar.isPending} onClick={() => reintentar.mutate(f.id)}>{t('almint.reintentar_alta')}</Button> : null },
     ]} />}
+    {total > DEFAULT_PAGE_SIZE && <Pagination page={pagina} totalPages={Math.ceil(total / DEFAULT_PAGE_SIZE)} onChange={setPagina} total={total} pageSize={DEFAULT_PAGE_SIZE} maxVisible={5} />}
   </div>
 }
 

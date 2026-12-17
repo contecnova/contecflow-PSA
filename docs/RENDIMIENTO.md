@@ -229,9 +229,8 @@ Cada respuesta se comparó entera con la de antes.
 - Caché del panel (§5) en la lista, el resumen y el cuadro de presupuestos y en la rentabilidad de la cartera, con
   invalidación por tablas (`app/core/invalidacion_por_tablas.py`).
 
-**Por encima de 300 ms en la primera apertura** (PENDIENTE 87): presupuestos, rentabilidad, margen y clientes internos. Suman
-en vivo las imputaciones: la de la cartera, 280.000 desde el principio. Las visitas siguientes a presupuestos, rentabilidad y
-margen salen de la caché.
+**Por encima de 300 ms en la primera apertura**: presupuestos, rentabilidad, margen y clientes internos. Las visitas
+siguientes salen de la caché mientras nada cambie («Caché hasta que cambie», PENDIENTE 87).
 
 **Diferencias aceptadas**: en el desglose del margen, 5 proyectos con ingresos acabados en medio céntimo exacto cambian en
 1 céntimo (el redondeo depende del orden en que se suman los decimales).
@@ -780,6 +779,44 @@ anterior sobre la base de la demo (342 proyectos, 328.000 imputaciones): ninguna
 
 El primer cálculo sigue por encima de 300 ms; las visitas siguientes salen de la caché del panel (`PANEL_CACHE_TTL_S`),
 igual que el valor ganado de la cartera. Prueba: `test_sumar_por_mes_da_lo_mismo_que_dia_a_dia`.
+
+### Caché hasta que cambie (PENDIENTE 87, 17-12-2026)
+
+Los paneles guardaban su respuesta 60 s y la tiraban aunque nada hubiera cambiado: casi cada apertura pagaba el cálculo.
+`app/core/cache_hasta_que_cambie.py` (lo usa `con_cache_del_panel`, así que vale para todos):
+
+- **Lo que lee, se apunta solo.** Mientras se calcula, un enganche del motor de SQLAlchemy recoge las tablas de cada
+  sentencia (ORM, SQL a mano y cargas perezosas). No hay lista que mantener.
+- **Lo que se escribe, deja marca.** Al confirmar, cada transacción guarda en Redis la hora de sus tablas en
+  `cf:cambios:<empresa>` (la empresa de la sesión; sin empresa cuenta para todas). Lo deshecho no deja marca, ni el
+  `last_login` de quien entra.
+- **Cuándo vale.** `PANEL_CACHE_TTL_S` (60 s) sin mirar nada. Después, hasta `PANEL_CACHE_SIN_CAMBIOS_S` (1 h) si ninguna de
+  sus tablas tiene marca posterior al inicio del cálculo menos 10 s de margen. Nunca se ve algo más viejo que antes.
+- **Sin Redis** un proceso no vería las marcas de otro: se queda en los 60 s.
+- Un cambio hecho con SQL fuera de la aplicación no deja marca: se ve como mucho en una hora.
+
+| Ruta (demo de 10 años) | Calculada antes | Calculada ahora | Guardada y sin cambios |
+|---|---:|---:|---:|
+| `/budgets?year=2026` | 1,33 s | 1,1–1,3 s | 80–90 ms |
+| `/budgets/summary` | 1,43 s | 1,1–1,3 s | 50–80 ms |
+| `/budgets` (todos los años) | 7,4 s | 6,2 s | igual que las demás |
+| `/profitability/summary` (90 días) | 0,86 s | 0,72 s | 135–165 ms |
+| `/analytics/olap/margin-evolution` (12 meses) | 0,70 s | 0,59–0,77 s | 55–70 ms |
+| `/projects/evm/portfolio` | 0,53 s | 0,49 s | 60–80 ms |
+| `/dashboard/kpis`, `/dashboard/projects-health` | 0,4–0,6 s | igual | 55–85 ms |
+| `/resource-forecast/weeks` | 0,87 s | igual | 170–190 ms |
+| `/resource-forecast/summary` | 0,60 s | 0,56 s | 65–80 ms |
+| `/internal-clients/overview` | 0,38 s | 0,43 s | 50 ms |
+| `/alm/integracion/peticiones` | 1,7 s | 80–120 ms (por páginas) | no se guarda |
+
+**Lo que no baja de 300 ms**: el primer cálculo tras un cambio (entre 0,4 y 1,3 s). La base gasta unos 0,24 s; el resto es
+Python repartido en muchos pasos pequeños, sin ninguno que quitar. El Gantt de la pantalla (su ventana de fechas) va en
+270–400 ms y los partes del equipo ya iban por páginas.
+
+En el mismo punto, el resumen mensual guarda `horas_facturables` y `horas_sin_tarifa` (migración 376): el margen ya no
+vuelve a sumar lo no facturable y los presupuestos leen de él los meses cerrados (`imputaciones_de_presupuestos.py`). En vivo
+quedan el mes en curso, los meses que un presupuesto empieza a medias y quien cobra en otra moneda. Respuestas comparadas
+enteras antes y después: las mismas cifras. Prueba: `tests/test_rendimiento_87.py`.
 
 ### Barrido de todas las lecturas (PENDIENTE 89, 17-12-2026)
 

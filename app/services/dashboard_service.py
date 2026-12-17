@@ -72,16 +72,19 @@ def _ttl_del_panel() -> int:
 
 
 def con_cache_del_panel(nombre: str, db: Session, org: Optional[str], calcular, **filtros):
-    """`calcular()` (JSON) desde la caché común del panel, o calculado y guardado con su TTL.
+    """`calcular()` (JSON) desde la caché común del panel, o calculado y guardado hasta que cambie algo que leyó
+    (`cache_hasta_que_cambie`: `PANEL_CACHE_TTL_S` sin mirar nada y, sin cambios, hasta `PANEL_CACHE_SIN_CAMBIOS_S`).
 
     `filtros`: lo que cambia el resultado además de la empresa y el día (periodo, proyecto, cliente…).
     """
-    from app.core import cache_compartida as cache
+    from app.core import cache_hasta_que_cambie as cache
+    from app.core.config import settings
     ttl = _ttl_del_panel()
     if ttl <= 0:
         return calcular()
     vista, partes = _ambito(db, org)
-    return cache.obtener_o_calcular(nombre, vista, calcular, ttl_s=ttl, partes={**partes, **filtros})
+    return cache.obtener_o_calcular(nombre, vista, calcular, fresco_s=ttl, maximo_s=settings.PANEL_CACHE_SIN_CAMBIOS_S,
+                                    partes={**partes, **filtros})
 
 
 def vaciar_cache_del_panel(org: Optional[str] = None) -> None:

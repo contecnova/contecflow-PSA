@@ -367,10 +367,11 @@ CLAVES = {
     "eac", "etc", "vac", "margin_at_completion", "risk_flag",
     # Auditoría 22-11-2026 (A41): los tipos de cambio que faltaron (antes 1:1 en silencio).
     "fx_warnings",
+    "client_id",
 }
 
 
-def test_el_resultado_trae_las_42_claves_exactas(db, proyecto_tm):
+def test_el_resultado_trae_las_claves_exactas(db, proyecto_tm):
     """Lo consume la API y lo pinta el panel: una clave que desaparezca en un
     refactor no rompe nada aquí, deja un hueco en la pantalla del cliente."""
     r = calc_project_profitability(proyecto_tm, db)
@@ -379,8 +380,8 @@ def test_el_resultado_trae_las_42_claves_exactas(db, proyecto_tm):
     )
     # +3 (2026-11): coste de gastos, de subcontrata y total; +1 (2026-11, ALM fase 3):
     # `alm_cost`, licencias y equipos asignados al proyecto, que ya suman al coste total.
-    # +1 (22-11-2026): `fx_warnings`.
-    assert len(CLAVES) == 43
+    # +1 (22-11-2026): `fx_warnings`. +1 (17-12-2026): `client_id`, el enlace a la ficha.
+    assert len(CLAVES) == 44
 
 
 def test_la_tabla_de_pesos_cubre_todos_los_estados():

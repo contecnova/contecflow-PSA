@@ -4,6 +4,17 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 17-12-2026 — Paneles al instante mientras nada cambie (migración 376)
+
+- **Presupuestos, rentabilidad, margen, valor ganado, inicio de dirección, previsión de recursos y clientes internos** ya no
+  se recalculan cada minuto: se recalculan cuando cambia algo de lo que enseñan. Con la demo de 10 años, volver a abrir
+  presupuestos pasa de 1,2 s a menos de 0,1 s. Las cifras nunca son más antiguas que antes: un cambio de horas se ve, como
+  hasta ahora, en un minuto. Ajuste nuevo: `PANEL_CACHE_SIN_CAMBIOS_S` (una hora; `0` = como antes). Necesita Redis.
+- El resumen mensual de imputaciones guarda las horas facturables y las horas sin tarifa. La migración vacía ese resumen y
+  `setup` lo rehace solo (unos segundos); mientras tanto las cifras se calculan en vivo.
+- **Altas y bajas › Peticiones** va por páginas.
+- El aviso de una automatización dice de qué ticket, tarea, gasto, oportunidad o proyecto habla.
+
 ## 17-12-2026 — Todo se abre, se edita y se enlaza
 
 Cada fila o tarjeta abre su ficha, lo que se podía guardar se edita ahí, lo relacionado es un enlace con su código y su

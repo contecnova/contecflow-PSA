@@ -68,10 +68,28 @@ def _accion_create_alert(db: Session, atype, action: dict, params: dict, context
 def _avisar(db: Session, user_ids: list, params: dict, context: dict) -> None:
     from app.services.notifications import notify_user
     from app.services.textos_de_salida import texto_para
+    recurso, ident = _recurso(context)
+    cuerpo = params.get("description") or _de_que(db, recurso, ident)
     for uid in user_ids:
         titulo = params.get("message") or texto_para(db, "auto.titulo", user_id=uid)
-        notify_user(db, uid, "automation", titulo, params.get("description") or None,
-                    resource=_recurso(context)[0], resource_id=_recurso(context)[1])
+        notify_user(db, uid, "automation", titulo, cuerpo, resource=recurso, resource_id=ident)
+
+
+def _de_que(db: Session, recurso: Optional[str], ident: Optional[str]) -> Optional[str]:
+    """Código y nombre de lo que disparó la regla: sin ellos, el aviso no decía de qué ticket o tarea hablaba."""
+    from app.models.expenses import Expense
+    from app.models.pipeline import Opportunity
+    from app.models.project import Project
+    from app.models.service_desk import Ticket
+    from app.models.task import Task
+    campos = {"ticket": (Ticket, Ticket.number, Ticket.title), "task": (Task, Task.title),
+              "expense": (Expense, Expense.code, Expense.description), "opportunity": (Opportunity, Opportunity.name),
+              "project": (Project, Project.code, Project.name)}.get(recurso or "")
+    if campos is None:
+        return None
+    modelo, *columnas = campos
+    fila = db.query(*columnas).filter(modelo.id == ident).first()
+    return " · ".join(str(v) for v in fila if v) or None if fila else None
 
 
 def _recurso(context: dict) -> tuple:

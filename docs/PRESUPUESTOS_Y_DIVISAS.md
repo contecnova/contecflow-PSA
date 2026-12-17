@@ -39,7 +39,10 @@ cambian.
   proyecto.
 - Los selectores (ejercicio, «copiar de», plantilla) usan `GET /budgets/names`: última versión de cada uno, sin cifras.
 - Lista, resumen y cuadro van a la caché del panel (`PANEL_CACHE_TTL_S`). Se rehacen al confirmar un cambio en
-  presupuestos, gastos, facturas, licencias, contratos o tipos de cambio; las horas y el uso de IA, al caducar.
+  presupuestos, gastos, facturas, licencias, contratos o tipos de cambio; las horas y el uso de IA, en un minuto. Si nada
+  cambia, lo guardado vale hasta una hora (PENDIENTE 87).
+- Los meses cerrados de las horas salen del resumen mensual de imputaciones; el mes en curso, los meses que el presupuesto
+  empieza a medias y quien cobra en otra moneda se suman en vivo (`imputaciones_de_presupuestos.py`).
 
 ### Editar (PENDIENTE 88, 17-12-2026)
 

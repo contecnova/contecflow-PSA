@@ -360,6 +360,12 @@ servicio `migrate`) lanzan `python -m app.services.resumen_de_imputaciones actua
 no falla si ya existe. Para rehacerlo entero (p. ej. tras cargar datos a mano en la base):
 `python -m app.services.resumen_de_imputaciones reconstruir [--empresa ID]` (demo ×10, 3,3 M imputaciones: ~40 s).
 
+La migración 376 vacía ese resumen para añadirle dos columnas; `actualizar` lo rehace (demo de 10 años: 10 s) y mientras
+tanto las cifras se calculan en vivo.
+
+Los paneles guardan su respuesta en Redis hasta que cambia algo que leyeron (docs/RENDIMIENTO.md, «Caché hasta que
+cambie»). Tras cambiar datos con SQL a mano, espera una hora o vacía la caché borrando las claves `cf:cache:*`.
+
 Particionado por tiempo (PENDIENTE 79, migración 372; `app/db/particiones.py`): en PostgreSQL, `security_events` y
 `ai_usage_logs` pasan a particionadas por año. La migración bloquea esas dos tablas mientras convierte cada una (a ×10,
 201 285 y 93 260 filas: 0,37 s y 0,23 s; del orden de 2 s por millón de filas): lánzala en una hora de poca carga si

@@ -91,7 +91,9 @@ def _lista(items: list):
 @router.get("/overview", summary="Cuadro de dirección: coste por unidad y fuente, presupuesto frente a real, cartera")
 def overview(year: Optional[int] = Query(None, ge=2000, le=2100), db: Session = Depends(get_db),
              u: User = Depends(requiere_capacidad("interno.gestionar"))):
-    return APIResponse.ok(data=paneles.overview(db, u, year))
+    from app.services.dashboard_service import con_cache_del_panel
+    return APIResponse.ok(data=con_cache_del_panel(
+        "internos.cuadro", db, u.organization_id, lambda: paneles.overview(db, u, year), ejercicio=year))
 
 
 @router.get("/options", summary="Opciones de la ficha de una unidad interna (departamentos, áreas, centros…)")

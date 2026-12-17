@@ -165,13 +165,54 @@ def _avisos(db, ctx, r: Recuento, personas) -> None:
     r.insertar(N.__table__, filas)
 
 
+#: Cómo se llama en castellano cada disparador (los textos de la pantalla de automatizaciones).
+_DISPARADORES = {
+    "task_created": "Tarea creada",
+    "task_status_changed": "Estado de tarea cambiado",
+    "task_assigned": "Tarea asignada",
+    "task_completed": "Tarea completada",
+    "task_blocked": "Tarea bloqueada",
+    "task_overdue": "Tarea vencida",
+    "task_deadline_approaching": "Fecha límite de tarea próxima",
+    "project_created": "Proyecto creado",
+    "project_status_changed": "Estado de proyecto cambiado",
+    "budget_threshold": "Presupuesto supera umbral",
+    "risk_score_high": "Puntuación de riesgo alta",
+    "sprint_started": "Sprint iniciado",
+    "sprint_ended": "Sprint finalizado",
+    "timesheet_submitted": "Hoja de horas enviada",
+    "timesheet_rejected": "Hoja de horas rechazada",
+    "timesheet_not_submitted": "Hoja de horas no enviada",
+    "absence_requested": "Ausencia solicitada",
+    "absence_approved": "Ausencia aprobada",
+    "absence_rejected": "Ausencia rechazada",
+    "ticket_created": "Ticket creado",
+    "ticket_resolved": "Ticket resuelto",
+    "ticket_reopened": "Ticket reabierto",
+    "ticket_escalated": "Ticket escalado",
+    "ticket_sla_at_risk": "SLA de ticket en riesgo",
+    "ticket_sla_breached": "SLA de ticket incumplido",
+    "expense_submitted": "Gasto enviado",
+    "expense_approved": "Gasto aprobado",
+    "expense_rejected": "Gasto rechazado",
+    "opportunity_stage_changed": "Oportunidad cambia de etapa",
+    "invoice_sent": "Factura enviada",
+    "invoice_paid": "Factura cobrada",
+    "invoice_overdue": "Factura vencida",
+    "approval_requested": "Aprobación pedida",
+    "approval_approved": "Aprobación aprobada",
+    "approval_rejected": "Aprobación rechazada",
+    "scheduled": "Programada (calendario)",
+}
+
+
 def _disparadores(db, ctx, r: Recuento) -> None:
     from app.models.automations import TriggerType
     R, E = M("automation_rules"), M("automation_executions")
     con_regla = _ids(db, select(R.trigger_type).where(R.organization_id == ctx.org_id).distinct())
-    nuevas = [{"name": f"Aviso automático · {t.value.replace('_', ' ')}", "is_active": True, "is_global": True,
+    nuevas = [{"name": f"Aviso automático · {_DISPARADORES[t.value]}", "is_active": True, "is_global": True,
                "trigger_type": t.value, "description": "Avisa al responsable cuando ocurre el evento",
-               "actions": js([{"type": "notify_role", "params": {"role": "pm", "message": t.value.replace("_", " ")}}]),
+               "actions": js([{"type": "notify_role", "params": {"role": "pm", "message": _DISPARADORES[t.value]}}]),
                "run_count": 0, "created_at": utc(ctx.inicio)} for t in TriggerType if t.value not in con_regla]
     r.insertar(R, nuevas)
     sin_ejec = db.execute(select(R.id, R.trigger_type).where(R.organization_id == ctx.org_id, ~R.id.in_(

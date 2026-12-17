@@ -4,6 +4,7 @@
  * Los errores llegan con un código `almint_*` o `alm_*`: la interfaz los traduce.
  */
 import api from './_core'
+import { totalDeLista } from './totalDeLista'
 import type { ParamsPeriodoApi } from '../../utils/periodo'
 
 export interface TicketEnlazado {
@@ -155,7 +156,8 @@ export const almIntegracionApi = {
   crearItems: (category_id: string, nombres: { licencia: string; equipo: string }) =>
     D<ItemDeCatalogoAlm[]>(api.post(`${B}/catalogo/items/crear`, { category_id, nombres })),
   borrarItem: (id: string) => D<{ ok: boolean }>(api.delete(`${B}/catalogo/items/${id}`)),
-  peticiones: (estado?: string) => D<Peticion[]>(api.get(`${B}/peticiones`, { params: estado ? { estado } : {} })),
+  peticiones: (params: { estado?: string; page: number; page_size: number }) =>
+    api.get(`${B}/peticiones`, { params }).then(r => ({ items: (r.data ?? []) as Peticion[], total: totalDeLista(r) })),
   reintentar: (id: string) => D<Peticion>(api.post(`${B}/peticiones/${id}/reintentar`)),
   // Proyecto
   /** Periodo libre (16-11-2026): `params` de `usePeriodo` (`hasta` exclusivo; el coste es por día). */

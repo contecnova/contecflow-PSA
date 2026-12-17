@@ -976,7 +976,7 @@ Sin procesos de negocio nuevos ni cambiados. Detalle en [RENDIMIENTO.md](RENDIMI
 | Qué | Efecto en los procesos | Quién / cuándo |
 |---|---|---|
 | Archivado de lo terminado (migración 373) | proyectos, tareas, tickets y avisos leídos terminados hace más de `ARCHIVADO_TRAS_ANIOS` años salen de listas y selectores; se ven con el filtro «Archivados»; ningún flujo en marcha se ve afectado (solo lo cerrado) | automático; 0 = desactivado |
-| Resumen mensual de imputaciones (371, 375) | el panel y la lista de proyectos leen los meses cerrados del resumen; corregir una imputación de un mes cerrado lo rehace en el mismo guardado | tarea nocturna 02:45 (`resumen_imputaciones_actualizar`) |
+| Resumen mensual de imputaciones (371, 375, 376) | el panel y la lista de proyectos leen los meses cerrados del resumen; corregir una imputación de un mes cerrado lo rehace en el mismo guardado | tarea nocturna 02:45 (`resumen_imputaciones_actualizar`) |
 | Particiones de `security_events` y `ai_usage_logs` (372) | la retención borra particiones enteras vencidas, respetando el bloqueo legal | dentro de `aplicar_retencion` (02:55) |
 | Mantenimiento de la base (374) | reindexado sin bloqueo y aviso de crecimiento en «Estado del sistema» | semanal (`mantenimiento_reindexar`, domingo 04:30 por defecto); superadmin |
 | Auditoría inmutable en bases nuevas | el setup instala los disparadores de `audit_logs` si faltan | `setup` (instalación y actualización) |

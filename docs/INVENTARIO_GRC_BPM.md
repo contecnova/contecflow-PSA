@@ -1374,6 +1374,20 @@ Fichas y edición en pantalla de lo que ya se guardaba. Rutas nuevas (`/api/v1`)
   solo salen a quien puede abrir el destino.
 - **BPM:** [BPM.md](BPM.md) §32.
 
+## 7.41 Paneles al instante mientras nada cambie (PENDIENTE 87, 17-12-2026; migración 376)
+
+- **Cifras:** las mismas, comparadas respuesta a respuesta. **Riesgo tratado:** decidir con un dato viejo. Lo guardado solo
+  pasa del minuto si nadie ha escrito en ninguna de las tablas que leyó, y nunca de una hora.
+- **Datos guardados:** en Redis, con la empresa en la clave: la respuesta del panel (como antes) y la hora del último cambio
+  de cada tabla (nombre de tabla y hora, sin datos ni personas; caduca en dos días). La previsión de recursos lleva nombre,
+  departamento y carga de cada persona; caduca en una hora como mucho. Sin datos personales nuevos.
+- **Derechos de las personas:** quien limita o retira el consentimiento para la analítica se quita al responder, después de
+  leer la caché: el efecto es inmediato.
+- **Privilegios y multitenant:** las mismas guardas, antes de mirar la caché. El cambio de una empresa no toca lo guardado de otra.
+- **Automatizaciones:** el aviso lleva el código y el nombre de lo que disparó la regla, a los mismos destinatarios.
+- **Migración 376:** vacía y rehace datos derivados; no toca imputaciones. Reversible.
+- **Auditoría, retención y BPM:** sin escrituras de negocio, plazos ni pasos nuevos.
+
 ## 8. Descartado (no es proceso de negocio)
 
 Ver `SIN_PROCESO` y `SIN_PROCESO_CAPACIDAD` en `app/core/procesos_de_modulo.py` (cada uno con su motivo): búsqueda,

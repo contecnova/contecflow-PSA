@@ -11,7 +11,7 @@ La lógica vive en `app.services.alm_integracion`; aquí solo autorización y fo
 """
 from typing import Optional
 
-from fastapi import APIRouter, Body, Depends, Request
+from fastapi import APIRouter, Body, Depends, Request, Response
 from sqlalchemy.orm import Session
 
 from app.core.abac_enforce import enforce_abac
@@ -20,6 +20,7 @@ from app.core.deps import (
     requiere_capacidad,
 )
 from app.core.errores import ErrorDeDominio
+from app.core.paginacion import Paginacion, lista_paginada, paginacion
 from app.core.periodo import SIN_HORA, Periodo, periodo
 from app.core.responses import APIListResponse, APIResponse
 from app.db.session import get_db
@@ -229,8 +230,9 @@ def borrar_item(mapeo_id: str, db: Session = Depends(get_db), user: User = Depen
 
 
 @router.get("/peticiones", summary="Peticiones de licencia o equipo")
-def peticiones(estado: Optional[str] = None, db: Session = Depends(get_db), user: User = Depends(requiere_capacidad("alm.gestionar"))):
-    return APIListResponse.ok(items=catalogo.listar(db, estado=estado))
+def peticiones(response: Response, estado: Optional[str] = None, pagina: Paginacion = Depends(paginacion),
+               db: Session = Depends(get_db), user: User = Depends(requiere_capacidad("alm.gestionar"))):
+    return lista_paginada(response, catalogo.listar_pagina(db, pagina, estado=estado))
 
 
 @router.post("/peticiones/{pid}/reintentar", summary="Volver a intentar el alta (tras la compra)")

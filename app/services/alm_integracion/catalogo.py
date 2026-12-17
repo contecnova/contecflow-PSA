@@ -35,6 +35,7 @@ from sqlalchemy.dialects import postgresql as dialecto_pg, sqlite as dialecto_sq
 from sqlalchemy.orm import Session, lazyload
 
 from app.core import timeutil
+from app.core.paginacion import SIN_PAGINAR, Pagina, Paginacion, paginar
 from app.db.precarga import precargar
 from app.models.alm import ALMAsignacion, ALMLicense
 from app.models.alm_integracion import TIPOS_DE_ELEMENTO, ALMItemDeCatalogo, ALMPeticion
@@ -388,18 +389,25 @@ def _al_dia(db: Session, p: ALMPeticion, t) -> None:
 
 
 def listar(db: Session, *, user_id: Optional[str] = None, estado: Optional[str] = None) -> list[dict]:
+    return listar_pagina(db, SIN_PAGINAR, user_id=user_id, estado=estado).items
+
+
+def listar_pagina(db: Session, pagina: Paginacion, *, user_id: Optional[str] = None,
+                  estado: Optional[str] = None) -> Pagina:
+    """Una página de peticiones, las últimas primero (PENDIENTE 87: con 5.000, la lista entera tardaba 1,7 s)."""
     _registrar_pendientes(db, user_id)
     q = db.query(ALMPeticion)
     if user_id:
         q = q.filter((ALMPeticion.beneficiario_id == user_id) | (ALMPeticion.solicitante_id == user_id))
     if estado:
         q = q.filter(ALMPeticion.estado == estado)
-    filas = q.order_by(ALMPeticion.created_at.desc(), ALMPeticion.id).all()
+    resultado = paginar(q.order_by(ALMPeticion.created_at.desc(), ALMPeticion.id), pagina, "alm.peticiones")
+    filas = resultado.items
     from app.models.service_desk import Ticket
     en_sesion = (precargar(db, Ticket, (i for p in filas for i in (p.ticket_id, p.compra_ticket_id)), lazyload("*")),
                  precargar(db, ALMLicense, (p.license_id for p in filas)),
                  precargar(db, User, (p.beneficiario_id for p in filas)))
-    salida = [serializar(db, p) for p in filas]
+    salida = resultado.mapear(lambda p: serializar(db, p))
     del en_sesion
     if db.dirty:
         db.commit()  # `_al_dia` pudo marcar rechazadas

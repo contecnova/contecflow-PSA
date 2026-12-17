@@ -350,6 +350,7 @@ from app.db import periodos_cerrados as _periodos_cerrados  # noqa: E402
 # - PENDIENTE 79 (13-12-2026, migración 371): el resumen mensual de imputaciones se rehace al escribir una imputación
 #   de un mes ya resumido, y un tipo de cambio con fecha pasada marca su conversión para rehacer.
 from app.db import resumen_de_imputaciones as _resumen_de_imputaciones  # noqa: E402
+from app.core import cache_hasta_que_cambie as _cache_hasta_que_cambie  # noqa: E402
 
 _revocar_al_desactivar.registrar()
 _cuaderno_baja.registrar()
@@ -360,6 +361,7 @@ _formularios_congelados.registrar()
 _secretos_de_conexiones.registrar()
 _periodos_cerrados.registrar()
 _resumen_de_imputaciones.registrar()
+_cache_hasta_que_cambie.registrar()
 # PENDIENTE 54 (09-12-2026, migración 288): elevación temporal (JIT), catálogo de clasificación y claves de cifrado.
 from app.models.pam import ElevacionDePrivilegios  # noqa: F401,E402
 from app.models.clasificacion import NivelDeClasificacion  # noqa: F401,E402

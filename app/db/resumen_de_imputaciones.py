@@ -59,6 +59,12 @@ def coste_bruto_sql():
     return func.coalesce(Imputation.cost_amount, Imputation.hours * Imputation.hourly_rate_snapshot, 0)
 
 
+def sin_tarifa_sql():
+    """La imputación no tiene coste ni tarifa en su foto: su coste bruto es 0."""
+    from app.models.imputation import Imputation
+    return and_(Imputation.cost_amount.is_(None), func.coalesce(Imputation.hourly_rate_snapshot, 0) == 0)
+
+
 def _agregado(dialecto: str, condiciones: list, moneda_empresa: Optional[str]):
     """SELECT de las filas del resumen de las imputaciones que cumplen `condiciones` (agrupado por la clave).
 
@@ -83,6 +89,8 @@ def _agregado(dialecto: str, condiciones: list, moneda_empresa: Optional[str]):
     q = select(
         I.project_id, I.user_id, tarea, mes, I.organization_id,
         func.sum(case((activa, I.hours), else_=0.0)), coste, func.sum(case((activa, 1), else_=0)),
+        func.sum(case((and_(activa, I.is_billable.is_(True)), I.hours), else_=0.0)),
+        func.sum(case((and_(activa, sin_tarifa_sql()), I.hours), else_=0.0)),
         func.sum(I.hours), func.sum(I.cost_amount), func.count(), *pareja, func.now(),
     ).where(*condiciones)
     if moneda_empresa:
@@ -91,8 +99,8 @@ def _agregado(dialecto: str, condiciones: list, moneda_empresa: Optional[str]):
 
 
 _COLUMNAS = ("project_id", "user_id", "task_id", "mes", "organization_id", "horas", "coste", "imputaciones",
-             "horas_todas", "importe_todas", "imputaciones_todas", "moneda_origen", "moneda_destino",
-             "coste_convertido", "convertido", "actualizado_en")
+             "horas_facturables", "horas_sin_tarifa", "horas_todas", "importe_todas", "imputaciones_todas",
+             "moneda_origen", "moneda_destino", "coste_convertido", "convertido", "actualizado_en")
 
 
 def rehacer(conexion, *, organization_id: Optional[str] = None, desde: Optional[date] = None,
@@ -140,15 +148,14 @@ def rehacer_totales(conexion, *, organization_id: str, hasta: date, project_id: 
                   func.count(R.moneda_origen) == func.count(), func.count(R.moneda_destino) == func.count())
     sumas = select(
         R.project_id, R.user_id, R.task_id, R.organization_id, func.sum(R.horas), func.sum(R.coste),
-        func.sum(R.imputaciones), func.sum(R.horas_todas), func.sum(R.importe_todas), func.sum(R.imputaciones_todas),
+        func.sum(R.imputaciones), func.sum(R.horas_facturables), func.sum(R.horas_sin_tarifa),
+        func.sum(R.horas_todas), func.sum(R.importe_todas), func.sum(R.imputaciones_todas),
         func.min(R.moneda_origen), func.min(R.moneda_destino), func.sum(R.coste_convertido),
         case((al_dia, True), else_=False), func.now(),
     ).where(*filtro_r).group_by(R.project_id, R.user_id, R.task_id, R.organization_id)
     conexion.execute(delete(T).where(*filtro_t))
     r = conexion.execute(insert(T).from_select(
-        ["project_id", "user_id", "task_id", "organization_id", "horas", "coste", "imputaciones", "horas_todas",
-         "importe_todas", "imputaciones_todas", "moneda_origen", "moneda_destino", "coste_convertido", "convertido",
-         "actualizado_en"], sumas))
+        [c for c in _COLUMNAS if c != "mes"], sumas))
     return max(int(r.rowcount or 0), 0)
 
 

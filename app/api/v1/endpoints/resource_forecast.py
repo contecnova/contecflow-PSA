@@ -82,6 +82,14 @@ def _periodo_dict(p: Periodo, semanas: list) -> dict:
             "granularidad": SEMANA, "origen": "weeks"}
 
 
+def _en_cache(vista: str, db: Session, usuario: User, semanas: list, department: Optional[str], calcular) -> dict:
+    """`calcular()` desde la caché del panel (PENDIENTE 87): tareas, reservas, horarios y ausencias de todos. Las
+    personas fuera de la analítica se quitan después, al responder (`RutaConRgpd`)."""
+    from app.services.dashboard_service import con_cache_del_panel
+    return con_cache_del_panel("prevision." + vista, db, usuario.organization_id, calcular,
+                               semanas=[str(w) for w in semanas], departamento=department)
+
+
 def _compute_user_week_hours(user_id: str, week_start: "date", db) -> dict:
     return _svc_user_week_hours(db, user_id, week_start)
 
@@ -116,6 +124,12 @@ def forecast_heatmap(
       cell → { load_pct, committed_hours, available_hours, status }
     """
     week_dates = _semanas(p, weeks, 26, from_date)
+    mapa = _en_cache("mapa", db, current_user, week_dates, department, lambda: _mapa(db, week_dates, department))
+    return APIResponse.ok(data={**mapa, "periodo": _periodo_dict(p, week_dates)})
+
+
+def _mapa(db: Session, week_dates: list, department: Optional[str]) -> dict:
+    """Las personas activas con su carga en cada semana."""
     start = week_dates[0]
 
     # Usuarios activos
@@ -173,13 +187,12 @@ def forecast_heatmap(
             "weeks":           weeks_data,
         })
 
-    return APIResponse.ok(data={
+    return {
         "from_date":   str(start),
         "weeks":       len(week_dates),
         "week_labels": etiquetas,
         "users":       result_users,
-        "periodo":     _periodo_dict(p, week_dates),
-    })
+    }
 
 
 @router.get("/users/{user_id}", summary="Detalle de proyección de un recurso")
@@ -311,13 +324,17 @@ def forecast_summary(
 ):
     """KPIs ejecutivos: carga media, semanas de riesgo, personas saturadas, capacidad libre."""
     week_dates = _semanas(p, weeks, 12)
-    weeks = len(week_dates)
+    resumen = _en_cache("resumen", db, current_user, week_dates, department, lambda: _resumen(db, week_dates, department))
+    return APIResponse.ok(data={**resumen, "periodo": _periodo_dict(p, week_dates)})
 
+
+def _resumen(db: Session, week_dates: list, department: Optional[str]) -> dict:
+    weeks = len(week_dates)
     users = get_forecast_active_users(db, department=department)
     _precargar(db, [x.id for x in users], week_dates)
 
     if not users:
-        return APIResponse.ok(data={
+        return {
             "total_users": 0,
             "weeks": weeks,
             "avg_team_load_pct": 0,
@@ -328,8 +345,7 @@ def forecast_summary(
             "overloaded_users_count": 0,
             "week_trend": [],
             "risk_weeks": [],
-            "periodo": _periodo_dict(p, week_dates),
-        })
+        }
 
     total_capacity_hrs  = 0.0
     total_committed_hrs = 0.0
@@ -358,7 +374,7 @@ def forecast_summary(
 
     avg_load = round(total_committed_hrs / total_capacity_hrs * 100, 1) if total_capacity_hrs > 0 else 0
 
-    return APIResponse.ok(data={
+    return {
         "total_users":          len(users),
         "weeks":                weeks,
         "avg_team_load_pct":    avg_load,
@@ -369,8 +385,7 @@ def forecast_summary(
         "overloaded_users_count": len(overloaded_users),
         "week_trend":           week_loads,
         "risk_weeks":           sorted(list(risk_weeks)),
-        "periodo":              _periodo_dict(p, week_dates),
-    })
+    }
 
 
 # ── Utilization trend (historical actuals + forward projection) ────────────────
