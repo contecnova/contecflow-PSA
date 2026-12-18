@@ -232,6 +232,8 @@ class AutomationWorkflowOut(BaseModel):
     success_count: int = 0
     error_count: int = 0
     last_run_at: Optional[str] = None
+    #: Nombres de los webhooks entrantes que lo disparan (solo en la lista; PENDIENTE 90).
+    webhooks: List[str] = []
 
 
 class WorkflowExecutionOut(BaseModel):

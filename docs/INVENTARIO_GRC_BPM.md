@@ -1434,8 +1434,13 @@ Cada ruta que el servidor dejaba editar sin pantalla tiene ahora pantalla, o se 
   por defecto no superan el tope) y se auditan. El borrador se guarda por conversación y persona, y se borra al enviar.
 - **Multicanal:** la configuración ya no devuelve el secreto de la entrada de correo.
 - **Aprovisionamiento del catálogo:** solo para un servicio de la empresa y con pasos conocidos. Se audita. El paso
-  «asignar grupo» solo asigna grupos de la empresa del ticket.
-- **Flujos de automatización de facturación y reintentos por paso:** estados y topes validados; auditados.
+  «asignar grupo» solo asigna grupos de la empresa del ticket. Ejecutarlo a mano sobre un ticket (`sd.administrar`)
+  exige que el ticket venga de ese servicio (422 si no) y se audita como `EXECUTE` con el tipo y el resultado de cada
+  paso, sin su configuración (puede llevar credenciales).
+- **Flujos de automatización de facturación y reintentos por paso:** estados y topes validados; auditados. La lista
+  de todos los flujos (Enterprise → Webhooks) ejecuta, enseña el historial y borra solo flujos de la empresa (404 si
+  no); ejecutar (`EXECUTE`) y borrar (`DELETE`) quedan en la auditoría. Antes, ninguna de las dos dejaba rastro y el
+  historial de un flujo ajeno devolvía una lista vacía.
 - **BI:** las entregas programadas ya no devuelven las URL de webhook. La incrustación valida los orígenes, para que no
   se cuele nada en la cabecera CSP; el secreto del SSO externo no se vuelve a enseñar; los cambios se auditan.
 - **Análisis de contrato con IA:** se enlaza con un contrato de la empresa (422 si es ajeno). El enlace se audita y

@@ -118,6 +118,7 @@ Tienes 30 días para responder.
 - **Una clave para otro programa** puede llevar un {{pagina_ent.limite_por_dia}} y una fecha en {{pagina_ent.caduca_el}}.
 - **Una integración** se edita sin volver a escribir su clave: si dejas el hueco vacío, se conserva.
 - **El flujo de un webhook** se edita desde su tarjeta en {{pagina_ent.webhooks}}, con el lápiz Editar el flujo. Puedes cambiar el nombre, la descripción y el {{pagina_ent.flujo_estado}}. Debajo, en {{pagina_ent.flujo_reintentos_por_paso}}, cada paso tiene sus {{pagina_ent.flujo_reintentos}}, la {{pagina_ent.flujo_espera}} y {{pagina_ent.flujo_modo_espera}}: siempre igual, lineal o exponencial. Pulsa {{common.save}}.
+- **Todos los flujos de automatización** salen en {{pagina_ent.flujos_titulo}}, debajo de los webhooks, también los que no dispara ninguno ({{pagina_ent.flujos_sin_webhook}}). Cada fila dice su estado, los pasos, el webhook que lo dispara y la {{pagina_ent.flujos_col_ultima}}. Con sus botones lo editas, lo pones en marcha con {{pagina_ent.flujos_ejecutar_boton}}, ves su historial de ejecuciones o lo eliminas; ejecutar y eliminar piden confirmación y quedan en la auditoría.
 
 ## {{ajustes.s_webhook_log}}: ver si los avisos llegan
 

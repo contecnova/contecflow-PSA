@@ -60,6 +60,8 @@ So that a service does things on its own when it is launched on a ticket.
 
 Steps from external systems are not edited here: they are shown by name and kept as they are, or removed. Their settings are in the integration.
 
+To run it by hand on a ticket that comes from that service, open the ticket and click {{sd_cfg.aprov_ejecutar}}: it tells you which steps will run before running them and, when it finishes, how many succeeded and how many failed.
+
 ## What's in the other tabs
 
 | Tab | What it is for |

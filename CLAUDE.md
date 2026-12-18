@@ -52,7 +52,11 @@ Da igual que trabaje un agente o mil: las reglas son las mismas y el resultado t
   privilegios (guardas y permisos).
 
 ## Pruebas
-- Mientras se trabaja: **solo los tests de lo que se toca** (y los vigilantes afectados). Nada de suites enteras.
+- Mientras se trabaja **no se prueba nada** (ni los agentes): código, tests escritos y docs. Una sola prueba al final.
+- Prueba final: `python scripts/probar_lo_tocado.py` (nivel 1: elige desde `git diff` los tests de pytest que usan lo
+  cambiado, `vitest related`, los vigilantes de su ámbito, ruff, tsc y eslint; lo pasa en orden, nunca dos baterías a
+  la vez, y repite solo lo fallado). `--e2e` (nivel 2) solo en encargos grandes, migraciones, entrada, permisos o
+  navegación. `--ver` dice qué pasaría.
 - Antes medir RAM y elegir `-n` según memoria; una pasada, luego solo los fallados, y confirmación. Límite de tiempo y sin
   procesos colgados.
 - La suite completa (incluido PostgreSQL con `./setup.sh test-postgres` y Docker vía setup) es el punto 62, al final.

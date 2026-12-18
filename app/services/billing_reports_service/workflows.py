@@ -96,20 +96,55 @@ def update_workflow(wf_id: str, payload: dict, db: Session, usuario: User | None
 
 
 def list_workflows_all(db: Session) -> list:
+    """Todos los flujos de la empresa (el filtro de empresa de la sesión los acota).
+
+    PENDIENTE 90 (18-12-2026): cada flujo lleva el nombre de los webhooks entrantes que lo disparan
+    (`webhooks`), sacados en una sola consulta más para toda la lista (sin N+1)."""
+    from app.models.webhooks_entrantes import WebhookEntrante
     workflows = db.query(AutomationWorkflow).options(
         joinedload(AutomationWorkflow.steps),
         joinedload(AutomationWorkflow.project),
     ).order_by(AutomationWorkflow.created_at.desc()).all()
-    return [serialize_workflow(w) for w in workflows]
+    disparadores: dict[str, list[str]] = {}
+    if workflows:
+        filas = db.query(WebhookEntrante.workflow_id, WebhookEntrante.name).filter(
+            WebhookEntrante.workflow_id.in_([w.id for w in workflows]),
+        ).order_by(WebhookEntrante.name).all()
+        for wf_id, nombre in filas:
+            disparadores.setdefault(wf_id, []).append(nombre)
+    return [{**serialize_workflow(w), "webhooks": disparadores.get(w.id, [])} for w in workflows]
 
 
-def delete_workflow(wf_id: str, db: Session) -> dict:
+def exigir_flujo(db: Session, wf_id: str) -> AutomationWorkflow:
+    """El flujo de la empresa o 404 (el filtro de empresa de la sesión deja fuera los de otra)."""
     wf = db.query(AutomationWorkflow).filter(AutomationWorkflow.id == wf_id).first()
     if not wf:
-        raise ErrorDeDominio(404)
+        raise error(404, "no_encontrado", que="flujo")
+    return wf
+
+
+def delete_workflow(wf_id: str, db: Session, usuario: User | None = None) -> dict:
+    wf = exigir_flujo(db, wf_id)
+    # PENDIENTE 90 (18-12-2026): el borrado no dejaba rastro en la cadena de auditoría.
+    from app.services.audit import audit_log
+    audit_log(db, usuario, "DELETE", "automation_workflows", wf.id, wf.name,
+              old_values={"name": wf.name, "status": _valor(wf.status), "pasos": len(wf.steps)})
     db.delete(wf)
     db.commit()
     return {"ok": True}
+
+
+def ejecutar_flujo_ahora(wf_id: str, context: dict, usuario: User, db: Session) -> dict:
+    """Ejecuta el flujo ya (cola + proceso) y lo deja en la auditoría (PENDIENTE 90, 18-12-2026)."""
+    from app.services.audit import audit_log
+    from app.services.bookings_service.cola_de_flujos import execute_workflow_now_record
+    wf = exigir_flujo(db, wf_id)
+    nombre = wf.name
+    resultado = execute_workflow_now_record(wf_id, context, usuario.id, db)
+    audit_log(db, usuario, "EXECUTE", "automation_workflows", wf_id, nombre,
+              new_values={"procesados": resultado.get("processed", 0), "errores": resultado.get("errors", 0)})
+    db.commit()
+    return resultado
 
 
 # ═══════════════════════════════════════════════════════════════════════════════

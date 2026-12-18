@@ -1,7 +1,7 @@
 // Dividido desde `_core.ts` (PENDIENTE 72, propuesta G): cliente por dominio, cargable aparte del arranque.
 import type { AxiosResponse } from 'axios'
 import type { Definicion } from '../../lib/formularios/evaluar'
-import type { CatalogoDeCorreo, ClaveDeApi, ClaveDeApiCreada, ConfigJiraDelHub, CambioDeFlujo, ConfigSso, CorreoEnviado, EnvioDeCorreo, FlujoDeAutomatizacion, IntegracionDesactivada, IntegracionGuardada, IntegracionOAuth, LlamadaDeWebhook, PaginaDeAuditoria, PruebaDeJira, PruebaDeMensajeria, ReintentosDePaso, SincronizacionDeIntegracion, SolicitudRgpd, SolicitudRgpdCreada, LimitacionRgpd, SolicitudRgpdProcesada, ValidacionSso, VerificacionDeCadena, WebhookEntrante, WebhookEntranteCreado } from './tipos'
+import type { CatalogoDeCorreo, ClaveDeApi, ClaveDeApiCreada, ConfigJiraDelHub, CambioDeFlujo, ConfigSso, CorreoEnviado, EjecucionDeFlujo, EnvioDeCorreo, FlujoDeAutomatizacion, ResultadoDeEjecutarFlujo, IntegracionDesactivada, IntegracionGuardada, IntegracionOAuth, LlamadaDeWebhook, PaginaDeAuditoria, PruebaDeJira, PruebaDeMensajeria, ReintentosDePaso, SincronizacionDeIntegracion, SolicitudRgpd, SolicitudRgpdCreada, LimitacionRgpd, SolicitudRgpdProcesada, ValidacionSso, VerificacionDeCadena, WebhookEntrante, WebhookEntranteCreado } from './tipos'
 import type { ConfirmacionOk } from './tipos-alm'
 import type { ComprobacionSod, EventoDeAuditoriaGrc, ExplicacionDeAcceso, InformeDeCumplimiento, PermisoGrcActualizado, PermisosGrc, ReglaSod, ViolacionSod } from './tipos-grc'
 import type { AplicacionOAuth, AvisoDeTeams, CalendarioM365Leido, CatalogoDeAutomatizaciones, ConfigJira, EjecucionDeRegla, EntregaDeWebhook, EnvioAJira, EstadoM365, EventoDeWebhook, HitosEnCalendarioM365, IssuesDeJira, MetaDeLista, OkConMensaje, PlantillaDeRegla, PruebaDeConexionJira, ReglaDeAutomatizacion, SecretoDeWebhookJira, SecretoRotado, SimulacionDeRegla, SincronizacionDesdeJira, TareaVinculadaAJira, TrabajoEnCola, WebhookSaliente } from './tipos-plataforma'
@@ -58,6 +58,10 @@ export const autoWorkflowsApi = {
   update: (id: PathId, data: CambioDeFlujo): Promise<AxiosResponse<FlujoDeAutomatizacion>> => api.patch(`/billing-reports/automation-workflows/${id}`, data),
   updateRetries: (id: PathId, stepId: PathId, data: ReintentosDePaso): Promise<AxiosResponse<{ ok: boolean; retry: ReintentosDePaso }>> =>
     api.patch(`/billing-reports/automation-workflows/${id}/steps/${stepId}/retries`, data),
+  // PENDIENTE 90 (18-12-2026): la lista de flujos de Enterprise → Webhooks los ejecuta, borra y enseña su historial.
+  run:    (id: PathId): Promise<AxiosResponse<ResultadoDeEjecutarFlujo>> => api.post(`/billing-reports/automation-workflows/${id}/run`, {}),
+  delete: (id: PathId): Promise<AxiosResponse<{ ok: boolean }>> => api.delete(`/billing-reports/automation-workflows/${id}`),
+  executions: (id: PathId): Promise<AxiosResponse<EjecucionDeFlujo[]>> => api.get(`/billing-reports/automation-workflows/${id}/executions`),
 }
 // ── Enterprise ────────────────────────────────────────────────────────────────
 export const webhooksApi = {

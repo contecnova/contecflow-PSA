@@ -1976,6 +1976,8 @@ MENSAJES_DEL_OPERADOR: dict[str, str] = {
     # <<< errores_con_codigo
     "portal_periodo_no_valido": "El mes no es válido: usa el formato AAAA-MM",
     "portal_informe_ya_publicado": "El informe de ese mes ya está publicado: retíralo antes de rehacerlo",
+    # 18-12-2026 (PENDIENTE 90): aprovisionar a mano desde la ficha del ticket.
+    "aprovisionamiento_ticket_de_otro_servicio": "El ticket {numero} no viene del servicio «{servicio}»: no se aprovisiona",
 }
 
 #: Que no se encuentra en `no_encontrado` (`{que}`): la interfaz traduce el

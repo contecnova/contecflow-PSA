@@ -28,6 +28,7 @@ import CorregirAsignacion from '../../components/asignacion-ia/CorregirAsignacio
 import PanelTicketAPr from '../../components/ticket-a-pr/PanelTicketAPr'
 import EstadoDeCicloDeVida from '../../components/servicedesk/EstadoDeCicloDeVida'
 import AvisoDeColision from '../../components/servicedesk/AvisoDeColision'
+import AprovisionarElTicket from '../../components/servicedesk/AprovisionarElTicket'
 import ContextoDelCliente from '../../components/servicedesk/ContextoDelCliente'
 import AdjuntosPorCanalDelTicket from '../../components/servicedesk/AdjuntosPorCanalDelTicket'
 import EnlaceAFicha from '../../components/fichas/EnlaceAFicha'
@@ -229,6 +230,8 @@ export default function TicketDetail({ ticketId, onClose, embedded = false }: { 
                 ? <Button size="sm" variant="secondary" icon={<Play />} onClick={() => resumeSLA()}>{t('service_desk.qa_resume_sla')}</Button>
                 : <Button size="sm" variant="secondary" icon={<Pause />} onClick={() => pauseSLA()}>{t('service_desk.qa_pause_sla')}</Button>}
               <Button size="sm" variant="secondary" icon={<Scissors />} onClick={() => setShowSplit(true)}>{t('service_desk.qa_split')}</Button>
+              {/* PENDIENTE 90: ejecutar a mano el aprovisionamiento del servicio del catálogo (solo si aplica). */}
+              <AprovisionarElTicket ticket={ticket} />
             </>}
             {ticket.status === 'resolved' && (
               <Button size="sm" variant="secondary" icon={<X />} onClick={() => updateTicket({ status: ESTADO_TICKET.cerrado })}>{t('ticketdetail.cerrar')}</Button>

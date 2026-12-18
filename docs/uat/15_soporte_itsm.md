@@ -1213,3 +1213,17 @@ Total de casos: 99.
   - El identificador y el tipo del campo no se pueden cambiar.
   - Cada guardado deja una versión que se puede restaurar y una entrada en la auditoría.
 - **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-SOP-102 · Aprovisionar a mano un ticket desde su ficha (PENDIENTE 90)
+- **Ruta:** `/service-desk` → ficha del ticket → «Aprovisionar» · **Rol:** admin de service desk (`sd.administrar`) · **Tipo:** funcional
+- **Precondición:** Un servicio del catálogo con el aprovisionamiento activado y al menos un paso (UAT-SOP-100), y un ticket abierto pedido desde ese servicio.
+- **Pasos:**
+  1. Abrir la ficha del ticket y pulsar «Aprovisionar».
+  2. Leer la confirmación y aceptarla.
+  3. Abrir con un agente sin `sd.administrar` la misma ficha, y con el admin la ficha de un ticket que no venga del catálogo.
+- **Esperado:**
+  - La confirmación nombra el servicio, el número del ticket y los pasos en el idioma de la pantalla, sin identificadores.
+  - Al acabar sale un aviso con cuántos pasos salieron bien y cuántos con error, y la ficha se refresca (comentario, estado, grupo, historial).
+  - La ejecución queda en la auditoría con los tipos de paso y su resultado, sin la configuración de los pasos.
+  - El agente sin la capacidad y el ticket sin servicio (o con el aprovisionamiento apagado) no ven el botón; lanzarlo por la API sobre un ticket de otro servicio da error 422 con mensaje traducido.
+- **Resultado:** ☐ OK ☐ KO — notas:

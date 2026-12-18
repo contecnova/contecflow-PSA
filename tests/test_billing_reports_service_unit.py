@@ -258,6 +258,8 @@ class TestInvoiceSerializationConflicts:
             number="INV-2026-0001",
             status="draft",
             paid_date=None,
+            rectifica_id=None,  # PENDIENTE 85: una factura normal no rectifica a ninguna
+            motivo_rectificacion=None,
         )
         query = MagicMock()
         query.filter.return_value = query
@@ -429,6 +431,7 @@ class TestSerializeScheduledReport:
         r.is_active = True
         r.include_pdf = False
         r.recipients = json.dumps(["admin@example.com"])
+        r.recipients_extra = None  # PENDIENTE 88: destinatarios de fuera, en JSON
         r.last_run_at = None
         r.next_run_at = None
         r.created_at = datetime(2026, 1, 1, 8, 0)

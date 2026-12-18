@@ -118,6 +118,7 @@ You have 30 days to respond.
 - **A key for another program** can have a {{pagina_ent.limite_por_dia}} and a date in {{pagina_ent.caduca_el}}.
 - **An integration** can be edited without typing its key again: if you leave the field empty, it is kept.
 - **The workflow of a webhook** is edited from its card in {{pagina_ent.webhooks}}, with the Edit the workflow pencil. You can change the name, the description and the {{pagina_ent.flujo_estado}}. Below, in {{pagina_ent.flujo_reintentos_por_paso}}, each step has its {{pagina_ent.flujo_reintentos}}, its {{pagina_ent.flujo_espera}} and {{pagina_ent.flujo_modo_espera}}: always the same, linear or exponential. Click {{common.save}}.
+- **All automation workflows** are listed in {{pagina_ent.flujos_titulo}}, below the webhooks, including those no webhook triggers ({{pagina_ent.flujos_sin_webhook}}). Each row shows its status, steps, the webhook that triggers it and the {{pagina_ent.flujos_col_ultima}}. With its buttons you edit it, start it with {{pagina_ent.flujos_ejecutar_boton}}, see its run history or delete it; running and deleting ask for confirmation and are recorded in the audit log.
 
 ## {{ajustes.s_webhook_log}}: seeing whether notices arrive
 

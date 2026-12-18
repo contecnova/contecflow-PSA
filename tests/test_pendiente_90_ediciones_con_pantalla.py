@@ -120,7 +120,7 @@ def test_el_paso_de_asignar_grupo_asigna_el_grupo_de_la_empresa(client, admin_to
     grupo = AgentGroup(organization_id=org, name="Identidades", support_level=SupportLevel.l1)
     db.add(grupo)
     db.add(Ticket(id="t-aprov", number="REQ-0090", ticket_type="service_request", title="Alta", description="Alta",
-                  organization_id=org, requester_user_id="admin-test-id"))
+                  organization_id=org, requester_user_id="admin-test-id", service_item_id=sid))
     db.commit()
     base = "/api/v1/sd/catalog/smart/services"
     pasos = [{"type": "assign_group", "group": grupo.id}, {"type": "assign_group", "group": "no-existe"}]

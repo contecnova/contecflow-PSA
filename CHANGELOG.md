@@ -15,9 +15,12 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
 - **Chat:** se edita el nombre y la descripción de un equipo; lo que se escribe y no se envía se guarda solo y sigue
   ahí al volver; los ajustes de retención se cambian desde la administración del chat.
 - **Service desk:** el aprovisionamiento de un servicio del catálogo se configura paso a paso. El paso «asignar grupo»
-  se elige de la lista y ahora asigna el grupo de verdad. Los campos dinámicos del alta de ticket (etiqueta,
+  se elige de la lista y ahora asigna el grupo de verdad. Desde la ficha de un ticket que viene de un servicio con
+  aprovisionamiento, «Aprovisionar» lo ejecuta a mano y dice cuántos pasos salieron bien. Los campos dinámicos del alta de ticket (etiqueta,
   obligatorio, opciones) se editan desde su asistente.
-- **Webhooks:** el flujo que dispara un webhook entrante se edita (estado y reintentos de cada paso).
+- **Webhooks:** el flujo que dispara un webhook entrante se edita (estado y reintentos de cada paso). Debajo, la lista
+  de todos los flujos de automatización, también los que no dispara ningún webhook: editar, ejecutar ahora, ver su
+  historial y borrar. Ejecutar y borrar quedan en la auditoría.
 - **BI:** la entrega de un informe programado se configura en Informes → Programados. Nueva sección de Configuración
   «Incrustación de indicadores» (`/settings/bi-incrustacion`) con los sitios que pueden incrustarlos y la entrada con
   SSO externo.

@@ -60,6 +60,8 @@ Para que un servicio haga cosas solo cuando se lanza sobre un ticket.
 
 Los pasos de sistemas externos no se editan aquí: se ven por su nombre y se conservan tal cual, o se quitan. Su configuración está en la integración.
 
+Para lanzarlo a mano sobre un ticket que viene de ese servicio, abre su ficha y pulsa {{sd_cfg.aprov_ejecutar}}: te dice qué pasos se harán antes de ejecutarlos y, al acabar, cuántos salieron bien y cuántos con error.
+
 ## Qué hay en las demás pestañas
 
 | Pestaña | Para qué |

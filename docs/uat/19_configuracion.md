@@ -2300,3 +2300,21 @@ Convenciones: «auditoría» = Configuración → Seguridad y GRC → «GRC y se
   - El secreto no se vuelve a enseñar («Guardado (no se muestra)») y vacío se conserva: el canje SSO sigue funcionando.
   - La auditoría guarda el cambio sin el secreto.
 - **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CFG-292 · Lista de flujos de automatización (PENDIENTE 90)
+- **Ruta:** `/settings/enterprise` (Webhooks) · **Rol:** admin (o quien tenga `facturacion.gestionar`) · **Tipo:** auditoría
+- **Precondición:** Dos flujos de automatización: uno que dispara un webhook entrante y otro sin ningún webhook.
+- **Pasos:**
+  1. Bajar hasta «Flujos de automatización».
+  2. En el flujo sin webhook pulsar «Ejecutar ahora» y confirmar.
+  3. Pulsar el reloj «Ver el historial de ejecuciones».
+  4. Pulsar el lápiz y cambiar el estado; guardar.
+  5. Pulsar la papelera del flujo sin webhook y confirmar.
+  6. Entrar con un usuario sin `facturacion.gestionar`.
+- **Esperado:**
+  - Salen los dos flujos con su nombre, estado traducido, número de pasos, el nombre del webhook que lo dispara o «Sin webhook» y la última ejecución (o «Nunca»); ningún identificador.
+  - Ejecutar avisa de cuántos se procesaron y la ejecución aparece en el historial con fechas en el formato de la app.
+  - El flujo borrado desaparece de la lista.
+  - El registro de auditoría enseña la ejecución y el borrado del flujo.
+  - Sin la capacidad no aparece la sección.
+- **Resultado:** ☐ OK ☐ KO — notas:

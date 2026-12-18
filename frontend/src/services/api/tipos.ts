@@ -225,6 +225,25 @@ export interface FlujoDeAutomatizacion {
   last_run_at?: string | null
   /** WorkflowStepConfigOut; la política de reintentos va en `config.retry`. */
   steps?: PasoDeFlujo[]
+  /** Nombres de los webhooks entrantes que lo disparan (solo en la lista; PENDIENTE 90). */
+  webhooks?: string[]
+}
+
+/** schemas.billing_reports.WorkflowExecutionOut (`GET …/automation-workflows/{id}/executions`). */
+export interface EjecucionDeFlujo {
+  id: string
+  status: string
+  current_step: number
+  error?: string | null
+  started_at?: string | null
+  completed_at?: string | null
+}
+
+/** Respuesta de `POST …/automation-workflows/{id}/run`. */
+export interface ResultadoDeEjecutarFlujo {
+  ok: boolean
+  processed: number
+  errors: number
 }
 
 /** Política de reintentos de un paso (`PATCH …/steps/{step_id}/retries`; 0–10 reintentos, 0–120 s). */

@@ -341,7 +341,7 @@ def delete_workflow(
     current_user: User = Depends(requiere_capacidad("facturacion.gestionar")),
 ):
     enforce_abac(db, current_user, "billing_automation_workflow", wf_id, action="delete")
-    return APIResponse.ok(data=_svc.delete_workflow(wf_id, db))
+    return APIResponse.ok(data=_svc.delete_workflow(wf_id, db, usuario=current_user))
 
 
 @router.get("/automation-workflows/{wf_id}/executions", response_model=APIListResponse[WorkflowExecutionOut], summary="Historial de ejecuciones")
@@ -353,6 +353,7 @@ def workflow_executions(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("facturacion.gestionar")),
 ):
+    _svc.exigir_flujo(db, wf_id)  # PENDIENTE 90: de otra empresa o inexistente, 404 (antes, lista vacía)
     items = get_workflow_executions(db, wf_id, page, page_size, response)
     return APIListResponse.ok(items=items, total=len(items), page=page, page_size=page_size)
 
@@ -365,7 +366,7 @@ def run_workflow_now(
     current_user: User = Depends(requiere_capacidad("facturacion.gestionar")),
 ):
     context = payload.get("context") or {}
-    return APIResponse.ok(data=_bookings_svc.execute_workflow_now_record(wf_id, context, current_user.id, db))
+    return APIResponse.ok(data=_svc.ejecutar_flujo_ahora(wf_id, context, current_user, db))  # PENDIENTE 90: auditado
 
 
 @router.patch("/automation-workflows/{wf_id}/steps/{step_id}/retries", response_model=APIResponse[Dict[str, Any]], summary="Configurar reintentos por step")

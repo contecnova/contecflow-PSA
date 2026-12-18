@@ -63,7 +63,9 @@ class ProvisioningConfigIn(BaseModel):
 
 class ProvisionIn(BaseModel):
     ticket_id: TextoId
-    service_item_id: str = Field(max_length=largo_de_columna("sd_tickets.service_item_id"))
+    # 18-12-2026 (PENDIENTE 90): el servicio va en la ruta; este campo era obligatorio y no se usaba.
+    # Se admite por compatibilidad y se ignora.
+    service_item_id: Optional[str] = Field(None, max_length=largo_de_columna("sd_tickets.service_item_id"))
 
 
 # ── Endpoints ──────────────────────────────────────────────────────────────────
@@ -149,20 +151,37 @@ def trigger_provisioning(
 
     Supports real external provisioning providers (AD/identity, Terraform,
     Ansible) plus local ticket mutations.
+
+    18-12-2026 (PENDIENTE 90, botón «Aprovisionar» de la ficha del ticket): el servicio tiene que ser de la
+    empresa (404), el ticket tiene que venir de ese servicio (422 `aprovisionamiento_ticket_de_otro_servicio`),
+    el «no activado» sale como código traducible y la ejecución queda en la auditoría (tipos y resultado de
+    cada paso, nunca su configuración: puede llevar credenciales).
     """
+    from app.core.codigos_de_error import error
+    from app.models.service_desk import ServiceItem, Ticket
+    from app.services.audit import audit_log
+
     org_id = empresa_activa(current_user)  # 23-11-2026 (A-SD13)
-    config = svc.configuracion_de_aprovisionamiento(db, service_item_id, org_id)
-
-    if not config.get("enabled"):
-        return APIResponse.ok(data={"status": "skipped", "reason": "Provisioning not enabled for this service"})
-
-    from app.models.service_desk import Ticket
-
     ticket = org_scoped_or_404(db, Ticket, payload.ticket_id, current_user, detail="Ticket not found")
+    servicio = db.query(ServiceItem).filter(ServiceItem.id == service_item_id,
+                                            ServiceItem.organization_id == org_id).first()
+    if servicio is None:
+        raise error(404, "no_encontrado", detail="Servicio no encontrado", que="servicio")
+    if ticket.service_item_id != service_item_id:
+        raise error(422, "aprovisionamiento_ticket_de_otro_servicio", numero=ticket.number, servicio=servicio.name)
+
+    config = svc.configuracion_de_aprovisionamiento(db, service_item_id, org_id)
+    if not config.get("enabled"):
+        return APIResponse.ok(data={"status": "skipped", "reason": "aprovisionamiento_no_activado"})
 
     steps_done = svc.ejecutar_pasos_de_aprovisionamiento(
         db, ticket, current_user, service_item_id, config,
         nombre_del_bot=NOMBRE_DEL_BOT_DE_APROVISIONAMIENTO)
+    audit_log(db, current_user, "EXECUTE", "sd.catalog.provisioning", ticket.id, f"{ticket.number} · {servicio.name}",
+              new_values={"service_item_id": service_item_id,
+                          "steps": [{"type": str(p.get("type")), "status": p.get("status")} for p in steps_done]},
+              organization_id=ticket.organization_id)
+    db.commit()
     return APIResponse.ok(data={
         "ticket_id": payload.ticket_id,
         "service_item_id": service_item_id,

@@ -118,6 +118,7 @@ resumen: 邮件、签名、许可证、Microsoft 365、Git、Jira、单点登录
 - **提供给其他程序的密钥**可以设置 {{pagina_ent.limite_por_dia}} 和 {{pagina_ent.caduca_el}} 日期。
 - **集成**可以直接编辑，无需重新输入密钥：留空则保留原有密钥。
 - **Webhook 的流程**在{{pagina_ent.webhooks}}中它的卡片上编辑，点击“编辑流程”铅笔。可以修改名称、描述和{{pagina_ent.flujo_estado}}。下方的{{pagina_ent.flujo_reintentos_por_paso}}中，每个步骤都有自己的{{pagina_ent.flujo_reintentos}}、{{pagina_ent.flujo_espera}}和{{pagina_ent.flujo_modo_espera}}：始终相同、线性或指数。点击{{common.save}}。
+- **全部自动化流程**列在 Webhook 下方的{{pagina_ent.flujos_titulo}}中，包括没有任何 Webhook 触发的流程（{{pagina_ent.flujos_sin_webhook}}）。每一行显示状态、步骤数、触发它的 Webhook 和{{pagina_ent.flujos_col_ultima}}。通过行上的按钮可以编辑流程、用{{pagina_ent.flujos_ejecutar_boton}}启动它、查看执行记录或删除它；执行和删除都需要确认，并记入审计日志。
 
 ## {{ajustes.s_webhook_log}}：查看通知是否送达
 

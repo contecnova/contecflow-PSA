@@ -832,6 +832,14 @@ export type SdConfigDeAprovisionamiento = {
 /** GET /sd/catalog/smart/services/{id}/provisioning (`config` vacío si no hay). */
 export type SdAprovisionamiento = { service_item_id: string; config: Partial<SdConfigDeAprovisionamiento>; step_types: string[] }
 
+/** POST /sd/catalog/smart/services/{id}/provision: `skipped` si el servicio no tiene el aprovisionamiento activado
+ *  (`reason` es un código), `completed` con el resultado de cada paso (`ok` o `error`). */
+export type SdAprovisionamientoEjecutado = {
+  status: 'skipped' | 'completed'
+  reason?: string
+  steps_executed?: { type: string; status: 'ok' | 'error' | string }[]
+}
+
 /** dynamic_forms_service.reglas_o_sembrar / _save_rules_with_history. */
 export type SdReglasDinamicas = {
   version: number
