@@ -1001,3 +1001,16 @@ Total de casos: 86.
   - La clasificación que viene «del catálogo de métricas» no se quita.
   - La nota queda guardada en la solicitud.
 - **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-BI-190 · Entrega programada de BI: canales, formato y webhooks (PENDIENTE 90)
+- **Ruta:** `/reports?modo=scheduled` · **Rol:** admin · **Tipo:** seguridad
+- **Precondición:** Un programa de entrega de BI con Slack configurado.
+- **Pasos:**
+  1. Pulsar el lápiz del programa.
+  2. En «Entrega del informe» marcar Microsoft Teams, poner su dirección y elegir «PDF»; guardar.
+  3. Volver a abrirlo.
+- **Esperado:**
+  - Las direcciones de Slack y Teams no se enseñan («Configurada (no se muestra)»); vacías se conservan.
+  - El siguiente envío sale por correo, Slack y Teams con el PDF adjunto.
+  - Un informe programado que no es de BI no enseña «Entrega del informe».
+- **Resultado:** ☐ OK ☐ KO — notas:

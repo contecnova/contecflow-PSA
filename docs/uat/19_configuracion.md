@@ -2271,3 +2271,32 @@ Convenciones: «auditoría» = Configuración → Seguridad y GRC → «GRC y se
   - El cambio enseña cada dato antes y después.
   - La evidencia se lee entera y no se modifica.
 - **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CFG-290 · Flujo de un webhook entrante: estado y reintentos por paso (PENDIENTE 90)
+- **Ruta:** `/settings/enterprise` (Webhooks) · **Rol:** admin · **Tipo:** auditoría
+- **Precondición:** Un webhook entrante que dispara un flujo de automatización con al menos dos pasos.
+- **Pasos:**
+  1. En la tarjeta del webhook pulsar el lápiz «Editar el flujo».
+  2. Cambiar el nombre y el «Estado» a «Activo».
+  3. En un paso poner 3 reintentos, 10 segundos y «Exponencial»; guardar.
+  4. Probar 50 segundos de espera o 11 reintentos.
+- **Esperado:**
+  - El flujo se guarda; solo cambia la política del paso tocado.
+  - Fuera de los topes (0–10 reintentos, 0–120 s) no deja guardar.
+  - El registro de auditoría enseña el cambio del flujo y el del paso, con su valor de antes y de después.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CFG-291 · Incrustación de indicadores (PENDIENTE 90)
+- **Ruta:** `/settings/bi-incrustacion` · **Rol:** admin (o quien tenga `bi.administrar`) · **Tipo:** seguridad
+- **Precondición:** Un token de incrustación y un proveedor de identidad de pruebas con secreto compartido.
+- **Pasos:**
+  1. Añadir `https://intranet.acme.com` en «Otros sitios que pueden incrustarlos»; guardar.
+  2. Probar `https://a.com; script-src *`.
+  3. Activar «Entrada con SSO externo», añadir un emisor con su secreto y guardar; volver a entrar.
+  4. Cambiar la firma del emisor dejando el secreto vacío y guardar.
+- **Esperado:**
+  - La página `/bi/embed/view` dice que puede incrustarla la intranet.
+  - El valor con `;` se rechaza.
+  - El secreto no se vuelve a enseñar («Guardado (no se muestra)») y vacío se conserva: el canje SSO sigue funcionando.
+  - La auditoría guarda el cambio sin el secreto.
+- **Resultado:** ☐ OK ☐ KO — notas:

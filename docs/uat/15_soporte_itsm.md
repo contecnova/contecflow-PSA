@@ -1186,3 +1186,30 @@ Total de casos: 99.
   - La dirección de la ficha se puede copiar y abre lo mismo.
   - Los cambios se guardan con auditoría.
 - **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-SOP-100 · Aprovisionamiento de un servicio del catálogo (PENDIENTE 90)
+- **Ruta:** `/service-desk/config` (Catálogo → servicio → Aprovisionamiento) · **Rol:** admin de service desk · **Tipo:** funcional
+- **Precondición:** Un servicio del catálogo y un grupo de soporte de la empresa.
+- **Pasos:**
+  1. Abrir el aprovisionamiento del servicio y añadir un paso «Comentario», uno «Cambio de estado» y uno «Asignar grupo» eligiendo el grupo de la lista.
+  2. Cambiar el orden y guardar.
+  3. Pedir el servicio desde el catálogo y mirar el ticket creado.
+- **Esperado:**
+  - Los pasos salen con su nombre en el idioma de la pantalla; los de sistemas externos (Terraform, Ansible, directorio) se enseñan y se conservan sin editarlos.
+  - El ticket recibe el comentario, el estado y el grupo elegido.
+  - El cambio de la configuración queda en la auditoría.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-SOP-101 · Editar los campos dinámicos del alta de ticket (PENDIENTE 90)
+- **Ruta:** `/service-desk` → «Nuevo ticket» → asistente de campos dinámicos · **Rol:** admin de service desk · **Tipo:** funcional
+- **Precondición:** Formularios dinámicos con al menos un campo de desplegable.
+- **Pasos:**
+  1. Abrir el asistente de campos dinámicos desde el alta de ticket.
+  2. Cambiar la etiqueta de un campo, marcarlo como obligatorio y añadir una opción al desplegable; guardar.
+  3. Quitar otro campo y guardar; después restaurar la versión anterior.
+  4. Crear un ticket nuevo.
+- **Esperado:**
+  - El alta de ticket pide el campo con la etiqueta nueva y como obligatorio, con la opción añadida.
+  - El identificador y el tipo del campo no se pueden cambiar.
+  - Cada guardado deja una versión que se puede restaurar y una entrada en la auditoría.
+- **Resultado:** ☐ OK ☐ KO — notas:

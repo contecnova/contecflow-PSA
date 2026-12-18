@@ -10,6 +10,7 @@ import { openConfirmGlobal } from '../../context/ConfirmContext'
 import { extractErr } from '../../utils/helpers'
 import { RuntimeGroupEditor, CLAVE_RETENCION_PROPUESTA_CHAT } from '../../pages/settings-sections/SettingsAdvancedSections'
 import FormularioDeRetencion from './FormularioDeRetencion'
+import AjustesDeRetencion from './AjustesDeRetencion'
 import { APPLY_KEYS, SCOPE_KEYS, useCanales, useEquipos, type PoliticaDeRetencionDelChat } from './comun'
 
 /** A qué se aplica: todo el chat, o el equipo o canal por su nombre. */
@@ -83,6 +84,7 @@ export default function PoliticasDeRetencion() {
         <h4 className="cadm-h4">{t('chat_admin.new_policy')}</h4>
         <FormularioDeRetencion />
         <RuntimeGroupEditor groupId="audit" solo={[CLAVE_RETENCION_PROPUESTA_CHAT]} />
+        <AjustesDeRetencion />
       </div>
       {abierta && (
         <Modal open title={t('settings_sections.editar_x', { nombre: abierta.name })} onClose={() => setAbierta(null)}>

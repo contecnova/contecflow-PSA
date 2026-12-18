@@ -496,6 +496,15 @@ def update_invoice_status(invoice_id: str, payload: dict, current_user: User, db
         return invoice_out(inv)
     if new_status not in TRANSICIONES_DE_FACTURA.get(old_status, []):
         raise error(400, "transicion_no_permitida", detail=f"Transición de estado no permitida: {old_status} → {new_status}", desde=old_status, hasta=new_status)
+    _cambiar_estado(db, inv, old_status, new_status, current_user)
+    audit_log(db, current_user, "UPDATE", "invoices", inv.id, inv.number,
+              old_values={"status": old_status}, new_values={"status": _estado(inv)})
+    _commit_financiero(db)
+    return invoice_out(inv)
+
+
+def _cambiar_estado(db: Session, inv: Invoice, old_status: str, new_status: str, current_user: User) -> None:
+    """Aplica una transición ya permitida: rectificativas, aprobación al enviar, cobros y lo facturado. No confirma."""
     from app.services import rectificativas_service as rectificativas
     rectificativa = rectificativas.es_rectificativa(inv)
     if rectificativa and new_status == "cancelled" and old_status != "draft":
@@ -518,10 +527,6 @@ def update_invoice_status(invoice_id: str, payload: dict, current_user: User, db
             rectificativas.al_emitir(db, inv, current_user)
     if new_status == "cancelled" and not rectificativa:
         liberar_lo_facturado(db, inv)
-    audit_log(db, current_user, "UPDATE", "invoices", inv.id, inv.number,
-              old_values={"status": old_status}, new_values={"status": _estado(inv)})
-    _commit_financiero(db)
-    return invoice_out(inv)
 
 
 def _a_moneda_base(db: Session, importe: float, moneda: str, base: str, fecha) -> Optional[float]:

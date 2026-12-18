@@ -360,6 +360,12 @@ export default function SprintsPage({ projectId }: { projectId?: string } = {}) 
     onSuccess: () => inv(['sprints', 'backlog']),
     onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
+  // PENDIENTE 90: orden de las tareas del sprint, desde su ficha.
+  const { mutate: reordenarSprint } = useMutation({
+    mutationFn: ({ sprintId, taskIds }: { sprintId: string; taskIds: string[] }) => projectSprintsApi.reorder(selectedProject, sprintId, taskIds),
+    onSuccess: () => inv(['sprints']),
+    onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
+  })
   const { mutate: updateTaskStatus } = useMutation({
     mutationFn: ({ taskId, status }: { taskId: string; status: string }) => tasksApi.update(taskId, { status } as Parameters<typeof tasksApi.update>[1]),
     onSuccess: () => inv(['sprints']),
@@ -668,7 +674,8 @@ export default function SprintsPage({ projectId }: { projectId?: string } = {}) 
 
       {fichaAbierta && (
         <FichaDeSprint sprint={fichaAbierta} onClose={cerrarFicha} onRetro={() => { cerrarFicha(); setShowRetro(fichaAbierta) }}
-          onEditar={gestiona ? () => { cerrarFicha(); editarSprint(fichaAbierta) } : undefined} />
+          onEditar={gestiona ? () => { cerrarFicha(); editarSprint(fichaAbierta) } : undefined}
+          onReordenar={gestiona && fichaAbierta.status !== 'completed' ? taskIds => reordenarSprint({ sprintId: fichaAbierta.id, taskIds }) : undefined} />
       )}
 
       {/* Modal: Retrospective */}

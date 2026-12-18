@@ -26,10 +26,10 @@ export { default } from './_core'
 // Clientes por dominio (PENDIENTE 72, G): nombre a nombre para que Rollup deje fuera lo que el arranque no usa.
 export { alertsApi, wsApi } from './alertasYWs'
 export { approvalsApi, uatApi, dashboardApi, sprintsApi, epicsApi, risksApi, okrsApi, pipelineApi, deliverablesApi, customFieldsApi, projectChangesApi, portfolioApi, projectSprintsApi, projectWorkflowsApi, sprintPlansApi, templatesApi, issueTypesApi, governanceApi, epicDependenciesApi, taskDependenciesApi, smartScheduleApi, importApi, gitApi, searchApi } from './gestionProyectos'
-export { rateCardsApi, milestonesApi, forecastApi, contractsApi, expensesApi, invoicesApi, accountingApi, currencyApi, revenueRecognitionApi, profitabilityApi, esignApi, scenariosApi, contractsAIApi, oracleApi, billingSmartMatchApi, userCostsApi } from './finanzasContratos'
+export { rateCardsApi, milestonesApi, forecastApi, contractsApi, expensesApi, invoicesApi, recurringInvoicesApi, accountingApi, currencyApi, revenueRecognitionApi, profitabilityApi, esignApi, scenariosApi, contractsAIApi, oracleApi, billingSmartMatchApi, userCostsApi } from './finanzasContratos'
 export { imputationsApi, trainingApi, absencesApi, timesheetsApi, skillsApi, npsApi, performanceApi, capacityApi, organizationsApi, mentionsApi, permissionsApi, mfaApi, burnoutRiskApi } from './personasTiempo'
 export type { Absence, FiltroDeTimesheets, FiltroDeTimesheetsDelEquipo } from './personasTiempo'
-export { aiCopilotApi, analyticsApi, biCollaborationApi, biIntelligenceApi, biPlatformApi, biSmartAlertsApi, biBookmarksApi, biGovernanceAuditApi, predictiveObservabilityApi, predictionsApi, biForecastingApi, biAnomalyApi, biGdprApi, biEtlApi, biO365Api, voiceAgentApi, semanticApi, scheduledReportsApi, aiProvidersApi, voiceApi, nexusAgentApi, autoResolutionApi, alertClustersApi } from './biIa'
+export { aiCopilotApi, analyticsApi, biCollaborationApi, biIntelligenceApi, biPlatformApi, biSmartAlertsApi, biBookmarksApi, biGovernanceAuditApi, predictiveObservabilityApi, predictionsApi, biForecastingApi, biAnomalyApi, biGdprApi, biEtlApi, biO365Api, voiceAgentApi, semanticApi, scheduledReportsApi, biDeliveryApi, biEmbedApi, aiProvidersApi, voiceApi, nexusAgentApi, autoResolutionApi, alertClustersApi } from './biIa'
 export { ticketsApi, problemsApi, changesApi, sdDynamicFormsApi, cabApi, incidentAssignmentApi, changeRolloutApi, sdMetricsApi, sdCatalogApi, sdSlaPoliciesApi, sdEscalationApi, sdNotificationTemplatesApi, sdChangePlanningApi, sdOnCallApi, sdMonitoringApi, sdStatusPageApi, sdApprovalsApi, sdInboundApi, sdGroupsApi, sdTemplatesApi, sdCannedApi, sdAnnouncementsApi, sdRoutingApi, sdKbApi, sdWorkflowDesignerApi } from './serviceDesk'
 export { clientsApi, subcontractorsApi, assetsApi, licensesApi, vendorsApi, cmdbApi, documentsApi, wikiApi, enterpriseSubsApi, almExtApi, cmdb3dApi, portalClientsApi, portalApi, clientExtApi, slaCalendarsApi, bpmnProcessesApi, bpmnInstancesApi, portalConversationsApi } from './activosClientes'
 export { integrationsApi, grcApi, automationsApi, autoWorkflowsApi, webhooksApi, gdprApi, emailApi, oauthIntegrationsApi, enterpriseApi, integrationsHubApi, apiKeysApi, jiraApi, formsApi, developerAppsApi, m365Api } from './plataformaIntegraciones'
@@ -52,6 +52,8 @@ export type {
 export { aiGovernanceApi } from './aiGovernance'
 export { API_BASE_URL, apiUrl, apiUrlAbsoluta, apiWsUrl, wsBase } from './urls'
 export { leccionesApi } from './lecciones'
+export { tareasRecurrentesApi } from './tareasRecurrentes'  // PENDIENTE 90
+export type { TareaRecurrente, TareaRecurrenteIn } from './tareasRecurrentes'
 export { almApi } from './alm'  // licencias y hardware, fases 1 y 3
 export type { Asignacion as AsignacionUniversal, EventoAlm, Acta as ActaAlm, ResumenDeCostes, Renovacion as RenovacionAlm, FacturaDeProveedor } from './alm'
 export { gastosApi } from './gastos'

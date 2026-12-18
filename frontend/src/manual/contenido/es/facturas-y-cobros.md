@@ -82,6 +82,19 @@ Lo que el cliente aún no había pagado se descuenta solo. Si ya había pagado, 
 
 > [!importante] El programa no envía la rectificativa a Hacienda. Pregunta a tu asesoría qué necesita tu país.
 
+## Emitir la misma factura cada cierto tiempo
+
+Sirve para cuotas fijas, como un mantenimiento mensual. La pestaña solo sale a quien tiene el permiso de facturación.
+
+1. Abre [{{nav.invoices}}](app:/invoices) y pulsa la pestaña {{facturas_recurrentes.titulo}}. Sale cada una con su cliente, proyecto, importe, cada cuánto y próxima emisión.
+2. Pulsa {{facturas_recurrentes.nueva}}.
+3. Escribe el {{facturas_recurrentes.nombre}}, elige el {{facturas_recurrentes.cliente}} y, si quieres, el {{facturas_recurrentes.proyecto}}.
+4. Pon el {{facturas_recurrentes.importe}}, la {{facturas_recurrentes.moneda}}, el {{facturas_recurrentes.iva}} y cada cuánto se emite en {{facturas_recurrentes.frecuencia}}: semanal, mensual, trimestral o anual.
+5. Pon la {{facturas_recurrentes.proxima}} y, si termina, la {{facturas_recurrentes.fin}}. También puedes cambiar el {{facturas_recurrentes.plazo}} y el {{facturas_recurrentes.concepto}}.
+6. Pulsa {{common.save}}.
+
+En cada fila, el lápiz la edita. El botón de pausa deja de emitir sin borrarla y el de play la vuelve a activar. La papelera la borra: no se emitirán más facturas, pero las que ya se emitieron se quedan.
+
 ## Si algo no sale
 
 | Qué ves | Qué hacer |

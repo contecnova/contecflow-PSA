@@ -48,6 +48,18 @@ resumen: 可以申请什么、多长时间内必须响应、谁接收每张工�
 3. 如果需要有人授权，请勾选 {{service_desk.svc_requires_approval}} 并选择由谁授权。
 4. 在 {{sd_cfg.ff_tasks}} 中写出各个步骤：采购、配置、交付。全部完成后，申请会自动关闭。
 
+### 自动开通服务
+
+让服务在被用于工单时自动完成一些操作。
+
+1. 在{{sd_cfg.cfg_tab_catalog}}中，点击该服务所在行的{{sd_cfg.aprov_boton}}。
+2. 打开{{sd_cfg.aprov_activo}}。勾选{{sd_cfg.aprov_avisar}}后，工单历史会留下记录。
+3. 在{{sd_cfg.aprov_pasos}}中，于{{sd_cfg.aprov_nuevo_paso}}里选择类型并点击{{sd_cfg.aprov_anadir}}。这里可以填写三种类型：评论（{{sd_cfg.aprov_comentario}}）、状态变更（{{sd_cfg.aprov_estado}}）以及分配小组，小组按名称从列表中选择（{{sd_cfg.aprov_grupo}}）。
+4. 步骤按列表顺序执行。垃圾桶可删除某一步。
+5. 点击{{common.save}}。
+
+来自外部系统的步骤不在这里编辑：它们按名称显示并原样保留，或被删除。它们的设置在对应的集成中。
+
 ## 其他选项卡的内容
 
 | 选项卡 | 用途 |
@@ -68,6 +80,17 @@ resumen: 可以申请什么、多长时间内必须响应、谁接收每张工�
 每个选项卡单独保存，并适用于此后发生的事务。
 
 在 {{sd_cfg.tab_status_page}} 中打开某项服务，可以说明故障的进展：选择 {{sd_cfg.sp_fase}}，填写内容，然后点击 {{sd_cfg.sp_publicar_novedad}}。已停用的模板可通过 {{sd_cfg.ver_inactivas}} 和 {{sd_cfg.reactivar}} 恢复。值班班次不能编辑：请删除后重新添加。
+
+### 修改工单创建表单的字段
+
+由管理服务台的人员操作。
+
+1. 在创建工单的表单中，点击{{createticket.wizard_campos}}。
+2. 顶部显示当前的字段。修改每个字段的标签，如果必须填写，就勾选{{createticket.campo_obligatorio}}。对于下拉列表，修改{{createticket.opciones_campo}}，用逗号分隔。垃圾桶可删除该字段。
+3. 通过{{createticket.contexto_cmdb}}和{{createticket.contexto_cliente}}，选择创建工单时建议哪些数据。
+4. 需要时填写{{createticket.motivo_cambio}}，然后点击{{common.save}}。
+
+每次保存都会留下一个版本，可以在同一向导的下方恢复。字段的类型不能更改。
 
 ## 自动执行的内容
 

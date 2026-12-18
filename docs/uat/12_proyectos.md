@@ -4573,3 +4573,16 @@ La dirección de un proyecto concreto lleva su identificador interno; en pantall
   - El proyecto o el cambio creado se abre; la propuesta de cartera sale como texto.
   - La vista compartida la ven los demás; los botones solo salen en las propias.
 - **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-PRY-354 · Orden de las tareas de un sprint (PENDIENTE 90)
+- **Ruta:** `/sprints` (ficha del sprint) · **Rol:** pm · **Tipo:** funcional
+- **Precondición:** Un sprint con tres tareas o más.
+- **Pasos:**
+  1. Abrir la ficha del sprint y bajar la primera tarea con «Bajar».
+  2. Subir la última con «Subir».
+  3. Recargar la página.
+- **Esperado:**
+  - Cada pulsación mueve la tarea un puesto y lo confirma con un aviso.
+  - La primera no tiene «Subir» activo ni la última «Bajar».
+  - El orden se mantiene al recargar. Con el sprint de otra empresa o de otro proyecto la ruta responde que no existe.
+- **Resultado:** ☐ OK ☐ KO — notas:

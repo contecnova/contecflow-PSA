@@ -22,6 +22,7 @@ from app.schemas.bookings import (
     BookingUpdate,
     ApiKeyCreate,
     RecurringCreate,
+    RecurringUpdate,
 )
 from app.services import bookings_service as svc
 
@@ -155,13 +156,22 @@ def revoke_api_key(key_id: str, db: Session = Depends(get_db),
 
 
 # ── Recurring Invoices ────────────────────────────────────────────────────────
+# PENDIENTE 90: son facturas, así que van con `facturacion.gestionar` (antes `reservas.*`, el permiso de reservas de
+# recursos); el cuerpo de la edición está tipado (antes `dict` libre) y alta, edición y baja quedan en la auditoría.
+_FACTURACION = "facturacion.gestionar"
+
+
+@router.get("/recurring/options", summary="Valores de las facturas recurrentes (frecuencias y monedas)")
+def recurring_options(db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad(_FACTURACION))):
+    return APIResponse.ok(data=svc.opciones_de_recurrentes(db))
+
 
 @router.get("/recurring", response_model=APIListResponse[dict])
 def list_recurring(
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=MAX_TAMANO_DE_PAGINA),
     db: Session = Depends(get_db),
-    current_user: User = Depends(requiere_capacidad("reservas.gestionar")),
+    current_user: User = Depends(requiere_capacidad(_FACTURACION)),
 ):
     items = svc.list_recurring_records(db)
     return APIListResponse.ok(items=items, page=page, page_size=page_size)
@@ -169,26 +179,32 @@ def list_recurring(
 
 @router.post("/recurring")
 def create_recurring(payload: RecurringCreate, db: Session = Depends(get_db),
-                     current_user: User = Depends(requiere_capacidad("reservas.gestionar"))):
-    return APIResponse.ok(data=svc.create_recurring_record(payload, current_user.id, db))
+                     current_user: User = Depends(requiere_capacidad(_FACTURACION))):
+    return APIResponse.ok(data=svc.create_recurring_record(payload, current_user, db))
 
 
 @router.patch("/recurring/{rec_id}")
-def update_recurring(rec_id: str, payload: dict = Body(...),
+def update_recurring(rec_id: str, payload: RecurringUpdate,
                      db: Session = Depends(get_db),
-                     current_user: User = Depends(requiere_capacidad("reservas.gestionar"))):
-    return APIResponse.ok(data=svc.update_recurring_record(rec_id, payload, db))
+                     current_user: User = Depends(requiere_capacidad(_FACTURACION))):
+    return APIResponse.ok(data=svc.update_recurring_record(rec_id, payload, current_user, db))
+
+
+@router.delete("/recurring/{rec_id}")
+def delete_recurring(rec_id: str, db: Session = Depends(get_db),
+                     current_user: User = Depends(requiere_capacidad(_FACTURACION))):
+    return APIResponse.ok(data=svc.delete_recurring_record(rec_id, current_user, db))
 
 
 @router.post("/recurring/process-due")
 def process_due_recurring(db: Session = Depends(get_db),
-                          current_user: User = Depends(requiere_capacidad("reservas.administrar"))):
+                          current_user: User = Depends(requiere_capacidad(_FACTURACION))):
     return APIResponse.ok(data=svc.process_due_recurring_records(db, current_user))
 
 
 @router.post("/recurring/{rec_id}/generate-now")
 def generate_recurring_now(rec_id: str, db: Session = Depends(get_db),
-                           current_user: User = Depends(requiere_capacidad("reservas.gestionar"))):
+                           current_user: User = Depends(requiere_capacidad(_FACTURACION))):
     return APIResponse.ok(data=svc.generate_recurring_now_record(rec_id, db, current_user))
 
 

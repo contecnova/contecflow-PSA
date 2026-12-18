@@ -63,3 +63,17 @@ export const colorDeEstado = (clave: string | null | undefined) => (clave && COL
 /** Etiqueta traducida de un estado o prioridad (bloque i18n `estado`). */
 export const etiquetaDeEstado = (t: Traducir, clave: string | null | undefined, respaldo?: string) =>
   etiquetaCodigo(t, 'estado', clave, respaldo)
+
+// ── PENDIENTE 90 (18-12-2026): enumerados del servidor que editan Enterprise, Informes y Configuración ──────────
+/** Estados de un flujo de automatización (`WorkflowStatus` de app/models/billing_reports.py); etiqueta: `estado.<clave>`. */
+export const ESTADOS_DE_FLUJO = ['draft', 'active', 'paused', 'archived'] as const
+/** Espera entre reintentos de un paso (`configurar_reintentos_de_paso`, bookings_service/cola_de_flujos.py). */
+export const ESPERAS_DE_REINTENTO = ['none', 'linear', 'exponential'] as const
+/** Topes de los reintentos de un paso (los mismos que valida el servidor). */
+export const MAX_REINTENTOS_DE_PASO = 10
+export const MAX_ESPERA_DE_REINTENTO_S = 120
+/** Canales y formatos de una entrega programada de BI (`VALID_CHANNELS`/`VALID_FORMATS` de bi_report_delivery_service.py). */
+export const CANALES_DE_ENTREGA_BI = ['email', 'slack', 'teams'] as const
+export const FORMATOS_DE_ENTREGA_BI = ['json', 'csv', 'xlsx', 'pdf'] as const
+/** Firmas que acepta un emisor SSO de la incrustación de BI (`ALGORITMOS_SSO` de bi_embed_service.py). */
+export const ALGORITMOS_SSO_BI = ['HS256', 'HS384', 'HS512'] as const

@@ -3,12 +3,13 @@
  * Troceado de ChatPage.tsx sin cambio de comportamiento (23-11-2026).
  */
 import { type ReactNode, useState } from 'react'
-import { Hash, MessageSquare, Users, Phone, Bell } from 'lucide-react'
+import { Hash, MessageSquare, Users, Phone, Bell, Pencil } from 'lucide-react'
 import { useAppLang } from '../../i18n/AppLangContext'
-import { Contador, Pulsable } from '../../components/ui'
+import { Contador, IconButton, Pulsable } from '../../components/ui'
 import { FilaDeConversacion, GrupoDeChats, ListaDeChats } from '../../components/chat'
 import { type Channel, type Conv, type Presence, type Team, tituloConv } from './compartido'
 import { ActivityList, Loader, type AbrirMensaje } from './PanelDeContexto'
+import { EditarEquipoModal } from './FichasDeConversacion'
 
 // ── Left rail ────────────────────────────────────────────────────────────────
 export function NavRail({ activeTab, onTab, unreadNotifs }: { activeTab: string; onTab: (id: string) => void; unreadNotifs: number }) {
@@ -47,6 +48,7 @@ export function ConversationsList({ narrow = false, activeTab, conversations, te
   const { t: traducir } = useAppLang()
   const [filter, setFilter] = useState('')
   const [openTeams, setOpenTeams] = useState(true)
+  const [editandoEquipo, setEditandoEquipo] = useState<Team | null>(null)
 
   // Hooks must run unconditionally — compute always.
   const presenceMap = (() => {
@@ -107,6 +109,8 @@ export function ConversationsList({ narrow = false, activeTab, conversations, te
             <div key={team.id} className="chat-team">
               <div className="chat-team__name">
                 <Users size={14} aria-hidden="true" /> {team.name}
+                <IconButton ariaLabel={traducir('chat.editar_equipo_x', { nombre: team.name })} title={traducir('chat.editar_equipo')}
+                  onClick={() => setEditandoEquipo(team)}><Pencil aria-hidden /></IconButton>
               </div>
               {(channelsByTeam[team.id] || []).filter(ch => matches(ch.name)).map(ch => {
                 const conv = conversations.find(c => c.id === ch.conversation_id)
@@ -119,6 +123,7 @@ export function ConversationsList({ narrow = false, activeTab, conversations, te
             </div>
           ))}
         </SectionGroup>}
+      {editandoEquipo && <EditarEquipoModal equipo={editandoEquipo} onClose={() => setEditandoEquipo(null)} />}
     </ListaDeChats>
   )
 }

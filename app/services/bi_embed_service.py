@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -241,17 +242,85 @@ def _conservar_secretos(nuevos: list, existentes: list) -> list:
     return salida
 
 
-def save_embed_config(db: Session, org_id: str, config: dict) -> dict:
+#: Valores que entiende cada campo (PENDIENTE 90, 18-12-2026). Antes se guardaba cualquier cosa: un
+#: origen con `;` metía directivas nuevas en el `Content-Security-Policy` de `/bi/embed/view`.
+_ORIGEN = re.compile(r"^(self|https?://(\*\.)?[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*(:\d{1,5})?)$")
+SANDBOX_VALIDOS = frozenset({
+    "allow-scripts", "allow-same-origin", "allow-popups", "allow-forms", "allow-modals", "allow-downloads",
+    "allow-popups-to-escape-sandbox", "allow-presentation", "allow-top-navigation-by-user-activation",
+})
+ALGORITMOS_SSO = ("HS256", "HS384", "HS512")
+_MAX_ELEMENTOS = 50
+
+
+def _no_valido(valor) -> Exception:
+    return error(422, "valor_no_valido", valor=str(valor)[:80])
+
+
+def _lista_de_origenes(valor) -> list[str]:
+    if not isinstance(valor, list) or len(valor) > _MAX_ELEMENTOS:
+        raise _no_valido(valor)
+    limpios = [str(v).strip() for v in valor if str(v).strip()]
+    for v in limpios:
+        if len(v) > 200 or not _ORIGEN.match(v):
+            raise _no_valido(v)
+    return list(dict.fromkeys(limpios))
+
+
+def _emisores(valor) -> list[dict]:
+    if not isinstance(valor, list) or len(valor) > _MAX_ELEMENTOS:
+        raise _no_valido(valor)
+    salida = []
+    for e in valor:
+        if not isinstance(e, dict) or set(e) - {"issuer", "secret", "algorithm"}:
+            raise _no_valido(e)
+        emisor = str(e.get("issuer") or "").strip()
+        algoritmo = e.get("algorithm") or "HS256"
+        secreto = e.get("secret")
+        if not emisor or len(emisor) > 200 or algoritmo not in ALGORITMOS_SSO \
+                or (secreto is not None and (not isinstance(secreto, str) or len(secreto) > 500)):
+            raise _no_valido(emisor or e)
+        salida.append({"issuer": emisor, "algorithm": algoritmo, "secret": secreto})
+    return salida
+
+
+def _validar_config(config: dict) -> dict:
+    limpio = dict(config)
+    for campo in ("allowed_origins", "csp_frame_ancestors"):
+        if campo in limpio:
+            limpio[campo] = _lista_de_origenes(limpio[campo])
+    if "sandbox_flags" in limpio:
+        flags = limpio["sandbox_flags"]
+        if not isinstance(flags, list) or not set(flags) <= SANDBOX_VALIDOS:
+            raise _no_valido(flags)
+        limpio["sandbox_flags"] = list(dict.fromkeys(flags))
+    if "default_ttl_minutes" in limpio:
+        ttl = limpio["default_ttl_minutes"]
+        if isinstance(ttl, bool) or not isinstance(ttl, int) or not 1 <= ttl <= 10080:
+            raise _no_valido(ttl)
+    if "sso_enabled" in limpio and not isinstance(limpio["sso_enabled"], bool):
+        raise _no_valido(limpio["sso_enabled"])
+    if "sso_trusted_issuers" in limpio:
+        limpio["sso_trusted_issuers"] = _emisores(limpio["sso_trusted_issuers"])
+    return limpio
+
+
+def save_embed_config(db: Session, org_id: str, config: dict, usuario=None) -> dict:
     allowed_keys = set(_DEFAULT_EMBED_CONFIG.keys())
     unknown = set(config.keys()) - allowed_keys
     if unknown:
         raise error(422, "campos_no_permitidos", detail=f"Campos no permitidos en embed config: {unknown}", campos=unknown)
+    config = _validar_config(config)
     existing = get_embed_config(db, org_id)
     if "sso_trusted_issuers" in config:
         config = {**config, "sso_trusted_issuers": _conservar_secretos(
             config.get("sso_trusted_issuers") or [], existing.get("sso_trusted_issuers") or [])}
     merged = {**existing, **config}
     _set_json(db, f"bi.embed.config.{org_id}", merged)
+    # PENDIENTE 90 (18-12-2026): el cambio no dejaba rastro. Sin secretos (solo si están puestos).
+    from app.services.audit import audit_log
+    audit_log(db, usuario, "UPDATE", "bi_embed_config", org_id, "bi.embed.config",
+              old_values=public_embed_config(existing), new_values=public_embed_config(merged))
     db.commit()
     return merged
 

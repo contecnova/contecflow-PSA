@@ -45,6 +45,13 @@ The report appears in the list with its next send. {{reportes_ui.enviar_ahora}} 
 
 To change the day, the {{reportes_ui.hora_de_envio}} or the email addresses, press {{common.edit}} on that report. If it says {{reportes_ui.ultimo_envio_fallo}}, the reason is explained below.
 
+If the scheduled report is an indicators report, clicking {{common.edit}} also shows {{reportes_ui.entrega_titulo}}:
+
+- In {{reportes_ui.entrega_canales}}, tick where it goes: email, Slack or Teams. At least one is needed.
+- Choose the {{reportes_ui.entrega_formato}}.
+- For Slack or Teams, paste the webhook address that tool gives you. Once saved, it shows {{reportes_ui.entrega_webhook_puesto}}: it is not shown again. If you leave the field empty, the saved one is kept.
+- Tick {{reportes_ui.entrega_solo_si_cambia}} so you do not repeat a report identical to the previous one.
+
 ## Building a report with several figures
 
 The [Report Builder](app:/informes) works with the company's metrics. Each block is one metric.

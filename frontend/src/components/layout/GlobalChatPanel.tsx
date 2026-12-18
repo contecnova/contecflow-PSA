@@ -10,6 +10,7 @@ import { useChatRealtime } from '../../context/ChatRealtimeContext'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { NOTIFICATION_BEEP_MS, POLL_ACTIVE_CHAT_MS, POLL_FREQUENT_MS, STALE_DEFAULT_MS, TYPING_SWEEP_PANEL_MS } from '../../constants/timings'
 import { CHAT_MESSAGES_PAGE_SIZE, MENTION_SUGGESTIONS_COMPACT_LIMIT } from '../../constants/pagination'
+import { useBorradorDelChat } from '../../hooks/useBorradorDelChat'
 import './GlobalChatPanel.css'
 
 const LS_MIN_KEY = 'chat_global_minimized'
@@ -414,9 +415,12 @@ export default function GlobalChatPanel({ open, unread = 0, onClose, onOpenFull 
       })
   }, [open, minimized, qc, realtime])
 
+  // PENDIENTE 90: el mismo borrador que la página del chat (con espera; enviar lo borra en el servidor).
+  const borrador = useBorradorDelChat(open ? activeConvId : null, draft, setDraft)
   const send = useMutation({
     mutationFn: () => collabApi.sendMessage({ conversation_id: activeConvId, body: draft.trim() }),
     onSuccess: () => {
+      borrador.descartar()
       setDraft('')
       qc.invalidateQueries({ queryKey: ['collab-messages', activeConvId] })
       qc.invalidateQueries({ queryKey: ['collab-conversations'] })

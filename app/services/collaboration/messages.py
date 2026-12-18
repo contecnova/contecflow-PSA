@@ -475,6 +475,11 @@ def send_message(
     if not _is_future:
         _notify_recipients(db, organization_id=org, conv=conv, message=msg, mentions=mentions)
 
+    # PENDIENTE 90: lo enviado deja de ser borrador (en la misma transacción; la pantalla no
+    # hace otra llamada para vaciarlo).
+    if not (bot_id or client_user_id):
+        _borrar_borrador(db, user.id, conv.id, parent_message_id)
+
     # Audit + index
     audit_log.write(
         db, organization_id=org,
@@ -790,9 +795,22 @@ def list_saved(db: Session, user) -> list[CollaborationSavedMessage]:
 
 
 # ── Drafts ──────────────────────────────────────────────────────────────────
+def _borrar_borrador(db: Session, user_id: str, conversation_id: str, parent_message_id: Optional[str]) -> None:
+    db.query(CollaborationDraft).filter(
+        CollaborationDraft.user_id == user_id,
+        CollaborationDraft.conversation_id == conversation_id,
+        CollaborationDraft.parent_message_id == parent_message_id,
+    ).delete(synchronize_session=False)
+
+
 def upsert_draft(db: Session, user, conversation_id: str, body: str, metadata_json: Optional[dict] = None, parent_message_id: Optional[str] = None) -> None:
     assert_conversation_access(db, user, conversation_id)
     org = _org(user)
+    if not (body or "").strip():
+        # PENDIENTE 90 (RGPD, minimización): un borrador vacío no se guarda; vaciar el cuadro lo borra.
+        _borrar_borrador(db, user.id, conversation_id, parent_message_id)
+        db.commit()
+        return
     row = db.query(CollaborationDraft).filter(
         CollaborationDraft.user_id == user.id,
         CollaborationDraft.conversation_id == conversation_id,

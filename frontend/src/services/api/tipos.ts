@@ -223,6 +223,31 @@ export interface FlujoDeAutomatizacion {
   success_count: number
   error_count: number
   last_run_at?: string | null
+  /** WorkflowStepConfigOut; la política de reintentos va en `config.retry`. */
+  steps?: PasoDeFlujo[]
+}
+
+/** Política de reintentos de un paso (`PATCH …/steps/{step_id}/retries`; 0–10 reintentos, 0–120 s). */
+export interface ReintentosDePaso {
+  max_retries: number
+  delay_seconds: number
+  backoff: 'none' | 'linear' | 'exponential'
+}
+
+/** schemas.billing_reports.WorkflowStepConfigOut. */
+export interface PasoDeFlujo {
+  id: string
+  order: number
+  step_type: string
+  name?: string | null
+  config: { retry?: Partial<ReintentosDePaso> } & Record<string, unknown>
+}
+
+/** `PATCH /billing-reports/automation-workflows/{wf_id}`: lo que edita la pantalla. */
+export interface CambioDeFlujo {
+  name?: string
+  description?: string | null
+  status?: string
 }
 
 /** cab_service.gdpr.list_gdpr_requests. */

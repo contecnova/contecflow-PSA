@@ -41,6 +41,7 @@ from app.services.activity_service import (
     save_health_snapshot_record,
     portfolio_health_payload,
     list_recurring_tasks_payload,
+    frecuencias_recurrentes,
     create_recurring_task_record,
     update_recurring_task_record,
     delete_recurring_task_record,
@@ -174,12 +175,19 @@ class RecurringTaskIn(BaseModel):
     is_active: bool = True
 
 
+# PENDIENTE 90: leer las reglas es de personal interno (antes, cualquier sesión, externos incluidos, veía las de toda la
+# empresa); crearlas, editarlas y borrarlas, de responsables.
+@router.get("/recurring-tasks/options", summary="Opciones de las tareas recurrentes (frecuencias)", tags=["Recurring Tasks"])
+def recurring_tasks_options(_: User = Depends(requiere_capacidad("colaboracion.usar"))):
+    return APIResponse.ok(data={"freqs": frecuencias_recurrentes()})
+
+
 @router.get("/recurring-tasks", summary="Listar tareas recurrentes", tags=["Recurring Tasks"])
 def list_recurring_tasks(
     project_id: Optional[str] = None,
     is_active: Optional[bool] = None,
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    _: User = Depends(requiere_capacidad("colaboracion.usar")),
 ):
     return APIListResponse.ok(items=list_recurring_tasks_payload(db, project_id, is_active))
 
@@ -198,9 +206,10 @@ def update_recurring_task(
     rt_id: str,
     payload: RecurringTaskIn,
     db: Session = Depends(get_db),
-    _: User = Depends(requiere_capacidad("colaboracion.gestionar")),
+    current_user: User = Depends(requiere_capacidad("colaboracion.gestionar")),
 ):
-    return APIResponse.ok(data=update_recurring_task_record(db, rt_id, payload))
+    enforce_abac(db, current_user, "recurring_task", rt_id, action="update")
+    return APIResponse.ok(data=update_recurring_task_record(db, rt_id, payload, current_user))
 
 
 @router.delete("/recurring-tasks/{rt_id}", summary="Eliminar tarea recurrente", tags=["Recurring Tasks"])
@@ -210,7 +219,7 @@ def delete_recurring_task(
     current_user: User = Depends(requiere_capacidad("colaboracion.gestionar")),
 ):
     enforce_abac(db, current_user, "recurring_task", rt_id, action="delete")
-    return APIResponse.ok(data=delete_recurring_task_record(db, rt_id))
+    return APIResponse.ok(data=delete_recurring_task_record(db, rt_id, current_user))
 
 
 @router.post("/recurring-tasks/materialize", summary="Materializar ocurrencias pendientes de todas las reglas activas", tags=["Recurring Tasks"])

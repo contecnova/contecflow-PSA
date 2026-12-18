@@ -60,7 +60,8 @@ export interface Msg {
   reply_to?: { id: string; author_name: string | null; body: string; is_deleted: boolean } | null
 }
 
-export interface Team { id: string; name: string }
+/** `TeamOut` (app/schemas/collaboration.py). */
+export interface Team { id: string; name: string; description?: string | null; is_private?: boolean }
 
 export interface Channel { id: string; team_id: string; name: string; conversation_id: string; topic?: string | null; description?: string | null }
 

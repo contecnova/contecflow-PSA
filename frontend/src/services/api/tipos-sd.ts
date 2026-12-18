@@ -816,6 +816,22 @@ export type SdCampoDinamico = {
   source_column?: string
 }
 
+/** Un paso del aprovisionamiento (`ejecutar_pasos_de_aprovisionamiento`): `content` del comentario, `target_status`
+ *  del cambio de estado; los de proveedores externos (AD, Terraform, Ansible) llevan su propia configuración. */
+export type SdPasoDeAprovisionamiento = { type: string; content?: string; target_status?: string; [clave: string]: unknown }
+
+/** `ProvisioningConfigIn` (endpoints/service_desk/smart_catalog.py). */
+export type SdConfigDeAprovisionamiento = {
+  enabled: boolean
+  steps: SdPasoDeAprovisionamiento[]
+  notify_on_provision: boolean
+  auto_assign_group?: string | null
+  notes?: string | null
+}
+
+/** GET /sd/catalog/smart/services/{id}/provisioning (`config` vacío si no hay). */
+export type SdAprovisionamiento = { service_item_id: string; config: Partial<SdConfigDeAprovisionamiento>; step_types: string[] }
+
 /** dynamic_forms_service.reglas_o_sembrar / _save_rules_with_history. */
 export type SdReglasDinamicas = {
   version: number
@@ -826,6 +842,9 @@ export type SdReglasDinamicas = {
   fields: SdCampoDinamico[]
   routing_hints: { when?: SdCondicionDinamica; set?: Record<string, unknown> }[]
 }
+
+/** `DynamicRulesIn` (PUT /sd/dynamic-forms). */
+export type SdReglasDinamicasEntrada = Pick<SdReglasDinamicas, 'fields' | 'routing_hints' | 'cmdb_context_enabled' | 'customer_context_enabled'> & { reason?: string | null }
 
 /** Entrada del historial (`GET /sd/dynamic-forms/history`, lista desenvuelta). */
 export type SdInstantaneaDinamica = { snapshot_id: string; created_at: string; created_by: string | null; reason: string; rules: SdReglasDinamicas }

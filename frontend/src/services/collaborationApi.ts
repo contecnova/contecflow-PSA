@@ -11,12 +11,22 @@ import { CHAT_AUDIT_LIMIT, CHAT_DECISIONS_LIMIT } from '../constants/pagination'
 
 const root = '/collaboration'
 
+/** `TeamUpdate` (app/schemas/collaboration.py): lo que se puede cambiar de un equipo. */
+export type CambiosDeEquipo = { name?: string; description?: string | null; is_private?: boolean; is_archived?: boolean }
+
+/** `get_draft` / `DraftIn`: lo escrito sin enviar en una conversación. */
+export type BorradorDelChat = { body: string; metadata_json?: Record<string, unknown> }
+
+/** `RETENCION_POR_DEFECTO` / `RetentionSettingsIn` (app/services/collaboration/compliance.py). */
+export type AjustesDeRetencionDelChat = { default_months: number; max_months: number }
+
 export const collabApi = {
   // Workspace
   getWorkspace:    () => api.get(`${root}/workspace`).then(r => r.data),
 
   // Teams
   listTeams:       () => api.get(`${root}/teams`).then(unwrapList),
+  updateTeam:      (id: PathId, d: CambiosDeEquipo) => api.patch(`${root}/teams/${id}`, d).then(r => r.data),
 
   // Channels
   listChannels:    (team_id?: PathId) => api.get(`${root}/channels`, { params: { team_id } }).then(unwrapList),
@@ -39,6 +49,9 @@ export const collabApi = {
   editMessage:  (id: PathId, d: Record<string, unknown>) => api.patch(`${root}/messages/${id}`, d).then(r => r.data),
   deleteMessage:(id: PathId) => api.delete(`${root}/messages/${id}`).then(r => r.data),
   toggleReaction: (id: PathId, emoji: string) => api.post(`${root}/messages/${id}/reactions`, { emoji }).then(r => r.data),
+  // Borrador (PENDIENTE 90): se guarda con espera mientras se escribe; enviar lo borra en el servidor.
+  getDraft:    (cid: PathId): Promise<BorradorDelChat> => api.get(`${root}/conversations/${cid}/draft`).then(r => r.data as BorradorDelChat),
+  saveDraft:   (cid: PathId, body: string) => api.put(`${root}/conversations/${cid}/draft`, { body }).then(r => r.data),
   markRead:    (cid: PathId, last_message_id: PathId) => api.post(`${root}/conversations/${cid}/read`, { last_message_id }).then(r => r.data),
 
   // Pins / saved
@@ -108,6 +121,8 @@ export const collabApi = {
   updateRetention:   (id: PathId, d: Record<string, unknown>) => api.patch(`${root}/retention/${id}`, d).then(r => r.data),
   deleteRetention:   (id: PathId) => api.delete(`${root}/retention/${id}`).then(r => r.data),
   runRetention:      () => api.post(`${root}/retention/run`).then(r => r.data),
+  getRetentionSettings:  (): Promise<AjustesDeRetencionDelChat> => api.get(`${root}/retention/settings`).then(r => r.data as AjustesDeRetencionDelChat),
+  saveRetentionSettings: (d: AjustesDeRetencionDelChat): Promise<AjustesDeRetencionDelChat> => api.put(`${root}/retention/settings`, d).then(r => r.data as AjustesDeRetencionDelChat),
   listLegalHolds:    () => api.get(`${root}/legal-holds`).then(unwrapList),
   createLegalHold:   (d: Record<string, unknown>) => api.post(`${root}/legal-holds`, d).then(r => r.data),
   releaseLegalHold:  (id: PathId) => api.post(`${root}/legal-holds/${id}/release`).then(r => r.data),

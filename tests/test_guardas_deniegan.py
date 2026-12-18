@@ -352,7 +352,12 @@ RUTAS = _rutas_guardadas()
 # DELETE de cab/windows, collaboration/webhooks, collaboration/retention y supplier-portal/reports; DELETE de
 # bi/governance/field-sensitivity, email/templates, currency/rates y sd/problems/…/link-ticket; PUT sd/kb/corrections y
 # POST sd/cmdb/{ci_id}/merge. Las dos de sd/tickets/…/time-logs (sd.trabajar) no cuentan. Antes 1671.
-RUTAS_ESPERADAS = 1702
+# 18-12-2026 (PENDIENTE 90; MEDIDO con RUTAS): +3 = POST /invoices/{invoice_id}/rectificar (facturacion.gestionar,
+# PENDIENTE 85), PATCH /contracts-ai/{contract_id} (ia.gestionar, enlace del análisis con su contrato) y DELETE
+# /bookings/recurring/{rec_id} (facturacion.gestionar, pantalla de facturas recurrentes). Las rutas de facturas
+# recurrentes pasan de reservas.* a facturacion.gestionar sin cambiar el recuento. Antes 1702.
+RUTAS_ESPERADAS = 1705
+# Anterior: 1702
 # Anterior: 1671
 # Anterior: 1646
 # Anterior: 1590  # 10-12-2026 (PENDIENTE 62; MEDIDO con RUTAS): +14 = escrituras de /documents con `Depends(_LECTOR)` (`_LECTOR = requiere_capacidad("documentos.ver")` en el módulo) que el detector no veía y no se sondeaban: approve, checkin, checkout, permissions, submit-approval, tags, versions y las demás de documents.py; ninguna se pierde (diff medido viejo/nuevo).

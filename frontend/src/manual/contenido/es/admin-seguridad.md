@@ -149,6 +149,8 @@ Está en [{{ajustes.s_chat_admin}}](app:/settings/chat-admin). Para borrar los m
 
 Una norma de borrado se puede limitar a un equipo o a un canal: elígelo por su nombre. También se edita, se apaga y se elimina. Un bloqueo legal no se modifica: abre otro y libera el primero.
 
+En {{chat_admin.tab_retention}} están también los {{chat_admin.ajustes_retencion}}: los {{chat_admin.meses_por_defecto}} que se guardan los mensajes sin norma propia y el {{chat_admin.meses_maximos}} que puede pedir una norma. Pulsa {{common.save}}. La aplicación no deja bajar de lo que exige la ley de la empresa ni poner los meses por defecto por encima del tope.
+
 ## Si algo no sale
 
 | Qué ves | Qué hacer |

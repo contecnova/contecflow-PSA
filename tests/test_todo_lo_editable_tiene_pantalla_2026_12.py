@@ -29,6 +29,14 @@ SIN_PANTALLA: dict[str, str] = {
     "PATCH /kb/{article_id}": "La pantalla usa /sd/kb",
     "PATCH /integrations/jira/configs/{config_id}": "La pantalla usa /integrations-hub/jira/config",
     "PATCH /esign/{envelope_id}/status": "Lo mueve el proveedor de firma; a mano se envía, se reenvía o se anula",
+    # PENDIENTE 90 (18-12-2026): revisadas una a una.
+    "PATCH /enterprise/project-permissions/{project_id}/{permission_id}":
+        "La pantalla de permisos por proyecto cambia el nivel con /permissions/{project_id}/{permission_id}",
+    "PATCH /policies/{politica_id}/rules/{regla_id}":
+        "El editor de políticas cambia las reglas dentro del borrador y lo guarda entero (PUT /policies/{politica_id}), "
+        "que valida el documento completo",
+    "PATCH /dashboard/widgets/reorder": "Simulacro sin guardar nada (devuelve el orden recibido); ningún panel tiene "
+                                        "widgets que ordenar",
     "PATCH /collaboration/tus/{uid}": "Protocolo de subida por trozos: lo llama el cliente de subidas, no una ficha",
     # Dominios enteros sin pantalla: decidir si se quieren es del usuario (hecho_analitica.md, punto 50).
     "PUT /abac/policies/{policy_id}": "ABAC no tiene pantalla: pendiente de decidir",
@@ -36,27 +44,15 @@ SIN_PANTALLA: dict[str, str] = {
         ("PUT", "detections/{detection_id}/status"), ("PATCH", "incidents/{incident_id}/resolve"),
         ("PATCH", "login-anomalies/{anomaly_id}/resolve"))},
     "PATCH /pipeline/stages/{stage_id}": "Nada usa las etapas configurables (el embudo las tiene fijas): editarlas no haría nada",
+    "PUT /bi/governance/config": "Nada lee `require_approval_for_publish` ni `data_retention_days` (PENDIENTE 90): editarlos no haría nada",
+    "PATCH /collaboration/workspace": "Nadie lee el nombre, el icono, el color ni los ajustes del espacio del chat "
+                                      "(PENDIENTE 90): editarlos no haría nada",
+    "PUT /sd/governance/quality-contract": "Nadie lee el contrato de calidad ni su GET tiene pantalla (PENDIENTE 90): no decide nada",
+    "PUT /sd/multichannel/config": "Ni la entrada de correo/SMS ni los avisos leen esta configuración, solo el GET de estado "
+                                   "sin pantalla (PENDIENTE 90): editarla no haría nada",
     # Hueco de verdad: nada se enseña a medias, pero falta la pantalla.
     **{k: "HUECO: sin pantalla" for k in (
-        "PATCH /activity/recurring-tasks/{rt_id}",
-        "PATCH /billing-reports/automation-workflows/{wf_id}",
-        "PATCH /billing-reports/automation-workflows/{wf_id}/steps/{step_id}/retries",
-        "PATCH /bookings/recurring/{rec_id}",
-        "PATCH /collaboration/teams/{team_id}",
-        "PATCH /collaboration/workspace",
-        "PATCH /dashboard/widgets/reorder",
-        "PATCH /enterprise/project-permissions/{project_id}/{permission_id}",
-        "PATCH /policies/{politica_id}/rules/{regla_id}",
-        "PUT /bi/delivery/schedules/{schedule_id}",
-        "PUT /bi/embed/config",
-        "PUT /bi/governance/config",
-        "PUT /collaboration/conversations/{conversation_id}/draft",
-        "PUT /collaboration/retention/settings",
-        "PUT /sd/catalog/smart/services/{service_item_id}/provisioning",
-        "PUT /sd/dynamic-forms",
-        "PUT /sd/governance/quality-contract",
-        "PUT /sd/multichannel/config",
-        "PUT /sprints/{project_id}/sprints/{sprint_id}/reorder")},
+    )},
 }
 
 

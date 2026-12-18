@@ -5,7 +5,7 @@ ML-enhanced recommendations, dynamic form prefill, and provisioning automation.
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from sqlalchemy.orm import Session
 
 from app.core.deps import get_current_user, requiere_capacidad
@@ -50,6 +50,15 @@ class ProvisioningConfigIn(BaseModel):
     auto_assign_group: Optional[TextoLargo] = None
     notify_on_provision: bool = True
     notes: Optional[TextoLargo] = None
+
+    @field_validator("steps")
+    @classmethod
+    def _pasos_conocidos(cls, pasos: list[dict]) -> list[dict]:
+        # PENDIENTE 90: un tipo que el ejecutor no conoce se rechaza al guardar, no al aprovisionar.
+        malos = [str(p.get("type")) for p in pasos if p.get("type") not in svc.TIPOS_DE_PASO]
+        if malos:
+            raise ValueError(f"tipos de paso no válidos: {', '.join(malos)}")
+        return pasos
 
 
 class ProvisionIn(BaseModel):
@@ -113,7 +122,8 @@ def get_provisioning(
 ):
     org_id = empresa_activa(current_user)  # 23-11-2026 (A-SD13)
     config = svc.configuracion_de_aprovisionamiento(db, service_item_id, org_id)
-    return APIResponse.ok(data={"service_item_id": service_item_id, "config": config})
+    return APIResponse.ok(data={"service_item_id": service_item_id, "config": config,
+                                "step_types": list(svc.TIPOS_DE_PASO)})
 
 
 @router.put("/services/{service_item_id}/provisioning", summary="Guardar configuración de provisioning automatizado")
@@ -124,7 +134,7 @@ def put_provisioning(
     current_user: User = Depends(requiere_capacidad("sd.administrar")),
 ):
     org_id = empresa_activa(current_user)  # 23-11-2026 (A-SD13)
-    svc.guardar_configuracion_de_aprovisionamiento(db, service_item_id, org_id, payload.model_dump())
+    svc.guardar_configuracion_de_aprovisionamiento(db, service_item_id, org_id, payload.model_dump(), current_user)
     return APIResponse.ok(data={"service_item_id": service_item_id, "status": "saved"})
 
 

@@ -124,3 +124,24 @@ def test_sprint_task_remove_is_soft_and_reactivable(client, pm_token, db):
 def test_sprint_requires_auth(client, db):
     res = client.get("/api/v1/sprints")
     assert res.status_code in (401, 403)
+
+
+def test_reordenar_sprint_cambia_el_orden_y_exige_su_proyecto(client, pm_token, db):
+    """PENDIENTE 90: la ficha del sprint reordena sus tareas; el sprint tiene que ser del proyecto de la ruta."""
+    pid = _create_project(client, pm_token, code="SPR-07")
+    otro = _create_project(client, pm_token, code="SPR-08")
+    sprint = client.post(f"/api/v1/sprints/{pid}/sprints", json={"name": "Sprint Orden"}, headers=auth(pm_token)).json()["data"]
+    ids = [client.post("/api/v1/tasks", json={"title": f"T{i}", "project_id": pid, "status": "todo", "priority": "medium"},
+                       headers=auth(pm_token)).json()["data"]["id"] for i in range(3)]
+    client.post(f"/api/v1/sprints/{pid}/sprints/{sprint['id']}/tasks", json={"task_ids": ids}, headers=auth(pm_token))
+
+    nuevo = [ids[2], ids[0], ids[1]]
+    res = client.put(f"/api/v1/sprints/{pid}/sprints/{sprint['id']}/reorder", json={"task_ids": nuevo}, headers=auth(pm_token))
+    assert res.status_code == 200, res.text
+    lista = client.get(f"/api/v1/sprints/{pid}/sprints", headers=auth(pm_token)).json()
+    filas = lista.get("items", lista.get("data")) if isinstance(lista, dict) else lista
+    tareas = next(s for s in filas if s["id"] == sprint["id"])["tasks"]
+    assert [x["id"] for x in tareas] == nuevo
+
+    ajeno = client.put(f"/api/v1/sprints/{otro}/sprints/{sprint['id']}/reorder", json={"task_ids": ids}, headers=auth(pm_token))
+    assert ajeno.status_code == 404

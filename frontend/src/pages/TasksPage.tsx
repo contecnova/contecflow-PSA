@@ -20,7 +20,7 @@ import { SkeletonTable } from '../components/ui/Skeletons'
 import VistasDeTrabajo, { VISTAS_DE_TRABAJO, type FiltrosDeVistas, type VistaDeTrabajo } from '../components/planificador/VistasDeTrabajo'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
-import { CheckSquare, LayoutGrid, List, Plus, Sparkles } from 'lucide-react'
+import { CheckSquare, LayoutGrid, List, Plus, Repeat, Sparkles } from 'lucide-react'
 import SmartScheduleModal from '../components/SmartScheduleModal'
 import { extractErr } from '../utils/helpers'
 import { COLUMNAS_DE_TABLERO } from '../constants/catalogos'
@@ -39,7 +39,11 @@ import { useFichaEnUrl } from '../hooks/useFichaEnUrl'
 import { CreateTaskModal } from './tareas/AltaDeTarea'
 import { BarraAccionesMasivas } from './tareas/BarraAccionesMasivas'
 import { ListaDeTareas } from './tareas/ListaDeTareas'
+import { TareasRecurrentes } from './tareas/TareasRecurrentes'
 import './TasksPage.css'
+
+/** Pestaña de las tareas recurrentes (PENDIENTE 90). */
+const VISTA_RECURRENTES = 'recurrentes'
 
 export default function TasksPage() {
   const traducir = useAppT()
@@ -201,6 +205,9 @@ export default function TasksPage() {
   const { data: projects = [] } = useListaDeProyectos()
 
   const esVistaDeTrabajo = (VISTAS_DE_TRABAJO as readonly string[]).includes(view)
+  // PENDIENTE 90: las reglas que generan tareas solas, en su pestaña (leerlas es de personal interno).
+  const verRecurrentes = puede('colaboracion.usar')
+  const esRecurrentes = view === VISTA_RECURRENTES && verRecurrentes
   // Revisión 2026-11: tablero y lista enseñan LAS MISMAS tareas (la misma consulta
   // y los mismos filtros). Antes el tablero con proyecto usaba otro endpoint que
   // ignoraba persona, vencidas y «mías», y la lista se cortaba en 50 sin avisar.
@@ -233,7 +240,7 @@ export default function TasksPage() {
       })
     },
     // Tabla, línea temporal, calendario y carga piden lo suyo (`VistasDeTrabajo`, por páginas).
-    enabled: !esVistaDeTrabajo,
+    enabled: !esVistaDeTrabajo && !esRecurrentes,
     placeholderData: prev => prev,
   })
 
@@ -477,6 +484,7 @@ export default function TasksPage() {
             { id: 'kanban', label: t('tasks.vista_kanban'), icon: <LayoutGrid size={14} /> },
             { id: 'list', label: t('tasks.vista_lista'), icon: <List size={14} /> },
             ...VISTAS_DE_TRABAJO.map(v => ({ id: v, label: t(`planificador.vista_${v}`), icon: ICONO_DE_VISTA[v] })),
+            ...(verRecurrentes ? [{ id: VISTA_RECURRENTES, label: t('tareas_recurrentes.pestana'), icon: <Repeat size={14} /> }] : []),
           ]}
         />
       </div>
@@ -497,7 +505,7 @@ export default function TasksPage() {
           página; en las vistas de trabajo, estos mismos controles encabezan la
           barra de VistasDeTrabajo (columnas y vistas guardadas). Los filtros
           viven en la URL. */}
-      {!esVistaDeTrabajo && (
+      {!esVistaDeTrabajo && !esRecurrentes && (
         <BarraDeFiltros className="tsk-toolbar">
           {controlesDeFiltro}
         </BarraDeFiltros>
@@ -517,12 +525,14 @@ export default function TasksPage() {
         />
       )}
 
-      {cortadas && !esVistaDeTrabajo && (
+      {cortadas && !esVistaDeTrabajo && !esRecurrentes && (
         <div role="status" className="tsk-truncated">
           {t('tasks.mostrando_de', { n: flatTasks.length, total: tasksData?.total ?? 0 })}
         </div>
       )}
-      {esVistaDeTrabajo ? (
+      {esRecurrentes ? (
+        <TareasRecurrentes projectId={projectFilter} onProyecto={setProjectFilter} proyectos={projects} personas={allUsers} />
+      ) : esVistaDeTrabajo ? (
         <VistasDeTrabajo projectId={projectFilter || undefined} vista={view as VistaDeTrabajo} onVista={setView}
           filtros={filtrosDeVistas} filtrosDePagina={controlesDeFiltro} onFiltros={aplicarFiltrosDeVista} />
       ) : isLoading ? (

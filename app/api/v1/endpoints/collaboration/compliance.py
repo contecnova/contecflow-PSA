@@ -12,7 +12,7 @@ from app.models.user import User
 from app.schemas.collaboration import (
     AuditEventOut, EDiscoveryRequest,
     LegalHoldIn, LegalHoldOut,
-    RetentionPolicyIn, RetentionPolicyOut, RetentionPolicyUpdate,
+    RetentionPolicyIn, RetentionPolicyOut, RetentionPolicyUpdate, RetentionSettingsIn,
 )
 from app.services.collaboration import audit_log
 from app.services.collaboration import compliance as svc
@@ -86,8 +86,8 @@ def get_retention_settings(current_user: User = Depends(get_current_user), db: S
 
 
 @router.put("/retention/settings", summary="Actualizar config retention por tenant", dependencies=[Depends(requiere_capacidad("colaboracion.administrar"))])
-def put_retention_settings(payload: dict, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
-    return APIResponse.ok(data=svc.set_retention_settings(db, _org(current_user), payload))
+def put_retention_settings(payload: RetentionSettingsIn, current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    return APIResponse.ok(data=svc.actualizar_ajustes_de_retencion(db, current_user, payload.model_dump()))
 
 
 # ── Legal Hold ───────────────────────────────────────────────────────────────

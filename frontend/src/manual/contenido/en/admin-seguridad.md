@@ -149,6 +149,8 @@ It is in [{{ajustes.s_chat_admin}}](app:/settings/chat-admin). To delete old mes
 
 A deletion rule can be limited to a team or a channel: choose it by name. It can also be edited, switched off and deleted. A legal hold cannot be changed: open another one and release the first.
 
+In {{chat_admin.tab_retention}} you also find the {{chat_admin.ajustes_retencion}}: the {{chat_admin.meses_por_defecto}} that messages without their own rule are kept, and the {{chat_admin.meses_maximos}} that a rule may ask for. Click {{common.save}}. The application does not allow going below what the company's law requires, nor setting the default months above the limit.
+
 ## If something doesn't work
 
 | What you see | What to do |

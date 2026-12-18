@@ -79,6 +79,8 @@ export const LIVE_VALIDATION_DEBOUNCE_MS = 600
 export const TYPING_IDLE_MS = 4_000           // deja de emitir "escribiendo" tras 4s sin teclear
 export const TYPING_SWEEP_MS = 2_000          // barrido de usuarios que escriben (página de chat)
 export const TYPING_SWEEP_PANEL_MS = 1_500    // barrido en el panel lateral de chat
+// PENDIENTE 90: el borrador de una conversación se guarda tras este rato sin teclear (no una llamada por tecla).
+export const CHAT_DRAFT_SAVE_MS = 1_500
 
 // ── WebSocket ───────────────────────────────────────────────────────────
 export const WS_RECONNECT_INITIAL_MS = 1000

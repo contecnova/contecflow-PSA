@@ -159,7 +159,7 @@ export const MANUAL: SeccionDelManual[] = [
       '/settings/integrations', '/settings/esign', '/settings/alm-fuentes', '/settings/m365',
       '/settings/m365-informes', '/settings/git', '/settings/jira', '/settings/enterprise',
       '/settings/webhook-log', '/settings/developer', '/settings/mcp', '/settings/ticket-a-pr',
-      '/settings/import',
+      '/settings/import', '/settings/bi-incrustacion',
     ] },
     { id: 'admin-seguridad', capacidad: 'org.administrar', rutas: [
       '/settings/seguridad-cuentas', '/settings/recertificacion', '/settings/grc', '/settings/certificaciones',

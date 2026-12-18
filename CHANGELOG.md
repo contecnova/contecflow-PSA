@@ -4,6 +4,27 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 18-12-2026 — Todo lo que se puede editar tiene su pantalla
+
+- **Tareas recurrentes:** pestaña «Recurrentes» en Tareas para crear, editar, pausar y borrar las tareas que se repiten
+  (cada día, semana, mes o cada N días), con la próxima vez que salen. Solo las ve el personal interno; antes la lista
+  la podía pedir cualquier sesión.
+- **Facturas recurrentes:** pestaña en Facturación para darlas de alta, cambiarlas, pausarlas y borrarlas. Las
+  facturas ya emitidas se quedan. Ahora piden el permiso de facturación (antes, el de reservas).
+- **Sprint:** las tareas de la ficha del sprint se ordenan con «Subir» y «Bajar».
+- **Chat:** se edita el nombre y la descripción de un equipo; lo que se escribe y no se envía se guarda solo y sigue
+  ahí al volver; los ajustes de retención se cambian desde la administración del chat.
+- **Service desk:** el aprovisionamiento de un servicio del catálogo se configura paso a paso. El paso «asignar grupo»
+  se elige de la lista y ahora asigna el grupo de verdad. Los campos dinámicos del alta de ticket (etiqueta,
+  obligatorio, opciones) se editan desde su asistente.
+- **Webhooks:** el flujo que dispara un webhook entrante se edita (estado y reintentos de cada paso).
+- **BI:** la entrega de un informe programado se configura en Informes → Programados. Nueva sección de Configuración
+  «Incrustación de indicadores» (`/settings/bi-incrustacion`) con los sitios que pueden incrustarlos y la entrada con
+  SSO externo.
+- **Seguridad:** la configuración multicanal ya no devuelve el secreto del correo entrante, ni las entregas de BI las
+  URL de webhook. Ordenar un sprint de otro proyecto o empresa responde que no existe. Editar el espacio de trabajo
+  del chat pide administrar la colaboración. Todas estas ediciones se validan y quedan en la auditoría.
+
 ## 17-12-2026 — Restos del manual: grupos de Entra de una lista, permisos por su nombre y ficheros iguales en todas partes
 
 - **SSO de Microsoft:** los grupos se eligen de una lista con su nombre, para dar un rol según el grupo y para la

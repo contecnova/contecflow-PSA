@@ -10,13 +10,14 @@ import { useAuth } from '../context/AuthContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useListaDeUsuarios } from '../hooks/useListas'
 import { esFichaCompleta, webhooksApi, autoWorkflowsApi, gdprApi, emailApi, apiUrl } from '../services/api'
-import type { LimitacionRgpd, SolicitudRgpd } from '../services/api/tipos'
+import type { FlujoDeAutomatizacion, LimitacionRgpd, SolicitudRgpd } from '../services/api/tipos'
 import { Button, Modal, PieDeModal, Spinner, EmptyState, IconButton, Select, Input, Textarea } from '../components/ui'
 import Pagination from '../components/ui/Pagination'
 import type { AxiosResponse } from 'axios'
-import { History, Plus, RefreshCw, ShieldCheck, Trash2, Webhook } from 'lucide-react'
+import { History, Pencil, Plus, RefreshCw, ShieldCheck, Trash2, Webhook } from 'lucide-react'
 import { type AltaProps, GDPR_POR_PAGINA, type GdprForm, type SendEmailForm, type WebhookForm } from './EnterpriseComun'
 import LlamadasDelWebhook from '../components/enterprise/LlamadasDelWebhook'
+import EditarFlujo from '../components/enterprise/EditarFlujo'
 import EnviosDeCorreo from '../components/enterprise/EnviosDeCorreo'
 import PlantillasDeCorreo, { FormularioDePlantillaDeCorreo } from '../components/enterprise/PlantillasDeCorreo'
 
@@ -30,6 +31,8 @@ export function WebhooksTab({ showCreate, setShowCreate }: AltaProps) {
   const [form, setForm] = useState({ name:'', slug:'', workflow_id:'' })
   // El secreto con el que el otro sistema firma sus llamadas: el servidor solo lo da al crearlo.
   const [secreto, setSecreto] = useState<string | null>(null)
+  // PENDIENTE 90: el flujo que dispara el webhook se edita desde su tarjeta.
+  const [flujo, setFlujo] = useState<FlujoDeAutomatizacion | null>(null)
 
   const { data: triggers = [], isLoading } = useQuery({ queryKey:['wh-triggers'], queryFn:() => webhooksApi.list().then(r => r.data) })
   const { data: workflows = [] } = useQuery({ queryKey:['workflows-ent'], queryFn:() => autoWorkflowsApi.list().then(r => r.data) })
@@ -80,6 +83,8 @@ export function WebhooksTab({ showCreate, setShowCreate }: AltaProps) {
               </div>
             </div>
             <div className="u-row-8">
+              {(() => { const wf = workflows.find(w => w.id === trg.workflow_id); return wf && (
+                <IconButton variante="caja" onClick={() => setFlujo(wf)} ariaLabel={t('pagina_ent.editar_flujo', { nombre: wf.name })}><Pencil aria-hidden /></IconButton>) })()}
               <Button size="sm" variant="secondary" icon={<History />} onClick={() => setShowLogs(showLogs === trg.id ? null : trg.id)}>
                 {showLogs === trg.id ? t('pagina_ent.ocultar') : t('pagina_ent.logs')}
               </Button>
@@ -92,6 +97,7 @@ export function WebhooksTab({ showCreate, setShowCreate }: AltaProps) {
           )}
         </div>
       ))}
+      {flujo && <EditarFlujo flujo={flujo} onClose={() => setFlujo(null)} />}
       {showCreate && (
         <Modal open title={traducir('enterprise.nuevo_webhook_2')} onClose={() => setShowCreate(false)} size="sm">
           <div className="u-stack-14">

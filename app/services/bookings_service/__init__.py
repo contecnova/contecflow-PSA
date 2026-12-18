@@ -46,6 +46,8 @@ from app.services.bookings_service.facturacion_recurrente import (  # noqa: F401
     list_recurring_records,
     create_recurring_record,
     update_recurring_record,
+    delete_recurring_record,
+    opciones_de_recurrentes,
     process_due_recurring_records,
     generate_recurring_now_record,
 )

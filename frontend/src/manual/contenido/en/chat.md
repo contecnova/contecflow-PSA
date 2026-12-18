@@ -74,6 +74,17 @@ The buttons inside the call are covered in [Meetings and calendar](manual:reunio
 
 Open chat with the icon in the top bar and go into its preferences. You can receive all notices, only mentions or none, and ask not to be disturbed at night. The sound is switched off right there.
 
+## Changing a team and not losing what you type
+
+To change a team:
+
+1. In [Chat](app:/chat), find the team under {{chat.nav_teams}}, in the conversation list.
+2. Click the pencil next to its name ({{chat.editar_equipo}}).
+3. Change the {{chat.equipo_nombre}} or the {{chat.equipo_descripcion}}. With {{chat.equipo_privado}}, only its members see it.
+4. Click {{common.save}}.
+
+What you type and do not send is saved automatically as soon as you pause. Each conversation has its own draft: if you switch conversation or close the window, you find it where you left it when you come back. When you send the message, the draft disappears. If you see {{chat.borrador_no_guardado}}, copy the text before leaving.
+
 ## If something goes wrong
 
 | What you see | What to do |

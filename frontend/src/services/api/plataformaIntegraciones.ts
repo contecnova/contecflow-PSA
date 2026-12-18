@@ -1,7 +1,7 @@
 // Dividido desde `_core.ts` (PENDIENTE 72, propuesta G): cliente por dominio, cargable aparte del arranque.
 import type { AxiosResponse } from 'axios'
 import type { Definicion } from '../../lib/formularios/evaluar'
-import type { CatalogoDeCorreo, ClaveDeApi, ClaveDeApiCreada, ConfigJiraDelHub, ConfigSso, CorreoEnviado, EnvioDeCorreo, FlujoDeAutomatizacion, IntegracionDesactivada, IntegracionGuardada, IntegracionOAuth, LlamadaDeWebhook, PaginaDeAuditoria, PruebaDeJira, PruebaDeMensajeria, SincronizacionDeIntegracion, SolicitudRgpd, SolicitudRgpdCreada, LimitacionRgpd, SolicitudRgpdProcesada, ValidacionSso, VerificacionDeCadena, WebhookEntrante, WebhookEntranteCreado } from './tipos'
+import type { CatalogoDeCorreo, ClaveDeApi, ClaveDeApiCreada, ConfigJiraDelHub, CambioDeFlujo, ConfigSso, CorreoEnviado, EnvioDeCorreo, FlujoDeAutomatizacion, IntegracionDesactivada, IntegracionGuardada, IntegracionOAuth, LlamadaDeWebhook, PaginaDeAuditoria, PruebaDeJira, PruebaDeMensajeria, ReintentosDePaso, SincronizacionDeIntegracion, SolicitudRgpd, SolicitudRgpdCreada, LimitacionRgpd, SolicitudRgpdProcesada, ValidacionSso, VerificacionDeCadena, WebhookEntrante, WebhookEntranteCreado } from './tipos'
 import type { ConfirmacionOk } from './tipos-alm'
 import type { ComprobacionSod, EventoDeAuditoriaGrc, ExplicacionDeAcceso, InformeDeCumplimiento, PermisoGrcActualizado, PermisosGrc, ReglaSod, ViolacionSod } from './tipos-grc'
 import type { AplicacionOAuth, AvisoDeTeams, CalendarioM365Leido, CatalogoDeAutomatizaciones, ConfigJira, EjecucionDeRegla, EntregaDeWebhook, EnvioAJira, EstadoM365, EventoDeWebhook, HitosEnCalendarioM365, IssuesDeJira, MetaDeLista, OkConMensaje, PlantillaDeRegla, PruebaDeConexionJira, ReglaDeAutomatizacion, SecretoDeWebhookJira, SecretoRotado, SimulacionDeRegla, SincronizacionDesdeJira, TareaVinculadaAJira, TrabajoEnCola, WebhookSaliente } from './tipos-plataforma'
@@ -54,6 +54,10 @@ export const automationsApi = {
 // automatización (otra forma de dato): la lista de Enterprise salía con reglas.
 export const autoWorkflowsApi = {
   list:   (): Promise<AxiosResponse<FlujoDeAutomatizacion[]>> => api.get('/billing-reports/automation-workflows'),
+  // PENDIENTE 90 (18-12-2026): nombre, descripción y estado, y los reintentos de cada paso.
+  update: (id: PathId, data: CambioDeFlujo): Promise<AxiosResponse<FlujoDeAutomatizacion>> => api.patch(`/billing-reports/automation-workflows/${id}`, data),
+  updateRetries: (id: PathId, stepId: PathId, data: ReintentosDePaso): Promise<AxiosResponse<{ ok: boolean; retry: ReintentosDePaso }>> =>
+    api.patch(`/billing-reports/automation-workflows/${id}/steps/${stepId}/retries`, data),
 }
 // ── Enterprise ────────────────────────────────────────────────────────────────
 export const webhooksApi = {

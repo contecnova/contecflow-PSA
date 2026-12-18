@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 from app.models.billing_reports import Invoice, InvoiceLine
-from app.models.bookings import RecurringInvoice
+from app.models.bookings import RecurringFrequency, RecurringInvoice
 from sqlalchemy.orm import joinedload
 from app.core import timeutil
 from app.core.asignacion import es_asignable
@@ -17,17 +17,24 @@ from app.services.bookings_service._comun import logger
 from app.core.codigos_de_error import error
 
 
+def _valor(v):
+    return v.value if hasattr(v, "value") else v
+
+
 def serialize_recurring(r) -> dict:
     return {
         "id": r.id, "name": r.name,
         "project_id": r.project_id,
+        "project_code": r.project.code if r.project else None,
         "project_name": r.project.name if r.project else None,
-        "frequency": r.frequency,
+        "contract_id": r.contract_id,
+        "frequency": _valor(r.frequency),
         "next_date": str(r.next_date) if r.next_date else None,
         "end_date": str(r.end_date) if r.end_date else None,
         "is_active": r.is_active,
         "client_name": r.client_name,
         "client_email": r.client_email,
+        "client_vat": r.client_vat,
         "amount": r.amount, "tax_rate": r.tax_rate,
         "total": round(r.amount * (1 + r.tax_rate / 100), 2),
         "currency": r.currency,
@@ -40,23 +47,93 @@ def serialize_recurring(r) -> dict:
 
 # ── Recurring Invoices ────────────────────────────────────────────────────────
 
+def opciones_de_recurrentes(db) -> dict:
+    """PENDIENTE 90: los valores cerrados de la pantalla los da el servidor (frecuencias del enumerado, monedas y
+    valores por defecto de la empresa)."""
+    from app.services.settings_service.por_empresa import iva_de_empresa, moneda_de_empresa
+    from app.services.settings_service.runtime import monedas
+    return {
+        "frequencies": [f.value for f in RecurringFrequency],
+        "currencies": monedas(db, db.info.get("organization_id")),
+        "default_currency": moneda_de_empresa(db),
+        "default_tax_rate": iva_de_empresa(db),
+    }
+
+
 def list_recurring_records(db) -> list:
+    # Una consulta: la plantilla y su proyecto (código y nombre); la empresa la filtra la sesión.
     items = db.query(RecurringInvoice).options(joinedload(RecurringInvoice.project)).order_by(RecurringInvoice.next_date).all()
     return [serialize_recurring(r) for r in items]
 
 
-def create_recurring_record(payload, created_by_id, db) -> dict:
-    r = RecurringInvoice(created_by=created_by_id, **payload.model_dump())
-    db.add(r); db.commit(); db.refresh(r)
+def _validar(db, datos: dict) -> dict:
+    """PENDIENTE 90: proyecto y contrato de la empresa (la sesión filtra: si no se ve, 404), moneda de las de la empresa
+    y fin no anterior a la próxima emisión. Devuelve los datos con la moneda en mayúsculas."""
+    from app.models.pipeline import Contract
+    from app.models.project import Project
+    from app.services.settings_service.runtime import monedas
+    if datos.get("project_id") and not db.query(Project.id).filter(Project.id == datos["project_id"]).first():
+        raise ErrorDeDominio(404)
+    if datos.get("contract_id") and not db.query(Contract.id).filter(Contract.id == datos["contract_id"]).first():
+        raise ErrorDeDominio(404)
+    if datos.get("currency") is not None:
+        datos["currency"] = str(datos["currency"]).strip().upper()
+        admitidas = monedas(db, db.info.get("organization_id"))
+        if datos["currency"] not in admitidas:
+            raise error(400, "campo_no_valido_opciones", campo="currency", opciones=", ".join(admitidas))
+    return datos
+
+
+def _comprobar_fechas(r) -> None:
+    if r.end_date and r.next_date and r.end_date < r.next_date:
+        raise error(400, "fecha_fin_anterior_a_inicio")
+
+
+def _para_auditoria(r) -> dict:
+    return {"name": r.name, "project_id": r.project_id, "contract_id": r.contract_id,
+            "frequency": _valor(r.frequency), "next_date": str(r.next_date) if r.next_date else None,
+            "end_date": str(r.end_date) if r.end_date else None, "is_active": r.is_active,
+            "client_name": r.client_name, "amount": float(r.amount or 0), "tax_rate": float(r.tax_rate or 0),
+            "currency": r.currency, "payment_terms_days": r.payment_terms_days}
+
+
+def create_recurring_record(payload, current_user, db) -> dict:
+    datos = _validar(db, payload.model_dump())
+    r = RecurringInvoice(created_by=current_user.id, **datos)
+    _comprobar_fechas(r)
+    db.add(r); db.flush()
+    from app.services.audit import audit_log
+    audit_log(db, current_user, "CREATE", "recurring_invoices", r.id, r.name, new_values=_para_auditoria(r))
+    db.commit(); db.refresh(r)
     return serialize_recurring(r)
 
 
-def update_recurring_record(rec_id: str, payload: dict, db) -> dict:
+def update_recurring_record(rec_id: str, payload, current_user, db) -> dict:
+    r = db.query(RecurringInvoice).options(joinedload(RecurringInvoice.project)).filter(RecurringInvoice.id == rec_id).first()
+    if not r: raise ErrorDeDominio(404)
+    datos = payload.model_dump(exclude_unset=True)
+    # Lo obligatorio no se puede vaciar: un `null` en nombre, frecuencia, próxima fecha o importe se ignora.
+    datos = {k: v for k, v in datos.items()
+             if not (v is None and k in ("name", "frequency", "next_date", "amount", "tax_rate", "currency",
+                                         "payment_terms_days", "is_active"))}
+    _validar(db, datos)
+    antes = _para_auditoria(r)
+    for k, v in datos.items():
+        if es_asignable(r, k): setattr(r, k, v)
+    _comprobar_fechas(r)
+    from app.services.audit import audit_log
+    audit_log(db, current_user, "UPDATE", "recurring_invoices", r.id, r.name, old_values=antes, new_values=_para_auditoria(r))
+    db.commit(); db.refresh(r)
+    return serialize_recurring(r)
+
+
+def delete_recurring_record(rec_id: str, current_user, db) -> dict:
+    """PENDIENTE 90: borrar la plantilla (las facturas ya emitidas no dependen de ella y se quedan)."""
     r = db.query(RecurringInvoice).filter(RecurringInvoice.id == rec_id).first()
     if not r: raise ErrorDeDominio(404)
-    for k, v in payload.items():
-        if es_asignable(r, k): setattr(r, k, v)
-    db.commit()
+    from app.services.audit import audit_log
+    audit_log(db, current_user, "DELETE", "recurring_invoices", r.id, r.name, old_values=_para_auditoria(r))
+    db.delete(r); db.commit()
     return {"ok": True}
 
 

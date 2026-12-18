@@ -2928,3 +2928,35 @@ El portal del proveedor es para personas externas con acceso concedido; el detal
   - La petición enseña cada paso con quién lo dio y su fecha.
   - Los enlaces llevan código y nombre; si ya no se puede ver lo enlazado, se dice en lugar de fallar.
 - **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-MIT-262 · Tareas recurrentes: alta, edición y baja (PENDIENTE 90)
+- **Ruta:** `/tasks?view=recurrentes` · **Rol:** pm (con `colaboracion.gestionar`); comprobar también con un subcontratado · **Tipo:** funcional
+- **Precondición:** Un proyecto activo con al menos una persona del equipo.
+- **Pasos:**
+  1. Abrir la pestaña «Recurrentes» y pulsar «Nueva».
+  2. Elegir proyecto, título, frecuencia «Semanal», lunes y miércoles, responsable y fecha de inicio; guardar.
+  3. Editarla: frecuencia «Personalizada» cada 10 días y fecha de fin; guardar.
+  4. Probar una fecha de fin anterior a la de inicio.
+  5. Pausarla desmarcando «Activa» y después borrarla.
+  6. Entrar como subcontratado y abrir `/tasks`.
+- **Esperado:**
+  - La lista enseña cada cuánto, desde, hasta (o «Sin fin»), la próxima vez, el proyecto con código y nombre y el responsable por su nombre.
+  - Las fechas imposibles no se guardan y el mensaje dice por qué.
+  - Borrar pide confirmación. Las tareas ya creadas se quedan.
+  - El subcontratado no ve la pestaña ni las reglas de la empresa.
+  - La auditoría guarda el alta, el cambio (antes y después) y la baja.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-MIT-263 · Chat: editar un equipo, borrador y ajustes de retención (PENDIENTE 90)
+- **Ruta:** `/chat` · **Rol:** empleado (equipo y borrador); admin (retención) · **Tipo:** funcional
+- **Precondición:** Un equipo del chat creado por la persona y una conversación abierta.
+- **Pasos:**
+  1. En el equipo pulsar «Editar», cambiar el nombre y la descripción; guardar.
+  2. En una conversación escribir un mensaje sin enviarlo, ir a otra y volver; recargar la página.
+  3. Enviar el mensaje.
+  4. Como admin, en la administración del chat abrir los ajustes de retención, cambiar los meses que se guardan los mensajes y el tope; guardar. Probar unos meses por defecto mayores que el tope.
+- **Esperado:**
+  - El equipo cambia de nombre en la lista sin recargar.
+  - El texto escrito sigue ahí al volver y tras recargar; al enviarlo, el borrador desaparece.
+  - Unos meses por defecto mayores que el tope no se guardan y se dice por qué. El cambio queda en la auditoría.
+- **Resultado:** ☐ OK ☐ KO — notas:

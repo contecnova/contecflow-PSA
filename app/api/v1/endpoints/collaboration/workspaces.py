@@ -41,7 +41,9 @@ def my_workspace(current_user: User = Depends(get_current_user), db: Session = D
 
 @router.patch("/workspace", response_model=APIResponse[WorkspaceOut], summary="Actualizar workspace")
 def update_workspace(payload: WorkspaceUpdate, current_user: User = Depends(get_current_user), db: Session = Depends(get_db),
-    _rol: User = Depends(requiere_capacidad("colaboracion.usar")),  # auditoria 2026-09: dominio: trabajo interno diario; lo que hay que excluir es al subcontratado
+    # PENDIENTE 90: el espacio es de toda la empresa (nombre, icono, ajustes): lo cambia quien administra el
+    # chat, como la retención; con `colaboracion.usar` cualquier empleado lo renombraba.
+    _rol: User = Depends(requiere_capacidad("colaboracion.administrar")),
 ):
     ws = ws_svc.update_workspace(db, current_user, payload.model_dump(exclude_unset=True))
     return APIResponse.ok(data=WorkspaceOut(

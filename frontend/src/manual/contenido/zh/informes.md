@@ -45,6 +45,13 @@ Ana 想查看某个项目每个月的工时。
 
 要更改日期、{{reportes_ui.hora_de_envio}} 或邮箱地址，请在该报告上点击 {{common.edit}}。如果显示 {{reportes_ui.ultimo_envio_fallo}}，下方会说明原因。
 
+如果定时报告是指标报告，点击{{common.edit}}后还会出现{{reportes_ui.entrega_titulo}}：
+
+- 在{{reportes_ui.entrega_canales}}中勾选发送到哪里：电子邮件、Slack 或 Teams。至少需要选一个。
+- 选择{{reportes_ui.entrega_formato}}。
+- 使用 Slack 或 Teams 时，粘贴该工具提供的 Webhook 地址。保存后会显示{{reportes_ui.entrega_webhook_puesto}}：不会再次显示。如果该栏留空，则保留已保存的地址。
+- 勾选{{reportes_ui.entrega_solo_si_cambia}}，以免重复发送与上一份相同的报告。
+
 ## 搭建包含多个数字的报表
 
 [报表生成器](app:/informes)使用公司的指标，每个区块对应一个指标。

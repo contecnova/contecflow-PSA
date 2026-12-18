@@ -48,6 +48,18 @@ Los tickets nuevos salen ya con su fecha límite; los que estaban abiertos conse
 3. Si alguien debe autorizarlo, marca {{service_desk.svc_requires_approval}} y elige quién.
 4. En {{sd_cfg.ff_tasks}}, escribe los pasos: comprar, preparar, entregar. Cuando estén todos hechos, la petición se cierra sola.
 
+### Aprovisionar un servicio solo
+
+Para que un servicio haga cosas solo cuando se lanza sobre un ticket.
+
+1. En {{sd_cfg.cfg_tab_catalog}}, pulsa {{sd_cfg.aprov_boton}} en la fila del servicio.
+2. Enciende {{sd_cfg.aprov_activo}}. Con {{sd_cfg.aprov_avisar}}, el historial del ticket deja constancia.
+3. En {{sd_cfg.aprov_pasos}}, elige un tipo en {{sd_cfg.aprov_nuevo_paso}} y pulsa {{sd_cfg.aprov_anadir}}. Se rellenan aquí tres tipos: un comentario ({{sd_cfg.aprov_comentario}}), un cambio de estado ({{sd_cfg.aprov_estado}}) y asignar un grupo, que eliges de la lista por su nombre ({{sd_cfg.aprov_grupo}}).
+4. Los pasos se hacen en el orden de la lista. La papelera quita uno.
+5. Pulsa {{common.save}}.
+
+Los pasos de sistemas externos no se editan aquí: se ven por su nombre y se conservan tal cual, o se quitan. Su configuración está en la integración.
+
 ## Qué hay en las demás pestañas
 
 | Pestaña | Para qué |
@@ -68,6 +80,17 @@ Los tickets nuevos salen ya con su fecha límite; los que estaban abiertos conse
 Cada pestaña se guarda por separado y se aplica a lo que ocurra desde entonces.
 
 En {{sd_cfg.tab_status_page}}, abre un servicio para contar cómo va una avería: elige la {{sd_cfg.sp_fase}}, escribe el texto y pulsa {{sd_cfg.sp_publicar_novedad}}. Las plantillas que apagaste vuelven con {{sd_cfg.ver_inactivas}} y {{sd_cfg.reactivar}}. Un turno de guardia no se edita: quítalo y pon otro.
+
+### Cambiar los campos del alta de ticket
+
+Lo hace quien administra el Service desk.
+
+1. En el formulario para crear un ticket, pulsa {{createticket.wizard_campos}}.
+2. Arriba salen los campos actuales. Cambia la etiqueta de cada uno y marca {{createticket.campo_obligatorio}} si hay que rellenarlo. En un desplegable, cambia las {{createticket.opciones_campo}}, separadas por comas. La papelera quita el campo.
+3. Con {{createticket.contexto_cmdb}} y {{createticket.contexto_cliente}} eliges qué datos se sugieren al crear el ticket.
+4. Si quieres, escribe el {{createticket.motivo_cambio}} y pulsa {{common.save}}.
+
+Cada vez que guardas queda una versión, que puedes restaurar más abajo en el mismo asistente. El tipo de cada campo no se cambia.
 
 ## Lo que se hace solo
 

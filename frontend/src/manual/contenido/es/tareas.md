@@ -82,6 +82,21 @@ En las cuatro últimas puedes guardar tus filtros con {{planificador.guardar_vis
 
 En cualquiera de ellas, pulsa una tarea para abrirla. A una vista tuya le cambias el nombre con {{planificador.renombrar_vista}}. Dirección y los jefes de proyecto pueden marcarla como {{planificador.compartir_vista}}.
 
+## Repetir una tarea sola
+
+Sirve para el trabajo que vuelve siempre, como revisar las copias de seguridad cada lunes. Solo lo ve el personal interno: quien no es de la casa no tiene la pestaña.
+
+1. Abre [Tareas](app:/tasks) y pulsa la pestaña {{tareas_recurrentes.pestana}}. Sale lo que se repite, con {{tareas_recurrentes.col_cada}}, {{tareas_recurrentes.col_desde}}, {{tareas_recurrentes.col_hasta}}, {{tareas_recurrentes.col_proxima}}, el proyecto y el responsable.
+2. Si solo quieres un proyecto, elígelo en {{tasks.all_projects}}.
+3. Pulsa {{tareas_recurrentes.nueva}}. Elige el {{tareas_recurrentes.campo_proyecto}}, escribe {{tareas_recurrentes.campo_titulo}} y elige la {{tareas_recurrentes.campo_frecuencia}}: cada día, cada semana, cada mes o cada N días. En este último caso, pon {{tareas_recurrentes.campo_intervalo}}.
+4. Pon {{tareas_recurrentes.campo_desde}} y, si termina, {{tareas_recurrentes.campo_hasta}}. Si solo vale para ciertos días, márcalos en {{tareas_recurrentes.campo_dias_semana}}.
+5. Si quieres, elige la {{tareas_recurrentes.campo_prioridad}}, el {{tareas_recurrentes.campo_responsable}}, los {{tareas_recurrentes.campo_plazo}} (la tarea vence esos días después de cada repetición), las {{tareas_recurrentes.campo_horas}} y los {{tareas_recurrentes.campo_puntos}}.
+6. Pulsa {{common.save}}.
+
+La tarea aparece sola en el tablero cada vez que toca. Para pararla sin borrarla, edítala y apaga {{tareas_recurrentes.campo_activa}}: queda como {{tareas_recurrentes.pausada}}.
+
+Crear, editar y borrar es de quien tiene permiso de gestionar; el resto solo ve la lista. Si borras una regla, las tareas que ya creó se quedan.
+
 ## Si algo no sale
 
 | Qué ves | Qué hacer |

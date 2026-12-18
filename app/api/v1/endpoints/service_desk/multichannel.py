@@ -44,13 +44,20 @@ class NotifyIn(BaseModel):
 
 # ── Configuration endpoints ────────────────────────────────────────────────────
 
+def _sin_secretos(config: dict) -> dict:
+    """PENDIENTE 90: la lectura es de cualquier usuario y devolvía `email.inbound_secret` tal cual. El secreto
+    de verdad está en Credenciales (`inbound_email_service._secreto`); aquí nunca se enseña."""
+    return {k: ({c: v for c, v in val.items() if "secret" not in c} if isinstance(val, dict) else val)
+            for k, val in config.items()}
+
+
 @router.get("/config", summary="Configuración de canales de comunicación")
 def get_config(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     org_id = getattr(current_user, "organization_id", None)
-    return APIResponse.ok(data=get_multichannel_config(db, org_id))
+    return APIResponse.ok(data=_sin_secretos(get_multichannel_config(db, org_id)))
 
 
 @router.put("/config", summary="Guardar configuración de canales de comunicación")
@@ -65,7 +72,7 @@ def put_config(
     # Merge provided fields only
     data = payload.model_dump(exclude_unset=True)
     current.update(data)
-    return APIResponse.ok(data=save_multichannel_config(db, org_id, current))
+    return APIResponse.ok(data=_sin_secretos(save_multichannel_config(db, org_id, current)))
 
 
 @router.get("/channels", summary="Estado de los canales configurados")

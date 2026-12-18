@@ -33,6 +33,7 @@ import { EditarCanalModal, useCanalDe } from './FichasDeConversacion'
 import { Loader } from './PanelDeContexto'
 import { MentionMenu, MessageBubble, SlashMenu, ThreadPanel } from './Mensajes'
 import { LinkPickerModal } from './BusquedaYEnlaces'
+import { useBorradorDelChat } from '../../hooks/useBorradorDelChat'
 
 // ── Conversation pane ────────────────────────────────────────────────────────
 export function ConversationPane({ onBack, newConvAction, conv, currentUser, _bots, draft, setDraft, showSlashMenu, setShowSlashMenu }: {
@@ -67,6 +68,8 @@ export function ConversationPane({ onBack, newConvAction, conv, currentUser, _bo
     { headerMenuOpen: false, showAddMembers: false, editarCanal: false, linkPicker: null } as PanelUi,
   )
   const { headerMenuOpen, showAddMembers, editarCanal, linkPicker } = panelUi
+  // PENDIENTE 90: lo escrito sin enviar se guarda con espera y se recupera al volver (no mientras se edita un mensaje).
+  const borrador = useBorradorDelChat(conv?.id, draft, setDraft, !editing)
 
   const { data: messages = [], isLoading } = useQuery({
     queryKey: ['collab-messages', conv?.id],
@@ -259,6 +262,8 @@ export function ConversationPane({ onBack, newConvAction, conv, currentUser, _bo
       setEditing(null)
     } else {
       await send.mutateAsync(draft)
+      // El servidor borra el borrador del mensaje enviado (el de un hilo es otro borrador).
+      if (!activeThreadRoot) borrador.descartar()
     }
     setDraft('')
   }

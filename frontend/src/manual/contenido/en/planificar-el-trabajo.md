@@ -49,6 +49,8 @@ When it ends, Ana presses {{sprints.cerrar_sprint}}. {{sprints.velocity}} shows 
 
 If the goal or the dates change, use {{common.edit}}. Finished sprints can be opened too, with their tasks and what was said when they were closed.
 
+To change the order of a sprint's tasks, open its card. In the task list, each one has two arrows, one up and one down (Move up and Move down). Click them to put it earlier or later. The first task cannot move up and the last cannot move down. They only appear if you can change the sprint.
+
 ## Saying what goes before what
 
 The payment gateway cannot be tested without the catalogue.

@@ -233,6 +233,19 @@ def test_recurring_invalid_freq(client, admin_token, pm_token, db):
     assert r.status_code == 400
 
 
+def test_recurring_editar_valida_como_el_alta(client, admin_token, pm_token, db):
+    """PENDIENTE 90: editar con una frecuencia o una fecha mal escrita es 400 (antes, 500 o una regla rota)."""
+    pid = _create_project(client, pm_token, "rec9")
+    base = {"project_id": pid, "title": "Informe", "freq": "weekly", "start_date": str(date.today())}
+    rid = client.post("/api/v1/activity/recurring-tasks", json=base, headers=auth(admin_token)).json()["data"]["id"]
+    ruta = f"/api/v1/activity/recurring-tasks/{rid}"
+    assert client.patch(ruta, json={**base, "freq": "hourly"}, headers=auth(admin_token)).status_code == 400
+    assert client.patch(ruta, json={**base, "start_date": "31/12/2026"}, headers=auth(admin_token)).status_code == 400
+    assert client.patch(ruta, json={**base, "freq": "daily", "title": "Diario"}, headers=auth(admin_token)).status_code == 200
+    fila = next(x for x in client.get("/api/v1/activity/recurring-tasks", headers=auth(admin_token)).json()["items"] if x["id"] == rid)
+    assert (fila["freq"], fila["title"]) == ("daily", "Diario")
+
+
 def test_recurring_create_monthly_with_end(client, admin_token, pm_token, db):
     pid = _create_project(client, pm_token, "rec4")
     r = client.post("/api/v1/activity/recurring-tasks", json={
@@ -307,6 +320,31 @@ def test_recurring_materialize_real(client, admin_token, pm_token, db):
     r = client.post("/api/v1/activity/recurring-tasks/materialize", headers=auth(admin_token))
     assert r.status_code == 200
     assert r.json()["data"]["dry_run"] is False
+
+
+def test_recurring_pantalla_opciones_lista_y_auditoria(client, admin_token, pm_token, sub_token, db):
+    """PENDIENTE 90 (pantalla): frecuencias del enumerado, la lista con proyecto y próxima vez en una consulta,
+    proyecto ajeno o inexistente 404, auditoría de alta, edición y baja, y la lectura solo para personal interno."""
+    from app.models.activity import RecurringFreqType
+    from app.models.enterprise import AuditLog
+    r = client.get("/api/v1/activity/recurring-tasks/options", headers=auth(admin_token))
+    assert r.status_code == 200 and r.json()["data"]["freqs"] == [f.value for f in RecurringFreqType]
+    pid = _create_project(client, pm_token, "rec10")
+    base = {"project_id": pid, "title": "Copia semanal", "freq": "weekly", "start_date": str(date.today() + timedelta(days=2))}
+    assert client.post("/api/v1/activity/recurring-tasks", json={**base, "project_id": "no-existe"},
+                       headers=auth(admin_token)).status_code == 404
+    rid = client.post("/api/v1/activity/recurring-tasks", json=base, headers=auth(admin_token)).json()["data"]["id"]
+    fila = next(x for x in client.get("/api/v1/activity/recurring-tasks", headers=auth(admin_token)).json()["items"]
+                if x["id"] == rid)
+    assert fila["project_code"] and fila["project_name"] == "Test Project rec10"
+    assert fila["next_date"] == base["start_date"]
+    assert client.patch(f"/api/v1/activity/recurring-tasks/{rid}", json={**base, "title": "Copia diaria", "freq": "daily"},
+                        headers=auth(admin_token)).status_code == 200
+    assert client.delete(f"/api/v1/activity/recurring-tasks/{rid}", headers=auth(admin_token)).status_code == 200
+    acciones = {a for (a,) in db.query(AuditLog.action).filter(AuditLog.resource == "recurring_tasks",
+                                                                 AuditLog.resource_id == rid)}
+    assert acciones == {"CREATE", "UPDATE", "DELETE"}
+    assert client.get("/api/v1/activity/recurring-tasks", headers=auth(sub_token)).status_code == 403
 
 
 # ─── 5. CPM Critical Path ────────────────────────────────────────────────────

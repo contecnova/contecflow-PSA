@@ -82,6 +82,19 @@ Anything the client had not paid yet is taken off automatically. If they had alr
 
 > [!importante] The program does not send the credit note to the tax authority. Ask your accountant what your country requires.
 
+## Issuing the same invoice at regular intervals
+
+Use it for fixed fees, such as a monthly maintenance charge. The tab only appears for people with the invoicing permission.
+
+1. Open [{{nav.invoices}}](app:/invoices) and click the {{facturas_recurrentes.titulo}} tab. Each one shows its client, project, amount, how often it is issued and its next issue date.
+2. Click {{facturas_recurrentes.nueva}}.
+3. Type the {{facturas_recurrentes.nombre}}, choose the {{facturas_recurrentes.cliente}} and, if you want, the {{facturas_recurrentes.proyecto}}.
+4. Enter the {{facturas_recurrentes.importe}}, the {{facturas_recurrentes.moneda}}, the {{facturas_recurrentes.iva}} and, in {{facturas_recurrentes.frecuencia}}, how often it is issued: weekly, monthly, quarterly or yearly.
+5. Enter the {{facturas_recurrentes.proxima}} and, if it ends, the {{facturas_recurrentes.fin}}. You can also change the {{facturas_recurrentes.plazo}} and the {{facturas_recurrentes.concepto}}.
+6. Click {{common.save}}.
+
+In each row, the pencil edits it. The pause button stops issuing without deleting it, and the play button turns it on again. The bin deletes it: no more invoices will be issued, but the ones already issued stay.
+
 ## If something goes wrong
 
 | What you see | What to do |

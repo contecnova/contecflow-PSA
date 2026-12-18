@@ -82,6 +82,19 @@ resumen: 按工时或里程碑开票，发送发票，并在款项到账时登�
 
 > [!importante] 系统不会将红字发票发送给税务机关。请向您的会计师确认所在国家的要求。
 
+## 定期开具同一张发票
+
+适用于固定费用，例如每月的维护费。只有拥有开票权限的人才能看到这个标签页。
+
+1. 打开[{{nav.invoices}}](app:/invoices)，点击标签页{{facturas_recurrentes.titulo}}。每一条都显示客户、项目、金额、开具周期和下次开具日期。
+2. 点击{{facturas_recurrentes.nueva}}。
+3. 填写{{facturas_recurrentes.nombre}}，选择{{facturas_recurrentes.cliente}}，需要时再选择{{facturas_recurrentes.proyecto}}。
+4. 填写{{facturas_recurrentes.importe}}、{{facturas_recurrentes.moneda}}、{{facturas_recurrentes.iva}}，并在{{facturas_recurrentes.frecuencia}}中选择开具周期：每周、每月、每季度或每年。
+5. 填写{{facturas_recurrentes.proxima}}，如果有结束时间，再填写{{facturas_recurrentes.fin}}。还可以修改{{facturas_recurrentes.plazo}}和{{facturas_recurrentes.concepto}}。
+6. 点击{{common.save}}。
+
+在每一行中，铅笔用于编辑。暂停按钮会停止开具但不删除，播放按钮会重新启用。垃圾桶用于删除：之后不再开具发票，但已开具的发票会保留。
+
 ## 遇到问题时
 
 | 您看到的情况 | 处理方法 |

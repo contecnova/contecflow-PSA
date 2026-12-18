@@ -117,6 +117,7 @@ resumen: 邮件、签名、许可证、Microsoft 365、Git、Jira、单点登录
 - **Webhook 的地址**：如果您认为已被不该知道的人获得，请用 {{pagina_ent.rotar_direccion}} 更换。旧地址会立即失效。
 - **提供给其他程序的密钥**可以设置 {{pagina_ent.limite_por_dia}} 和 {{pagina_ent.caduca_el}} 日期。
 - **集成**可以直接编辑，无需重新输入密钥：留空则保留原有密钥。
+- **Webhook 的流程**在{{pagina_ent.webhooks}}中它的卡片上编辑，点击“编辑流程”铅笔。可以修改名称、描述和{{pagina_ent.flujo_estado}}。下方的{{pagina_ent.flujo_reintentos_por_paso}}中，每个步骤都有自己的{{pagina_ent.flujo_reintentos}}、{{pagina_ent.flujo_espera}}和{{pagina_ent.flujo_modo_espera}}：始终相同、线性或指数。点击{{common.save}}。
 
 ## {{ajustes.s_webhook_log}}：查看通知是否送达
 
@@ -174,6 +175,18 @@ resumen: 邮件、签名、许可证、Microsoft 365、Git、Jira、单点登录
 ![从文件导入数据](captura:admin-integraciones-importar)
 
 在历史记录中打开某次导入，可以查看导入了多少行以及其余行失败的原因。
+
+## {{ajustes.s_bi_incrustacion}}
+
+用于在其他工具中显示指标，例如 Teams 标签页、SharePoint 或内部网。在设置中打开{{ajustes.s_bi_incrustacion}}。由管理指标的人员操作。
+
+1. 如果希望在应用内部也能使用，勾选{{dataplatform.incr_propia}}。
+2. 在{{dataplatform.incr_sitios}}中，填写可以嵌入它们的站点地址。这些会叠加到安装本身已允许的站点上。
+3. 在{{dataplatform.incr_origenes}}中，填写使用 JavaScript SDK 加载指标的页面。
+4. 如果希望人们用其他身份提供商的账号登录，打开{{dataplatform.incr_sso}}。点击{{dataplatform.incr_anadir_emisor}}，填写与该提供商约定的{{dataplatform.incr_emisor}}、{{dataplatform.incr_firma}}和{{dataplatform.incr_secreto}}。
+5. 点击{{common.save}}。
+
+密钥不会再次显示：回来时会显示{{dataplatform.incr_secreto_puesto}}。如果该栏留空，则保留已保存的密钥。新的签发方必须填写密钥。
 
 ## 遇到问题时
 

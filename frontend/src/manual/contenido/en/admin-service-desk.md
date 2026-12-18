@@ -48,6 +48,18 @@ New tickets now come with their due date; those already open keep theirs. If a c
 3. If someone must authorise it, tick {{service_desk.svc_requires_approval}} and choose who.
 4. In {{sd_cfg.ff_tasks}}, write the steps: buy, prepare, deliver. When all are done, the request closes by itself.
 
+### Provisioning a service automatically
+
+So that a service does things on its own when it is launched on a ticket.
+
+1. In {{sd_cfg.cfg_tab_catalog}}, click {{sd_cfg.aprov_boton}} on the service's row.
+2. Turn on {{sd_cfg.aprov_activo}}. With {{sd_cfg.aprov_avisar}}, the ticket history keeps a record.
+3. In {{sd_cfg.aprov_pasos}}, choose a type in {{sd_cfg.aprov_nuevo_paso}} and click {{sd_cfg.aprov_anadir}}. Three types are filled in here: a comment ({{sd_cfg.aprov_comentario}}), a status change ({{sd_cfg.aprov_estado}}) and assigning a group, which you choose from the list by name ({{sd_cfg.aprov_grupo}}).
+4. The steps run in the order of the list. The bin removes one.
+5. Click {{common.save}}.
+
+Steps from external systems are not edited here: they are shown by name and kept as they are, or removed. Their settings are in the integration.
+
 ## What's in the other tabs
 
 | Tab | What it is for |
@@ -68,6 +80,17 @@ New tickets now come with their due date; those already open keep theirs. If a c
 Each tab is saved separately and applies to whatever happens from then on.
 
 In {{sd_cfg.tab_status_page}}, open a service to say how an outage is going: choose the {{sd_cfg.sp_fase}}, write the text and press {{sd_cfg.sp_publicar_novedad}}. Templates you switched off come back with {{sd_cfg.ver_inactivas}} and {{sd_cfg.reactivar}}. An on-call shift cannot be edited: remove it and add another.
+
+### Changing the fields of the ticket form
+
+This is done by whoever administers the Service desk.
+
+1. In the form to create a ticket, click {{createticket.wizard_campos}}.
+2. The current fields appear at the top. Change each one's label and tick {{createticket.campo_obligatorio}} if it must be filled in. In a drop-down, change the {{createticket.opciones_campo}}, separated by commas. The bin removes the field.
+3. With {{createticket.contexto_cmdb}} and {{createticket.contexto_cliente}} you choose what data is suggested when creating the ticket.
+4. If you want, write the {{createticket.motivo_cambio}} and click {{common.save}}.
+
+Every time you save, a version is kept, which you can restore further down in the same wizard. The type of each field cannot be changed.
 
 ## What happens on its own
 

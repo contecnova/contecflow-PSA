@@ -389,6 +389,8 @@ export type InformeProgramado = {
   frequency: string
   recipients: string[]
   informe_clave: string | null
+  /** `informe` = programa de entrega de BI (canales, formato y webhooks en `/bi/delivery/schedules/{id}`). */
+  report_type?: string | null
   include_pdf: boolean
   include_narrative: boolean
   /** 0 = lunes. */
@@ -408,3 +410,36 @@ export type InformeProgramadoCreado = { ok: boolean; id: string }
 
 /** ScheduledReportRunOut; con cola, 202 `respuesta_en_cola` con `status: 'queued'`. */
 export type EjecucionDeInformeProgramado = { ok: boolean; recipients: string[]; status?: 'queued'; report_id?: string }
+
+/** `GET /bi/delivery/schedules/{id}` (bi_report_delivery_service.publico): sin las URL de los webhooks. */
+export type EntregaDeBi = {
+  id: string
+  name: string
+  channels: string[]
+  export_format: string
+  send_only_on_change: boolean
+  slack_webhook_puesto: boolean
+  teams_webhook_puesto: boolean
+}
+
+/** `PUT /bi/delivery/schedules/{id}`: URL vacía o ausente = se conserva la guardada. */
+export type CambioDeEntregaDeBi = {
+  channels?: string[]
+  export_format?: string
+  send_only_on_change?: boolean
+  slack_webhook_url?: string
+  teams_webhook_url?: string
+}
+
+/** Emisor SSO de confianza de la incrustación; el secreto llega oculto (`********`) y vacío = se conserva. */
+export type EmisorSsoBi = { issuer: string; algorithm: string; secret?: string | null }
+
+/** `GET/PUT /bi/embed/config` (bi_embed_service.public_embed_config). */
+export type ConfigDeIncrustacionBi = {
+  allowed_origins: string[]
+  csp_frame_ancestors: string[]
+  sandbox_flags?: string[]
+  default_ttl_minutes?: number
+  sso_enabled: boolean
+  sso_trusted_issuers: EmisorSsoBi[]
+}

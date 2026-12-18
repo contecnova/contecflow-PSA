@@ -365,7 +365,7 @@ def list_delivery_schedules(
     current_user: User = Depends(get_current_user),
 ):
     org_id = getattr(current_user, "organization_id", None)
-    return APIListResponse.ok(items=delivery_svc.list_schedules(db, organization_id=org_id))
+    return APIListResponse.ok(items=[delivery_svc.publico(p) for p in delivery_svc.list_schedules(db, organization_id=org_id)])
 
 
 @router.get("/bi/delivery/schedules/{schedule_id}", summary="Detalle de schedule de entrega BI")
@@ -376,7 +376,7 @@ def get_delivery_schedule(
 ):
     org_id = getattr(current_user, "organization_id", None)
     try:
-        return APIResponse.ok(data=delivery_svc.get_schedule(db, organization_id=org_id, schedule_id=schedule_id))
+        return APIResponse.ok(data=delivery_svc.publico(delivery_svc.get_schedule(db, organization_id=org_id, schedule_id=schedule_id)))
     except ValueError as exc:
         raise desde_valor(404, exc) from exc
 
@@ -390,7 +390,7 @@ def create_delivery_schedule(
 ):
     org_id = getattr(current_user, "organization_id", None)
     try:
-        return APIResponse.ok(data=delivery_svc.create_schedule(
+        return APIResponse.ok(data=delivery_svc.publico(delivery_svc.create_schedule(
             db,
             organization_id=org_id,
             name=body.name,
@@ -405,7 +405,7 @@ def create_delivery_schedule(
             is_active=body.is_active,
             send_only_on_change=body.send_only_on_change,
             usuario=current_user,
-        ))
+        )))
     except ValueError as exc:
         raise desde_valor(422, exc) from exc
 
@@ -420,13 +420,13 @@ def update_delivery_schedule(
 ):
     org_id = getattr(current_user, "organization_id", None)
     try:
-        return APIResponse.ok(data=delivery_svc.update_schedule(
+        return APIResponse.ok(data=delivery_svc.publico(delivery_svc.update_schedule(
             db,
             organization_id=org_id,
             schedule_id=schedule_id,
             payload=body.model_dump(exclude_none=True),
             usuario=current_user,
-        ))
+        )))
     except ValueError as exc:
         code = 404 if "not_found" in str(exc) else 422
         raise desde_valor(code, exc) from exc

@@ -331,7 +331,7 @@ def update_workflow(
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("facturacion.gestionar")),
 ):
-    return APIResponse.ok(data=_svc.update_workflow(wf_id, payload, db))
+    return APIResponse.ok(data=_svc.update_workflow(wf_id, payload, db, usuario=current_user))
 
 
 @router.delete("/automation-workflows/{wf_id}", response_model=APIResponse[OkResponse], summary="Eliminar workflow")

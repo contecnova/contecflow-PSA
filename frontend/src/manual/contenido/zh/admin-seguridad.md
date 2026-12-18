@@ -149,6 +149,8 @@ Marta 在这段时间内拥有该权限，之后自动失去。如果提前完�
 
 删除规则可以只适用于某个团队或频道：请按名称选择。规则也可以编辑、关闭和删除。法律保留不能修改：请另建一个，然后解除原来的保留。
 
+在{{chat_admin.tab_retention}}中还有{{chat_admin.ajustes_retencion}}：没有专属规则的消息保存的{{chat_admin.meses_por_defecto}}，以及一条规则最多可以要求的{{chat_admin.meses_maximos}}。点击{{common.save}}。应用不允许低于公司法律要求的期限，也不允许把默认月数设得高于上限。
+
 ## 遇到问题时
 
 | 您看到的情况 | 处理方法 |

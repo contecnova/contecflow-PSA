@@ -446,6 +446,14 @@ from app.services.textos_de_salida import texto
 #: Prefijo de la clave de configuracion por servicio del catalogo.
 PREFIJO_CLAVE_APROVISIONAMIENTO = "sd.catalog.provisioning."
 
+#: Los pasos que sabe ejecutar `ejecutar_pasos_de_aprovisionamiento` (PENDIENTE 90: la ruta guardaba cualquier
+#: `type` y el paso desconocido solo fallaba al ejecutarse; la pantalla los lee de aquí).
+TIPOS_DE_PASO_LOCALES = ("comment", "status_change", "assign_group")
+TIPOS_DE_PASO = TIPOS_DE_PASO_LOCALES + (
+    "provision_identity", "create_ad_user", "disable_ad_user", "assign_license", "revoke_license",
+    "terraform", "terraform_apply", "terraform_destroy", "terraform_plan", "ansible", "ansible_playbook",
+)
+
 #: Cuanto se guarda del resultado de un paso en el historial. El resultado de un
 #: proveedor externo puede traer una respuesta larga y esto es un campo de
 #: auditoria, no un almacen de respuestas.
@@ -486,9 +494,23 @@ def configuracion_de_aprovisionamiento(
 
 
 def guardar_configuracion_de_aprovisionamiento(
-    db: _SesionProv, service_item_id: str, org_id, config: dict,
+    db: _SesionProv, service_item_id: str, org_id, config: dict, user=None,
 ) -> None:
+    # PENDIENTE 90: el servicio tiene que ser de la empresa (antes se guardaba para cualquier id) y el cambio
+    # deja rastro; en la auditoría van los tipos de paso, no su contenido (puede llevar credenciales).
+    from app.models.service_desk import ServiceItem
+    from app.services.audit import audit_log
+    from app.core.codigos_de_error import error
+    servicio = db.query(ServiceItem).filter(ServiceItem.id == service_item_id,
+                                            ServiceItem.organization_id == org_id).first()
+    if servicio is None:
+        raise error(404, "no_encontrado", detail="Servicio no encontrado", que="servicio")
     fila = _fila_de_configuracion(db, service_item_id, org_id)
+    audit_log(db, user, "UPDATE", "sd.catalog.provisioning", service_item_id, servicio.name,
+              new_values={"enabled": bool(config.get("enabled")),
+                          "notify_on_provision": bool(config.get("notify_on_provision")),
+                          "steps": [str(p.get("type")) for p in config.get("steps") or []]},
+              organization_id=org_id)
     valor = _json_prov.dumps(config, ensure_ascii=False)
     if fila:
         fila.value = valor
@@ -636,8 +658,17 @@ def ejecutar_pasos_de_aprovisionamiento(db: _SesionProv, ticket, current_user, s
                                                    origen="catalogo_aprovisionamiento")
                 steps_done.append({"type": step_type, "status": "ok"})
             elif step_type == "assign_group":
-                ticket.assigned_group = step.get("group", ticket.assigned_group)
-                steps_done.append({"type": step_type, "status": "ok"})
+                # 18-12-2026 (PENDIENTE 90): asignaba un texto a la relación `assigned_group` y el paso fallaba
+                # siempre. Ahora el grupo se busca en la empresa del ticket (por id o, en configuraciones antiguas,
+                # por nombre) y se asigna por `assigned_group_id`; si no existe, el paso queda en error.
+                from app.models.service_desk.agents import AgentGroup
+                valor = str(step.get("group") or "").strip()
+                grupo = db.query(AgentGroup).filter(
+                    AgentGroup.organization_id == ticket.organization_id,
+                    (AgentGroup.id == valor) | (AgentGroup.name == valor)).first() if valor else None
+                if grupo is not None:
+                    ticket.assigned_group_id = grupo.id
+                steps_done.append({"type": step_type, "status": "ok" if grupo is not None else "error"})
             else:
                 if str(step_type).lower() in ("assign_license", "revoke_license"):
                     # Fase 4 de licencias y hardware: el paso actualiza ALM y, si

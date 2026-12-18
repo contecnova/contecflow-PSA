@@ -1415,6 +1415,35 @@ Fichas y edición en pantalla de lo que ya se guardaba. Rutas nuevas (`/api/v1`)
 - **RGPD y retención:** sin datos personales nuevos. Los nombres de los grupos de Microsoft se leen al abrir la
   pantalla y no se guardan.
 
+## 7.44 Ediciones del servidor con su pantalla (PENDIENTE 90, 18-12-2026; migración 378)
+
+Cada ruta que el servidor dejaba editar sin pantalla tiene ahora pantalla, o se explica por qué no la necesita
+(`tests/test_todo_lo_editable_tiene_pantalla_2026_12.py`, sin ningún hueco). Lo que cambia en control y auditoría:
+
+- **Tareas recurrentes (`/activity/recurring-tasks`):** la lista enseñaba las reglas de toda la empresa a cualquier
+  sesión, también a subcontratados. Ahora la lista exige `colaboracion.usar`; crear, editar y borrar
+  `colaboracion.gestionar`, y editar pasa por ABAC como borrar. Las tres escrituras se auditan (antes, ninguna).
+  Proyecto y responsable tienen que ser de la empresa.
+- **Facturas recurrentes (`/bookings/recurring`):** pasan de `reservas.*` a `facturacion.gestionar`, porque emiten
+  facturas. Nueva baja (las facturas ya emitidas se quedan). Alta, cambio y baja se auditan, con importe, IVA, moneda
+  y fechas validados.
+- **Orden del sprint:** la ruta no comprobaba que el sprint fuera del proyecto ni de la empresa. Ahora responde que no
+  existe.
+- **Permisos por proyecto:** un nivel desconocido da 400 y el cambio de nivel se audita (`UPDATE_PERMISSION`).
+- **Chat:** el espacio de trabajo pasa a `colaboracion.administrar`. Los ajustes de retención se validan (los meses
+  por defecto no superan el tope) y se auditan. El borrador se guarda por conversación y persona, y se borra al enviar.
+- **Multicanal:** la configuración ya no devuelve el secreto de la entrada de correo.
+- **Aprovisionamiento del catálogo:** solo para un servicio de la empresa y con pasos conocidos. Se audita. El paso
+  «asignar grupo» solo asigna grupos de la empresa del ticket.
+- **Flujos de automatización de facturación y reintentos por paso:** estados y topes validados; auditados.
+- **BI:** las entregas programadas ya no devuelven las URL de webhook. La incrustación valida los orígenes, para que no
+  se cuele nada en la cabecera CSP; el secreto del SSO externo no se vuelve a enseñar; los cambios se auditan.
+- **Análisis de contrato con IA:** se enlaza con un contrato de la empresa (422 si es ajeno). El enlace se audita y
+  queda vacío si se borra el contrato (`ON DELETE SET NULL`).
+- **BPM:** sin procesos nuevos. Las facturas que emiten las facturas recurrentes siguen `invoice_workflow`.
+- **RGPD y retención:** sin datos personales nuevos. El borrador del chat es texto de la propia persona: se borra al
+  enviarlo.
+
 ## 8. Descartado (no es proceso de negocio)
 
 Ver `SIN_PROCESO` y `SIN_PROCESO_CAPACIDAD` en `app/core/procesos_de_modulo.py` (cada uno con su motivo): búsqueda,

@@ -150,6 +150,32 @@ def set_retention_settings(db: Session, org_id: str, datos: dict) -> dict:
     return valor
 
 
+def actualizar_ajustes_de_retencion(db: Session, user, datos: dict) -> dict:
+    """PENDIENTE 90: lo que guarda la pantalla, validado y con rastro.
+
+    Antes la ruta recibía un `dict` suelto: un texto daba 500, los meses por defecto podían superar el tope o
+    quedar por debajo del mínimo legal de la empresa (`RETENTION_MIN_DAYS`; el barrido los usa cuando no hay
+    política) y el cambio no dejaba rastro en la auditoría.
+    """
+    from app.services.settings_service import valores_de_negocio as _vn
+    org = _org(user)
+    valor = _normalizar_ajustes(datos)
+    if valor["default_months"] > valor["max_months"]:
+        raise error(422, "retencion_supera_maximo", detail=f"default_months exceeds max_months ({valor['max_months']})",
+                    max=valor["max_months"])
+    minimo = _vn.meses_minimos_de_retencion(db, org)
+    if valor["default_months"] < minimo:
+        raise error(422, "retencion_minimo_dias", detail=f"Mínimo {minimo * DIAS_POR_MES} días (RETENTION_MIN_DAYS)",
+                    dias=minimo * DIAS_POR_MES)
+    antes = get_retention_settings(db, org)
+    audit_log.write(
+        db, organization_id=org, actor_user_id=user.id, actor_client_id=None,
+        action="retention.settings_updated", entity_type="retention_settings", entity_id=None,
+        payload={"antes": antes, "despues": valor},
+    )
+    return set_retention_settings(db, org, valor)
+
+
 # ── Políticas de retención ──────────────────────────────────────────────────
 
 def list_policies(db: Session, user) -> list[CollaborationRetentionPolicy]:

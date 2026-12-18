@@ -49,6 +49,8 @@ Al acabar, Ana pulsa {{sprints.cerrar_sprint}}. En {{sprints.velocity}} se ve cu
 
 Si cambian el objetivo o las fechas, usa {{common.edit}}. Los sprints terminados también se abren, con sus tareas y lo que se comentó al cerrarlos.
 
+Para cambiar el orden de las tareas de un sprint, abre su ficha. En la lista de tareas, cada una lleva dos flechas, una hacia arriba y otra hacia abajo (Subir y Bajar). Púlsalas para ponerla antes o después. La primera no puede subir ni la última bajar. Solo salen si puedes cambiar el sprint.
+
 ## Decir qué va antes de qué
 
 La pasarela de pago no se puede probar sin el catálogo.

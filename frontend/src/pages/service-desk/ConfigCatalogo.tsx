@@ -8,13 +8,14 @@ import { extractErr } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import { useToast } from '../../context/ToastContext'
 import { useAppT } from '../../i18n/AppLangContext'
-import { Folder, Languages, Lock, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { Folder, Languages, Lock, Pencil, Plus, Trash2, Workflow, X } from 'lucide-react'
 import { Button, Spinner, EmptyState, Modal, PieDeModal, Select, TablaSimple, Checkbox, Input, useErroresDeCampo, IconButton } from '../../components/ui'
 import { DialogoDeVersionesDeContenido } from '../../components/traduccion/VersionesDeContenidoPanel'
 import { COLOR_CATEGORIA_POR_DEFECTO, COLOR_DATO_POR_DEFECTO } from '../../constants/theme'
 import { sdCatalogApi, sdGroupsApi, approvalsApi } from '../../services/api'
 import { PBadge, etiquetaSd } from './sdUtils'
 import { type Cat, PRIORITY_LABEL_MAP, type Svc, type Traduciendo, useAvisoDeDesactualizadas } from './ConfigTabComun'
+import AprovisionamientoDelServicio from './AprovisionamientoDelServicio'
 
 // ── Catalog Config ────────────────────────────────────────────────────────────
 export function CatalogConfig() {
@@ -32,6 +33,7 @@ export function CatalogConfig() {
   const [editingCat, setEditingCat] = useState<Cat | null>(null)
   const [editingSvc, setEditingSvc] = useState<Svc | null>(null)
   const [traduciendo, setTraduciendo] = useState<Traduciendo | null>(null)
+  const [aprovisionando, setAprovisionando] = useState<Svc | null>(null)
   // 17-11-2026: errores de validación del servidor junto a cada campo.
   const camposCat = useErroresDeCampo()
   const camposSvc = useErroresDeCampo()
@@ -113,6 +115,8 @@ export function CatalogConfig() {
                       <td className="sdcfg-td--actions">
                         <div className="sdcfg-row-actions">
                           <IconButton variante="caja" ariaLabel={`${t('common.edit')} ${svc.name}`} onClick={() => setEditingSvc({...svc, category_id: cat.id})}><Pencil /></IconButton>
+                          <IconButton variante="caja" ariaLabel={t('sd_cfg.aprov_titulo', { nombre: svc.name })} title={t('sd_cfg.aprov_boton')}
+                            onClick={() => setAprovisionando(svc)}><Workflow /></IconButton>
                           <IconButton variante="caja" ariaLabel={t('traduccion_admin.portal_versiones_de', { nombre: svc.name })}
                             onClick={() => setTraduciendo({ tipo: 'catalog_service', id: svc.id, etiqueta: svc.name })}><Languages /></IconButton>
                           <IconButton variante="caja" tono="peligro" ariaLabel={`${t('common.delete')} ${svc.name}`} onClick={() => { openConfirmGlobal({ message: t('config.confirmar_eliminar_servicio'), onConfirm: () => deleteSvc(svc.id), danger: true }) }}><Trash2 /></IconButton>
@@ -149,6 +153,7 @@ export function CatalogConfig() {
           onSave={d => updateSvc({id: editingSvc.id, ...d})}
           isPending={false} errorDe={camposSvc.de} />
       )}
+      {aprovisionando && <AprovisionamientoDelServicio servicio={aprovisionando} onClose={() => setAprovisionando(null)} />}
       {traduciendo && (
         <DialogoDeVersionesDeContenido tipo={traduciendo.tipo} id={traduciendo.id} etiqueta={traduciendo.etiqueta} onClose={() => setTraduciendo(null)} />
       )}

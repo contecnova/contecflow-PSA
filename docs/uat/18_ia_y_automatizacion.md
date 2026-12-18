@@ -1003,3 +1003,15 @@ Roles: `ia.ver` (menú del grupo, NexusAgent, NexusOracle, Automatizaciones de l
   - Aparecen «Datos del proceso guardados» y «Proceso duplicado»; la copia es independiente.
   - La instancia enseña sus datos y dónde está parada.
 - **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-IA-086 · Enlazar un análisis de contrato con su contrato (PENDIENTE 90)
+- **Ruta:** `/contracts-ai` · **Rol:** quien tenga `ia.gestionar` · **Tipo:** funcional
+- **Precondición:** Un análisis de contrato hecho y un contrato de la empresa.
+- **Pasos:**
+  1. Abrir el análisis y elegir el contrato en «Contrato».
+  2. Pulsar el enlace al contrato; volver y quitar el enlace.
+- **Esperado:**
+  - El contrato sale con su código y nombre y el enlace abre su ficha.
+  - Quitarlo deja «Sin contrato».
+  - Los dos cambios quedan en la auditoría. Si se borra el contrato, el análisis se queda sin enlace en vez de fallar.
+- **Resultado:** ☐ OK ☐ KO — notas:

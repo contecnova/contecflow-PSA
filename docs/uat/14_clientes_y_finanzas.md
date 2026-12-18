@@ -32,8 +32,9 @@
 | Todo se abre, se edita y se enlaza | UAT-CLI-136 a UAT-CLI-147 |
 | Paneles al instante y cifras al día | UAT-CLI-148 |
 | Facturas rectificativas | UAT-CLI-149 a 152 |
+| Facturas recurrentes (/invoices?tab=recurrentes) | UAT-CLI-153 a 155 |
 
-Total de casos: 147.
+Total de casos: 150.
 
 ## Resumen financiero (/finance-dashboard)
 
@@ -1765,4 +1766,38 @@ Total de casos: 147.
 - **Esperado:**
   - El cobro y la rectificación se guardan sin reabrir el mes. Con fecha del mes cerrado no deja.
   - El cliente ve la original «Rectificada» y la rectificativa «Pendiente de devolver», con la factura que corrige, sin botón de pagar, y descarga su PDF.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+## Facturas recurrentes (/invoices?tab=recurrentes)
+
+### UAT-CLI-153 · Alta, edición y lista de facturas recurrentes
+- **Ruta:** `/invoices?tab=recurrentes` · **Rol:** pm · **Tipo:** funcional
+- **Precondición:** un proyecto con cliente.
+- **Pasos:**
+  1. Abrir la pestaña «Facturas recurrentes» y pulsar «Nueva factura recurrente».
+  2. Elegir el proyecto (se propone su cliente), importe, moneda, «Cada cuánto» y próxima emisión; guardar.
+  3. Editarla (lápiz) y cambiar el importe y la frecuencia.
+- **Esperado:**
+  - Sin ninguna, se ve el estado vacío con el botón de alta. «Cada cuánto» y «Moneda» solo ofrecen los valores del servidor (semanal, mensual, trimestral, anual; las monedas de la empresa).
+  - La fila muestra nombre, cliente por su nombre, proyecto con código y nombre, importe con su moneda, frecuencia, próxima emisión y «Activa». Ningún identificador.
+  - Un importe vacío o negativo, o una fecha de fin anterior a la próxima emisión, no se guarda y se explica. Auditoría del alta y de la edición.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CLI-154 · Pausar, activar y borrar una factura recurrente
+- **Ruta:** `/invoices?tab=recurrentes` · **Rol:** pm · **Tipo:** funcional
+- **Precondición:** una factura recurrente activa.
+- **Pasos:**
+  1. Pulsar «Pausar», luego «Activar».
+  2. Pulsar «Borrar» y confirmar.
+- **Esperado:**
+  - El estado pasa a «Pausada» y vuelve a «Activa». Borrar pide confirmación; al confirmar desaparece y las facturas ya emitidas se quedan. Auditoría de la edición y de la baja.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CLI-155 · Sin permiso de facturación no hay facturas recurrentes
+- **Ruta:** `/invoices` · **Rol:** employee (luis.vega) · **Tipo:** seguridad
+- **Precondición:** sesión sin `facturacion.gestionar`.
+- **Pasos:**
+  1. Escribir `/invoices?tab=recurrentes`. Llamar a `GET /api/v1/bookings/recurring`.
+- **Esperado:**
+  - No se ve la pestaña ni ningún botón de alta, edición o borrado; la API responde 403.
 - **Resultado:** ☐ OK ☐ KO — notas:

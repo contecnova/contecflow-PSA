@@ -225,6 +225,18 @@ def a_diccionario(fila) -> Dict[str, Any]:
     }
 
 
+def publico(programa: Dict[str, Any]) -> Dict[str, Any]:
+    """El programa para la API, sin las URL de Slack/Teams (llevan el secreto del webhook).
+
+    PENDIENTE 90 (18-12-2026): `/bi/delivery/schedules*` las devolvía en claro. Ahora solo dice si
+    están puestas (`*_puesto`); al guardar, vacío = se conserva la guardada.
+    """
+    salida = dict(programa)
+    for campo in ("slack_webhook_url", "teams_webhook_url"):
+        salida[campo.replace("_url", "_puesto")] = bool(salida.pop(campo, None))
+    return salida
+
+
 def list_schedules(db: Session, *, organization_id: Optional[str]) -> List[Dict[str, Any]]:
     filas = [a_diccionario(f) for f in _programas(db, organization_id).all()]
     return sorted(filas, key=lambda s: s.get("created_at") or "", reverse=True)

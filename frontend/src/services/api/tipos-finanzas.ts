@@ -800,3 +800,52 @@ export type TipoDeCambio = {
 
 /** POST /currency/rates: `created` o `updated` según si ya existía. */
 export type TipoDeCambioGuardado = TipoDeCambio & { created?: true; updated?: true }
+
+/** PENDIENTE 90: factura recurrente (`/bookings/recurring`). Proyecto con código y nombre en la misma fila. */
+export interface FacturaRecurrente {
+  id: string
+  name: string
+  project_id: string | null
+  project_code: string | null
+  project_name: string | null
+  contract_id: string | null
+  frequency: string
+  next_date: string | null
+  end_date: string | null
+  is_active: boolean
+  client_name: string | null
+  client_email: string | null
+  client_vat: string | null
+  amount: number
+  tax_rate: number
+  total: number
+  currency: string
+  description: string | null
+  payment_terms_days: number
+  last_generated_at: string | null
+  total_generated: number
+}
+
+/** Valores cerrados de las facturas recurrentes: los da el servidor (`/bookings/recurring/options`). */
+export interface OpcionesDeRecurrentes {
+  frequencies: string[]
+  currencies: string[]
+  default_currency: string
+  default_tax_rate: number
+}
+
+export interface DatosDeRecurrente {
+  name: string
+  project_id: string | null
+  frequency: string
+  next_date: string
+  end_date: string | null
+  client_name: string | null
+  client_email: string | null
+  amount: number
+  tax_rate: number
+  currency: string
+  description: string | null
+  payment_terms_days: number
+  is_active: boolean
+}

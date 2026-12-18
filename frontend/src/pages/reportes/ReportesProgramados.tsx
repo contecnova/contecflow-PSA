@@ -22,7 +22,7 @@ import {
 import { openConfirmGlobal } from '../../context/ConfirmContext'
 import { useToast } from '../../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { scheduledReportsApi, apiUrl } from '../../services/api'
+import { scheduledReportsApi, biDeliveryApi, apiUrl } from '../../services/api'
 import { Button, EmptyState, Select, IconButton, Checkbox, Input, Cargando, Aviso } from '../../components/ui'
 import StatusBadge from '../../components/ui/StatusBadge'
 import { fmtDateTime, extractErr, formateadorDeFecha } from '../../utils/helpers'
@@ -31,6 +31,7 @@ import { useAppT } from '../../i18n/AppLangContext'
 import { POLL_FREQUENT_MS } from '../../constants/timings'
 import { type ScheduledReportCreate } from './compartido'
 import type { InformeProgramado } from '../../services/api/tipos-bi'
+import { EntregaDeInforme, cambioDeEntrega, type FormDeEntrega } from './EntregaDeInforme'
 
 const VACIO = {
   name: '', metric: 'hours_by_month', recipients: '', frequency: 'weekly', include_pdf: true,
@@ -46,7 +47,10 @@ export function ScheduledReportsTab() {
   const [showCreate, setShowCreate] = useState(false)
   const [editando, setEditando] = useState<InformeProgramado | null>(null)
   const [form, setForm] = useState(VACIO)
-  const cerrar = () => { setShowCreate(false); setEditando(null); setForm(VACIO) }
+  // PENDIENTE 90: canales, formato y webhooks si el programa es una entrega de BI (`report_type = informe`).
+  const [entrega, setEntrega] = useState<FormDeEntrega | null>(null)
+  const esEntrega = editando?.report_type === 'informe'
+  const cerrar = () => { setShowCreate(false); setEditando(null); setForm(VACIO); setEntrega(null) }
   const editar = (r: InformeProgramado) => {
     setForm({ name: r.name, metric: r.metric ?? '', recipients: r.recipients.join(', '), frequency: r.frequency, include_pdf: r.include_pdf,
       include_narrative: r.include_narrative, day_of_week: r.day_of_week ?? 0, day_of_month: r.day_of_month ?? 1, send_hour: r.send_hour ?? 8 })
@@ -60,9 +64,13 @@ export function ScheduledReportsTab() {
   })
 
   const { mutate: create, isPending: creating } = useMutation({
-    mutationFn: async (d: ScheduledReportCreate) => { await (editando ? scheduledReportsApi.toggle(editando.id, d) : scheduledReportsApi.create(d)) },
+    mutationFn: async (d: ScheduledReportCreate) => {
+      await (editando ? scheduledReportsApi.toggle(editando.id, d) : scheduledReportsApi.create(d))
+      if (editando && esEntrega && entrega) await biDeliveryApi.update(editando.id, cambioDeEntrega(entrega))
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['scheduled-reps'] })
+      if (editando) qc.invalidateQueries({ queryKey: ['bi-delivery', editando.id] })
       cerrar()
       toast.success(traducir(editando ? 'reportes_ui.programado_guardado' : 'reportes_ui.programado_creado'))
     },
@@ -169,12 +177,13 @@ export function ScheduledReportsTab() {
             label={traducir('reports.adjuntar_pdf_del_informe_al_email')} />
           <Checkbox className="rep-label-sm" checked={form.include_narrative}
             onChange={v => setForm(f => ({ ...f, include_narrative: v }))} label={traducir('reportes_ui.incluir_narrativa')} />
+          {editando && esEntrega && <EntregaDeInforme id={editando.id} valor={entrega} onCambio={setEntrega} />}
           <div className="u-actions-8">
             <Button variant="secondary" onClick={cerrar}>
               {traducir('common.cancel')}
             </Button>
             <Button icon={<CalendarClock />} onClick={submitForm} loading={creating}
-              disabled={!form.name || !form.recipients || form.send_hour < 0 || form.send_hour > 23 || form.day_of_month < 1 || form.day_of_month > 31}>
+              disabled={!form.name || !form.recipients || (esEntrega && !entrega?.channels.length) || form.send_hour < 0 || form.send_hour > 23 || form.day_of_month < 1 || form.day_of_month > 31}>
               {traducir(editando ? 'common.save' : 'reportes_ui.programar')}
             </Button>
           </div>

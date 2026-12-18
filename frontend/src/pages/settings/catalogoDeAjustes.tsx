@@ -180,6 +180,9 @@ export const SECCIONES_DE_AJUSTES: SeccionDeAjustes[] = [
   // No se unifica con `m365`: aquella usa variables de entorno de la instalación (calendario, Teams);
   // esta guarda credenciales de Graph por empresa para los informes de uso (bi_o365_service).
   { id: 'm365-informes', grupo: 'integraciones', capacidad: ADMIN, envolver: true, componente: pagina(() => import('../../components/bi/ConfigBiO365')) },
+  // PENDIENTE 90 (18-12-2026): quién puede incrustar los indicadores (Teams, SharePoint, intranet) y SSO externo
+  // (`PUT /bi/embed/config`, bi.administrar). Antes solo se cambiaba por la API.
+  { id: 'bi-incrustacion', grupo: 'integraciones', capacidad: 'bi.administrar', envolver: true, componente: pagina(() => import('../../components/bi/ConfigBiIncrustacion')) },
   // 19-11-2026: antes pestaña «Configuración» de /git (solo lectura; GET /git/webhooks es require_admin_or_pm).
   { id: 'git', grupo: 'integraciones', capacidad: 'proyectos.gobierno', envolver: true, componente: pagina(() => import('../../components/git/ConfigGit')) },
   { id: 'jira', grupo: 'integraciones', capacidad: ADMIN, rutaAntigua: '/jira-integration', componente: pagina(() => import('../JiraIntegrationPage')) },

@@ -30,6 +30,7 @@ import CatalogoInteligente from '../../components/servicedesk/CatalogoInteligent
 import { usePermiso } from '../../permisos/usePermiso'
 import { etiquetaDeCampoDinamico, etiquetaDeOpcionDinamica, valorDePistaDeEnrutado } from './camposDinamicosSd'
 import { cumple } from '../../lib/formularios/evaluar'
+import EditorDeCamposDinamicos from './EditorDeCamposDinamicos'
 
 type TicketType = 'incident' | 'service_request' | 'change' | 'problem' | 'question'
 type TicketPriority = 'p1_critical' | 'p2_high' | 'p3_medium' | 'p4_low'
@@ -455,6 +456,7 @@ export default function CreateTicketModal({ onClose, onCreated }: ModalProps) {
       <Modal open={administraSd && wizardOpen} onClose={() => setWizardOpen(false)} title={traducir('createticketmodal.wizard_de_campos_dinamicos')} size="lg">
         {wizardStep === 1 && (
           <div className="crtimo-grid-2">
+            {dynamicFormRules && <EditorDeCamposDinamicos reglas={dynamicFormRules} />}
             <div className="u-text2-sm">
               {traducir('createticketmodal.pega_csv_con_cabeceras_para_generar_campos')}
             </div>

@@ -156,5 +156,5 @@ def save_embed_config(
     _rol: User = Depends(requiere_capacidad("bi.administrar")),  # auditoria 2026-09: sensible: tokens de incrustacion
 ):
     org_id = str(current_user.organization_id or "global")
-    result = svc.save_embed_config(db, org_id, payload)
+    result = svc.save_embed_config(db, org_id, payload, usuario=current_user)
     return svc.public_embed_config(result)

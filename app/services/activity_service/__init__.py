@@ -32,6 +32,7 @@ from app.services.activity_service.salud import (  # noqa: F401
 from app.services.activity_service.tareas_recurrentes import (  # noqa: F401
     TaskModel,
     list_recurring_tasks_payload,
+    frecuencias_recurrentes,
     create_recurring_task_record,
     update_recurring_task_record,
     delete_recurring_task_record,

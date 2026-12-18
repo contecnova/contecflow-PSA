@@ -74,6 +74,17 @@ Los botones de dentro están en [Reuniones y calendario](manual:reuniones-y-cale
 
 Abre el chat con el icono de la barra de arriba y entra en sus preferencias. Puedes recibir todos los avisos, solo las menciones o ninguno, y pedir que no te moleste por la noche. El sonido se quita ahí mismo.
 
+## Cambiar un equipo y no perder lo que escribes
+
+Para cambiar un equipo:
+
+1. En [Chat](app:/chat), busca el equipo en {{chat.nav_teams}}, en la lista de conversaciones.
+2. Pulsa el lápiz que hay junto a su nombre ({{chat.editar_equipo}}).
+3. Cambia el {{chat.equipo_nombre}} o la {{chat.equipo_descripcion}}. Con {{chat.equipo_privado}}, solo lo ven sus miembros.
+4. Pulsa {{common.save}}.
+
+Lo que escribes y no envías se guarda solo en cuanto haces una pausa. Cada conversación tiene su propio borrador: si cambias de conversación o cierras la ventana, al volver lo encuentras donde lo dejaste. Cuando envías el mensaje, el borrador desaparece. Si sale {{chat.borrador_no_guardado}}, copia el texto antes de salir.
+
 ## Si algo no sale
 
 | Qué ves | Qué hacer |

@@ -176,6 +176,8 @@ export const projectSprintsApi = {
   velocity:      (projectId: PathId): Promise<AxiosResponse<Velocidad>> => api.get(`/sprints/${projectId}/velocity`),
   addTasks:      (projectId: PathId, sprintId: PathId, taskIds: PathId[]): Promise<AxiosResponse<TareasAnadidasAlSprint>> => api.post(`/sprints/${projectId}/sprints/${sprintId}/tasks`, { task_ids: taskIds }),
   removeTask:    (projectId: PathId, sprintId: PathId, taskId: PathId): Promise<AxiosResponse<ConfirmacionOk>> => api.delete(`/sprints/${projectId}/sprints/${sprintId}/tasks/${taskId}`),
+  /** Orden del sprint: `taskIds` en el orden nuevo (los que no estén en el sprint se ignoran). */
+  reorder:       (projectId: PathId, sprintId: PathId, taskIds: PathId[]): Promise<AxiosResponse<ConfirmacionOk>> => api.put(`/sprints/${projectId}/sprints/${sprintId}/reorder`, { task_ids: taskIds }),
   retrospective:      (projectId: PathId, sprintId: PathId): Promise<AxiosResponse<Retrospectiva>> => api.get(`/projects/${projectId}/sprints/${sprintId}/retrospective`),
   saveRetrospective:  (projectId: PathId, sprintId: PathId, data: unknown): Promise<AxiosResponse<RetrospectivaGuardada>> => api.put(`/projects/${projectId}/sprints/${sprintId}/retrospective`, data),
   burnup:             (projectId: PathId, sprintId: PathId): Promise<AxiosResponse<Burnup>> => api.get(`/sprints/${projectId}/sprints/${sprintId}/burnup`),

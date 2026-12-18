@@ -117,6 +117,7 @@ Tienes 30 días para responder.
 - **La dirección de un webhook** se cambia con {{pagina_ent.rotar_direccion}} si crees que la tiene quien no debe. La antigua deja de valer al momento.
 - **Una clave para otro programa** puede llevar un {{pagina_ent.limite_por_dia}} y una fecha en {{pagina_ent.caduca_el}}.
 - **Una integración** se edita sin volver a escribir su clave: si dejas el hueco vacío, se conserva.
+- **El flujo de un webhook** se edita desde su tarjeta en {{pagina_ent.webhooks}}, con el lápiz Editar el flujo. Puedes cambiar el nombre, la descripción y el {{pagina_ent.flujo_estado}}. Debajo, en {{pagina_ent.flujo_reintentos_por_paso}}, cada paso tiene sus {{pagina_ent.flujo_reintentos}}, la {{pagina_ent.flujo_espera}} y {{pagina_ent.flujo_modo_espera}}: siempre igual, lineal o exponencial. Pulsa {{common.save}}.
 
 ## {{ajustes.s_webhook_log}}: ver si los avisos llegan
 
@@ -174,6 +175,18 @@ Sale {{import_data.import_completed}} con cuántas filas han entrado. Empieza po
 ![Importar datos desde un fichero](captura:admin-integraciones-importar)
 
 En el historial, abre una importación para ver cuántas filas entraron y por qué fallaron las demás.
+
+## {{ajustes.s_bi_incrustacion}}
+
+Para enseñar los indicadores dentro de otra herramienta, como una pestaña de Teams, SharePoint o la intranet. Abre {{ajustes.s_bi_incrustacion}} en Configuración. Lo hace quien administra los indicadores.
+
+1. Marca {{dataplatform.incr_propia}} si quieres que funcione también dentro de la aplicación.
+2. En {{dataplatform.incr_sitios}}, escribe las direcciones de los sitios que pueden incrustarlos. Se suman a los que ya permite la instalación.
+3. En {{dataplatform.incr_origenes}}, escribe las páginas que cargan los indicadores con el SDK de JavaScript.
+4. Para que la gente entre con la cuenta de otro proveedor de identidad, enciende {{dataplatform.incr_sso}}. Pulsa {{dataplatform.incr_anadir_emisor}} y rellena el {{dataplatform.incr_emisor}}, la {{dataplatform.incr_firma}} y el {{dataplatform.incr_secreto}} que acordasteis con ese proveedor.
+5. Pulsa {{common.save}}.
+
+El secreto no se vuelve a mostrar: al volver, sale {{dataplatform.incr_secreto_puesto}}. Si dejas el hueco vacío, se conserva el guardado. Un emisor nuevo necesita su secreto.
 
 ## Si algo no sale
 

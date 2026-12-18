@@ -214,6 +214,11 @@ def reorder_sprint_backlog(
     current_user: User = Depends(get_current_user),
     _rol: User = Depends(requiere_capacidad("proyectos.responsables")),  # auditoria 2026-09: sus hermanas del fichero usan esa guarda
 ):
+    # PENDIENTE 90: como sus hermanas, el sprint tiene que ser de ese proyecto y de la empresa (antes se reordenaba
+    # cualquier sprint por su id, aunque la ruta nombrase otro proyecto).
+    enforce_abac(db, current_user, "sprint", sprint_id, action="update")
+    if not svc.get_sprint_simple(db, sprint_id, project_id, current_user):
+        raise error_http(404, "no_encontrado", detail="Sprint no encontrado", que="sprint")
     svc.reorder_sprint_backlog(db, sprint_id, payload.task_ids)
     return APIResponse.ok(data={"ok": True})
 

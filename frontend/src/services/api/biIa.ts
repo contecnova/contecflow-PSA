@@ -3,7 +3,7 @@ import type { AxiosResponse } from 'axios'
 import type { ConfirmacionOk } from './tipos-alm'
 import type { EstimacionDeEsfuerzo, SugerenciaDeAsignacion } from './tipos-rendimiento'
 import type { AccesoBi, CambioDeReaccionBi, CatalogoIa, ComentarioBi, DiagnosticoIa, EjecucionDeGobiernoBi, EnrutadoIa, EstadisticasIa, GastoIaDeHoy, LinajeBi, ListaConCuenta, MarcadorBi, ModelosSincronizadosIa, ProveedorIa, PruebaDeProveedorIa, ReglasDeGobiernoBi, ResumenDeGobiernoBi, RutasIa, SaludPredictiva, SensibilidadDeCampoBi, SincronizacionIa, VistaCompartidaBi } from './tipos-grc'
-import type { DatosDeInstantaneaBi, AdopcionO365, AlertaDisparadaBi, AvisoDePanelBi, BorradoDeDsr, CapacidadesDeAnomaliasBi, ComparticionDePanelBi, ConectorEtl, ConectoresEtl, ConfigO365, ConsentimientoBi, DeteccionDeAnomaliasBi, DiferenciaDeInstantaneasBi, EjecucionDeInformeProgramado, EstadisticasRgpd, EvaluacionDeAlertasBi, HistorialDeConsentimientoBi, InformeO365, InformeProgramado, InformeProgramadoCreado, InstantaneaDeDatasetBi, VersionesDeDatasetBi, LinajeDePlataformaBi, MascaraDeCampoBi, MetricaPersonalizadaBi, MetricasDeAlertaBi, MetricasDePrevisionBi, PortabilidadDeDsr, PrevisionBi, PrevisionesBi, PruebaDeConectorEtl, RegistroDeConectorEtl, ReglaDeAlertaBi, ResultadoDeAbandonoBi, ResumenDeEnviosBi, SincronizacionEtl, SincronizacionO365, SolicitudDsr, VersionDePanelBi } from './tipos-bi'
+import type { CambioDeEntregaDeBi, ConfigDeIncrustacionBi, EntregaDeBi, DatosDeInstantaneaBi, AdopcionO365, AlertaDisparadaBi, AvisoDePanelBi, BorradoDeDsr, CapacidadesDeAnomaliasBi, ComparticionDePanelBi, ConectorEtl, ConectoresEtl, ConfigO365, ConsentimientoBi, DeteccionDeAnomaliasBi, DiferenciaDeInstantaneasBi, EjecucionDeInformeProgramado, EstadisticasRgpd, EvaluacionDeAlertasBi, HistorialDeConsentimientoBi, InformeO365, InformeProgramado, InformeProgramadoCreado, InstantaneaDeDatasetBi, VersionesDeDatasetBi, LinajeDePlataformaBi, MascaraDeCampoBi, MetricaPersonalizadaBi, MetricasDeAlertaBi, MetricasDePrevisionBi, PortabilidadDeDsr, PrevisionBi, PrevisionesBi, PruebaDeConectorEtl, RegistroDeConectorEtl, ReglaDeAlertaBi, ResultadoDeAbandonoBi, ResumenDeEnviosBi, SincronizacionEtl, SincronizacionO365, SolicitudDsr, VersionDePanelBi } from './tipos-bi'
 import type { AlertasDeMetricas, AnomaliasDeImputacion, DesgloseDeMargen, FiltroDeMargen, CatalogoDeMetricas, CierreAutomatico, ClusterFusionado, ClustersDeAlertas, ComandoDeVoz, ComandoDeVozTranscrito, ConfigDeAutoResolucion, ConfigDelAgenteDeVoz, ConfigDelMotorSemantico, ConfigDelMotorSemanticoGuardada, ConsultaDeMetrica, Conversacion, CorreccionDeAsignacion, CasoDudoso, ConversacionResumen, ConversacionesArchivadas, DecisionDePasoDelAgente, EjecucionDelAgente, EjecucionDelAgenteEnCola, EjecucionDelAgenteResumen, EmbeddingsReconstruidos, EntrenamientoDelModelo, EscaneoDeCorrelacion, EstadisticasDeAutoResolucion, EstadisticasDeCorrelacion, EstadisticasDelMotorSemantico, EstadoDelAgente, EstimacionDelBacklog, EtapaDelEmbudoOlap, HorasPorSemana, KpisOlap, MargenMensualOlap, ModeloDePrediccion, NarrativaEjecutiva, OpcionesDeFiltroAnalitico, PerfilSemantico, PerfilSemanticoGuardado, PerfilesSemanticosGenerados, PrediccionDeDesvio, PrediccionImposible, RegistroDePrediccion, RespuestaDelAsistente, RiesgoDeLaCartera, SaludDeProyectoOlap, SesionDeVoz, SesionDeVozCreada, SesionesDeVoz, SugerenciaDeAsignacionDeTicket, SugerenciasDelGantt, TextoTransformado, TicketDeSesionDeVoz, TrabajoDeAutoResolucion, UtilizacionAvanzada, UtilizacionOlap, ValoracionDeRespuesta } from './tipos-analitica'
 import type { ParamsPeriodoApi } from '../../utils/periodo'
 import api, { type PathId, type QueryParams } from './_core'
@@ -199,6 +199,16 @@ export const scheduledReportsApi = {
   delete: (id: PathId): Promise<AxiosResponse<ConfirmacionOk>> => api.delete(`/billing-reports/scheduled-reports/${id}`),
   run:    (id: PathId): Promise<AxiosResponse<EjecucionDeInformeProgramado>> => api.post(`/billing-reports/scheduled-reports/${id}/run`),
   toggle: (id: PathId, data: unknown): Promise<AxiosResponse<InformeProgramado>> => api.patch(`/billing-reports/scheduled-reports/${id}`, data),
+}
+// PENDIENTE 90 (18-12-2026): canales, formato y webhooks de un programa de entrega de BI (`report_type = informe`).
+export const biDeliveryApi = {
+  get:    (id: PathId): Promise<AxiosResponse<EntregaDeBi>> => api.get(`/bi/delivery/schedules/${id}`),
+  update: (id: PathId, data: CambioDeEntregaDeBi): Promise<AxiosResponse<EntregaDeBi>> => api.put(`/bi/delivery/schedules/${id}`, data),
+}
+// PENDIENTE 90: quién puede incrustar los indicadores (Teams, SharePoint, intranet) y SSO externo.
+export const biEmbedApi = {
+  getConfig:  (): Promise<AxiosResponse<ConfigDeIncrustacionBi>> => api.get('/bi/embed/config'),
+  saveConfig: (data: Partial<ConfigDeIncrustacionBi>): Promise<AxiosResponse<ConfigDeIncrustacionBi>> => api.put('/bi/embed/config', data),
 }
 // ── AI Providers ──────────────────────────────────────────────────────────────
 export const aiProvidersApi = {

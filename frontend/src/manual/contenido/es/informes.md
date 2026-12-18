@@ -45,6 +45,13 @@ El informe aparece en la lista con su próximo envío. {{reportes_ui.enviar_ahor
 
 Para cambiar el día, la {{reportes_ui.hora_de_envio}} o los correos, pulsa {{common.edit}} en ese informe. Si pone {{reportes_ui.ultimo_envio_fallo}}, debajo se explica por qué.
 
+Si el informe programado es de indicadores, al pulsar {{common.edit}} sale además {{reportes_ui.entrega_titulo}}:
+
+- En {{reportes_ui.entrega_canales}}, marca por dónde llega: correo, Slack o Teams. Hace falta al menos uno.
+- Elige el {{reportes_ui.entrega_formato}}.
+- Para Slack o Teams, pega la dirección del webhook que te da esa herramienta. Una vez guardada, sale {{reportes_ui.entrega_webhook_puesto}}: no se vuelve a mostrar. Si dejas el hueco vacío, se conserva la guardada.
+- Marca {{reportes_ui.entrega_solo_si_cambia}} para no repetir un informe igual que el anterior.
+
 ## Montar un informe con varias cifras
 
 El [Constructor de informes](app:/informes) trabaja con las métricas de la empresa. Cada bloque es una.

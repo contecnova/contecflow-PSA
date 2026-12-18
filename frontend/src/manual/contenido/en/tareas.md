@@ -82,6 +82,21 @@ On the last four you can save your filters with {{planificador.guardar_vista}} s
 
 In any of them, press a task to open it. You change the name of a view of yours with {{planificador.renombrar_vista}}. Management and project managers can mark it as {{planificador.compartir_vista}}.
 
+## Repeating a task automatically
+
+Use it for work that always comes back, such as checking the backups every Monday. Only internal staff see it: people from outside the company do not get the tab.
+
+1. Open [Tasks](app:/tasks) and click the {{tareas_recurrentes.pestana}} tab. It lists what repeats, with {{tareas_recurrentes.col_cada}}, {{tareas_recurrentes.col_desde}}, {{tareas_recurrentes.col_hasta}}, {{tareas_recurrentes.col_proxima}}, the project and the person in charge.
+2. If you only want one project, choose it in {{tasks.all_projects}}.
+3. Click {{tareas_recurrentes.nueva}}. Choose the {{tareas_recurrentes.campo_proyecto}}, type {{tareas_recurrentes.campo_titulo}} and choose the {{tareas_recurrentes.campo_frecuencia}}: every day, every week, every month or every N days. In the last case, fill in {{tareas_recurrentes.campo_intervalo}}.
+4. Fill in {{tareas_recurrentes.campo_desde}} and, if it ends, {{tareas_recurrentes.campo_hasta}}. If it only applies to certain days, tick them in {{tareas_recurrentes.campo_dias_semana}}.
+5. If you want, choose the {{tareas_recurrentes.campo_prioridad}}, the {{tareas_recurrentes.campo_responsable}}, the {{tareas_recurrentes.campo_plazo}} (the task is due that many days after each repetition), the {{tareas_recurrentes.campo_horas}} and the {{tareas_recurrentes.campo_puntos}}.
+6. Click {{common.save}}.
+
+The task appears on the board by itself each time it is due. To stop it without deleting it, edit it and turn off {{tareas_recurrentes.campo_activa}}: it stays as {{tareas_recurrentes.pausada}}.
+
+Creating, editing and deleting is for people with permission to manage; everyone else only sees the list. If you delete a rule, the tasks it already created stay.
+
 ## If something goes wrong
 
 | What you see | What to do |

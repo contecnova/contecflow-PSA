@@ -64,8 +64,11 @@ def paso_de_workflow_propio(db, current_user, wf_id: str, step_id: str):
 
 def configurar_reintentos_de_paso(db, current_user, wf_id: str, step_id: str, payload: dict) -> dict:
     """Valida y guarda la politica de reintentos de un paso, y confirma."""
-    max_retries = int(payload.get("max_retries", 0))
-    delay_seconds = int(payload.get("delay_seconds", 0))
+    try:
+        max_retries = int(payload.get("max_retries", 0))
+        delay_seconds = int(payload.get("delay_seconds", 0))
+    except (TypeError, ValueError):   # PENDIENTE 90: un texto daba 500
+        raise error(400, "reintentos_fuera_de_rango", detail="max_retries must be between 0 and 10") from None
     backoff = str(payload.get("backoff", "none") or "none").lower()
     if max_retries < 0 or max_retries > 10:
         raise error(400, "reintentos_fuera_de_rango", detail="max_retries must be between 0 and 10")
@@ -77,12 +80,17 @@ def configurar_reintentos_de_paso(db, current_user, wf_id: str, step_id: str, pa
     step = paso_de_workflow_propio(db, current_user, wf_id, step_id)
 
     cfg = json.loads(step.config) if step.config else {}
+    anterior = _coerce_retry_policy(cfg)
     cfg["retry"] = {
         "max_retries": max_retries,
         "delay_seconds": delay_seconds,
         "backoff": backoff,
     }
     step.config = json.dumps(cfg)
+    # PENDIENTE 90 (18-12-2026): el cambio de la política de reintentos no dejaba rastro.
+    from app.services.audit import audit_log
+    audit_log(db, current_user, "UPDATE", "automation_workflow_steps", step.id, step.name,
+              old_values={"retry": anterior}, new_values={"retry": cfg["retry"]}, metadata={"workflow_id": wf_id})
     db.commit()
     return {
         "ok": True,

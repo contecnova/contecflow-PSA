@@ -354,8 +354,15 @@ class CanalConRecuento(NamedTuple):
 def update_workspace(db: Session, user, cambios: dict) -> CollaborationWorkspace:
     """Aplica cambios al workspace del usuario, creandolo si no existe."""
     ws = get_or_create_workspace(db, user)
+    # PENDIENTE 90: cambiaba el espacio de toda la empresa sin dejar rastro.
+    antes = {k: getattr(ws, k) for k in cambios}
     for k, v in cambios.items():
         setattr(ws, k, v)
+    audit_log.write(
+        db, organization_id=ws.organization_id, actor_user_id=user.id, actor_client_id=None,
+        action="workspace.updated", entity_type="workspace", entity_id=ws.id,
+        payload={"antes": antes, "despues": dict(cambios)},
+    )
     db.commit()
     return ws
 
@@ -413,8 +420,15 @@ def update_team(db: Session, user, team_id: str, cambios: dict) -> Collaboration
     )
     if not t:
         raise error(404, "no_encontrado", detail="Equipo no encontrado", que="equipo")
+    # PENDIENTE 90: como `update_channel`, el cambio queda en la auditoría encadenada.
+    antes = {k: getattr(t, k) for k in cambios}
     for k, v in cambios.items():
         setattr(t, k, v)
+    audit_log.write(
+        db, organization_id=t.organization_id, actor_user_id=user.id, actor_client_id=None,
+        action="team.updated", entity_type="team", entity_id=team_id,
+        payload={"antes": antes, "despues": dict(cambios)},
+    )
     db.commit()
     return t
 

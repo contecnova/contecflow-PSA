@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.models.enterprise import AuditLog
-from app.models.enterprise import ProjectPermission
+from app.models.enterprise import ProjectPermission, ProjectPermissionLevel
 from app.models.project import Project
 from app.models.user import User
 from app.services.audit import audit_log
@@ -17,7 +17,7 @@ from app.services.notifications import notify_user
 from datetime import timedelta
 from datetime import datetime as _dt
 from sqlalchemy.orm import joinedload
-from app.core.codigos_de_error import ErrorConCodigo
+from app.core.codigos_de_error import ErrorConCodigo, error
 from app.services.textos_de_salida import texto
 from app.services.textos_de_salida import rotulo, texto_para
 from app.services.formato_regional import idioma_de_salida
@@ -129,7 +129,7 @@ def grant_project_permission(project_id: str, payload, current_user, db: Session
     return {"ok": True}
 
 
-def update_project_permission(project_id: str, permission_id: str, payload, db: Session) -> dict:
+def update_project_permission(project_id: str, permission_id: str, payload, db: Session, current_user=None) -> dict:
     perm = db.query(ProjectPermission).filter(
         ProjectPermission.id == permission_id,
         ProjectPermission.project_id == project_id,
@@ -137,8 +137,21 @@ def update_project_permission(project_id: str, permission_id: str, payload, db: 
     ).first()
     if not perm:
         raise ValueError("not_found")
-    for k, v in payload.model_dump(exclude_unset=True).items():
+    cambios = payload.model_dump(exclude_unset=True)
+    # PENDIENTE 90: un nivel que no existe (o vacío) llegaba a la columna y la petición acababa en 500.
+    if "level" in cambios:
+        try:
+            cambios["level"] = ProjectPermissionLevel(cambios["level"])
+        except ValueError:
+            raise error(400, "valor_no_valido", detail=f"Nivel inválido: {cambios['level']}", valor=cambios["level"])
+    antes = {k: getattr(perm, k) for k in cambios}
+    for k, v in cambios.items():
         setattr(perm, k, v)
+    if current_user is not None:
+        # Cambiar el nivel es un cambio de privilegios: con su valor de antes y el de después, como conceder y revocar.
+        audit_log(db, current_user, "UPDATE_PERMISSION", "projects", project_id,
+                  old_values={"user_id": perm.user_id, **{k: str(getattr(v, "value", v)) for k, v in antes.items()}},
+                  new_values={"user_id": perm.user_id, **{k: str(getattr(v, "value", v)) for k, v in cambios.items()}})
     db.commit()
     return {"ok": True}
 

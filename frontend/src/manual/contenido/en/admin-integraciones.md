@@ -117,6 +117,7 @@ You have 30 days to respond.
 - **A webhook's address** is changed with {{pagina_ent.rotar_direccion}} if you think the wrong person has it. The old one stops working immediately.
 - **A key for another program** can have a {{pagina_ent.limite_por_dia}} and a date in {{pagina_ent.caduca_el}}.
 - **An integration** can be edited without typing its key again: if you leave the field empty, it is kept.
+- **The workflow of a webhook** is edited from its card in {{pagina_ent.webhooks}}, with the Edit the workflow pencil. You can change the name, the description and the {{pagina_ent.flujo_estado}}. Below, in {{pagina_ent.flujo_reintentos_por_paso}}, each step has its {{pagina_ent.flujo_reintentos}}, its {{pagina_ent.flujo_espera}} and {{pagina_ent.flujo_modo_espera}}: always the same, linear or exponential. Click {{common.save}}.
 
 ## {{ajustes.s_webhook_log}}: seeing whether notices arrive
 
@@ -174,6 +175,18 @@ You see {{import_data.import_completed}} with how many rows came in. Start with 
 ![Importing data from a file](captura:admin-integraciones-importar)
 
 In the history, open an import to see how many rows went in and why the others failed.
+
+## {{ajustes.s_bi_incrustacion}}
+
+To show the indicators inside another tool, such as a Teams tab, SharePoint or the intranet. Open {{ajustes.s_bi_incrustacion}} in Settings. It is done by whoever administers the indicators.
+
+1. Tick {{dataplatform.incr_propia}} if you want it to work inside the application too.
+2. In {{dataplatform.incr_sitios}}, type the addresses of the sites that may embed them. They add to the ones the installation already allows.
+3. In {{dataplatform.incr_origenes}}, type the pages that load the indicators with the JavaScript SDK.
+4. For people to sign in with the account of another identity provider, turn on {{dataplatform.incr_sso}}. Click {{dataplatform.incr_anadir_emisor}} and fill in the {{dataplatform.incr_emisor}}, the {{dataplatform.incr_firma}} and the {{dataplatform.incr_secreto}} you agreed with that provider.
+5. Click {{common.save}}.
+
+The secret is not shown again: when you come back, it shows {{dataplatform.incr_secreto_puesto}}. If you leave the field empty, the saved one is kept. A new issuer needs its secret.
 
 ## If something doesn't work
 

@@ -63,6 +63,10 @@ const STATUS_KEY: Record<string, string> = {
   resolved: 'status_resolved', closed: 'status_closed', cancelled: 'status_cancelled',
 }
 
+/** Los estados del ticket (`TicketStatus`) y su nombre en el idioma activo (PENDIENTE 90: para elegirlos en un paso). */
+export const ESTADOS_DE_TICKET = Object.keys(STATUS_KEY)
+export const etiquetaDeEstadoSd = (v: string) => (STATUS_KEY[v] ? traducirSinHook(`service_desk.${STATUS_KEY[v]}`) : v)
+
 /** Un código del Service Desk (estado de cambio, de problema...) en el idioma
  *  activo: `service_desk.<grupo>_<valor>`. Auditoría 2026-11: se pintaban
  *  con `.replace(/_/g, ' ')`, en inglés y en minúsculas. */

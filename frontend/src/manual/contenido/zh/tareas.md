@@ -82,6 +82,21 @@ Luis 要开始一项处于 {{tasks.status_todo}} 的任务。
 
 在任何一种视图中，点击任务即可打开。使用 {{planificador.renombrar_vista}} 可以更改您自己视图的名称。管理层和项目经理可以将其标记为 {{planificador.compartir_vista}}。
 
+## 让任务自动重复
+
+适用于总会回来的工作，例如每周一检查备份。只有内部人员能看到：公司外部的人没有这个标签页。
+
+1. 打开[任务](app:/tasks)，点击标签页{{tareas_recurrentes.pestana}}。列表显示会重复的内容，包括{{tareas_recurrentes.col_cada}}、{{tareas_recurrentes.col_desde}}、{{tareas_recurrentes.col_hasta}}、{{tareas_recurrentes.col_proxima}}、项目和负责人。
+2. 如果只想看某个项目，在{{tasks.all_projects}}中选择它。
+3. 点击{{tareas_recurrentes.nueva}}。选择{{tareas_recurrentes.campo_proyecto}}，填写{{tareas_recurrentes.campo_titulo}}，再选择{{tareas_recurrentes.campo_frecuencia}}：每天、每周、每月或每 N 天。选择最后一种时，填写{{tareas_recurrentes.campo_intervalo}}。
+4. 填写{{tareas_recurrentes.campo_desde}}，如果有结束时间，再填写{{tareas_recurrentes.campo_hasta}}。如果只在某几天生效，在{{tareas_recurrentes.campo_dias_semana}}中勾选。
+5. 需要时，可选择{{tareas_recurrentes.campo_prioridad}}、{{tareas_recurrentes.campo_responsable}}、{{tareas_recurrentes.campo_plazo}}（任务在每次重复后的这几天到期）、{{tareas_recurrentes.campo_horas}}和{{tareas_recurrentes.campo_puntos}}。
+6. 点击{{common.save}}。
+
+每到时间，任务会自动出现在看板上。要暂停而不删除，编辑它并关闭{{tareas_recurrentes.campo_activa}}：它会显示为{{tareas_recurrentes.pausada}}。
+
+创建、编辑和删除只限有管理权限的人；其他人只能看到列表。删除一条规则后，它已创建的任务会保留。
+
 ## 遇到问题时
 
 | 您看到的情况 | 处理方法 |

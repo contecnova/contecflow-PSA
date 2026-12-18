@@ -73,3 +73,21 @@ def test_el_admin_no_se_restringe(client, pm_token, admin_token, db):
     pid = _proyecto(client, pm_token)
     _permiso(db, pid, "admin-test-id", "none")
     assert client.get(f"/api/v1/projects/{pid}", headers=auth(admin_token)).status_code == 200
+
+
+def test_cambiar_nivel_por_enterprise_valida_y_deja_rastro(client, admin_token, pm_token, db):
+    """PENDIENTE 90: un nivel inexistente daba 500; el cambio de nivel queda en la cadena con antes y después."""
+    from app.models.enterprise import AuditLog
+    pid = _proyecto(client, pm_token, code="PERM9")
+    _permiso(db, pid, "pm-test-id", "viewer")
+    perm = db.query(ProjectPermission).filter_by(project_id=pid, user_id="pm-test-id").one()
+    ruta = f"/api/v1/enterprise/project-permissions/{pid}/{perm.id}"
+
+    assert client.patch(ruta, json={"level": "superjefe"}, headers=auth(admin_token)).status_code == 400
+    r = client.patch(ruta, json={"level": "manager"}, headers=auth(admin_token))
+    assert r.status_code == 200, r.text
+    db.expire_all()
+    assert db.get(ProjectPermission, perm.id).level == ProjectPermissionLevel.manager
+    rastro = db.query(AuditLog).filter_by(action="UPDATE_PERMISSION", resource_id=pid).one()
+    import json
+    assert json.loads(rastro.old_values)["level"] == "viewer" and json.loads(rastro.new_values)["level"] == "manager"

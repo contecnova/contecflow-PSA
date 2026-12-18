@@ -404,6 +404,12 @@ class RetentionPolicyUpdate(BaseModel):
     is_active: Optional[bool] = Field(None, description="Activa o apaga la política")
 
 
+class RetentionSettingsIn(BaseModel):
+    """PENDIENTE 90: antes un `dict` suelto (un texto daba 500)."""
+    default_months: int = Field(..., description="Meses que se guardan los mensajes sin política propia")
+    max_months: int = Field(..., description="Tope de meses que puede pedir una política")
+
+
 class RetentionPolicyOut(RetentionPolicyIn):
     id: str
     is_active: bool = Field(..., description="Indica si la política está activa")

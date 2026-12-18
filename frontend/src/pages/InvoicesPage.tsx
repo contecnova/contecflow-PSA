@@ -2,6 +2,7 @@
  * InvoicesPage — Facturación: crear, gestionar y hacer seguimiento de facturas
  */
 import { useState, useId, useEffect } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import type { CSSProperties } from 'react'
 import { downloadBlob, extractErr, fmtDate, localeActivo } from '../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
@@ -11,14 +12,16 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { invoicesApi, accountingApi, clientsApi, unwrapList } from '../services/api'
 import { useListaDeProyectos } from '../hooks/useListas'
 import type { BorradorDeFacturaDesdePartes, Factura } from '../services/api/tipos-finanzas'
-import { Button, Modal, PieDeModal, Spinner, EmptyState, FormField, ClientSelect, useSort, SortableTH, CabeceraSinOrden, Toolbar, KpiCard, StatusBadge, IconButton, Pulsable, Select, useErroresDeCampo, Input, SelectorDeContexto } from '../components/ui'
+import { Button, Modal, PieDeModal, Spinner, EmptyState, FormField, ClientSelect, useSort, SortableTH, CabeceraSinOrden, Toolbar, KpiCard, StatusBadge, IconButton, Pulsable, Select, useErroresDeCampo, Input, SelectorDeContexto, Tabs } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
-import { AlertTriangle, CheckCircle2, ClipboardList, CreditCard, Download, FileText, Hourglass, Loader2, Plus, RefreshCw, X } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, ClipboardList, CreditCard, Download, FileText, Hourglass, Loader2, Plus, RefreshCw, Repeat, X } from 'lucide-react'
 import { useAppT } from '../i18n/AppLangContext'
 import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
 import { useFichaEnUrl } from '../hooks/useFichaEnUrl'
 import FichaDeFactura from '../components/invoices/FichaDeFactura'
+import FacturasRecurrentes from '../components/invoices/FacturasRecurrentes'
+import { usePermiso } from '../permisos/usePermiso'
 import DateInput from '../components/ui/DateInput'
 
 import { useFormatoMoneda } from '../hooks/useFormatoMoneda'
@@ -192,13 +195,25 @@ function InvoicesTab() {
   const { sort: invSort, setSort: setInvSort, sortedData: sortedInvoices } = useSort(cobro ? invoices.filter(CUMPLE_COBRO[cobro]) : invoices, 'number')
 
   const compacto = (n?: number) => fmtMoneda(n ?? 0, { moneda: summary?.currency, compacto: true })
+  // PENDIENTE 90: pestaña «Facturas recurrentes» (solo con permiso de facturación; sin él ni se ve).
+  const [params, setParams] = useSearchParams()
+  const puedeRecurrentes = usePermiso('facturacion.gestionar')
+  const pestana = puedeRecurrentes && params.get('tab') === 'recurrentes' ? 'recurrentes' : 'facturas'
+  const irA = (id: string) => setParams(p => { const n = new URLSearchParams(p); if (id === 'facturas') n.delete('tab'); else n.set('tab', id); return n })
 
   return (
     <PageShell>
       <PageHeader icon={<CreditCard />} title={t('nav.invoices')} subtitle={t('invoices.subtitle')}
-        actions={<Button icon={<Plus />} onClick={() => abrirAlta('1')}>{t('invoices.new_invoice')}</Button>}
+        actions={pestana === 'facturas' ? <Button icon={<Plus />} onClick={() => abrirAlta('1')}>{t('invoices.new_invoice')}</Button> : undefined}
         exportTargetSelector='[data-export-table="invoices-list"]' exportFilePrefix='invoices' />
       <div className="ds-page">
+      {puedeRecurrentes && (
+        <Tabs ariaLabel={t('nav.invoices')} active={pestana} onChange={irA} items={[
+          { id: 'facturas', label: t('nav.invoices'), icon: <FileText size={14} /> },
+          { id: 'recurrentes', label: t('facturas_recurrentes.titulo'), icon: <Repeat size={14} /> },
+        ]} />
+      )}
+      {pestana === 'recurrentes' ? <FacturasRecurrentes /> : (<>
       {/* Summary KPIs: en la moneda de la empresa; lo que no tiene tipo de cambio no se suma y se dice. */}
       {summary && Object.keys(summary.sin_tipo_de_cambio ?? {}).length > 0 && (
         <div role="alert" className="invs-box">
@@ -398,6 +413,7 @@ function InvoicesTab() {
           </PieDeModal>
         </Modal>
       )}
+      </>)}
       </div>
     </PageShell>
   )

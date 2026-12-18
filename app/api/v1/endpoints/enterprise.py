@@ -125,7 +125,7 @@ def update_project_permission(
     db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("empresa.gestionar")),
 ):
     try:
-        return APIResponse.ok(data=_svc.update_project_permission(project_id, permission_id, payload, db))
+        return APIResponse.ok(data=_svc.update_project_permission(project_id, permission_id, payload, db, current_user))
     except ValueError:
         raise error_http(404, "no_encontrado", que="permiso")
 
