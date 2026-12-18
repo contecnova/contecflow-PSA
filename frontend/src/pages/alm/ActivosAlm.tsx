@@ -147,7 +147,7 @@ function AssetModal({ asset, vendors, onClose }: { asset: Partial<Asset> | null;
   const campos = useErroresDeCampo()
   const { mutate, isPending } = useMutation({
     onMutate: () => campos.limpiar(),
-    mutationFn: (d: DatosValidos<typeof esquema>) => isEdit ? assetsApi.update(asset.id, d) : assetsApi.create(d),
+    mutationFn: (d: DatosValidos<typeof esquema>) => asset?.id ? assetsApi.update(asset.id, d) : assetsApi.create(d),
     onSuccess: () => { validation.setErrors({}); qc.invalidateQueries({ queryKey: ['alm-assets'] }); onClose() },
     onError: (e: unknown) => { if (!campos.recoger(e)) toast.error(extractErr(e, t('ai.generic_error'))) },
   })

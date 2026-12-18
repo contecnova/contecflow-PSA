@@ -20,15 +20,12 @@ import { useAppLang } from '../../i18n/AppLangContext'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
 import { confirmar } from '../../context/ConfirmContext'
-import { extractErr, fmtDate } from '../../utils/helpers'
+import { extractErr, fmtDate, fmtBytes } from '../../utils/helpers'
 import {
   CLASIFICACIONES, CLAVES_DOCUMENTOS, conocimientoApi, documentosApi, ESTADOS_DE_VERSION,
   type Carpeta, type Clasificacion, type DocumentoGestorEnLista,
 } from '../../services/api/documentosGestor'
-import {
-  etiquetaClasificacion, etiquetaEstado, fmtBytes, IconoDeFichero, nombreDeTipo, PastillaDeClasificacion, PastillaDeEstado,
-  rutasLegibles, useCarpetas, useNombreDeTipo, useTipos, type Traductor,
-} from './comun'
+import { etiquetaClasificacion, etiquetaEstado, IconoDeFichero, nombreDeTipo, PastillaDeClasificacion, PastillaDeEstado, rutasLegibles, useCarpetas, useNombreDeTipo, useTipos, type Traductor } from './comun'
 import ArbolDeCarpetas from './ArbolDeCarpetas'
 import { ModalDeCarpeta, ModalMover, ModalPermisosDeCarpeta } from './DialogosDeCarpeta'
 import FichaDeDocumento, { type DestinoDeCita } from './FichaDeDocumento'

@@ -54,10 +54,10 @@ export function ALMDashboard({ onNavigate }: { onNavigate: (tab: string) => void
       <div className="ds-grid-stats alm-kpis">
         <KPI icon={<FileText size={16} />} label={t('alm.dashboard_contracts_active')} value={kpis.total_contracts ?? 0}
           sub={kpis.expiring_soon ? `${kpis.expiring_soon} ${t('alm.dashboard_expire_60')}` : undefined}
-          alert={kpis.expiring_soon > 0} onClick={() => onNavigate('contracts')} />
+          alert={(kpis.expiring_soon ?? 0) > 0} onClick={() => onNavigate('contracts')} />
         <KPI icon={<Key size={16} />} label={t('alm.dashboard_licenses_managed')} value={kpis.total_licenses ?? 0}
           sub={kpis.expired_licenses ? `${kpis.expired_licenses} ${t('alm.dashboard_expired')}` : undefined}
-          alert={kpis.expired_licenses > 0} danger onClick={() => onNavigate('licenses')} />
+          alert={(kpis.expired_licenses ?? 0) > 0} danger onClick={() => onNavigate('licenses')} />
         <KPI icon={<Monitor size={16} />} label={t('alm.dashboard_assets_inventory')} value={kpis.total_assets ?? 0}
           sub={`${kpis.assets_in_use ?? 0} ${t('alm.dashboard_in_use')}`} onClick={() => onNavigate('assets')} />
         <KPI icon={<Building2 size={16} />} label={t('alm.dashboard_vendors_active')} value={kpis.total_vendors ?? 0} onClick={() => onNavigate('vendors')} />

@@ -362,7 +362,7 @@ function InvoicesTab() {
               <FormField label={t('invoices.client_label')} error={campos.de('client_id')}>
                 <ClientSelect
                   value={form.client_id}
-                  onChange={(id, client) => { campos.limpiar('client_id'); setForm(f => ({...f, client_id: id, client_name: client ? client.name : ''})) }}
+                  onChange={(id, client) => { campos.limpiar('client_id'); setForm(f => ({...f, client_id: id, client_name: client ? (client.name ?? '') : ''})) }}
                 />
               </FormField>
               <Input error={campos.de('client_email')} label={t('invoices.client_email')} id={`${idCampo}-4`} value={form.client_email} onChange={e => { campos.limpiar('client_email'); setForm(f=>({...f,client_email:e.target.value})) }} />

@@ -7,12 +7,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Upload } from 'lucide-react'
-import { Aviso, Button, Checkbox, Input, Modal, PieDeModal, Select, Textarea } from '../ui'
+import { Aviso, Button, Checkbox, Input, Modal, PieDeModal, Select, Textarea, SelectorDeFichero } from '../ui'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { extractErr } from '../../utils/helpers'
 import { CLASIFICACIONES, CLAVES_DOCUMENTOS, documentosApi, type Carpeta } from '../../services/api/documentosGestor'
-import { etiquetaClasificacion, nombreDeTipo, opcionesDeCarpeta, SelectorDeFichero, useTipos, type Traductor } from './comun'
+import { etiquetaClasificacion, nombreDeTipo, opcionesDeCarpeta, useTipos, type Traductor } from './comun'
 import FormularioDeMetadatos, { faltanObligatorios, limpiarMetadatos, type ValoresDeMetadatos } from './FormularioDeMetadatos'
 
 /** Ficha desde la que se sube. F5: el hito manda también su proyecto (`proyectoId`). */

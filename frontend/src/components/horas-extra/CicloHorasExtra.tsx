@@ -79,13 +79,13 @@ function Contenido({ d, th }: { d: DetalleHe; th: Th }) {
           [th('horas_pedidas'), horas(p.horas)],
           [th('autorizadas'), horas(p.horas_autorizadas)],
           [th('reales'), horas(p.horas_reales)],
-          p.proyecto && [th('proyecto'), <EnlaceAFicha key="pr" tipo="proyecto" id={p.project_id} nombre={p.proyecto} />],
-          p.ticket_id && [th('ticket'), <EnlaceAFicha key="tk" tipo="ticket" id={p.ticket ? p.ticket_id : null} nombre={p.ticket ?? th('ticket_no_disponible')} />],
-          p.sustituto && [th('sustituto'), <EnlaceAFicha key="su" tipo="persona" id={p.sustituto_id} nombre={p.sustituto} />],
+          !!p.proyecto && [th('proyecto'), <EnlaceAFicha key="pr" tipo="proyecto" id={p.project_id} nombre={p.proyecto} />],
+          !!p.ticket_id && [th('ticket'), <EnlaceAFicha key="tk" tipo="ticket" id={p.ticket ? p.ticket_id : null} nombre={p.ticket ?? th('ticket_no_disponible')} />],
+          !!p.sustituto && [th('sustituto'), <EnlaceAFicha key="su" tipo="persona" id={p.sustituto_id} nombre={p.sustituto} />],
           p.solicitante_id !== p.user_id && [th('pedida_por'), <EnlaceAFicha key="so" tipo="persona" id={p.solicitante_id} nombre={p.solicitante} />],
-          p.motivo && [th('motivo'), p.motivo],
-          p.decidido_por && [th('decidida_por'), `${p.decidido_por} · ${fechaHora(p.decidido_en)}`],
-          p.motivo_rechazo && [th('motivo_rechazo'), p.motivo_rechazo],
+          !!p.motivo && [th('motivo'), p.motivo],
+          !!p.decidido_por && [th('decidida_por'), `${p.decidido_por} · ${fechaHora(p.decidido_en)}`],
+          !!p.motivo_rechazo && [th('motivo_rechazo'), p.motivo_rechazo],
         ]} />
         {p.avisos.map(a => <Aviso key={a} tono="aviso">{a}</Aviso>)}
         {p.bloqueos.map(a => <Aviso key={a} tono="bloqueo">{a}</Aviso>)}
@@ -158,7 +158,7 @@ function Contenido({ d, th }: { d: DetalleHe; th: Th }) {
         <h3 className="hext-subtitulo">{th('el_dia')}</h3>
         <Datos filas={[
           [th('horario_del_dia'), `${horas(d.dia.horario_horas)} · ${textoDeTramos(d.dia.tramos)}`],
-          d.dia.festivo && [th('festivo'), d.dia.festivo],
+          !!d.dia.festivo && [th('festivo'), d.dia.festivo],
           [th('imputado'), horas(d.dia.imputado)],
           [th('exceso_real'), horas(exceso)],
           [th('autorizadas_del_dia'), horas(autorizadasDia)],

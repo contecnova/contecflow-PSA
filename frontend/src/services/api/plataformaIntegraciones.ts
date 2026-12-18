@@ -3,7 +3,7 @@ import type { AxiosResponse } from 'axios'
 import type { Definicion } from '../../lib/formularios/evaluar'
 import type { CatalogoDeCorreo, ClaveDeApi, ClaveDeApiCreada, ConfigJiraDelHub, ConfigSso, CorreoEnviado, EnvioDeCorreo, FlujoDeAutomatizacion, IntegracionDesactivada, IntegracionGuardada, IntegracionOAuth, LlamadaDeWebhook, PaginaDeAuditoria, PruebaDeJira, PruebaDeMensajeria, SincronizacionDeIntegracion, SolicitudRgpd, SolicitudRgpdCreada, LimitacionRgpd, SolicitudRgpdProcesada, ValidacionSso, VerificacionDeCadena, WebhookEntrante, WebhookEntranteCreado } from './tipos'
 import type { ConfirmacionOk } from './tipos-alm'
-import type { ComprobacionSod, EventoDeAuditoriaGrc, ExplicacionDeAcceso, InformeDeCumplimiento, PermisoGrcActualizado, PermisosGrc, ReglaSod, RutaExplicable, ViolacionSod } from './tipos-grc'
+import type { ComprobacionSod, EventoDeAuditoriaGrc, ExplicacionDeAcceso, InformeDeCumplimiento, PermisoGrcActualizado, PermisosGrc, ReglaSod, ViolacionSod } from './tipos-grc'
 import type { AplicacionOAuth, AvisoDeTeams, CalendarioM365Leido, CatalogoDeAutomatizaciones, ConfigJira, EjecucionDeRegla, EntregaDeWebhook, EnvioAJira, EstadoM365, EventoDeWebhook, HitosEnCalendarioM365, IssuesDeJira, MetaDeLista, OkConMensaje, PlantillaDeRegla, PruebaDeConexionJira, ReglaDeAutomatizacion, SecretoDeWebhookJira, SecretoRotado, SimulacionDeRegla, SincronizacionDesdeJira, TareaVinculadaAJira, TrabajoEnCola, WebhookSaliente } from './tipos-plataforma'
 import type { EnvioDeFormulario, FormularioPublico } from './tipos-documentos'
 import api, { type PathId, type QueryParams } from './_core'
@@ -33,8 +33,8 @@ export const grcApi = {
   resolveViolation: (id: PathId, data: unknown): Promise<AxiosResponse<ViolacionSod>>                   => api.patch(`/grc/violations/${id}/resolve`, data),
   auditLog:         (params?: QueryParams): Promise<AxiosResponse<EventoDeAuditoriaGrc[]>>                     => api.get('/grc/audit-log', { params }),
   // Revisión 2026-11: explicador de accesos.
-  explainAccess:    (params: { user_id: string; method: string; path: string }): Promise<AxiosResponse<ExplicacionDeAcceso>> => api.get('/grc/access-explainer', { params }),
-  explainerRoutes:  (): Promise<AxiosResponse<RutaExplicable[]>>                           => api.get('/grc/access-explainer/routes'),
+  explainAccess:    (params: { user_id: string; permission: string; project_id?: string }): Promise<AxiosResponse<ExplicacionDeAcceso>> => api.get('/grc/access-explainer', { params }),
+  explainerPermissions: (): Promise<AxiosResponse<string[]>> => api.get('/grc/access-explainer/permissions'),
   complianceReport: (): Promise<AxiosResponse<InformeDeCumplimiento>>                           => api.get('/grc/compliance-report'),
   complianceReportSigned: (): Promise<AxiosResponse<Blob>>                     => api.get('/grc/compliance-report', { params: { signed: true }, responseType: 'blob' }),
 }
@@ -99,6 +99,7 @@ export const enterpriseApi = {
   ssoUpdate:               (id: PathId, data: unknown): Promise<AxiosResponse<ConfigSso>> => api.patch(`/enterprise/sso/${id}`, data),
   ssoDelete:               (id: PathId): Promise<AxiosResponse<{ ok: boolean; message: string }>> => api.delete(`/enterprise/sso/${id}`),
   ssoTest:                 (id: PathId): Promise<AxiosResponse<ValidacionSso>> => api.post(`/enterprise/sso/${id}/test`),
+  ssoGroups:               (id: PathId): Promise<AxiosResponse<{ items: { id: string; name: string }[]; truncated: boolean }>> => api.get(`/enterprise/sso/${id}/groups`),
   // Segunda auditoría 2026-11 (#22): webhooks salientes y sus entregas en una sola llamada.
   outboundWebhooks:        (): Promise<AxiosResponse<WebhookSaliente[]>> => api.get('/enterprise/webhooks'),
   // Auditoría 22-11-2026 (A44): reactivar un webhook suspendido por el cortacircuitos.

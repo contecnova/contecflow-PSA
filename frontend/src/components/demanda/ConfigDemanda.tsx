@@ -9,14 +9,15 @@
  */
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Download, Plus, Sparkles } from 'lucide-react'
-import { Avanzado, Button, Checkbox, GrupoDeOpciones, Input, Modal, PieDeModal, Select, Spinner, StatusBadge, Tabs, TablaSimple, EmptyState } from '../ui'
+import { Download, Plus, Sparkles, Upload } from 'lucide-react'
+import { Avanzado, BotonFichero, Button, Checkbox, GrupoDeOpciones, Input, Modal, PieDeModal, Select, Spinner, StatusBadge, Tabs, TablaSimple, EmptyState } from '../ui'
 import { demandaApi, type TipoDeDemanda, type TextoI18n } from '../../services/api/demanda'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { extractErr } from '../../utils/helpers'
 import { CamposI18n, etiquetaDe, opcionesDe, useCatalogoDemanda } from './comunes'
-import { claveDesdeTexto, claveValida } from './utilDemanda'
+import { claveValida } from './utilDemanda'
+import { claveDesdeTexto } from '../../lib/claves'
 import EditorDeFlujo from './EditorDeFlujo'
 import '../planificador/planificador.css'
 import './demanda.css'
@@ -130,10 +131,9 @@ function ListaDeFlujos({ onEditar }: { onEditar: (id: string | null) => void }) 
     onSuccess: r => { toast.success(t(r.created ? 'demanda.cfg_plantilla_instalada' : 'demanda.cfg_plantilla_ya_instalada')); qc.invalidateQueries({ queryKey: ['demand-flows'] }); qc.invalidateQueries({ queryKey: ['demand-types'] }) },
     onError: (e: unknown) => toast.error(extractErr(e, t('demanda.error'))),
   })
-  const [claveImportar, setClaveImportar] = useState(0)
   const importar = useMutation({
     mutationFn: async (f: File) => demandaApi.importarFlujo(JSON.parse(await f.text())),
-    onSuccess: () => { toast.success(t('demanda.cfg_importado')); setClaveImportar(n => n + 1); qc.invalidateQueries({ queryKey: ['demand-flows'] }); qc.invalidateQueries({ queryKey: ['demand-types'] }) },
+    onSuccess: () => { toast.success(t('demanda.cfg_importado')); qc.invalidateQueries({ queryKey: ['demand-flows'] }); qc.invalidateQueries({ queryKey: ['demand-types'] }) },
     onError: (e: unknown) => toast.error(e instanceof SyntaxError ? t('demanda.cfg_json_invalido') : extractErr(e, t('demanda.error'))),
   })
   return (
@@ -154,9 +154,8 @@ function ListaDeFlujos({ onEditar }: { onEditar: (id: string | null) => void }) 
             </tbody>
           </TablaSimple>
         )}
-        <Input key={claveImportar} label={t('demanda.cfg_importar')} hint={t('demanda.cfg_importar_ayuda')} type="file" accept=".json,application/json"
-          onChange={e => { const f = e.target.files?.[0]; if (f) importar.mutate(f) }} />
-        {importar.isPending && <Spinner />}
+        <p className="plan-muted">{t('demanda.cfg_importar_ayuda')}</p>
+        <div className="dem-acciones"><BotonFichero accept=".json,application/json" icon={<Upload />} loading={importar.isPending} onFichero={f => importar.mutate(f)}>{t('demanda.cfg_importar')}</BotonFichero></div>
       </div>
       <div className="dem-fila dem-fila--entre">
         <h3 className="plan-card__titulo">{t('demanda.cfg_flujos')}</h3>

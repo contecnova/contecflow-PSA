@@ -45,7 +45,7 @@ export function TemplatesTab() {
     queryFn: () => templatesApi.list().then(r => r.data),
   })
   const { data: users = [] } = useQuery({ queryKey: ['users', 'directory'], queryFn: () => usersApi.directory().then(r => r.data) })
-  const pms = users.filter(u => ['admin','pm'].includes(u.role))
+  const pms = users.filter(u => ['admin','pm'].includes(u.role ?? ''))
 
   const { mutate: instantiate, isPending: creating } = useMutation({
     mutationFn: ({ tplId, data }: { tplId: string; data: Omit<InstantiateForm, 'budget_amount'> & { budget_amount?: number } }) => templatesApi.instantiate(tplId, data).then(r => r.data),
@@ -72,7 +72,7 @@ export function TemplatesTab() {
           {templates.map(t => (
             <div className="ds-card prj-box-7" key={t.id}>
               <div className="prj-row-13">
-                {(() => { const IconoTipo = TPL_ICONS[t.project_type] || ClipboardList; return <IconoTipo size={22} className="prj-icono-plantilla" aria-hidden /> })()}
+                {(() => { const IconoTipo = TPL_ICONS[t.project_type ?? ''] || ClipboardList; return <IconoTipo size={22} className="prj-icono-plantilla" aria-hidden /> })()}
                 <div className="u-flex1">
                   <Pulsable type="button" className="u-md-700 ficha-enlace" onClick={() => setAbierta(t)}>{t.name}</Pulsable>
                   {t.description && <div className="u-text2-sm-mt2">{t.description}</div>}
@@ -109,7 +109,7 @@ export function TemplatesTab() {
             </div>
             <Input label={traducir('projects.nombre_del_proyecto_2')} id={`${idCampo}-1`} value={instForm.name} onChange={e => setInstForm(f=>({...f,name:e.target.value}))} />
             <div className="ui-rejilla-campos">
-              <ClientSelect label={traducir('proyectos_ui.cliente')} id={`${idCampo}-cliente`} value={instForm.client_id||''} onChange={(id, c) => setInstForm(f=>({...f, client_id: id, client_name: c ? c.name : ''}))} placeholder={traducir('projects.selecciona_un_cliente')} />
+              <ClientSelect label={traducir('proyectos_ui.cliente')} id={`${idCampo}-cliente`} value={instForm.client_id||''} onChange={(id, c) => setInstForm(f=>({...f, client_id: id, client_name: c ? (c.name ?? '') : ''}))} placeholder={traducir('projects.selecciona_un_cliente')} />
               <DateInput label={traducir('projects.label_start_date')} id={`${idCampo}-2`} value={instForm.start_date} onChange={e => setInstForm(f=>({...f,start_date:e.target.value}))} />
               <Input label={traducir('proyectos_ui.presupuesto_moneda', { moneda: fmtMoneda.simbolo })} id={`${idCampo}-3`} type="number" value={instForm.budget_amount} onChange={e => setInstForm(f=>({...f,budget_amount:e.target.value}))} />
               <Select label={traducir('proyectos_ui.project_manager')} placeholder={false} id={`${idCampo}-4`} value={instForm.pm_id||''} onChange={e => setInstForm(f=>({...f,pm_id:e.target.value}))}>

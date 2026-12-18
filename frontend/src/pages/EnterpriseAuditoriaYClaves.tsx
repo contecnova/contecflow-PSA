@@ -1,6 +1,6 @@
 // Pestañas de auditoria (con su cadena) y API keys de Enterprise. 23-11-2026: troceado de EnterprisePage sin cambio de comportamiento.
 import { useAppLang, useAppT } from '../i18n/AppLangContext'
-import { useState, useId, useRef } from 'react'
+import { useState, useId } from 'react'
 import type { CSSProperties } from 'react'
 import { openConfirmGlobal } from '../context/ConfirmContext'
 import { extractErr, downloadBlob, fmtDate, fmtDateTime } from '../utils/helpers'
@@ -9,7 +9,7 @@ import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { enterpriseApi, apiKeysApi } from '../services/api'
 import type { ClaveDeApi, ClaveDeApiCreada, VerificacionDeCadena } from '../services/api/tipos'
-import { Button, Checkbox, Modal, PieDeModal, EmptyState, KpiCard, Input } from '../components/ui'
+import { BotonFichero, Button, Checkbox, Modal, PieDeModal, EmptyState, KpiCard, Input } from '../components/ui'
 import DateInput from '../components/ui/DateInput'
 import RegistroDeAuditoria from '../components/auditoria/RegistroDeAuditoria'
 import { CheckCircle2, FileUp, Key, KeyRound, Plus, ScrollText, ShieldCheck } from 'lucide-react'
@@ -21,7 +21,6 @@ function CadenaDeAuditoria() {
   const toast = useToast()
   const [resultado, setResultado] = useState<VerificacionDeCadena | null>(null)
   const [ocupado, setOcupado] = useState<'' | 'verificar' | 'exportar'>('')
-  const ficheroRef = useRef<HTMLInputElement | null>(null)
   const verificar = async (esperada?: { seq: number; entry_hash: string }) => {
     setOcupado('verificar')
     try {
@@ -37,8 +36,7 @@ function CadenaDeAuditoria() {
       downloadBlob(r.data, `audit-chain-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '')}.json`)
     } catch (e) { toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) } finally { setOcupado('') }
   }
-  const comparar = async (fichero?: File) => {
-    if (!fichero) return
+  const comparar = async (fichero: File) => {
     try {
       const head = JSON.parse(await fichero.text())?.head
       if (!head?.seq || !head?.entry_hash) { toast.error(t('enterprise.cadena_fichero_sin_cabeza')); return }
@@ -55,9 +53,7 @@ function CadenaDeAuditoria() {
         </div>
         <Button size="sm" icon={<ShieldCheck />} onClick={() => verificar()} disabled={!!ocupado && ocupado !== 'verificar'} loading={ocupado === 'verificar'}>{t('enterprise.cadena_verificar')}</Button>
         <Button size="sm" variant="secondary" onClick={exportar} disabled={!!ocupado && ocupado !== 'exportar'} loading={ocupado === 'exportar'}>{t('enterprise.cadena_exportar')}</Button>
-        <Button size="sm" variant="ghost" icon={<FileUp />} onClick={() => ficheroRef.current?.click()} disabled={!!ocupado}>{t('enterprise.cadena_comparar')}</Button>
-        <input ref={ficheroRef} type="file" accept="application/json,.json" className="ent-input" aria-label={t('enterprise.cadena_comparar')}
-          onChange={e => { comparar(e.target.files?.[0]); e.target.value = '' }} />
+        <BotonFichero variant="ghost" accept="application/json,.json" icon={<FileUp />} disabled={!!ocupado} onFichero={comparar}>{t('enterprise.cadena_comparar')}</BotonFichero>
       </div>
       {resultado && (
         <div role="status" className="ent-box-13 enterpri-sx5 enterprise-page-e7" style={{ '--enterprise-page-border': `1px solid ${color}` } as CSSProperties}>

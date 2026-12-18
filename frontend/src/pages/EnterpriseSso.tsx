@@ -13,7 +13,7 @@ import { CheckCircle2, KeyRound, Pencil, Plus, Trash2, XCircle } from 'lucide-re
 import useMediaQuery from '../hooks/useMediaQuery'
 import { useRolesReales } from '../hooks/useRolesReales'
 import { type AltaProps } from './EnterpriseComun'
-import { CamposEntraId, ENTRA_VACIO, asignacionesA, asignacionesDesde } from './EnterpriseSsoEntra'  // PENDIENTE 63
+import { CamposEntraId, ENTRA_VACIO, MapeoDeRoles, asignacionesA, asignacionesDesde, useGruposDeEntra, type FilaDeRol } from './EnterpriseSsoEntra'  // PENDIENTE 63
 
 export function SSOTab({ showCreate, setShowCreate }: AltaProps) {
   const { t } = useAppLang()
@@ -33,7 +33,7 @@ export function SSOTab({ showCreate, setShowCreate }: AltaProps) {
     oidc_client_id: '', oidc_client_secret: '',
     oidc_discovery_url: '', oidc_scopes: 'openid email profile', is_active: true,
     default_role: 'employee', auto_create_users: true, allowed_domains: '',
-    groups_claim: 'groups', role_mapping_text: '',
+    groups_claim: 'groups', mapeo: [] as FilaDeRol[],
     // SAML 2.0 (23-11-2026)
     saml_entity_id: '', saml_sso_url: '', saml_slo_url: '', saml_certificate: '',
     saml_attribute_email: 'email', saml_attribute_name: 'displayName', saml_attribute_role: '',
@@ -45,6 +45,7 @@ export function SSOTab({ showCreate, setShowCreate }: AltaProps) {
   const [editId, setEditId] = useState<string | null>(null)
   const [certGuardado, setCertGuardado] = useState(false)
   const esSaml = form.provider === 'saml'
+  const gruposEntra = useGruposDeEntra(editId, showCreate && form.provider === 'azure_ad')
   const { data: urlsSp } = useQuery({
     queryKey: ['saml-sp-urls'],
     queryFn: () => authApi.samlUrlsDelSp().then(r => r.data),
@@ -52,11 +53,8 @@ export function SSOTab({ showCreate, setShowCreate }: AltaProps) {
   })
   const aPayload = (f: typeof VACIO) => {
     const role_mapping: Record<string, string> = {}
-    f.role_mapping_text.split('\n').map(l => l.trim()).filter(Boolean).forEach(l => {
-      const i = l.lastIndexOf('=')
-      if (i > 0) role_mapping[l.slice(0, i).trim()] = l.slice(i + 1).trim()
-    })
-    const { role_mapping_text: _omit, asignaciones, ...resto } = f
+    for (const { grupo, rol } of f.mapeo) if (grupo.trim() && rol) role_mapping[grupo.trim()] = rol
+    const { mapeo: _omit, asignaciones, ...resto } = f
     const datos: Record<string, unknown> = { ...resto, role_mapping, asignacion_de_clientes: asignacionesA(asignaciones) }
     // PENDIENTE 63: vacío = se queda lo que hay (la clave privada nunca vuelve del servidor).
     if (!f.oidc_client_private_key) delete datos.oidc_client_private_key
@@ -95,7 +93,7 @@ export function SSOTab({ showCreate, setShowCreate }: AltaProps) {
       oidc_discovery_url: c.oidc_discovery_url || '', oidc_scopes: c.oidc_scopes || VACIO.oidc_scopes,
       is_active: !!c.is_active, default_role: c.default_role || 'employee', auto_create_users: c.auto_create_users !== false,
       allowed_domains: c.allowed_domains || '', groups_claim: c.groups_claim || 'groups',
-      role_mapping_text: Object.entries(c.role_mapping || {}).map(([g, r]) => `${g}=${r}`).join('\n'),
+      mapeo: Object.entries(c.role_mapping || {}).map(([grupo, rol]) => ({ grupo, rol })),
       saml_entity_id: c.saml_entity_id || '', saml_sso_url: c.saml_sso_url || '', saml_slo_url: c.saml_slo_url || '',
       saml_certificate: '', saml_attribute_email: c.saml_attribute_email || 'email',
       saml_attribute_name: c.saml_attribute_name || 'displayName', saml_attribute_role: c.saml_attribute_role || '',
@@ -177,7 +175,7 @@ export function SSOTab({ showCreate, setShowCreate }: AltaProps) {
               <Input label={t('pagina_ent.discovery_url_openid_connect')} id={`${idCampo}-4`} value={form.oidc_discovery_url} onChange={e => setForm(f=>({...f,oidc_discovery_url:e.target.value}))} placeholder={PROVIDER_INFO[form.provider]?.discovery} />
             </div>
             <Input label={traducir('enterprise.sso_scopes')} id={`${idCampo}-5`} value={form.oidc_scopes} onChange={e => setForm(f=>({...f,oidc_scopes:e.target.value}))} />
-            <CamposEntraId valor={form} cambiar={c => setForm(f => ({ ...f, ...c }))} claveGuardada={claveGuardada} huella={huella} />
+            <CamposEntraId valor={form} cambiar={c => setForm(f => ({ ...f, ...c }))} claveGuardada={claveGuardada} huella={huella} entra={gruposEntra} />
             </>)}
             {esSaml && (<>
             <div className="u-col-full">
@@ -206,9 +204,7 @@ export function SSOTab({ showCreate, setShowCreate }: AltaProps) {
                 {roles.map(r => <option key={r.id} value={r.id}>{r.etiqueta}</option>)}
               </Select>
             <Input label={traducir('enterprise.sso_claim_grupos')} id={`${idCampo}-8`} value={form.groups_claim} onChange={e => setForm(f=>({...f,groups_claim:e.target.value}))} />
-            <div className="u-col-full">
-              <Textarea label={traducir('enterprise.sso_mapeo')} id={`${idCampo}-9`} rows={3} value={form.role_mapping_text} onChange={e => setForm(f=>({...f,role_mapping_text:e.target.value}))} placeholder={'Contecflow-Admins=admin\nContecflow-PM=pm'} inputClassName="ds-codigo" />
-            </div>
+            <MapeoDeRoles filas={form.mapeo} cambiar={mapeo => setForm(f => ({ ...f, mapeo }))} roles={roles} entra={gruposEntra} />
             <label className="ent-label-9">
               <Checkbox aria-label={traducir('enterprise.sso_autocrear')} checked={form.auto_create_users} onChange={(_, e) => setForm(f=>({...f,auto_create_users:e.target.checked}))} />
               {traducir('enterprise.sso_autocrear')}

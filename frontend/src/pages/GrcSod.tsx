@@ -25,7 +25,7 @@ export type Workflow = {
   name?: string
   entity_type?: string
   is_active?: boolean
-  steps?: { id: string; name?: string; approver_role?: string; approver_user_name?: string }[]
+  steps?: { id: string; name?: string; approver_role?: string | null; approver_user_name?: string | null }[]
 }
 
 function SodRuleModal({ rule, workflows, onClose, roles }: { rule: SodRule | null; workflows: Workflow[]; onClose: () => void; roles: Role[] }) {

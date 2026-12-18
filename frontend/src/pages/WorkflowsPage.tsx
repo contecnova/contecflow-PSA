@@ -24,7 +24,7 @@ import { FolderOpen, GitBranch, MessageSquare, Pencil, Plus, RotateCcw, Trash2, 
 import { useAppT } from '../i18n/AppLangContext'
 import { CHART_COLORS_EXTENDED, COLOR_DATO_POR_DEFECTO, alpha } from '../constants/theme'
 import './WorkflowsPage.css'
-import { claveDesdeTexto } from '../components/demanda/utilDemanda'
+import { claveDesdeTexto } from '../lib/claves'
 import { useRolesReales } from '../hooks/useRolesReales'
 import { useListaDeProyectos } from '../hooks/useListas'
 
@@ -55,7 +55,7 @@ type TransitionFormData = {
 }
 
 /** Variables de color por estado (dato del usuario). */
-const colorVars = (color: string, bg?: string) => ({ '--wf-color': color, ...(bg ? { '--wf-bg': bg } : {}) }) as CSSProperties
+const colorVars = (color: string | null, bg?: string) => ({ '--wf-color': color, ...(bg ? { '--wf-bg': bg } : {}) }) as CSSProperties
 
 const COLORS = CHART_COLORS_EXTENDED
 

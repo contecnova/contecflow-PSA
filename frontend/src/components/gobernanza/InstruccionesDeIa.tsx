@@ -18,6 +18,7 @@ import { extractErr, fmtDateTime } from '../../utils/helpers'
 const MODULO = 'contecflowassist'
 const CLAVE = ['gov-prompts']
 
+interface Abierto { id: string | null; name: string; content: string; version?: number; is_active: boolean }
 interface Borrador { id: string | null; name: string; content: string; version?: number; is_active: boolean; original: string; nombreOriginal: string }
 
 export default function InstruccionesDeIa() {
@@ -32,8 +33,8 @@ export default function InstruccionesDeIa() {
 
   const abrir = useMutation({
     mutationFn: (id: string | null) => id
-      ? governanceApi.prompt(id).then(r => ({ ...r.data, id: id as string | null }))
-      : governanceApi.promptDeSerie().then(r => ({ id: null as string | null, name: '', content: r.data.content, version: undefined, is_active: true })),
+      ? governanceApi.prompt(id).then((r): Abierto => ({ ...r.data, id }))
+      : governanceApi.promptDeSerie().then((r): Abierto => ({ id: null, name: '', content: r.data.content, version: undefined, is_active: true })),
     onSuccess: d => setB({ id: d.id, name: d.name, content: d.content, version: d.version, is_active: !!d.is_active, original: d.content, nombreOriginal: d.name }),
     onError: alFallar,
   })

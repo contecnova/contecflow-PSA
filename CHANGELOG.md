@@ -4,6 +4,28 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 17-12-2026 — Restos del manual: grupos de Entra de una lista, permisos por su nombre y ficheros iguales en todas partes
+
+- **SSO de Microsoft:** los grupos se eligen de una lista con su nombre, para dar un rol según el grupo y para la
+  asignación del portal. Antes había que pegar el identificador de cada uno. Necesita que la aplicación tenga en Entra el
+  permiso `GroupMember.Read.All`; sin él, la pantalla lo dice y deja pegar el identificador como hasta ahora. El rol
+  según el grupo ya no se escribe como texto `grupo=rol`: se añade una fila y se eligen el grupo y el rol.
+- **Explicar acceso** se pregunta por un permiso, con su nombre en castellano, inglés o chino, y opcionalmente un
+  proyecto. Antes se elegía una operación de la API y su nombre solo salía en castellano. Las elevaciones de permisos
+  también enseñan el nombre en el idioma de quien mira.
+- **Condiciones de las automatizaciones:** los campos de lista cerrada (estado, prioridad, tipo, fase, flujo…) ofrecen
+  sus valores con su nombre en vez de pedir que se escriba el código.
+- **Clave automática** en los niveles de clasificación y en las plantillas del cuaderno: sale del nombre.
+- **Campos de fichero:** todos usan el mismo botón, con el texto en el idioma de la aplicación y el nombre del fichero al
+  lado (demandas, portal de demandas, proveedores y su portal, activos, conciliación de facturas, idiomas y cadena de
+  auditoría). Antes algunos usaban el del navegador, que escribe «Choose file» en su propio idioma.
+- **Arreglado:** se podía inscribir dos veces a la misma persona en un curso sin terminar.
+- **Arreglado:** un CI con entorno «PRO», «prod» o «Production» salía con tres entornos distintos y sin traducir. Ahora se
+  guarda con una sola clave y se lee «Producción» (también «DR» para recuperación ante desastres).
+- **Arreglado:** en la página de estado, abrir un componente con alguna incidencia publicada daba error.
+- **Contratos con IA:** el análisis se enlaza con el contrato de la aplicación desde su ficha (migración 378).
+- **Tipos estrictos:** la comprobación estricta de TypeScript (`npm run typecheck:strict`) vuelve a quedar a cero.
+
 ## 17-12-2026 — Facturas rectificativas (migración 377) e instalación en Linux
 
 - **Rectificar** en la ficha de una factura emitida, tenga o no cobros: se elige el motivo y sale un borrador con todo en

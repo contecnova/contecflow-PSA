@@ -70,6 +70,7 @@ from app.models.user import User
 from app.core.abac_enforce import enforce_abac
 from app.services.grc_sod import record_sod_violation as _record_sod_violation
 import app.services.grc_service as grc_svc
+from app.core.codigos_de_error import error_http
 from app.core.responses import APIListResponse, APIResponse
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
 from app.core.codigos_de_error import error
@@ -239,20 +240,26 @@ def compliance_report(signed: bool = Query(False), db: Session = Depends(get_db)
 def access_explainer(
     request: Request,
     user_id: str = Query(..., max_length=36),
-    method: str = Query("GET", max_length=10),
-    path: str = Query(..., min_length=1, max_length=500),
+    permission: Optional[str] = Query(None, max_length=80, description="Permiso (`/access-explainer/permissions`)"),
+    project_id: Optional[str] = Query(None, max_length=36, description="Con `permission`: en este proyecto"),
+    method: str = Query("GET", max_length=10, description="Con `path`: una operación concreta de la API"),
+    path: Optional[str] = Query(None, min_length=1, max_length=500),
     db: Session = Depends(get_db),
     current_user: User = Depends(requiere_capacidad("gobierno.administrar")),
 ):
     from app.services import explicar_acceso
     usuario = explicar_acceso.usuario_explicable(db, current_user, user_id)
+    if permission:
+        return APIResponse.ok(data=explicar_acceso.explicar_permiso(db, usuario, permission, project_id))
+    if not path:
+        raise error_http(422, "campos_obligatorios", campos="permission")
     return APIResponse.ok(data=explicar_acceso.explicar(db, request.app, usuario, method, path))
 
 
-@router.get("/access-explainer/routes", summary="Operaciones de la API para el explicador de accesos (admin)")
-def access_explainer_routes(request: Request, current_user: User = Depends(requiere_capacidad("gobierno.administrar"))):
+@router.get("/access-explainer/permissions", summary="Permisos que se pueden preguntar al explicador de accesos (admin)")
+def access_explainer_permissions(current_user: User = Depends(requiere_capacidad("gobierno.administrar"))):
     from app.services import explicar_acceso
-    return APIResponse.ok(data=explicar_acceso.rutas(request.app))
+    return APIResponse.ok(data=explicar_acceso.permisos())
 
 
 @router.get("/permissions", summary="Obtener matriz de permisos completa")

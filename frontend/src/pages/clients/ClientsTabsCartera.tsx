@@ -402,7 +402,7 @@ export function ContractsTab({ cid }: { cid: string }) {
           </div>
           <div className="u-row-center-8">
             <span className="clpata-box-29 clients-page-tabs-e1" style={{ '--clients-page-tabs-background': alpha((statusCol[c.status] || 'var(--text-2)'), '15'), '--clients-page-tabs-color': statusCol[c.status] || 'var(--text-2)' } as CSSProperties}>{etiquetaCodigo(traducir, 'estado', c.status)}</span>
-            {c.link_id && <IconButton onClick={() => openConfirmGlobal({ message: traducir('clientstabs.confirmar_desvincular', { nombre: c.title || '' }), onConfirm: () => unlink(c.link_id), danger: true })} className="clpata-del" ariaLabel={traducir('clientstabs.desvincular_elemento', { nombre: c.title || '' })}><Unlink size={14} /></IconButton>}
+            {c.link_id && <IconButton onClick={() => openConfirmGlobal({ message: traducir('clientstabs.confirmar_desvincular', { nombre: c.title || '' }), onConfirm: () => unlink(c.link_id ?? ''), danger: true })} className="clpata-del" ariaLabel={traducir('clientstabs.desvincular_elemento', { nombre: c.title || '' })}><Unlink size={14} /></IconButton>}
           </div>
         </div>
       ))}

@@ -548,10 +548,12 @@ Convenciones: «auditoría» = Configuración → Seguridad y GRC → «GRC y se
 - **Ruta:** `/settings/grc` (pestaña «Explicar acceso») · **Rol:** admin · **Tipo:** funcional
 - **Precondición:** `luis.vega` sin permiso de exportación de un proyecto.
 - **Pasos:**
-  1. Abrir «Explicar acceso», elegir a `luis.vega` y escribir «exportar proyecto» en el buscador de acciones; elegir la acción por su nombre.
-  2. Si la acción es sobre un proyecto, elegirlo en el selector que aparece; pulsar «Explicar» (deshabilitado hasta tenerlo todo).
+  1. Abrir «Explicar acceso», elegir a `luis.vega` y escribir «proyecto» en el buscador; elegir el permiso por su nombre.
+  2. Elegir un proyecto (opcional) y pulsar «Explicar» (deshabilitado hasta elegir persona y permiso).
+  3. Cambiar el idioma a inglés y a chino y repetir.
 - **Esperado:**
-  - Se muestra el resultado (permitido o no) con el motivo en castellano (por ejemplo «no puede exportar datos del proyecto»), sin identificadores, métodos ni rutas técnicas.
+  - Se muestra el resultado (permitido o no) con el motivo (por ejemplo «no puede exportar datos del proyecto»), sin identificadores, métodos ni rutas técnicas.
+  - Los nombres de los permisos y los motivos salen en el idioma elegido (PENDIENTE 84).
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-CFG-050 · Menú por defecto: ocultar una pestaña a un rol
@@ -2231,6 +2233,27 @@ Convenciones: «auditoría» = Configuración → Seguridad y GRC → «GRC y se
   - Sin canal no se guarda.
   - Con él, la limpieza borra lo antiguo de ese canal y de ningún otro, salvo lo bloqueado.
   - El caso enseña a quién y qué canales alcanza, y que no se modifica: se libera y se abre otro.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CFG-207 · Restos del manual (PENDIENTE 84)
+- **Ruta:** `/settings/enterprise` (SSO), `/settings/automations`, `/settings/clasificacion`, `/training`, `/cmdb`, `/settings/idiomas` · **Rol:** admin · **Tipo:** funcional
+- **Precondición:** Un proveedor SSO de Microsoft guardado con su inquilino y su secreto, y la aplicación con el permiso `GroupMember.Read.All`.
+- **Pasos:**
+  1. Abrir el proveedor SSO; en «Rol según el grupo», añadir un grupo y elegirlo de la lista; elegir el rol; guardar.
+  2. Quitar el permiso en Entra (o usar un proveedor sin él) y volver a abrirlo.
+  3. En una automatización de tareas, añadir la condición «estado» y elegir el valor.
+  4. Crear un nivel de clasificación y una plantilla del cuaderno escribiendo solo el nombre.
+  5. Inscribir a una persona en un curso dos veces.
+  6. Dar de alta un CI con entorno «PRO».
+  7. Importar un JSON de traducciones y adjuntar un fichero a una demanda y a un informe de proveedor.
+- **Esperado:**
+  - Los grupos se eligen por su nombre; el rol, por su nombre. Ningún identificador a la vista.
+  - Sin permiso, un aviso dice qué falta y deja pegar el «Id. de objeto».
+  - La condición ofrece los valores con su nombre en el idioma de la pantalla.
+  - La clave se genera sola a partir del nombre.
+  - La segunda inscripción se rechaza: «ya está inscrita en este curso y aún no lo ha terminado».
+  - El CI sale como «Producción».
+  - Todos los campos de fichero son el mismo botón, con el texto en el idioma de la aplicación y el nombre del fichero al lado; en varios ficheros, cada uno se puede quitar.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-CFG-206 · Importación, formularios, seguridad y GRC: ver el detalle

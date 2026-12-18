@@ -227,7 +227,7 @@ function ConsentTab() {
 
   const { data: historyData } = useQuery({
     queryKey: ['bi-gdpr-consent-history', histUserId],
-    queryFn:  () => biGdprApi.getConsentHistory(histUserId).then(r => r.data),
+    queryFn:  () => biGdprApi.getConsentHistory(histUserId ?? '').then(r => r.data),
     enabled:  !!histUserId,
   })
 

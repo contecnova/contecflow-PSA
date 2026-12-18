@@ -106,6 +106,20 @@ Necesitas el rol **Administrador de aplicaciones** (o Administrador global para 
     (app) o asignación de grupos/dominios a clientes o unidades internas (portal). **Verificar config** y activar.
     Para el portal crea un **segundo** proveedor con ámbito «portal» (puede usar el mismo registro de Entra).
 
+### 3.1 Elegir los grupos por su nombre (PENDIENTE 84, 17-12-2026)
+
+Entra manda en la claim `groups` el identificador de cada grupo, no su nombre. Para no tener que copiarlo a mano, la
+pantalla del proveedor ya guardado pide la lista a Microsoft Graph (`GET /api/v1/enterprise/sso/{id}/groups`) con las
+mismas credenciales del SSO (secreto o certificado) y deja elegir cada grupo por su nombre, tanto en «Rol según el
+grupo» como en la asignación del portal. En un proveedor `common` u `organizations` se pregunta al primer inquilino de
+la lista.
+
+- **Permiso en Entra:** de aplicación, `GroupMember.Read.All`, con el consentimiento del administrador. Sin él, la pantalla
+  dice qué falta (`sso_grupos_sin_permiso`) y deja pegar el «Id. de objeto».
+- **Qué se lee:** solo `id` y `displayName`, hasta 5 páginas de 999 (unos 5.000 grupos); si hay más, se avisa y se puede
+  pegar el identificador de los que no caben. No se guarda nada.
+- **Grupos que ya no existen:** se ven como «Grupo que ya no está en Entra», nunca con su identificador.
+
 ## 4. Seguridad, multitenant y privilegios
 
 - Cada proveedor es de **una empresa** (`organization_id`); un admin no crea ni edita el de otra (403); uno sin empresa

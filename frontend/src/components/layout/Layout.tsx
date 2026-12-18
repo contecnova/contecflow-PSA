@@ -521,7 +521,7 @@ function TopAppBar({ onSearchOpen, onAiToggle, aiOpen, onChatToggle, chatOpen, c
           let label = isIdLike ? (t ? t('layout_texto', 'detalle') : seg) : decodeURIComponent(seg).replace(/-/g, ' ')
           // Use real project name when on /projects/:id
           // 18-11-2026: /settings/<seccion> → nombre de la sección del catálogo de Configuración.
-          if (currentNavItem?.to === '/settings' && idx === 0) label = t('ajustes', `s_${seg.replace(/-/g, '_')}`)
+          if (t && currentNavItem?.to === '/settings' && idx === 0) label = t('ajustes', `s_${seg.replace(/-/g, '_')}`)
           if (isIdLike && currentNavItem?.to === '/projects' && breadcrumbProject?.name) {
             label = breadcrumbProject.name
           }
@@ -533,7 +533,7 @@ function TopAppBar({ onSearchOpen, onAiToggle, aiOpen, onChatToggle, chatOpen, c
     }
 
     // El manual: su página ya se llama como el título; la miga no repite el trozo de la dirección.
-    if (segments[0] === 'ayuda') return [{ label: t('ayuda', 'titulo'), to: segments.length > 1 ? '/ayuda' : null }]
+    if (t && segments[0] === 'ayuda') return [{ label: t('ayuda', 'titulo'), to: segments.length > 1 ? '/ayuda' : null }]
 
     if (!segments.length) {
       items.push({ label: t ? t('layout_texto', 'inicio') : '/', to: null })
@@ -560,7 +560,7 @@ function TopAppBar({ onSearchOpen, onAiToggle, aiOpen, onChatToggle, chatOpen, c
   return (
     <div className="app-topbar" role="banner">
       {botonMenu}
-      <Breadcrumbs items={breadcrumbs} />
+      <Breadcrumbs items={breadcrumbs.map(({ label, to }) => ({ label, to: to ?? undefined }))} />
       <div className="app-topbar-center">
         <Pulsable onClick={onSearchOpen} title={text.global_search_title} aria-label={text.open_global_search} className="layo-row-6">
           <Search size={12} />
@@ -966,8 +966,8 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
                 <NavGroup key={group.id} group={group} collapsed={collapsed} panel={panelDe(group.id)}
                   alertCount={alertCount} approvalCount={approvalCount} t={t}
                   open={openGroup === group.id}
-                  onToggle={() => setOpenGroup(g => (g === group.id ? null : group.id))}
-                  onActive={() => setOpenGroup(group.id)} />
+                  onToggle={() => setOpenGroup(g => (g === group.id ? null : (group.id ?? null)))}
+                  onActive={() => setOpenGroup(group.id ?? null)} />
               )
             })}
             </>

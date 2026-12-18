@@ -183,7 +183,7 @@ export default function ClientsPage(): JSX.Element {
   const camposNuevo = useErroresDeCampo()
   const camposEdit = useErroresDeCampo()
 
-  const statusLabel = (s: string | undefined) => (s && STATUS_COLOR[s] ? t(`clientspage.estado_${s}`) : s)
+  const statusLabel = (s: string | null | undefined): string => (s && STATUS_COLOR[s] ? t(`clientspage.estado_${s}`) : (s ?? ''))
   const sectores = useCatalogo('client-industries')
   const industryLabel = (i: string) => sectores.etiqueta(i)
 

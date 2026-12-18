@@ -132,7 +132,7 @@ describe('Planificador', () => {
 describe('Textos de la revisión 173', () => {
   it('sin emojis ni textos que empiecen por «+ »', () => {
     const emoji = /\p{Extended_Pictographic}/u
-    for (const lang of [es, en, zh] as Record<string, Record<string, string>>[]) {
+    for (const lang of [es, en, zh] as unknown as Record<string, Record<string, string>>[]) {
       for (const v of [...Object.values(lang.planificador), ...Object.values(lang.cartera)]) {
         expect(emoji.test(v)).toBe(false)
         expect(v.startsWith('+ ')).toBe(false)

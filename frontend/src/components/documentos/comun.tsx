@@ -4,10 +4,10 @@
  * Datos compartidos (carpetas, tipos, clasificaciones), etiquetas traducidas de niveles,
  * estados y motivos, pastillas (siempre `StatusBadge`) y el selector de fichero.
  */
-import { useMemo, useRef, type ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { File as FicheroGenerico, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, Paperclip, Quote } from 'lucide-react'
-import { Button, Pulsable, StatusBadge, type StatusBadgeKind } from '../ui'
+import { File as FicheroGenerico, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, Quote } from 'lucide-react'
+import { Pulsable, StatusBadge, type StatusBadgeKind } from '../ui'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { STALE_DEFAULT_MS } from '../../constants/timings'
 import {
@@ -220,12 +220,6 @@ export function PastillaDeEstado({ estado }: { estado: string | null | undefined
 
 // ── Ficheros ─────────────────────────────────────────────────────────────────
 
-export function fmtBytes(b: number | null | undefined) {
-  if (!b) return ''
-  if (b < 1024) return `${b} B`
-  if (b < 1048576) return `${(b / 1024).toFixed(1)} KB`
-  return `${(b / 1048576).toFixed(1)} MB`
-}
 
 export type ClaseDeFichero = 'pdf' | 'imagen' | 'audio' | 'video' | 'hoja' | 'texto' | 'comprimido' | 'otro'
 
@@ -256,25 +250,3 @@ export function IconoDeFichero({ mime, nombre }: { mime?: string | null; nombre?
   return <span className={`doc-icono doc-icono--${clase}`}>{ICONO_DE_FICHERO[clase]}</span>
 }
 
-/** Botón «Elegir fichero» con el nombre elegido al lado (input nativo oculto, con nombre accesible). */
-export function SelectorDeFichero({ fichero, onFichero, etiqueta, disabled, accept }: {
-  fichero: File | null
-  onFichero: (f: File | null) => void
-  etiqueta: string
-  disabled?: boolean
-  /** Tipos que ofrece el diálogo del sistema (el servidor valida igual). */
-  accept?: string
-}) {
-  const { t } = useAppLang()
-  const ref = useRef<HTMLInputElement | null>(null)
-  return (
-    <div className="doc-fichero">
-      <input ref={ref} type="file" className="u-sr-only" aria-label={etiqueta} disabled={disabled} accept={accept}
-        onChange={e => { onFichero(e.target.files?.[0] ?? null); e.target.value = '' }} />
-      <Button variant="secondary" icon={<Paperclip />} onClick={() => ref.current?.click()} disabled={disabled}>
-        {fichero ? t('documentos.cambiar_fichero') : etiqueta}
-      </Button>
-      {fichero && <span className="doc-fichero__nombre">{fichero.name} · {fmtBytes(fichero.size)}</span>}
-    </div>
-  )
-}

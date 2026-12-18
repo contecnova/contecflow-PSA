@@ -1,7 +1,8 @@
 """Arreglos de administración salidos del manual (16-12-2026): nada de identificadores ante personas.
 
-Un bloqueo legal dice a quién bloquea, «Explicar acceso» se elige por lo que hace la acción, una elevación se lee por
-el nombre del permiso y las alertas con umbral se crean desde la pantalla.
+Un bloqueo legal dice a quién bloquea, una elevación se lee por
+el nombre del permiso y las alertas con umbral se crean desde la pantalla. «Explicar acceso» se pregunta por un permiso (PENDIENTE 84):
+`tests/test_arreglos_del_manual_84.py`.
 """
 from __future__ import annotations
 
@@ -39,17 +40,6 @@ def test_cada_campo_de_bloqueo_dice_a_que_apunta(client, admin_token):
     assert tickets["id"] == "ticket" and tickets["client_id"] == "client" and tickets["requester_user_id"] == "user"
     # «Todos los tipos»: `id` es una cosa distinta en cada uno, así que no se ofrece ningún selector.
     assert retencion.tipo_del_campo("*", "id") is None and retencion.tipo_del_campo("*", "project_id") == "project"
-
-
-def test_explicar_acceso_se_elige_por_lo_que_hace(client, db, admin_token):
-    rutas = client.get("/api/v1/grc/access-explainer/routes", headers=auth(admin_token)).json()["data"]
-    assert all(r["nombre"] and "grupo" in r for r in rutas)
-    crear = next(r for r in rutas if (r["method"], r["path"]) == ("POST", "/api/v1/projects"))
-    assert "proyecto" in crear["nombre"].lower()
-    persona = db.query(User).filter(User.username == "dev_test").first()
-    r = client.get("/api/v1/grc/access-explainer", headers=auth(admin_token),
-                   params={"user_id": persona.id, "method": crear["method"], "path": crear["path"]})
-    assert r.status_code == 200 and r.json()["data"]["verdict"] in ("allow", "deny", "unknown")
 
 
 def test_la_elevacion_lleva_el_nombre_del_permiso(client, dev_token):

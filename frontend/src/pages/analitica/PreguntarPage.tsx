@@ -68,8 +68,8 @@ export default function PreguntarPage(): JSX.Element {
   useEffect(() => {
     if (!detalle.data) return
     setTurnos(detalle.data.turnos.map(tu => {
-      const vivo = enVivoRef.current.get(tu.id) ?? (tu.respuesta.pregunta_id ? enVivoRef.current.get(tu.respuesta.pregunta_id) : undefined)
-      return vivo && !(tu.respuesta.columnas.length && tu.respuesta.filas.length) ? { ...tu, respuesta: vivo } : tu
+      const vivo = enVivoRef.current.get(tu.id) ?? (tu.respuesta?.pregunta_id ? enVivoRef.current.get(tu.respuesta.pregunta_id) : undefined)
+      return vivo && !(tu.respuesta?.columnas.length && tu.respuesta.filas.length) ? { ...tu, respuesta: vivo } : tu
     }))
   }, [detalle.data])
   useEffect(() => { finRef.current?.scrollIntoView?.({ block: 'end' }) }, [turnos, enCurso])

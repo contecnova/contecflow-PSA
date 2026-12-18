@@ -157,7 +157,7 @@ export function useWorkflowStatusOptions(projectId: string | undefined, t: Tradu
   const { data } = useQuery<FlujoDelProyecto | null>({
     queryKey: ['project-workflow', projectId],
     // 23-11-2026: solo el 404 («sin flujo propio») es un null válido; cualquier otro fallo sube y avisa.
-    queryFn: () => projectWorkflowsApi.get(projectId).then(r => r.data).catch((err: { response?: { status?: number } }) => {
+    queryFn: () => projectWorkflowsApi.get(projectId ?? '').then(r => r.data).catch((err: { response?: { status?: number } }) => {
       if (err?.response?.status === 404) return null
       throw err
     }),
@@ -165,8 +165,9 @@ export function useWorkflowStatusOptions(projectId: string | undefined, t: Tradu
     staleTime: STALE_DEFAULT_MS,
     retry: false,
   })
-  if ((data?.states?.length ?? 0) > 0) {
-    return data.states
+  const estados = data?.states ?? []
+  if (estados.length > 0) {
+    return estados
       .slice()
       .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
       .map(s => ({ value: s.value, icon: s.icon || '○', label: s.name }))

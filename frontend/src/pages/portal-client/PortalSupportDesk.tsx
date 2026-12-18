@@ -24,7 +24,7 @@ import {
   PortalButton, PortalModal,
   PortalField, PortalInput,
   PortalSelect, PortalTextarea,
-  PortalBanner, PortalTabs,
+  PortalBanner, PortalTabs, metaItems,
 } from './PortalUI'
 import { DYNAMIC_FORM_OPTIONS_LIMIT } from '../../constants/pagination'
 import './PortalSupportDesk.css'
@@ -249,11 +249,11 @@ export function PortalSupportDesk() {
             { label: _t('nav_support'), onClick: () => setSelectedId(null) },
             { label: ticketDetail?.number || '...' },
           ]}
-          meta={ticketDetail ? [
+          meta={ticketDetail ? metaItems([
             { value: ticketDetail.number, color: 'var(--text-3)' },
             ticketDetail.assigned_to_name && { value: ticketDetail.assigned_to_name, label: _t('support_agent') },
             ticketDetail.sla_resolution_due && { value: fmtDateTime(ticketDetail.sla_resolution_due), label: _t('support_sla') },
-          ].filter(Boolean) : []}
+          ]) : []}
           actions={<PortalButton variant="secondary" size="sm" icon={<ArrowLeft />} onClick={() => setSelectedId(null)}>{traducir('chat.back')}</PortalButton>}
         />
 

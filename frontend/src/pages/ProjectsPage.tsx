@@ -65,7 +65,7 @@ export default function ProjectsPage() {
 
   const { data: projectDetail } = useQuery({
     queryKey: ['project', selected?.id],
-    queryFn: () => projectsApi.get(selected.id).then(r => r.data as ProjectDetail),
+    queryFn: () => projectsApi.get(selected?.id ?? '').then(r => r.data as ProjectDetail),
     enabled: !!selected,
   })
 

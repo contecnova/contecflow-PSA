@@ -86,6 +86,10 @@ It is in [{{ajustes.s_enterprise}}](app:/settings/enterprise), with one tab for 
 
 You see {{pagina_ent.configuracion_valida}} and the button appears on the sign-in screen. Test in another window before closing yours.
 
+To give a role by Microsoft group, open the saved provider again. Under {{enterprise.sso_mapeo}}, press {{enterprise.sso_mapeo_anadir}} and choose the group and the role by name.
+
+> [!consejo] The list of groups comes from Microsoft. If you see a notice instead, ask whoever manages Microsoft to give the application the “GroupMember.Read.All” permission. Meanwhile you can paste the group “Object ID”.
+
 ### {{pagina_ent.rgpd}}: someone asks for their data
 
 1. Press {{enterprise.nueva_solicitud}}, choose the {{pagina_ent.tipo}} and the person.

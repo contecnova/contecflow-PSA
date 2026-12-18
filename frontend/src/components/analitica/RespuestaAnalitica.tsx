@@ -134,7 +134,7 @@ export function TablaDeResultado({ columnas, filas, etiquetas }: {
 }) {
   const t = useAppT()
   const booleanos = { verdadero: t('analitica.verdadero'), falso: t('analitica.falso') }
-  const datos = useMemo(() => filas.slice(0, FILAS_VISIBLES).map((f, i) => ({
+  const datos = useMemo(() => filas.slice(0, FILAS_VISIBLES).map((f, i): Record<string, unknown> => ({
     id: i, ...Object.fromEntries(columnas.map((_c, j) => [`c${j}`, Array.isArray(f) ? f[j] : undefined])),
   })), [columnas, filas])
   const cols = columnas.map((c, j): ColumnaTabla<Record<string, unknown>> => ({

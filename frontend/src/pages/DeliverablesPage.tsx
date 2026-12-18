@@ -253,7 +253,7 @@ export default function DeliverablesPage(): JSX.Element {
             </Select>
           </SelectorDeContexto>
 
-          {selectedProject && (summary?.total ?? 0) > 0 && (
+          {selectedProject && summary && (summary.total ?? 0) > 0 && (
             <div className="ds-grid-stats dlv-kpis">
               <KpiCard icon={<Package />} label={t('deliverables.kpi_total')} value={fmtNumber(summary.total, 0)} onClick={() => setFiltro('')} />
               <KpiCard icon={<CheckCircle2 />} label={t('deliverables.kpi_aceptados')} value={fmtNumber(summary.accepted, 0)} accent={filtro === 'accepted'} onClick={filtrar('accepted')} />

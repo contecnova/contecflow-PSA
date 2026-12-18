@@ -1,0 +1,13 @@
+.ui-fichero {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+.ui-fichero__nombre {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}

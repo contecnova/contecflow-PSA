@@ -171,16 +171,6 @@
   gap: var(--space-2);
   flex-wrap: wrap;
 }
-.doc-fichero {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-}
-.doc-fichero__nombre {
-  color: var(--text-2);
-  overflow-wrap: anywhere;
-}
 .doc-campo-cabecera {
   display: flex;
   align-items: flex-start;

@@ -80,7 +80,7 @@ export default function TicketDetail({ ticketId, onClose, embedded = false }: { 
 
   const { data: ticket, isLoading } = useQuery({
     queryKey: ['sd-ticket', ticketId],
-    queryFn: () => ticketsApi.get(ticketId).then(r => r.data),
+    queryFn: () => ticketsApi.get(ticketId ?? '').then(r => r.data),
     enabled: !!ticketId,
     refetchInterval: POLL_FREQUENT_MS,
   })
@@ -121,15 +121,15 @@ export default function TicketDetail({ ticketId, onClose, embedded = false }: { 
     queryKey: ['alm-contracts'],
     queryFn: () => almExtApi.contracts().then(r => r.data ?? []),
     enabled: conUc,
-    select: (cs: UcContract[]) => cs.filter(c => (c.resolution_hours > 0 || c.response_hours > 0) && c.status === 'active'),
+    select: (cs: UcContract[]) => cs.filter(c => ((c.resolution_hours ?? 0) > 0 || (c.response_hours ?? 0) > 0) && c.status === 'active'),
   })
   const { mutate: anotarRespuesta, isPending: anotando } = useMutation({
-    mutationFn: () => ticketsApi.update(ticketId, { uc_vendor_responded: true }),
+    mutationFn: () => ticketsApi.update(ticketId ?? '', { uc_vendor_responded: true }),
     onSuccess: invalidate,
     onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
   const { mutate: elegirUc } = useMutation({
-    mutationFn: (id: string) => ticketsApi.update(ticketId, { uc_contract_id: id }),
+    mutationFn: (id: string) => ticketsApi.update(ticketId ?? '', { uc_contract_id: id }),
     onSuccess: invalidate,
     onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
@@ -137,7 +137,7 @@ export default function TicketDetail({ ticketId, onClose, embedded = false }: { 
   const { mutate: addComment, isPending: commenting } = useMutation({
     // Respuesta pública con vista previa revisada: el cliente recibe `client_text` y
     // `body` queda como original del agente. Las notas internas no llevan nada de esto.
-    mutationFn: () => ticketsApi.comment(ticketId, {
+    mutationFn: () => ticketsApi.comment(ticketId ?? '', {
       body: commentText, is_public: !notaInterna,
       ...(!notaInterna && salida ? salida : {}),
     }),
@@ -145,7 +145,7 @@ export default function TicketDetail({ ticketId, onClose, embedded = false }: { 
     onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
   const { mutate: suggestReply, isPending: suggestingReply } = useMutation({
-    mutationFn: () => ticketsApi.aiSuggest(ticketId, { content: commentText }),
+    mutationFn: () => ticketsApi.aiSuggest(ticketId ?? '', { content: commentText }),
     onSuccess: res => {
       const datos = res.data
       setSugerencia(datos ?? null)
@@ -157,27 +157,27 @@ export default function TicketDetail({ ticketId, onClose, embedded = false }: { 
     onError: e => toast.error(extractErr(e, t('ticketdetail.error_sugerir'))),
   })
   const { mutate: restorePending, isPending: restoringPending } = useMutation({
-    mutationFn: () => ticketsApi.restorePending(ticketId),
+    mutationFn: () => ticketsApi.restorePending(ticketId ?? ''),
     onSuccess: () => { invalidate(); toast.success(t('service_desk.qa_back_ok')) },
     onError: e => toast.error(extractErr(e, t('service_desk.qa_back_error'))),
   })
   const { mutate: updateTicket } = useMutation({
-    mutationFn: (data: Record<string, unknown>) => ticketsApi.update(ticketId, data),
+    mutationFn: (data: Record<string, unknown>) => ticketsApi.update(ticketId ?? '', data),
     onSuccess: () => { invalidate(); toast.success(t('service_desk.ticket_updated')) },
     onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
   const { mutate: escalate } = useMutation({
-    mutationFn: () => ticketsApi.escalate(ticketId),
+    mutationFn: () => ticketsApi.escalate(ticketId ?? ''),
     onSuccess: () => { invalidate(); toast.success(t('service_desk.ticket_escalated')) },
     onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
   const { mutate: pauseSLA } = useMutation({
-    mutationFn: () => ticketsApi.slaPause(ticketId, { note: t('ticketdetail.nota_pausa_sla') }),
+    mutationFn: () => ticketsApi.slaPause(ticketId ?? '', { note: t('ticketdetail.nota_pausa_sla') }),
     onSuccess: () => { invalidate(); qc.invalidateQueries({ queryKey: ['sd-sla-events'] }); toast.success(t('service_desk.sla_paused')) },
     onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
   const { mutate: resumeSLA } = useMutation({
-    mutationFn: () => ticketsApi.slaResume(ticketId),
+    mutationFn: () => ticketsApi.slaResume(ticketId ?? ''),
     onSuccess: () => { invalidate(); qc.invalidateQueries({ queryKey: ['sd-sla-events'] }); toast.success(t('service_desk.sla_resumed')) },
     onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })

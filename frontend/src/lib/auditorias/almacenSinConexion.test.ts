@@ -29,7 +29,7 @@ function paquete(extra: Partial<PaqueteAud> = {}): PaqueteAud {
     definicion: { secciones: [{ clave: 's1', titulos: { es: 'S1' }, preguntas: [
       { clave: 'p1', tipo: 'ok_nok_na', textos: { es: '¿Orden?' } }, { clave: 'p2', tipo: 'foto', textos: { es: 'Foto' } }] }] } as unknown as PaqueteAud['definicion'],
     opciones: {}, ambito: null, respuestas: {}, evidencias: [], firma_auditor: false, imagenes: [], ubicacion_permitida: false,
-    politica: { dias_copia_local: 7, dias_descarga: 7, borrar_local_al_salir: true, fotos_max: 10, foto_max_kb: 2048, firma_exigida: false, ubicacion_permitida: false },
+    politica: { dias_copia_local: 7, dias_descarga: 7, borrar_local_al_salir: true, fotos_max: 10, foto_max_kb: 2048, video_max_kb: 0, firma_exigida: false, ubicacion_permitida: false },
     ...extra,
   }
 }

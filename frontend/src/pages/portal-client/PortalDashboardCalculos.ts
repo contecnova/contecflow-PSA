@@ -38,7 +38,8 @@ export function calcularPanelDelPortal({ dash, project, projectFull, invoices, t
   const remainingDays = endDate ? Math.round((+endDate - +today) / 86400000) : null
   const timePct = totalDays ? Math.min(100, Math.round((elapsedDays / totalDays) * 100)) : 0
 
-  const budgetPct = kpis.budget_total > 0 ? Math.round((kpis.budget_spent / kpis.budget_total) * 100) : 0
+  const budgetTotal = kpis.budget_total ?? 0
+  const budgetPct = budgetTotal > 0 ? Math.round(((kpis.budget_spent ?? 0) / budgetTotal) * 100) : 0
   const burnRate = (kpis.budget_spent && elapsedDays > 0) ? (kpis.budget_spent / elapsedDays) : 0
   const projectedTotal = totalDays ? burnRate * totalDays : null
   const burnRisk = (projectedTotal && kpis.budget_total)
@@ -54,7 +55,7 @@ export function calcularPanelDelPortal({ dash, project, projectFull, invoices, t
   // Próximos hitos en 30 días
   const upcomingMilestones = milestones
     .filter(m => !m.is_completed && m.due_date)
-    .map(m => ({ ...m, days: Math.round((+new Date(m.due_date) - +today) / 86400000) }))
+    .map(m => ({ ...m, days: Math.round((+new Date(m.due_date ?? 0) - +today) / 86400000) }))
     .filter(m => m.days <= horizonteHitos)
     .sort((a, b) => a.days - b.days)
     .slice(0, 4)

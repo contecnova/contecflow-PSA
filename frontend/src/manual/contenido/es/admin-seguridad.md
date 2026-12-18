@@ -82,7 +82,7 @@ Para un litigio, crea un {{grc.bloqueo_titulo}}: escribe la referencia del caso,
 | {{pagina_grc.matriz_de_permisos}} | Qué puede hacer cada rol. Se guarda al marcar: ver [Personas y permisos](manual:admin-personas-y-permisos) |
 | {{pagina_grc.flujos_de_mitigacion}} | Quién más revisa cuando hay un conflicto que no puedes evitar |
 | {{pagina_grc.audit_log}} | Quién hizo qué y cuándo |
-| {{grc.acceso_pestana}} | Por qué una persona puede o no puede hacer algo: elige a la persona, busca la acción por su nombre y pulsa {{grc.acceso_explicar}} |
+| {{grc.acceso_pestana}} | Por qué una persona puede o no puede hacer algo: elige a la persona y el permiso por su nombre (y un proyecto, si quieres saber también qué puede en él) y pulsa {{grc.acceso_explicar}} |
 | {{grc.informe_pestana}} | {{grc.informe_regenerar}} y {{grc.informe_descargar}} para el auditor |
 | {{grc.evidencias_pestana}} | Pruebas de cada control: {{grc.evidencias_registrar}} |
 

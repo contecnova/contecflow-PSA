@@ -39,7 +39,7 @@ export function DevPlansTab({ subjectId, subjectName }: { subjectId?: string; su
 
   const { data: plans = [], isLoading } = useQuery<DevPlan[]>({
     queryKey: ['dev-plans', subjectId],
-    queryFn: () => performanceApi.listUserPlans(subjectId).then(r => r.data),
+    queryFn: () => performanceApi.listUserPlans(subjectId ?? '').then(r => r.data),
     enabled: !!subjectId,
   })
 

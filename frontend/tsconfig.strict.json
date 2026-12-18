@@ -34,7 +34,8 @@
     "noUnusedParameters": false,
     "noImplicitReturns": true,
     "noFallthroughCasesInSwitch": true,
-    "types": ["vite/client", "vitest/globals"]
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["vite/client", "vitest/globals", "node"]
   },
   "//include": "Las declaraciones ambientales van primero: al sobreescribir `include` este config NO hereda el src/**/*.d.ts de la base, y sin ellas los modulos sin tipos publicados rompen con TS7016.",
   "include": [

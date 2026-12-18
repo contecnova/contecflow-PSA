@@ -77,7 +77,7 @@ export interface AssetEntity extends NamedEntity {}
 export interface LicenseEntity extends NamedEntity {
   /** LicenseSerializer manda `product_name` (no `product`). */
   product_name?: string | null
-  vendor_name?: string
+  vendor_name?: string | null
 }
 
 export interface VendorEntity extends NamedEntity {}
@@ -340,7 +340,7 @@ export function EpicSelect({ value = '', onChange, projectId, placeholder, requi
   const textoVacio = placeholder ?? t('uikit.sel_epic')
   const { data: epics = [], isLoading } = useQuery<EpicEntity[]>({
     queryKey: ['epics', projectId],
-    queryFn: () => epicsApi.list(projectId).then((r: { data: EpicEntity[] }) => r.data),
+    queryFn: () => epicsApi.list(projectId ?? '').then((r: { data: EpicEntity[] }) => r.data),
     enabled: !!projectId,
     staleTime: STALE_REFERENCE_DATA_MS,
   })
@@ -400,7 +400,7 @@ export function MilestoneSelect({ value = '', onChange, projectId, placeholder, 
   const textoVacio = placeholder ?? t('uikit.sel_milestone')
   const { data: milestones = [], isLoading } = useQuery<MilestoneEntity[]>({
     queryKey: ['milestones', projectId],
-    queryFn: () => milestonesApi.list(projectId).then(r => r.data),
+    queryFn: () => milestonesApi.list(projectId ?? '').then(r => r.data),
     enabled: !!projectId,
     staleTime: STALE_REFERENCE_DATA_MS,
   })

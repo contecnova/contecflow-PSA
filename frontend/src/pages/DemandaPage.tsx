@@ -15,7 +15,7 @@ import DetalleDemanda from '../components/demanda/DetalleDemanda'
 import { EstadoDeDemandaBadge, SlaBadge, etiquetaDe, opcionesDe, useCatalogoDemanda } from '../components/demanda/comunes'
 import { EntradaDeCampo } from '../components/demanda/PestanasDemanda'
 import { valorParaGuardar } from '../components/demanda/utilDemanda'
-import { demandaApi, ESTADOS_DE_DEMANDA, type FiltrosDeDemanda, type MetricasDeDemanda } from '../services/api/demanda'
+import { demandaApi, ESTADOS_DE_DEMANDA, type FiltrosDeDemanda, type MetricasDeDemanda, type TipoParaSolicitar } from '../services/api/demanda'
 import { useAppT } from '../i18n/AppLangContext'
 import { useToast } from '../context/ToastContext'
 import { useAuth } from '../context/AuthContext'
@@ -96,7 +96,7 @@ export function NuevaSolicitud({ onClose, onCreada, mia }: { onClose: () => void
   const catalogo = useCatalogoDemanda()
   const puedeGestionar = useAuth().puede('demanda.gestionar')
   const { data: oferta } = useQuery({ queryKey: ['demand-mine-types'], queryFn: () => demandaApi.tiposParaSolicitar('operator') })
-  const tipos = (Array.isArray(oferta) ? oferta : oferta?.types) ?? []
+  const tipos: TipoParaSolicitar[] = (Array.isArray(oferta) ? oferta : oferta?.types) ?? []
   const [tipo, setTipo] = useState('')
   const [titulo, setTitulo] = useState('')
   const [ambito, setAmbito] = useState('')

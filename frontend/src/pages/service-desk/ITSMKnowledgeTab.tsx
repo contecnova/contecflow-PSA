@@ -51,15 +51,15 @@ type ProblemRecord = {
   problem_id?: string
   number?: string
   title: string
-  description?: string
-  root_cause?: string
-  workaround?: string
-  fix_description?: string
+  description?: string | null
+  root_cause?: string | null
+  workaround?: string | null
+  fix_description?: string | null
   priority?: Priority
   status?: ProblemStatus
   related_ticket_count?: number
   affected_tickets?: number
-  ci?: string
+  ci?: string | null
 }
 
 type KbArticle = SdArticuloKb
@@ -143,7 +143,7 @@ function KnownErrors() {
                 >
                   {t('itsmknowledge.n_tickets', { n: ke.affected_tickets || 0 })}
                 </Button>
-                {gestiona && <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setEditing(ke)}>{t('itsmknowledge.editar')}</Button>}
+                {gestiona && <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setEditing({ ...ke, number: ke.number ?? undefined, priority: ke.priority ?? undefined })}>{t('itsmknowledge.editar')}</Button>}
               </div>
             </div>
             {ke.ci && <div className="itk-ci">{t('itsmknowledge.ci_afectado', { ci: ke.ci })}</div>}

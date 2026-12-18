@@ -443,7 +443,7 @@ export function Campaign360Dashboard({ campaignId, onClose, onOpenHistory }: {
           <div className="perf-row-6">
             {data.can_view_history !== false && (
             <Button variant="secondary"
-              onClick={() => onOpenHistory?.(c.subject_id, c.subject_name)}>
+              onClick={() => onOpenHistory?.(c.subject_id, c.subject_name ?? '')}>
               <TrendingUp /> {traducir('performancereviews.ver_evolucion_historica')}
             </Button>
             )}
@@ -468,7 +468,7 @@ export function History360Modal({ subjectId, subjectName, onClose }: {
   const traducir = useAppT()
   const { data, isLoading } = useQuery<History360>({
     queryKey: ['perf-360-history', subjectId],
-    queryFn: () => performanceApi.history360(subjectId).then(r => r.data),
+    queryFn: () => performanceApi.history360(subjectId ?? '').then(r => r.data),
   })
 
   // useMemo (auditoría 2026-08, P1-6): con `?? []` / `|| []` esto creaba un

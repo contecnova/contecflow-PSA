@@ -62,13 +62,13 @@ function WorkerModal({ subId, worker, onClose, onSaved }: { subId: string; worke
   })
 
   const { mutate: addSkill, isPending: addingSkill } = useMutation({
-    mutationFn: (d: Record<string, unknown>) => enterpriseSubsApi.addWorkerSkill(worker?.id, d),
+    mutationFn: (d: Record<string, unknown>) => enterpriseSubsApi.addWorkerSkill(worker?.id ?? '', d),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['sub-workers', subId] }); setShowSkillForm(false); setSkillForm({ skill_id: '', level: 'intermediate', years_experience: '', certified: false, cert_name: '' }); toast.success(t('subcontractors.skill_anadida')) },
     onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
 
   const { mutate: removeSkill } = useMutation({
-    mutationFn: (skill_id: string) => enterpriseSubsApi.removeWorkerSkill(worker?.id, skill_id),
+    mutationFn: (skill_id: string) => enterpriseSubsApi.removeWorkerSkill(worker?.id ?? '', skill_id),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['sub-workers', subId] }); toast.success(t('subcontractors.skill_eliminada')) },
     onError: e => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })

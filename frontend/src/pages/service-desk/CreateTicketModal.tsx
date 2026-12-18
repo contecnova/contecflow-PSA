@@ -109,7 +109,7 @@ export default function CreateTicketModal({ onClose, onCreated }: ModalProps) {
   const [solicitante, setSolicitante] = useState({ nombre: '', correo: '' })
   const { data: contactos = [] } = useQuery<{ id: string; full_name: string; email?: string | null }[]>({
     queryKey: ['client-contacts', form.client_id],
-    queryFn: () => clientsApi.contacts(form.client_id).then(r => r.data as { id: string; full_name: string; email?: string | null }[]),
+    queryFn: () => clientsApi.contacts(form.client_id ?? '').then(r => r.data as { id: string; full_name: string; email?: string | null }[]),
     enabled: !!form.client_id,
   })
 

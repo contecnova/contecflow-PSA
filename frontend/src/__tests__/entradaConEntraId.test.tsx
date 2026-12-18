@@ -84,7 +84,7 @@ describe('Configuración SSO: campos de Entra ID', () => {
     const cambiar = vi.fn()
     const valor = { ...ENTRA_VACIO, ambito: 'portal', asignaciones: [{ tipo: 'grupo' as const, valor: 'g-1', cliente: 'uuid-planta' }] }
     render(<QueryClientProvider client={new QueryClient()}>
-      <CamposEntraId valor={valor} cambiar={cambiar} claveGuardada huella="AB12" />
+      <CamposEntraId valor={valor} cambiar={cambiar} claveGuardada huella="AB12" entra={{ grupos: [], aviso: null }} />
     </QueryClientProvider>)
     expect(await screen.findByText('PL-N · Planta Norte')).toBeTruthy()
     expect(screen.queryByText('uuid-planta')).toBeNull()
@@ -95,7 +95,7 @@ describe('Configuración SSO: campos de Entra ID', () => {
 
   it('en el ámbito aplicación no enseña la asignación', () => {
     render(<QueryClientProvider client={new QueryClient()}>
-      <CamposEntraId valor={ENTRA_VACIO} cambiar={vi.fn()} claveGuardada={false} />
+      <CamposEntraId valor={ENTRA_VACIO} cambiar={vi.fn()} claveGuardada={false} entra={{ grupos: [], aviso: null }} />
     </QueryClientProvider>)
     expect(screen.queryByText('enterprise.sso_asignacion')).toBeNull()
   })

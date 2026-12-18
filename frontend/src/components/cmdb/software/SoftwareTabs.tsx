@@ -26,11 +26,8 @@ import { cmdbSoftwareApi } from '../../../services/api/cmdbSoftware'
 import type { SdCi } from '../../../services/api/tipos-sd'
 import type { InstanciaSw, Severidad } from '../../../services/api/cmdbSoftware'
 import type { RawEdge, RawNode } from '../CMDBTopologyGraph'
-import { AvisoDeConfiguracion, Buscador, Button, Checkbox, EmptyState, KpiCard, Modal, Section, Select, Spinner, StatusBadge, TablaSimple, Input } from '../../ui'
-import {
-  BotonFichero, CicloBadge, EXCEPCION_KIND, ListaKv, ORDEN_SEV, Opciones, PosibleBadge, SeveridadBadge, VersionTexto,
-  descargar, useAvisoDeImportacion, useErr, useEtiquetaSw, useMetaSw, valorLegible,
-} from './comun'
+import { AvisoDeConfiguracion, Buscador, Button, Checkbox, EmptyState, KpiCard, Modal, Section, Select, Spinner, StatusBadge, TablaSimple, Input, BotonFichero } from '../../ui'
+import { CicloBadge, EXCEPCION_KIND, ListaKv, ORDEN_SEV, Opciones, PosibleBadge, SeveridadBadge, VersionTexto, descargar, useAvisoDeImportacion, useErr, useEtiquetaSw, useMetaSw, valorLegible } from './comun'
 import FichaDeSoftware, { EditarProductoModal, InstanciaModal } from './FichaDeSoftware'
 import { PanelDeEscaneos } from './Escaneos'
 import { TablaHallazgos, TablaInstancias } from './tablas'

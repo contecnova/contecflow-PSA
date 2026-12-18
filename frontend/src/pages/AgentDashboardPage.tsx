@@ -101,7 +101,7 @@ export default function AgentDashboardPage(): JSX.Element {
         </div>
       )}
 
-      {agentId && dash && (
+      {agentId && dash && kpis && (
         <>
           {/* KPI row */}
           <div className="ds-grid-stats">

@@ -121,21 +121,6 @@ def usuario_explicable(db, quien_pregunta, user_id: str):
     return usuario
 
 
-def rutas(app) -> list[dict]:
-    """Las operaciones de la API con su nombre y su apartado, para elegirlas en la pantalla por lo que hacen."""
-    vistas, salida = set(), []
-    for r in app.routes:
-        camino = getattr(r, "path", "")
-        if not camino.startswith("/api/v1/") or getattr(r, "dependant", None) is None:
-            continue
-        for m in sorted((getattr(r, "methods", None) or set()) - {"HEAD", "OPTIONS"}):
-            if (m, camino) not in vistas:
-                vistas.add((m, camino))
-                salida.append({"method": m, "path": camino, "nombre": r.summary or r.name.replace("_", " "),
-                               "grupo": str(r.tags[0]) if getattr(r, "tags", None) else ""})
-    return salida
-
-
 def _camino_normalizado(camino: str) -> str:
     camino = "/" + (camino or "").strip().lstrip("/")
     if not camino.startswith("/api/"):
@@ -299,6 +284,43 @@ def explicar(db, app, usuario, metodo: str, camino: str) -> dict:
     return _resumen(usuario, metodo, camino, ruta.path, capas)
 
 
+def permisos() -> list[str]:
+    """Los permisos que se pueden preguntar, por su clave. El nombre lo pone la pantalla en su idioma (`permiso.*`)."""
+    from app.core.capacidades import CAPACIDADES
+    return list(CAPACIDADES)
+
+
+def _capas_del_permiso(db, usuario, nombre: str) -> list[dict]:
+    """Módulos del rol y rol, con la misma decisión que la guarda (`capacidades.tiene`, elevaciones incluidas)."""
+    from app.core import capacidades, modulos
+    permiso = capacidades.CAPACIDADES[nombre]
+    rol = getattr(usuario.role, "value", usuario.role)
+    datos = {"role": rol, "required": list(permiso.roles)}
+    if capacidades.tiene(db, usuario, nombre):
+        return [_capa("modules", NO_APLICA, "no_closed_modules"), _capa("role", PERMITE, "has_permission", **datos)]
+    if rol in permiso.roles and permiso.modulo in modulos.vetados(db, usuario):
+        return [_capa("modules", DENIEGA, "module_closed", module=permiso.modulo),
+                _capa("role", PERMITE, "has_permission", **datos)]
+    return [_capa("modules", NO_APLICA, "no_closed_modules"),
+            _capa("role", DENIEGA, "requires_roles" if permiso.roles else "requires_superadmin", **datos)]
+
+
+def explicar_permiso(db, usuario, nombre: str, proyecto: Optional[str] = None) -> dict:
+    """PENDIENTE 84 (17-12-2026): lo mismo, preguntado por un permiso y no por una operación de la API. Las políticas y
+    la matriz se miran en la llamada que abre ese permiso (su `sonda`); con `proyecto`, también su permiso en él."""
+    from app.core.capacidades import CAPACIDADES
+    if nombre not in CAPACIDADES:
+        raise error(404, "no_encontrado", que="permiso")
+    capas = [_capa_cuenta(db, usuario, {"client": False, "user": True}), *_capas_del_permiso(db, usuario, nombre)]
+    sonda = CAPACIDADES[nombre].sonda
+    if sonda is not None:
+        camino = sonda.ruta.split("?", 1)[0]
+        capas += [_capa_abac(db, usuario, camino), _capa_grc(db, usuario, sonda.metodo, camino)]
+    if proyecto:
+        capas.append(_capa_proyecto(db, usuario, "GET", f"/api/v1/projects/{proyecto}", {"project_id": proyecto}))
+    return {**_resumen(usuario, None, None, None, capas), "permission": nombre}
+
+
 def _ve_el_organigrama(usuario) -> bool:
     from app.services.politica_de_visibilidad import ve_contacto_ajeno
     return ve_contacto_ajeno(usuario)
@@ -317,7 +339,7 @@ _REGLAS_DE_SERVICIO = {
 ORDEN = ("route", "abac", "grc", "account", "modules", "project", "role", "service", "tenant")
 
 
-def _resumen(usuario, metodo: str, camino: str, plantilla: Optional[str], capas: list[dict]) -> dict:
+def _resumen(usuario, metodo: Optional[str], camino: Optional[str], plantilla: Optional[str], capas: list[dict]) -> dict:
     capas.sort(key=lambda c: ORDEN.index(c["layer"]))
     primera = next((c for c in capas if c["verdict"] == DENIEGA), None)
     rol = next((c for c in capas if c["layer"] == "role"), None)

@@ -289,6 +289,8 @@ class AIContract(Base):
     id           = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
     project_id   = Column(String(36), ForeignKey("projects.id", ondelete="SET NULL"), nullable=True, index=True)
+    # PENDIENTE 90 (migración 378): el contrato de la aplicación al que corresponde el análisis.
+    contract_id  = Column(String(36), ForeignKey("contracts.id", ondelete="SET NULL"), nullable=True, index=True)
     client_name  = Column(String(255), nullable=True)
     filename     = Column(String(500), nullable=True)
     file_content = Column(Text, nullable=True)                 # base64 or extracted text
@@ -305,6 +307,7 @@ class AIContract(Base):
     clauses  = relationship("AIContractClause", back_populates="contract",
                             cascade="all, delete-orphan")
     project  = relationship("Project")
+    contrato = relationship("Contract", foreign_keys=[contract_id])
     creator  = relationship("User", foreign_keys=[created_by])
 
 

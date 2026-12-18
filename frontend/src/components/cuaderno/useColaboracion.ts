@@ -36,6 +36,7 @@ export function useColaboracion(pageId: string | null, ydoc: Y.Doc | null, activ
 
   useEffect(() => {
     if (!pageId || !ydoc || !activo) return undefined
+    const doc: Y.Doc = ydoc  // `conectar` es una declaración de función: no hereda el estrechamiento de `ydoc`
     let cancelado = false
     let intentos = 0
     let temporizador: ReturnType<typeof setTimeout> | null = null
@@ -76,7 +77,7 @@ export function useColaboracion(pageId: string | null, ydoc: Y.Doc | null, activ
           try {
             const m = JSON.parse(ev.data as string) as { type?: string; data?: string; peers?: number; user_id?: string }
             if (m.type === 'update' && m.data) {
-              Y.applyUpdate(ydoc, deBase64(m.data), ORIGEN_REMOTO)
+              Y.applyUpdate(doc, deBase64(m.data), ORIGEN_REMOTO)
             } else if (m.type === 'joined' || m.type === 'left') {
               setCompaneros(Math.max(0, (m.peers ?? 1) - 1))
               if (m.type === 'joined') mandarEstado()

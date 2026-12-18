@@ -173,6 +173,7 @@ export const contractsAIApi = {
   list:       (params?: QueryParams): Promise<AxiosResponse<ContratoIa[]>> => api.get('/contracts-ai', { params }),
   get:        (id: PathId): Promise<AxiosResponse<ContratoIaDetalle>> => api.get(`/contracts-ai/${id}`),
   analyze:    (data: unknown): Promise<AxiosResponse<AnalisisDeContratoIa>> => api.post('/contracts-ai/analyze', data),
+  link:       (id: PathId, contract: string | null): Promise<AxiosResponse<ContratoIaDetalle>> => api.patch(`/contracts-ai/${id}`, { contract }),
   analyzePdf: (formData: FormData): Promise<AxiosResponse<AnalisisDeContratoIa>> => api.post('/contracts-ai/analyze-pdf', formData, {
     headers: { 'Content-Type': 'multipart/form-data' },
   }),

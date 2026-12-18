@@ -28,7 +28,7 @@ export interface RawNode {
   is_center?: boolean
   is_root?: boolean
   status?: string
-  criticality?: string
+  criticality?: string | null
   hostname?: string
   depth?: number
 }

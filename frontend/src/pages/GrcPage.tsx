@@ -28,12 +28,12 @@ export default function GrcPage(): JSX.Element {
   const _t = useAppT()
   const [tab, setTab] = useState('matrix')
 
-  const { data: rawRoles = [] } = useQuery<{ name: string; description?: string; color: string }[]>({
+  const { data: rawRoles = [] } = useQuery<{ name: string; description?: string | null; color: string | null }[]>({
     queryKey: ['custom-roles'],
     queryFn: () => advancedConfigApi.getRoles().then(r => r.data),
   })
   const roles: Role[] = rawRoles.length > 0
-    ? rawRoles.map((r: { name: string; description?: string; color: string }) => ({ id: r.name, label: r.description || r.name, color: r.color }))
+    ? rawRoles.map((r: { name: string; description?: string | null; color: string | null }) => ({ id: r.name, label: r.description || r.name, color: r.color ?? '' }))
     : rolesDeReserva(t)
 
   const TABS = [

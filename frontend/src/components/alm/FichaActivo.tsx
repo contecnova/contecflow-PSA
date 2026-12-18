@@ -11,7 +11,7 @@ import {
   RotateCcw, ShieldAlert, Trash2, Undo2, Upload, UserPlus, Wrench, X,
 } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Button, EnlaceBoton, Drawer, Modal, PieDeModal, Spinner, Tabs, Select, useErroresDeCampo, Input, Textarea, IconButton, EmptyState } from '../ui'
+import { BotonFichero, Button, EnlaceBoton, Drawer, Modal, PieDeModal, Spinner, Tabs, Select, useErroresDeCampo, Input, Textarea, IconButton, EmptyState } from '../ui'
 import { LicenseSelect } from '../ui/EntitySelect'
 import DateInput from '../ui/DateInput'
 import { useAppT } from '../../i18n/AppLangContext'
@@ -112,16 +112,6 @@ function Galeria({ adjuntos }: { adjuntos: Adjunto[] }) {
   )
 }
 
-function Subir({ etiqueta, onFichero, ocupado }: { etiqueta: string; onFichero: (f: File) => void; ocupado?: boolean }) {
-  return (
-    <label className="almf-subir" aria-busy={ocupado || undefined}>
-      <Upload size={14} aria-hidden="true" />{etiqueta}
-      <input type="file" accept="image/*,application/pdf" disabled={ocupado}
-        onChange={e => { const f = e.target.files?.[0]; if (f) onFichero(f); e.target.value = '' }} />
-    </label>
-  )
-}
-
 export function TarjetaDeActa({ acta, gestor = true }: { acta: Acta; gestor?: boolean }) {
   const t = useAppT()
   const toast = useToast()
@@ -168,7 +158,7 @@ export function TarjetaDeActa({ acta, gestor = true }: { acta: Acta; gestor?: bo
           <>
             {!acta.pdf_url && <Button size="sm" variant="secondary" icon={<RotateCcw />} loading={regenerar.isPending}
               onClick={() => regenerar.mutate()}>{t('alm.act_regenerate')}</Button>}
-            <Subir etiqueta={t('alm.photo_add')} onFichero={f => foto.mutate(f)} ocupado={foto.isPending} />
+            <BotonFichero icon={<Upload />} accept="image/*,application/pdf" loading={foto.isPending} onFichero={f => foto.mutate(f)}>{t('alm.photo_add')}</BotonFichero>
             <Button size="sm" variant="ghost" icon={<Trash2 />}
               onClick={() => openConfirmGlobal({ message: t('alm.act_void_confirm'), onConfirm: () => anular.mutate(), danger: true })}>
               {t('alm.act_void')}
@@ -328,7 +318,7 @@ export default function FichaActivo({ assetId, onClose, onEditar }: { assetId: s
 
             {tab === 'docs' && (
               <div className="almf-bloque">
-                <Subir etiqueta={t('alm.attachment_add')} onFichero={f => subir.mutate(f)} ocupado={subir.isPending} />
+                <BotonFichero icon={<Upload />} accept="image/*,application/pdf" loading={subir.isPending} onFichero={f => subir.mutate(f)}>{t('alm.attachment_add')}</BotonFichero>
                 {adjuntos.isLoading ? <Spinner /> : <Galeria adjuntos={adjuntos.data ?? []} />}
               </div>
             )}

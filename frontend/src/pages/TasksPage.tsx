@@ -174,7 +174,7 @@ export default function TasksPage() {
     mineOnly ? { key: 'mine', label: t('tasks.filtro_mis_tareas'), onClear: () => setTaskParam('mine', '') } : null,
     overdueOnly ? { key: 'overdue', label: t('tasks.filtro_vencidas'), onClear: () => setTaskParam('overdue', '') } : null,
     statusFilter === 'open' ? { key: 'open', label: t('tasks.filtro_estado_abiertas'), onClear: () => setTaskParam('status', '') } : null,
-  ].filter(Boolean)
+  ].filter((p): p is NonNullable<typeof p> => p !== null)
   const [selectedTask, setSelectedTask] = useState<Task | null>(null)
   // PENDIENTE 88: `/tasks?id=…` (avisos, chat, Git, auditorías) abre esa tarea; antes nadie leía el parámetro.
   const [fichaDeLaUrl, , cerrarFichaDeLaUrl] = useFichaEnUrl()

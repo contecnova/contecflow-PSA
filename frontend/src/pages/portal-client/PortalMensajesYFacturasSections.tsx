@@ -19,7 +19,7 @@ import { Cargando } from '../../components/ui'
 export function PortalMessages() {
   const traducir = useLang()
   const t = useLang()
-  const { client } = useClientAuth()
+  const client = useClientAuth()?.client ?? null
   const [tab, setTab] = useState('chat')
 
   const projectOptions = Array.isArray(client?.projects)

@@ -124,8 +124,8 @@ export default function CMDBPage(): JSX.Element {
   const typeCounts = CI_TYPES.reduce((acc: Record<string, number>, c) => ({...acc, [c]: todos.filter(i => i.ci_type === c).length}), {})
 
   const sortedItems = [...items].sort((a, b) => {
-    const va = a[sortKey] ?? ''
-    const vb = b[sortKey] ?? ''
+    const va = (a as Record<string, unknown>)[sortKey] ?? ''
+    const vb = (b as Record<string, unknown>)[sortKey] ?? ''
     const cmp = typeof va === 'number' ? va - (vb as number) : String(va).localeCompare(String(vb))
     return sortDir === 'asc' ? cmp : -cmp
   })

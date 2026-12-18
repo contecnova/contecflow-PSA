@@ -147,21 +147,22 @@ export default function CallPage(): JSX.Element {
       try {
         const lk = await import('livekit-client')
         const { Room, RoomEvent, Track, ConnectionQuality } = lk
-        room = new Room({
+        const sala = new Room({
           adaptiveStream: true,
           dynacast: true,
         })
-        roomRef.current = room
+        room = sala
+        roomRef.current = sala
 
-        room.on(RoomEvent.ParticipantConnected, refreshParticipants)
-        room.on(RoomEvent.ParticipantDisconnected, refreshParticipants)
-        room.on(RoomEvent.ConnectionQualityChanged, (quality: string, p: { identity?: string }) => {
-          if (p?.identity === room.localParticipant.identity) {
+        sala.on(RoomEvent.ParticipantConnected, refreshParticipants)
+        sala.on(RoomEvent.ParticipantDisconnected, refreshParticipants)
+        sala.on(RoomEvent.ConnectionQualityChanged, (quality: string, p: { identity?: string }) => {
+          if (p?.identity === sala.localParticipant.identity) {
             setNetworkQuality(quality)
             // Auto-fallback a audio si la red baja
             if (quality === ConnectionQuality.Poor && !autoFallback) {
               setAutoFallback(true)
-              try { room.localParticipant.setCameraEnabled(false) } catch { /* accesorio: limpieza o señal de la llamada; un fallo no cambia lo que ve el usuario */ }
+              try { sala.localParticipant.setCameraEnabled(false) } catch { /* accesorio: limpieza o señal de la llamada; un fallo no cambia lo que ve el usuario */ }
             } else if (quality === ConnectionQuality.Excellent && autoFallback) {
               setAutoFallback(false)
             }
@@ -169,7 +170,7 @@ export default function CallPage(): JSX.Element {
           refreshParticipants()
         })
          
-        room.on(RoomEvent.TrackSubscribed, (track: RemoteTrack, _pub: unknown, p: { identity: string }) => {
+        sala.on(RoomEvent.TrackSubscribed, (track: RemoteTrack, _pub: unknown, p: { identity: string }) => {
           if (track.kind === Track.Kind.Video) {
             const el = remoteRefs.current[p.identity]
             if (el) track.attach(el)
@@ -177,7 +178,7 @@ export default function CallPage(): JSX.Element {
             track.attach()
           }
         })
-        room.on(RoomEvent.DataReceived, (payload: Uint8Array, p: { name?: string; identity?: string } | undefined) => {
+        sala.on(RoomEvent.DataReceived, (payload: Uint8Array, p: { name?: string; identity?: string } | undefined) => {
           try {
             const decoded = new TextDecoder().decode(payload)
             const msg = JSON.parse(decoded)
@@ -185,14 +186,14 @@ export default function CallPage(): JSX.Element {
           } catch { /* accesorio: limpieza o señal de la llamada; un fallo no cambia lo que ve el usuario */ }
         })
 
-        await room.connect(livekitUrl, livekitToken)
+        await sala.connect(livekitUrl ?? '', livekitToken)
         if (!mounted) return
-        if (kind === 'video') await room.localParticipant.setCameraEnabled(true)
-        await room.localParticipant.setMicrophoneEnabled(true)
+        if (kind === 'video') await sala.localParticipant.setCameraEnabled(true)
+        await sala.localParticipant.setMicrophoneEnabled(true)
         setAudioListo(n => n + 1)
 
         // Attach local video
-        const localTrack = Array.from(room.localParticipant.videoTrackPublications.values())
+        const localTrack = Array.from(sala.localParticipant.videoTrackPublications.values())
            
           .map(p => p.track).find(Boolean)
         if (localTrack && localVideoRef.current) localTrack.attach(localVideoRef.current)
@@ -353,7 +354,7 @@ export default function CallPage(): JSX.Element {
   const toggleRecording = async () => {
     try {
       if (!recording) {
-        await collabApi.startRecording(callId)
+        await collabApi.startRecording(callId ?? '')
         setRecording(true)
       }
     } catch { /* accesorio: limpieza o señal de la llamada; un fallo no cambia lo que ve el usuario */ }
@@ -378,13 +379,13 @@ export default function CallPage(): JSX.Element {
   }
 
   const leave = async () => {
-    try { await collabApi.leaveCall(callId) } catch { /* accesorio: limpieza o señal de la llamada; un fallo no cambia lo que ve el usuario */ }
+    try { await collabApi.leaveCall(callId ?? '') } catch { /* accesorio: limpieza o señal de la llamada; un fallo no cambia lo que ve el usuario */ }
     try { roomRef.current?.disconnect() } catch { /* accesorio: limpieza o señal de la llamada; un fallo no cambia lo que ve el usuario */ }
     navigate(-1)
   }
 
   const endCall = async () => {
-    try { await collabApi.endCall(callId) } catch { /* accesorio: limpieza o señal de la llamada; un fallo no cambia lo que ve el usuario */ }
+    try { await collabApi.endCall(callId ?? '') } catch { /* accesorio: limpieza o señal de la llamada; un fallo no cambia lo que ve el usuario */ }
     try { roomRef.current?.disconnect() } catch { /* accesorio: limpieza o señal de la llamada; un fallo no cambia lo que ve el usuario */ }
     navigate(-1)
   }

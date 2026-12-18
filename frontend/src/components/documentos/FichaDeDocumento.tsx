@@ -31,16 +31,13 @@ import { useAppLang } from '../../i18n/AppLangContext'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
 import { confirmar } from '../../context/ConfirmContext'
-import { downloadBlob, extractErr, fmtDate, fmtDateTime } from '../../utils/helpers'
+import { downloadBlob, extractErr, fmtDate, fmtDateTime, fmtBytes } from '../../utils/helpers'
 import { sanitizeUrl } from '../../utils/security'
 import {
   CLAVES_DOCUMENTOS, codigoDelError, documentosApi, nombreDeLaDescarga,
   type DescargaMarcada, type EstadoDeTranscripcion, type SegmentoDeTranscripcion, type VersionGestor,
 } from '../../services/api/documentosGestor'
-import {
-  claseDeFichero, etiquetaClasificacion, fmtBytes, fmtSegundo, IconoDeFichero, PastillaDeClasificacion, PastillaDeEstado,
-  rutasLegibles, useCarpetas, useNombreDeTipo, type Traductor,
-} from './comun'
+import { claseDeFichero, etiquetaClasificacion, fmtSegundo, IconoDeFichero, PastillaDeClasificacion, PastillaDeEstado, rutasLegibles, useCarpetas, useNombreDeTipo, type Traductor } from './comun'
 import { ModalMover } from './DialogosDeCarpeta'
 import { PestanaAcceso, PestanaCiclo, PestanaEnlaces, PestanaHistorial, PestanaMetadatos } from './PestanasDeFicha'
 import PestanaVersiones from './PestanaVersiones'

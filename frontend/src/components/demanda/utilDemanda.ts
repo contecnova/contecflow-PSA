@@ -25,12 +25,6 @@ const CLAVE = /^[a-z][a-z0-9_]*$/
 
 export const claveValida = (k: string) => CLAVE.test(k)
 
-/** Convierte un texto libre en una clave técnica (minúsculas, guiones bajos). */
-export function claveDesdeTexto(texto: string): string {
-  const base = texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '')
-  return /^[a-z]/.test(base) ? base : base ? `x_${base}` : ''
-}
-
 /** Mueve el elemento `i` una posición (`-1` arriba, `1` abajo); no sale del rango. */
 export function mover<T>(lista: T[], i: number, dir: -1 | 1): T[] {
   const j = i + dir

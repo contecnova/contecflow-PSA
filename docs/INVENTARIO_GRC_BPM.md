@@ -1400,6 +1400,21 @@ Fichas y edición en pantalla de lo que ya se guardaba. Rutas nuevas (`/api/v1`)
 - **Riesgo abierto:** la validez fiscal en cada país la confirma la asesoría; no hay envío a la Agencia Tributaria.
 - **Cierre de periodos:** apuntar cobros y rectificar no exige reabrir el mes; importes, fechas y líneas siguen cerrados.
 
+## 7.43 Restos del manual (PENDIENTE 84, 17-12-2026; sin migración)
+
+- **Grupos de Entra (`GET /enterprise/sso/{id}/groups`):** lee de Microsoft Graph solo el identificador y el nombre de
+  los grupos, con las credenciales del propio proveedor SSO; no guarda nada ni lee miembros. Necesita en Entra el
+  permiso de aplicación `GroupMember.Read.All` (el mínimo para listar grupos). Privilegio: `empresa.administrar`, como el
+  resto del SSO. El cambio del mapeo de roles se audita como hasta ahora (`sso_configs`, UPDATE).
+- **Explicar acceso por permiso:** misma decisión que la guarda (`capacidades.tiene`, elevaciones incluidas) y, en la
+  llamada que abre el permiso, políticas ABAC y matriz GRC. Privilegio: `gobierno.administrar`; solo gente de su empresa.
+  Lectura: no escribe ni audita.
+- **Entornos de CI:** una sola clave por entorno (`production`, `staging`, `test`, `development`, `dr`); los de la
+  empresa se quedan como están. Las filas antiguas se normalizan en la migración 378 (PENDIENTE 90).
+- **Formación:** no se inscribe dos veces a la misma persona en un curso sin terminar (409). Repetir uno terminado sí.
+- **RGPD y retención:** sin datos personales nuevos. Los nombres de los grupos de Microsoft se leen al abrir la
+  pantalla y no se guardan.
+
 ## 8. Descartado (no es proceso de negocio)
 
 Ver `SIN_PROCESO` y `SIN_PROCESO_CAPACIDAD` en `app/core/procesos_de_modulo.py` (cada uno con su motivo): búsqueda,

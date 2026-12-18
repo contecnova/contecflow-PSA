@@ -9,7 +9,7 @@
 import { useId, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { FileWarning, Link2, Plus, RefreshCw, Trash2, Unlink } from 'lucide-react'
-import { Button, EmptyState, Modal, PieDeModal, Section, Spinner, Select, useErroresDeCampo, Input, Textarea, StatusBadge } from '../../components/ui'
+import { BotonFichero, Button, EmptyState, Modal, PieDeModal, Section, Spinner, Select, useErroresDeCampo, Input, Textarea, StatusBadge } from '../../components/ui'
 import Pagination from '../../components/ui/Pagination'
 import DateInput from '../../components/ui/DateInput'
 import { useAppT } from '../../i18n/AppLangContext'
@@ -236,10 +236,7 @@ export default function ConciliacionTab() {
                 </Button>
                 {f.status === 'discrepancy' && <Button size="sm" variant="secondary" disabled={!!f.created_by && f.created_by === user?.id} title={f.created_by && f.created_by === user?.id ? t('err_srv.sod_no_puedes_aprobar_lo_tuyo') : undefined} onClick={() => setAceptar(f)}>{t('alm.invoice_accept')}</Button>}
                 <Button size="sm" variant="ghost" icon={<RefreshCw />} onClick={() => reconciliar.mutate(f.id)}>{t('alm.invoice_reconcile')}</Button>
-                <label className="almf-subir">
-                  {t('alm.invoice_pdf')}
-                  <input type="file" accept="application/pdf,image/*" onChange={e => { const file = e.target.files?.[0]; if (file) subirPdf.mutate({ id: f.id, f: file }); e.target.value = '' }} />
-                </label>
+                <BotonFichero variant="ghost" accept="application/pdf,image/*" loading={subirPdf.isPending && subirPdf.variables?.id === f.id} onFichero={file => subirPdf.mutate({ id: f.id, f: file })}>{t('alm.invoice_pdf')}</BotonFichero>
                 <Button size="sm" variant="ghost" onClick={() => setEditar(f)}>{t('common.edit')}</Button>
                 <Button size="sm" variant="ghost" icon={<Trash2 />}
                   onClick={() => openConfirmGlobal({ message: t('alm.invoice_delete_confirm', { number: f.number }), onConfirm: () => borrar.mutate(f.id), danger: true })}>

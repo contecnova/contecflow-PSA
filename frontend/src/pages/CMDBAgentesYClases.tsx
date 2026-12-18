@@ -12,7 +12,7 @@ import { POLL_LIVE_MS } from '../constants/timings'
 import { type CI, CI_TYPES, type Campo, chip, useCamposDeClase, useEtiqueta, useEtiquetaDeCampo } from './CMDBComun'
 
 // ── CMDB Agents on-prem tab ──────────────────────────────────────────────────
-type Agente = { id: string; name: string; os_type?: string; is_active: boolean; last_checkin_at?: string; last_hostname?: string; ci_id?: string; token_prefix?: string }
+type Agente = { id: string; name: string; os_type?: string | null; is_active: boolean; last_checkin_at?: string | null; last_hostname?: string | null; ci_id?: string | null; token_prefix?: string }
 
 export function CMDBAgentsTab({ items }: { items: CI[] }) {
   const t = useAppT()
@@ -27,7 +27,7 @@ export function CMDBAgentsTab({ items }: { items: CI[] }) {
     queryFn: () => cmdbApi.agents().then(r => r.data ?? []),
     refetchInterval: POLL_LIVE_MS,
   })
-  const nombreCI = (id?: string) => items.find(i => i.id === id)?.name
+  const nombreCI = (id?: string | null) => items.find(i => i.id === id)?.name
 
   const { mutate: registerAgent, isPending } = useMutation({
     mutationFn: () => cmdbApi.registerAgent({ name: agentName.trim(), os_type: osType }),

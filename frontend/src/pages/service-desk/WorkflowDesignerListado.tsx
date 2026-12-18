@@ -263,7 +263,7 @@ export function TemplatePickerModal({ onClose, onPicked }: { onClose: () => void
               </div>
               <div className="u-text2-xs">{tpl.description}</div>
               <div className="u-hint">
-                {traducir('workflowdesigner.nodos_aristas', { n: tpl.graph.nodes.length, m: tpl.graph.edges.length })}
+                {traducir('workflowdesigner.nodos_aristas', { n: tpl.graph.nodes?.length ?? 0, m: tpl.graph.edges?.length ?? 0 })}
               </div>
             </Pulsable>
           ))}

@@ -82,7 +82,7 @@ For a lawsuit, create a {{grc.bloqueo_titulo}}: type the case reference, choose 
 | {{pagina_grc.matriz_de_permisos}} | What each role can do. It saves when you tick: see [People and permissions](manual:admin-personas-y-permisos) |
 | {{pagina_grc.flujos_de_mitigacion}} | Who else reviews when there is a conflict you can't avoid |
 | {{pagina_grc.audit_log}} | Who did what and when |
-| {{grc.acceso_pestana}} | Why a person can or can't do something: choose the person, find the action by its name and press {{grc.acceso_explicar}} |
+| {{grc.acceso_pestana}} | Why a person can or can't do something: choose the person and the permission by its name (and a project, if you also want to know what they can do in it) and press {{grc.acceso_explicar}} |
 | {{grc.informe_pestana}} | {{grc.informe_regenerar}} and {{grc.informe_descargar}} for the auditor |
 | {{grc.evidencias_pestana}} | Evidence for each control: {{grc.evidencias_registrar}} |
 

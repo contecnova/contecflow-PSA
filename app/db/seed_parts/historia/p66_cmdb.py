@@ -654,6 +654,7 @@ class Sembrador:
                 d = renov
 
     def volcar_cis(self) -> None:
+        from app.models.service_desk.cmdb import entorno_de_ci
         filas = []
         for ci in self.cis:
             vivo = ci.baja is None
@@ -672,7 +673,7 @@ class Sembrador:
                 id=ci.id, code=ci.code, name=ci.name, ci_type=ci.tipo, ci_class=ci.clase, status=estado, is_active=vivo,
                 description=self._descripcion(ci), project_id=ci.extra.get("proyecto_id"),
                 owner_user_id=self.persona_ti(ci.alta) if ci.tipo != "endpoint" else ci.extra.get("persona"),
-                environment=ci.entorno, version=self._version_ci(ci), location=self.rng.choice(loc),
+                environment=entorno_de_ci(ci.entorno), version=self._version_ci(ci), location=self.rng.choice(loc),
                 vendor=ci.extra.get("proveedor") or {"network": "Fortinet" if ci.clase == "cortafuegos" else "HPE Aruba",
                                                      "storage": "NetApp", "server": "Dell", "endpoint": (ci.extra.get("modelo") or "Dell").split()[0]}.get(ci.tipo),
                 zona_id=self.zona_id.get(ci.zona), criticality=ci.criticidad,

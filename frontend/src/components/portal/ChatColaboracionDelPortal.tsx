@@ -89,7 +89,7 @@ export default function ChatColaboracionDelPortal({ vacio }: { vacio: ReactNode 
   const errorDe = useErrorDelPortal()
   const toast = useToast()
   const qc = useQueryClient()
-  const { client } = useClientAuth()
+  const client = useClientAuth()?.client ?? null
   const clienteId = client?.id ? String(client.id) : null
   const [activa, setActiva] = useState<string | null>(null)
   const [filtro, setFiltro] = useState('')

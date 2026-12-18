@@ -182,6 +182,7 @@ MENSAJES_DEL_OPERADOR: dict[str, str] = {
     "portal_alerta_en_bandeja": "La alerta espera en la bandeja de aprobaciones: se decide allí",
     "portal_alerta_sin_destinatarios": "La alerta no llega a ningún usuario del portal con esos destinatarios",
     "portal_modo_demo_apagado": "El modo demostración del portal está apagado (o es producción)",
+    "formacion_ya_inscrita": "Esa persona ya está inscrita en este curso y aún no lo ha terminado.",
     "formacion_curso_sin_aprobar": "El curso no está aprobado: no se puede publicar ni asignar",
     # SSO SAML (`app/api/v1/routers/auth_saml.py`, `enterprise_service/sso.py`); 23-11-2026: repuestos
     # (se habian perdido del catalogo; su texto en es/en/zh esta a mano en `err_srv`).
@@ -1751,7 +1752,7 @@ MENSAJES_DEL_OPERADOR: dict[str, str] = {
     "sso_inquilino_no_permitido": "Tu cuenta de Microsoft es de otra organización (inquilino) y no puede entrar aquí",
     "sso_inquilino_no_valido": "Cada inquilino (tenant ID) tiene que ser un GUID",
     "sso_login_error": "No se ha podido completar el inicio de sesión SSO",
-    "sso_mapeo_no_valido": "El mapeo de grupos a roles no es válido: una línea grupo=rol por grupo (máximo 200)",
+    "sso_mapeo_no_valido": "El mapeo de grupos a roles no es válido: cada grupo, una vez y con su rol (máximo 200)",
     "sso_nonce_no_valido": "Nonce no válido: posible reutilización del id_token",
     "sso_otra_empresa": "No puedes configurar SSO para otra empresa",
     "sso_portal_sin_cliente": "Tu cuenta no está asignada a ningún cliente del portal: pide acceso a tu contacto",
@@ -1760,6 +1761,9 @@ MENSAJES_DEL_OPERADOR: dict[str, str] = {
     "sso_redirect_no_permitido": "La dirección de redirección no está en la lista de orígenes permitidos",
     "sso_rol_no_valido": "El rol «{rol}» no existe",
     "sso_secreto_no_valido": "El Client Secret no es válido",
+    "sso_grupos_no_disponibles": "Microsoft Entra no ha devuelto los grupos: revisa las credenciales del proveedor",
+    "sso_grupos_sin_configurar": "Guarda antes el proveedor con su inquilino, su Client ID y su secreto o certificado",
+    "sso_grupos_sin_permiso": "La aplicación no tiene en Entra el permiso GroupMember.Read.All con el consentimiento del administrador",
     "sso_sin_authorization_endpoint": "El documento de descubrimiento no incluye el endpoint de autorización",
     "sso_sin_autoalta": "El proveedor SSO no permite crear usuarios automáticamente",
     "sso_sin_email": "No se ha podido obtener el email del token de SSO",

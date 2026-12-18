@@ -43,7 +43,7 @@ export function ProjectDetailModal({ project, detail, open, onClose, onEdit }: {
 
   const { data: featureRequests = [], isLoading: loadingFRs } = useQuery({
     queryKey: ['project-feature-requests', project?.id],
-    queryFn: () => portalApi.featureRequests({ project_id: project.id }).then((r): FeatureRequest[] => r.data),
+    queryFn: () => portalApi.featureRequests({ project_id: project?.id }).then((r): FeatureRequest[] => r.data),
     enabled: !!project?.id && tab === 'requests',
   })
 
@@ -93,7 +93,7 @@ export function ProjectDetailModal({ project, detail, open, onClose, onEdit }: {
               { label: traducir('proyectos_ui.inicio'),        value: fmtDate(detail.start_date) },
               { label: traducir('proyectos_ui.fin_planificado'),   value: fmtDate(detail.end_date_planned) },
               { label: traducir('proyectos_ui.col_progreso'),      value: `${detail.progress_pct?.toFixed(0) ?? 0}%` },
-              { label: traducir('proyectos_ui.tareas'),        value: detail.tasks_total > 0 ? traducir('proyectos_ui.tareas_completadas', { hechas: detail.tasks_done ?? 0, total: detail.tasks_total }) : '—' },
+              { label: traducir('proyectos_ui.tareas'),        value: (detail.tasks_total ?? 0) > 0 ? traducir('proyectos_ui.tareas_completadas', { hechas: detail.tasks_done ?? 0, total: detail.tasks_total ?? 0 }) : '—' },
               { label: traducir('proyectos_ui.tab_equipo'),        value: (detail.team_size ?? 0) === 1 ? traducir('proyectos_ui.una_persona') : traducir('proyectos_ui.n_personas', { n: detail.team_size ?? 0 }) },
               { label: traducir('proyectos_ui.col_presupuesto'),   value: detail.budget_amount ? fmtCurrency(detail.budget_amount, fmtMoneda.moneda) : '—' },
               { label: traducir('proyectos_ui.gastado'),       value: detail.total_cost_spent ? fmtCurrency(detail.total_cost_spent, fmtMoneda.moneda) : '—' },
@@ -136,7 +136,7 @@ export function ProjectDetailModal({ project, detail, open, onClose, onEdit }: {
                         <div className="prj-row-9">
                           <span className="prj-text-muted-xs-strong-mono">{fr.code}</span>
                           <span className="prj-box-5" style={{ '--prj-box-5-border': `1px solid ${alpha(statusColors[fr.status] || 'var(--text-2)', '40')}`, '--prj-box-5-color': statusColors[fr.status] || 'var(--text-2)', '--prj-box-5-background': alpha(statusColors[fr.status] || 'var(--text-2)', '18') } as CSSProperties}>{statusLabels[fr.status] || fr.status}</span>
-                          <span className="prj-text-xs prj-text-3" style={{ '--prj-text-3-color': priorityColors[fr.priority] || 'var(--text-2)' } as CSSProperties}>● {etiquetaDeCodigo(t, 'estado', fr.priority)}</span>
+                          <span className="prj-text-xs prj-text-3" style={{ '--prj-text-3-color': priorityColors[fr.priority ?? ''] || 'var(--text-2)' } as CSSProperties}>● {etiquetaDeCodigo(t, 'estado', fr.priority)}</span>
                           {fr.client_approved === true && <span className="prj-text-success-xs">{traducir('projects.cliente_aprobo')}</span>}
                           {fr.client_approved === false && <span className="prj-text-danger-xs">{traducir('projects.cliente_rechazo')}</span>}
                         </div>

@@ -40,8 +40,8 @@ describe('flujos en el BPM', () => {
   })
 
   it('cada tipo de flujo y cada texto tiene traducción en es, en y zh', () => {
-    const claves = Object.keys((es as Record<string, Record<string, string>>).bpm_flujos)
-    for (const d of [en, zh] as Record<string, Record<string, string>>[]) {
+    const claves = Object.keys((es as unknown as Record<string, Record<string, string>>).bpm_flujos)
+    for (const d of [en, zh] as unknown as Record<string, Record<string, string>>[]) {
       expect(Object.keys(d.bpm_flujos).sort()).toEqual([...claves].sort())
     }
     for (const tipo of TIPOS_DE_FLUJO) expect(claves).toContain(`tipo_${tipo}`)

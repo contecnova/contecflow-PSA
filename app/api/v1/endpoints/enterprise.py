@@ -282,6 +282,17 @@ def test_sso(
     return APIResponse.ok(data=_svc.validate_sso_config(config))
 
 
+@router.get("/sso/{config_id}/groups", summary="Grupos de Entra ID, para elegirlos por su nombre")
+def sso_groups(
+    config_id: str, db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("empresa.administrar")),
+):
+    """PENDIENTE 84: identificador y nombre de los grupos del inquilino (Microsoft Graph); no se guarda nada."""
+    from app.services.auth_service.entra_grupos import grupos
+    config = _svc.get_sso_config_for_test(config_id, db)
+    if not config: raise error_http(404, "no_encontrado", que="configuracion_sso")
+    return APIResponse.ok(data=grupos(config))
+
+
 # ── Notifications ─────────────────────────────────────────────────────────────
 
 @router.get("/notifications", summary="Mis notificaciones")

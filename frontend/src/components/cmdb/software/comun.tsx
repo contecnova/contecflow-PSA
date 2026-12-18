@@ -5,10 +5,9 @@
  *
  * Diseño: docs/CMDB_SOFTWARE_Y_VULNERABILIDADES.md (sección 8).
  */
-import { useRef } from 'react'
 import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Button, StatusBadge } from '../../ui'
+import { StatusBadge } from '../../ui'
 import type { StatusBadgeKind } from '../../ui'
 import { useAppT } from '../../../i18n/AppLangContext'
 import { useToast } from '../../../context/ToastContext'
@@ -75,25 +74,6 @@ export function Opciones({ valores, catalogo, todos }: { valores: readonly strin
     <>
       {todos !== undefined && <option value="">{todos}</option>}
       {(valores ?? []).map(v => <option key={v} value={v}>{e(catalogo, v)}</option>)}
-    </>
-  )
-}
-
-/** Botón que abre el selector de ficheros y entrega el elegido. */
-export function BotonFichero({ children, onFichero, onFicheros, multiple, accept, loading, icon, variant = 'secondary', size = 'sm', disabled }: {
-  children: ReactNode; onFichero?: (f: File) => void; onFicheros?: (f: File[]) => void; multiple?: boolean; accept?: string; loading?: boolean; icon?: ReactNode
-  variant?: 'primary' | 'secondary' | 'ghost'; size?: 'xs' | 'sm' | 'md'; disabled?: boolean
-}) {
-  const ref = useRef<HTMLInputElement>(null)
-  return (
-    <>
-      <input ref={ref} type="file" hidden accept={accept} multiple={multiple} aria-hidden="true" tabIndex={-1}
-        onChange={e => {
-          const lista = Array.from(e.target.files ?? [])
-          if (lista.length) { onFicheros?.(lista); onFichero?.(lista[0]) }
-          e.target.value = ''
-        }} />
-      <Button size={size} variant={variant} icon={icon} loading={loading} disabled={disabled} onClick={() => ref.current?.click()}>{children}</Button>
     </>
   )
 }

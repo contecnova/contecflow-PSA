@@ -207,7 +207,7 @@ describe('Configuración › Documentos: ajustes de F5', () => {
     expect(leer('components/documentos/ConfigDocumentos.tsx')).toMatch(/grupo: 'conocimiento'/)
   })
   it('NexusAssist tiene su texto para ir al artículo en es, en y zh', () => {
-    for (const d of [es, en, zh]) expect((d as Dic).nexusassist.ir_a_articulo).toMatch(/\{numero\}/)
+    for (const d of [es, en, zh]) expect((d as unknown as Dic).nexusassist.ir_a_articulo).toMatch(/\{numero\}/)
   })
 })
 

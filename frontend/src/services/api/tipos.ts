@@ -122,7 +122,7 @@ export interface Contract {
   id: string
   name?: string
   project_id?: string
-  client_id?: string
+  client_id?: string | null
   client_name?: string
   contract_type?: string
   status?: string

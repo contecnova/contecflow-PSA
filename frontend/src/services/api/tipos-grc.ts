@@ -92,17 +92,10 @@ export interface CapaDeAcceso {
 /** explicar_acceso._resumen. */
 export interface ExplicacionDeAcceso {
   user: { id: string; name: string | null; role: string }
-  method: string
-  path: string
-  template: string | null
   verdict: 'allow' | 'deny' | 'unknown'
   decided_by: string | null
   layers: CapaDeAcceso[]
 }
-
-/** explicar_acceso.rutas. */
-/** `explicar_acceso.rutas`: `nombre` y `grupo` son los de la documentación de la API (en castellano). */
-export interface RutaExplicable { method: string; path: string; nombre: string; grupo: string }
 
 /** informe_de_cumplimiento._control. */
 export interface ControlMedido {

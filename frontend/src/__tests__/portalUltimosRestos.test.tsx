@@ -51,7 +51,7 @@ describe('marca de traducción automática del portal', () => {
   it('lo que no llegó traducido sale tal cual, sin marca', () => {
     render(
       <EnFrances>
-        <TraduccionAutomatica item={{ id: 'a2' } as { id: string }}>
+        <TraduccionAutomatica item={{ id: 'a2' } as { id: string; translated_from?: null }}>
           {texto => <p>{texto('title', 'Aviso')}</p>}
         </TraduccionAutomatica>
       </EnFrances>,

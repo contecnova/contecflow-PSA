@@ -31,6 +31,7 @@ import { SELECTOR_LIST_SIZE } from '../../constants/pagination'
 import { cuadernoApi, CLAVES_CUADERNO } from '../../services/api/cuaderno'
 import type { ConfigCuaderno as Config, DocJSON, Plantilla } from '../../services/api/cuaderno'
 import { COLORES, ICONOS_DE_ETIQUETA, IconoDeEtiqueta } from './comun'
+import { claveLibre } from '../../lib/claves'
 import './cuaderno.css'
 
 function EditorDePlantilla({ inicial, onCambio }: { inicial?: DocJSON; onCambio: (d: DocJSON) => void }) {
@@ -44,18 +45,17 @@ function EditorDePlantilla({ inicial, onCambio }: { inicial?: DocJSON; onCambio:
   return <EditorContent editor={editor} className="cdn-editor__cuerpo cdn-editor__cuerpo--plantilla" />
 }
 
-function ModalPlantilla({ plantilla, onClose }: { plantilla: Plantilla | null; onClose: () => void }) {
+function ModalPlantilla({ plantilla, claves, onClose }: { plantilla: Plantilla | null; claves: string[]; onClose: () => void }) {
   const t = useAppT()
   const toast = useToast()
   const qc = useQueryClient()
   const nueva = !plantilla
-  const [clave, setClave] = useState(plantilla?.key || '')
   const [nombre, setNombre] = useState(plantilla?.name || '')
   const [descripcion, setDescripcion] = useState(plantilla?.description || '')
   const [activa, setActiva] = useState(plantilla?.is_active ?? true)
   const [contenido, setContenido] = useState<DocJSON | undefined>(plantilla?.content)
   const guardar = useMutation({
-    mutationFn: () => cuadernoApi.guardarPlantilla({ key: clave, name: nombre, description: descripcion || null, content: contenido,
+    mutationFn: () => cuadernoApi.guardarPlantilla({ key: plantilla?.key ?? claveLibre(nombre, claves, 60, 'plantilla'), name: nombre, description: descripcion || null, content: contenido,
       is_active: activa, sort_order: plantilla?.sort_order ?? 50 }),
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['cuaderno', 'config', 'plantillas'] }); void qc.invalidateQueries({ queryKey: CLAVES_CUADERNO.plantillas }); toast.success(t('cuaderno.plantilla_guardada')); onClose() },
     onError: e => toast.error(extractErr(e)),
@@ -63,11 +63,7 @@ function ModalPlantilla({ plantilla, onClose }: { plantilla: Plantilla | null; o
   return (
     <Modal open onClose={onClose} title={nueva ? t('cuaderno.nueva_plantilla') : t('cuaderno.editar_plantilla')} size="lg">
       <div className="cdn-form">
-        <div className="ui-rejilla-campos">
-          <Input label={t('cuaderno.plantilla_clave')} value={clave} onChange={e => setClave(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '_'))}
-            disabled={!nueva} maxLength={60} hint={t('cuaderno.plantilla_clave_ayuda')} required />
-          <Input label={t('cuaderno.plantilla_nombre')} value={nombre} onChange={e => setNombre(e.target.value)} maxLength={200} required />
-        </div>
+        <Input label={t('cuaderno.plantilla_nombre')} value={nombre} onChange={e => setNombre(e.target.value)} maxLength={200} required />
         <Input label={t('cuaderno.plantilla_descripcion')} value={descripcion} onChange={e => setDescripcion(e.target.value)} maxLength={500} />
         <Switch checked={activa} onChange={setActiva} label={t('cuaderno.plantilla_activa')} />
         <FormField label={t('cuaderno.plantilla_contenido')}>
@@ -75,7 +71,7 @@ function ModalPlantilla({ plantilla, onClose }: { plantilla: Plantilla | null; o
         </FormField>
         <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-          <Button onClick={() => guardar.mutate()} disabled={!/^[a-z][a-z0-9_]{0,59}$/.test(clave) || !nombre.trim()} loading={guardar.isPending}>{t('common.save')}</Button>
+          <Button onClick={() => guardar.mutate()} disabled={!nombre.trim()} loading={guardar.isPending}>{t('common.save')}</Button>
         </PieDeModal>
       </div>
     </Modal>
@@ -229,7 +225,7 @@ export default function ConfigCuaderno() {
           <AccesoExcepcional />
         </Section>
       )}
-      {editando && <ModalPlantilla plantilla={editando === 'nueva' ? null : editando} onClose={() => setEditando(null)} />}
+      {editando && <ModalPlantilla plantilla={editando === 'nueva' ? null : editando} claves={plantillas.map(p => p.key)} onClose={() => setEditando(null)} />}
     </div>
   )
 }

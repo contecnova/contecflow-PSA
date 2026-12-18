@@ -67,13 +67,13 @@ export function ProviderModal({ provider, catalog, onClose }: { provider: Partia
     : catalogModels
 
   const { mutate, isPending } = useMutation({
-    mutationFn: (d: ProviderForm) => isEdit ? aiProvidersApi.update(provider.id, d) : aiProvidersApi.create(d),
+    mutationFn: (d: ProviderForm) => provider?.id ? aiProvidersApi.update(provider.id, d) : aiProvidersApi.create(d),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['ai-providers'] }); onClose() },
     onError: e => toast.error(extractErr(e, t('ai.save_error'))),
   })
 
   const { mutate: syncModels, isPending: isSyncingModels } = useMutation({
-    mutationFn: () => aiProvidersApi.syncModels(provider.id).then(r => r.data),
+    mutationFn: () => aiProvidersApi.syncModels(provider?.id ?? '').then(r => r.data),
     onSuccess: (data) => {
       const synced = Array.isArray(data?.models) ? data.models : []
       setLiveModels(synced)

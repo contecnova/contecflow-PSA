@@ -53,7 +53,7 @@ export function WorkflowSimulatorTab() {
     onError: e => toast.error(extractErr(e, t('approvals.error_simular'))),
   })
   const id = (k: string) => `${idCampo}-${k}`
-  const accion = (a: string) => a === 'escalate' ? t('approvals.timeout_escalate') : a === 'auto_approve' ? t('approvals.timeout_auto_approve') : a === 'reject' ? t('approvals.timeout_reject') : a
+  const accion = (a: string | null) => a === 'escalate' ? t('approvals.timeout_escalate') : a === 'auto_approve' ? t('approvals.timeout_auto_approve') : a === 'reject' ? t('approvals.timeout_reject') : (a ?? '')
 
   return (
     <div className="apv-simulador">

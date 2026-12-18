@@ -10,13 +10,13 @@
 import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { Check, Eye, Send, Undo2, Upload, X } from 'lucide-react'
-import { AccionesDeFila, Aviso, Button, Card, IconButton, Input, Tabla } from '../ui'
+import { AccionesDeFila, Aviso, Button, Card, IconButton, Input, Tabla, SelectorDeFichero } from '../ui'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { confirmar } from '../../context/ConfirmContext'
-import { extractErr, fmtDateTime } from '../../utils/helpers'
+import { extractErr, fmtDateTime, fmtBytes } from '../../utils/helpers'
 import { documentosApi, type DocumentoGestor, type VersionGestor } from '../../services/api/documentosGestor'
-import { fmtBytes, PastillaDeEstado, SelectorDeFichero } from './comun'
+import { PastillaDeEstado } from './comun'
 
 export default function PestanaVersiones({ doc, versiones, miId, puedeEditar, esAdmin, reservadoPorOtro, onVer, onCambio }: {
   doc: DocumentoGestor

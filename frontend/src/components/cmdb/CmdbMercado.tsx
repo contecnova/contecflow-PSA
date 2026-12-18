@@ -159,7 +159,7 @@ function Reconciliacion() {
   }
   const fusionar = useMutation({ mutationFn: () => cmdbMercadoApi.fusionarDuplicados(minimo), onSuccess: hecho, onError: err })
   const fusionarUno = useMutation({
-    mutationFn: (c: CandidatoADuplicado) => cmdbMercadoApi.fusionarEn(c.keeper.id, c.duplicate.id), onSuccess: hecho, onError: err,
+    mutationFn: (c: CandidatoADuplicado) => cmdbMercadoApi.fusionarEn(c.keeper.id ?? '', c.duplicate.id ?? ''), onSuccess: hecho, onError: err,
   })
   return (
     <Section title={t('sd_mercado.reconciliacion')} subtitle={t('sd_mercado.reconciliacion_desc')}

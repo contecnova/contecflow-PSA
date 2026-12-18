@@ -73,7 +73,7 @@ export function AlertConfigSection() {
 
   const submitRule = () => {
     if (!ruleForm.name.trim() || !ruleForm.metric_key) { toast.error(t('settings_sections.err_nombre_metrica')); return }
-    const payload = { ...ruleForm, cooldown_minutes: +ruleForm.cooldown_minutes }
+    const payload: Omit<RuleForm, 'threshold'> & { threshold?: RuleForm['threshold'] } = { ...ruleForm, cooldown_minutes: +ruleForm.cooldown_minutes }
     if (THRESHOLD_CONDITIONS.includes(ruleForm.condition)) payload.threshold = +ruleForm.threshold
     else delete payload.threshold
     createRule(payload)

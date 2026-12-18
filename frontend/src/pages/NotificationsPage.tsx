@@ -34,7 +34,7 @@ type NotificationItem = {
   _isAlert?: boolean
   type?: NotificationType
   title?: string
-  body?: string
+  body?: string | null
   is_read?: boolean
   created_at?: string
   action_url?: string | null

@@ -178,7 +178,7 @@ export function ChartRenderer({ data, chartType, meta, color = 'var(--accent)', 
         <div className="u-stack-8">
           {data.map((row, i) => {
             const total = data.reduce((s: number, r) => s + (r.value || 0), 0)
-            const pct = total > 0 ? ((row.value / total) * 100).toFixed(1) : 0
+            const pct = total > 0 ? (((row.value ?? 0) / total) * 100).toFixed(1) : 0
             return (
               <div className="rep-row-4" key={i}>
                 <div className="rep-box-4 rep-box-10" style={{ '--rep-box-10-background': PALETTE[i % PALETTE.length] } as CSSProperties} />
@@ -319,9 +319,10 @@ export function SummaryBar({ summary, meta, prevSummary }: { summary?: ResumenDe
   return (
     <div className="ds-grid-stats rep-resumen">
       {kpis.map(({ label, value, prev, raw }) => {
-        const t = trend(value, prev)
+        const v = value ?? 0
+        const t = trend(v, prev)
         return (
-          <KpiCard key={label} label={label} value={raw ? value : fmt(value)} trend={t}
+          <KpiCard key={label} label={label} value={raw ? v : fmt(v)} trend={t}
             sub={t !== undefined ? traducir('reportes_ui.vs_periodo_anterior') : undefined} />
         )
       })}

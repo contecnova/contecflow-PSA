@@ -24,7 +24,7 @@ describe('Microsoft 365 sigue el tema', () => {
   })
 
   it('sus textos no llevan emojis en ningún idioma', () => {
-    for (const d of [es, en, zh] as Array<Record<string, Record<string, string>>>) {
+    for (const d of [es, en, zh] as unknown as Array<Record<string, Record<string, string>>>) {
       for (const modulo of ['pagina_m365', 'm365']) {
         for (const [clave, valor] of Object.entries(d[modulo] || {})) {
           expect(EMOJI.test(String(valor)), `${modulo}.${clave}`).toBe(false)

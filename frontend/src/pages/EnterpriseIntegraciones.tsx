@@ -39,7 +39,7 @@ export function IntegrationsTab() {
   const integrations: OAuthIntegration[] = [
     ...otras.filter(i => i.integration_type !== 'jira'),
     ...(jira?.configured && jira.is_active ? [{
-      id: JIRA_ID, name: jira.name, integration_type: 'jira', is_active: true,
+      id: JIRA_ID, name: jira.name ?? null, integration_type: 'jira', is_active: true,
       last_sync_at: jira.last_sync_at ?? null,
     }] : []),
   ]

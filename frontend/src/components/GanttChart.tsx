@@ -27,16 +27,16 @@ interface GanttItem {
   title?: string
   name?: string
   status?: string
-  start_date?: string
-  due_date?: string
-  end_date?: string
-  end_date_planned?: string
+  start_date?: string | null
+  due_date?: string | null
+  end_date?: string | null
+  end_date_planned?: string | null
   group_id?: string
   is_group?: boolean
   type?: string
   is_milestone?: boolean
   is_critical?: boolean
-  story_points?: number
+  story_points?: number | null
   assignee_name?: string
   progress_pct?: number | null
   baseline_start?: string

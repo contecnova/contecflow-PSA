@@ -192,19 +192,19 @@ export default function ProjectDetailPage() {
   const TABS: PestanaDeFicha[] = [
     { id: 'overview',  label: t('project_detail.tab_overview'), icon: FolderOpen },
     { id: 'tasks',     label: t('project_detail.tab_tasks'),    icon: CheckSquare },
-    { id: 'gantt',     label: t('planificador.tab_gantt'),      icon: BarChart2, render: pid => <GanttPage projectId={pid} /> },
-    { id: 'sprints',   label: t('planificador.tab_sprints'),    icon: RefreshCw, render: pid => <SprintsPage projectId={pid} /> },
-    { id: 'finance',   label: t('planificador.tab_finanzas'),   icon: Wallet, visible: gestiona, render: pid => <FinanzasDelProyecto projectId={pid} /> },
-    { id: 'evm',       label: t('planificador.tab_evm'),        icon: Gauge, visible: gestiona, render: pid => <PanelValorGanado projectId={pid} /> },
-    { id: 'milestones', label: t('planificador.tab_hitos'),     icon: Flag, visible: gestiona, render: pid => <MilestoneBillingPage projectId={pid} /> },
+    { id: 'gantt',     label: t('planificador.tab_gantt'),      icon: BarChart2, render: (pid: string) => <GanttPage projectId={pid} /> },
+    { id: 'sprints',   label: t('planificador.tab_sprints'),    icon: RefreshCw, render: (pid: string) => <SprintsPage projectId={pid} /> },
+    { id: 'finance',   label: t('planificador.tab_finanzas'),   icon: Wallet, visible: gestiona, render: (pid: string) => <FinanzasDelProyecto projectId={pid} /> },
+    { id: 'evm',       label: t('planificador.tab_evm'),        icon: Gauge, visible: gestiona, render: (pid: string) => <PanelValorGanado projectId={pid} /> },
+    { id: 'milestones', label: t('planificador.tab_hitos'),     icon: Flag, visible: gestiona, render: (pid: string) => <MilestoneBillingPage projectId={pid} /> },
     { id: 'team',      label: t('project_detail.tab_team'),     icon: Users },
     { id: 'risks',     label: t('project_detail.tab_risks'),    icon: AlertTriangle },
-    { id: 'raci',      label: t('planificador.tab_raci'),       icon: Shield, render: pid => <RACIPage projectId={pid} /> },
-    { id: 'uat',       label: t('planificador.tab_uat'),        icon: ClipboardCheck, render: pid => <UATPage projectId={pid} /> },
-    { id: 'ai',        label: t('planificador.tab_ia'),         icon: Brain, render: pid => <PanelIaDelProyecto projectId={pid} /> },
+    { id: 'raci',      label: t('planificador.tab_raci'),       icon: Shield, render: (pid: string) => <RACIPage projectId={pid} /> },
+    { id: 'uat',       label: t('planificador.tab_uat'),        icon: ClipboardCheck, render: (pid: string) => <UATPage projectId={pid} /> },
+    { id: 'ai',        label: t('planificador.tab_ia'),         icon: Brain, render: (pid: string) => <PanelIaDelProyecto projectId={pid} /> },
     { id: 'documents', label: t('project_detail.tab_documents'), icon: FileText, visible: puede('documentos.ver') },  // PENDIENTE 23
     { id: 'lessons',   label: t('project_detail.tab_lessons'), icon: Lightbulb },
-    { id: 'pir',       label: t('pir.tab_proyecto'),            icon: ShieldCheck, render: pid => <SeccionPir origen="project" origenId={pid} /> },
+    { id: 'pir',       label: t('pir.tab_proyecto'),            icon: ShieldCheck, render: (pid: string) => <SeccionPir origen="project" origenId={pid} /> },
     { id: 'tech',      label: t('project_detail.tab_tech_resources'), icon: Laptop },
   ].filter(p => p.visible !== false)
   const STATUS_CFG: Record<string, { color: string; label: string }> = cfgDeEstadoDeProyecto(t)

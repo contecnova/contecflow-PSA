@@ -88,7 +88,8 @@ function useBpmnViewer(containerRef: RefObject<HTMLDivElement | null>, xml: stri
 
   useEffect(() => {
     setErrorImport(false)
-    if (!containerRef.current || !xml) return
+    const contenedor = containerRef.current
+    if (!contenedor || !xml) return
 
     const init = async () => {
       if (instanceRef.current) {
@@ -110,7 +111,7 @@ function useBpmnViewer(containerRef: RefObject<HTMLDivElement | null>, xml: stri
         BpmnClass = mod.default
       }
 
-      const instance = new BpmnClass({ container: containerRef.current })
+      const instance = new BpmnClass({ container: contenedor })
       instanceRef.current = instance
       setModelador(editMode ? instance : null)
 

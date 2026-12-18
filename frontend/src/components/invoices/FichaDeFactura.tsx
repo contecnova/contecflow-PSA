@@ -84,7 +84,7 @@ export default function FichaDeFactura({ id, onClose, onAbrir, onPdf, onEstado, 
   const borrador = f.status === 'draft'
   const rectificativa = !!f.motivo_rectificacion
   if (rectificando) return <RectificarFactura factura={f} onClose={() => setRectificando(false)} onCreada={nueva => { setRectificando(false); onAbrir(nueva) }} />
-  const estado = etiquetaDeEstado(f.status)
+  const estado = etiquetaDeEstado(f.status ?? '')
   const subtotal = editando ? lineas.reduce((a, l) => a + importe(l), 0) : (f.subtotal ?? 0)
   const impuestos = editando ? redondear2(subtotal * (Number(form.tax_rate) || 0) / 100) : (f.tax_amount ?? 0) // 18-11-2026: vista previa al editar, mismo redondeo que el backend; al guardar manda el servidor
   const total = editando ? redondear2(subtotal + impuestos) : (f.total ?? 0)
@@ -198,7 +198,7 @@ export default function FichaDeFactura({ id, onClose, onAbrir, onPdf, onEstado, 
             {borrador && <Button variant="secondary" onClick={() => onEstado('sent')}>{t('invoices.send')}</Button>}
             {(f.status === 'sent' || f.status === 'overdue') && <Button variant="secondary" onClick={() => onEstado('paid')}>{t(rectificativa ? 'rectificativas.marcar_devuelta' : 'invoices.paid')}</Button>}
             {f.rectificable && <Button variant="secondary" onClick={() => setRectificando(true)}>{t('rectificativas.rectificar')}</Button>}
-            {['draft', 'sent', 'overdue'].includes(f.status) && !(Number(f.importe_cobrado) > 0) && !(rectificativa && !borrador) && <Button variant="ghost" onClick={() => onEstado('cancelled')}>{t('invoices.ficha_anular')}</Button>}
+            {['draft', 'sent', 'overdue'].includes(f.status ?? '') && !(Number(f.importe_cobrado) > 0) && !(rectificativa && !borrador) && <Button variant="ghost" onClick={() => onEstado('cancelled')}>{t('invoices.ficha_anular')}</Button>}
             {(f.status === 'sent' || f.status === 'overdue') && !rectificativa && <Button variant="secondary" icon={<Link2 />} onClick={() => void enlaceDePago()}>{t('facturas88.enlace_de_pago')}</Button>}
             <Button variant="secondary" icon={<Download />} onClick={() => onPdf(f)}>{t('invoices.download_pdf')}</Button>
             {borrador && <Button variant="danger" icon={<Trash2 />} onClick={borrar}>{t('invoices.ficha_borrar')}</Button>}

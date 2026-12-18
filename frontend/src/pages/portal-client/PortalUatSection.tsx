@@ -99,7 +99,7 @@ export function PortalUAT() {
           </PortalCard>
         )}
 
-        {selected.test_cases?.length > 0 && (
+        {selected.test_cases && selected.test_cases.length > 0 && (
           <div className="u-mb-16">
             <div className="poadse-box-1">{traducir('portaladvanced.casos_de_prueba')}</div>
             <div className="u-stack-10">
@@ -126,7 +126,7 @@ export function PortalUAT() {
           </div>
         )}
 
-        {selected.issues?.length > 0 && (
+        {selected.issues && selected.issues.length > 0 && (
           <div className="u-mb-16">
             <div className="poadse-box-1">{traducir('client_portal.uat_issues_title')}</div>
             <div className="u-stack-8">
@@ -244,7 +244,7 @@ export function PortalUAT() {
                       </span>
                     )}
                   </div>
-                  {s.stats?.total > 0 && (
+                  {s.stats && s.stats.total > 0 && (
                     <div className="poadse-row-7">
                       <span>{s.stats.total} {traducir('client_portal.uat_cases')}</span>
                       <span className="u-success poadse-con-icono"><CheckCircle2 size={12} aria-label={t('pas_tc_passed')} />{s.stats.passed}</span>

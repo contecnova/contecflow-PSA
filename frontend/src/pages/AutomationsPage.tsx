@@ -269,7 +269,7 @@ function RuleModal({ rule, onClose }: { rule?: ReglaDeAutomatizacion; onClose: (
               </div>
             )}
             {hasCondition && (
-              <EditorDeCondiciones grupo={grupo} onChange={setGrupo} campos={fields} operadores={catalog?.operators ?? []} idPrefix={idPrefix} />
+              <EditorDeCondiciones grupo={grupo} onChange={setGrupo} campos={fields} valores={triggerDefs.find(d => d.type === form.trigger_type)?.values} operadores={catalog?.operators ?? []} idPrefix={idPrefix} />
             )}
           </div>
         </div>

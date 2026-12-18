@@ -235,7 +235,7 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
   const outages = announcements.filter(a => a.show_to_clients && a.type === 'outage')
 
   // Multi-project switcher
-  const showProjectSwitcher = (client?.projects?.length > 1 || client?.project_ids?.length > 1)
+  const showProjectSwitcher = ((client?.projects?.length ?? 0) > 1 || (client?.project_ids?.length ?? 0) > 1)
 
   return (
     <div>
@@ -630,7 +630,7 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
               <div className="portdash-stack-1">
                 {activity.map((it, i) => {
                   const ICONS: Record<string, PortalIcon> = { deliverable: CheckCircle2, message: Headphones, uat: FlaskConical, fr: Lightbulb }
-                  const Icon = ICONS[it.type] || Activity
+                  const Icon = ICONS[it.type ?? ''] || Activity
                   return (
                     <div className={`portdash-row-16 ${i < activity.length - 1 ? 'portal-dashboard-m9' : 'portal-dashboard-m10'}`} key={i}>
                       <div className="portdash-row-8"><Icon size={14} /></div>

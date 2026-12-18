@@ -112,6 +112,12 @@ def test_detalles_del_explicador_de_accesos_tienen_texto():
                        + [f"acceso_capa_{c}" for c in sorted(capas)])
 
 
+def test_cada_permiso_tiene_nombre_en_cada_idioma():
+    """PENDIENTE 84: «Explicar acceso» y las elevaciones enseñan el permiso por su nombre (`permiso.*`), nunca su clave."""
+    from app.core.capacidades import CAPACIDADES
+    assert not _faltan("permiso", [k.replace(".", "_") for k in CAPACIDADES])
+
+
 def test_estados_de_las_solicitudes_rgpd_tienen_texto():
     from app.models.cab import GDPRRequestStatus
     assert not _faltan("pagina_ent", [f"rgpd_estado_{s.value}" for s in GDPRRequestStatus])

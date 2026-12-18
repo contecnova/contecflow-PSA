@@ -318,7 +318,7 @@ export default function ResourceSchedulerPage() {
   // Enrich bookings with project names
   const bookings = useMemo(() => bookingsData.map((b): Booking => ({
     ...b,
-    project_name: projNameMap[b.project_id] || null,
+    project_name: projNameMap[b.project_id ?? ''] || null,
   })), [bookingsData, projNameMap])
 
   // Build department list
@@ -341,7 +341,7 @@ export default function ResourceSchedulerPage() {
         openConfirmGlobal({
           message: t('agenda_recursos_ui.eliminar_reserva_confirm'),
           danger: true,
-          onConfirm: () => { deleteBooking(bookingId); setSelected(null) },
+          onConfirm: () => { if (bookingId) deleteBooking(bookingId); setSelected(null) },
         })
       }
     }
@@ -428,7 +428,7 @@ export default function ResourceSchedulerPage() {
       const newEnd   = new Date(origEnd)
       newStart.setDate(newStart.getDate() + dWeeks * 7)
       newEnd.setDate(newEnd.getDate()     + dWeeks * 7)
-      updateBooking({ id: booking.id, start_date: fmtISO(newStart), end_date: fmtISO(newEnd) })
+      if (booking.id) updateBooking({ id: booking.id, start_date: fmtISO(newStart), end_date: fmtISO(newEnd) })
     }
 
     document.addEventListener('mousemove', onMove)
@@ -728,7 +728,7 @@ export default function ResourceSchedulerPage() {
                         booking={b}
                         weekStart={weekDates[0]}
                         weekCount={weeks}
-                        color={projectColorMap[b.project_id] || 'var(--accent)'}
+                        color={projectColorMap[b.project_id ?? ''] || 'var(--accent)'}
                         t={t}
                         isSelected={selectedBooking?.id === b.id}
                         onMouseDown={e => handleBookingMouseDown(e, b)}
@@ -758,7 +758,7 @@ export default function ResourceSchedulerPage() {
             const b = panel.booking
             if (panel.isNew) {
               createBooking({ ...b, ...data })
-            } else {
+            } else if (b.id) {
               updateBooking({ id: b.id, ...data })
             }
             setPanel(null)

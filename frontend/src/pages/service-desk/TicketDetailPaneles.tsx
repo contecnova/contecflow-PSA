@@ -88,7 +88,7 @@ export function SeguirYFusionar({ ticketId }: { ticketId: string }) {
   const { user } = useAuth()
   const [numero, setNumero] = useState('')
   const [motivo, setMotivo] = useState('')
-  const { data: seguidores = [] } = useQuery<{ user_id: string; user_name?: string }[]>({
+  const { data: seguidores = [] } = useQuery<{ user_id: string; user_name?: string | null }[]>({
     queryKey: ['sd-ticket-watchers', ticketId],
     queryFn: () => ticketsApi.watchers(ticketId).then(r => r.data),
   })

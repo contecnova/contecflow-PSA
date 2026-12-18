@@ -126,7 +126,7 @@ def incidencias_del_componente(db: Session, component_id: str, limite: int = 50)
     """Lo publicado sobre un componente: primero lo abierto, luego lo último, con todas sus novedades."""
     from app.models.service_desk import Ticket
     get_status_component_or_404(db, component_id)
-    filas = db.query(StatusPageIncident, Ticket.ticket_number).outerjoin(Ticket, Ticket.id == StatusPageIncident.ticket_id).filter(
+    filas = db.query(StatusPageIncident, Ticket.number).outerjoin(Ticket, Ticket.id == StatusPageIncident.ticket_id).filter(
         StatusPageIncident.component_id == component_id,
     ).order_by(StatusPageIncident.resolved_at.isnot(None), StatusPageIncident.started_at.desc()).limit(limite).all()
     return [{

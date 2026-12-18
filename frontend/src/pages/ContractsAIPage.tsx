@@ -19,9 +19,10 @@ import type { ClausulaDeContratoIa, ContratoIa, ContratoIaDetalle } from '../ser
 import { useToast } from '../context/ToastContext'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
-import { Button, Card, Spinner, EmptyState, Drawer, Tabs, IconButton, Select, Textarea, Input } from '../components/ui'
+import { Button, Card, Spinner, EmptyState, Drawer, Tabs, IconButton, Select, Textarea, Input, ContractSelect, FormField } from '../components/ui'
 import { Coins, DoorOpen, FileText, Flag, Lock, Package, Paperclip, Ruler, ShieldAlert, Sparkles, Timer, TriangleAlert, Upload, X, type LucideIcon } from 'lucide-react'
 import { extractErr, fmtDate, fmtDateTime, fmtNumber } from '../utils/helpers'
+import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
 import { useAppLang } from '../i18n/AppLangContext'
 import { useFormatoMoneda } from '../hooks/useFormatoMoneda'
 import { useFichaEnUrl } from '../hooks/useFichaEnUrl'
@@ -66,7 +67,7 @@ function ContractDetailPanel({ contractId, onClose }: { contractId: string | num
   const idTitulo = useId()
   const { data, isLoading } = useQuery<ContractDetail | null>({
     queryKey: ['contracts-ai', contractId],
-    queryFn:  () => contractsAIApi.get(contractId).then(r => r.data),
+    queryFn:  () => contractsAIApi.get(contractId ?? '').then(r => r.data),
     enabled:  !!contractId,
   })
 
@@ -81,6 +82,15 @@ function ContractDetailPanel({ contractId, onClose }: { contractId: string | num
     }
     return out
   }, [data])
+
+  // PENDIENTE 90: el análisis se enlaza con el contrato de la aplicación (se elige por código y nombre).
+  const qc = useQueryClient()
+  const toast = useToast()
+  const enlazar = useMutation({
+    mutationFn: (contrato: string) => contractsAIApi.link(String(contractId), contrato || null).then(r => r.data),
+    onSuccess: d => { qc.setQueryData(['contracts-ai', contractId], d); qc.invalidateQueries({ queryKey: ['contracts-ai'] }); toast.success(t('contractsaipage.contrato_enlazado')) },
+    onError: (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
+  })
 
   if (!contractId) return null
 
@@ -101,6 +111,7 @@ function ContractDetailPanel({ contractId, onClose }: { contractId: string | num
                 <div className="cai-panel__meta">
                   <EnlaceAFicha tipo="cliente" id={data.client_id} nombre={data.client_name} /> · {fmtDateTime(data.created_at)}
                   {data.project_id && <> · <EnlaceAFicha tipo="proyecto" id={data.project_id} codigo={data.project_code} nombre={data.project_name} /></>}
+                  {data.contract_id && <> · <EnlaceAFicha tipo="contrato" id={data.contract_id} codigo={data.contract_code} nombre={data.contract_name} /></>}
                   {data.risk_level && (
                     <span className="cai-risk cai-risk--head" style={riskVar(data.risk_level)}>
                       {t('contractsaipage.riesgo_nivel', { nivel: nivel(data.risk_level) })}
@@ -109,6 +120,12 @@ function ContractDetailPanel({ contractId, onClose }: { contractId: string | num
                 </div>
               </div>
               <IconButton onClick={onClose} ariaLabel={t('contractsaipage.cerrar')} data-cierra-dialogo=""><X size={16} /></IconButton>
+            </div>
+
+            <div className="cai-mb-16">
+              <FormField label={t('contractsaipage.contrato')} hint={t('contractsaipage.contrato_ayuda')}>
+                <ContractSelect value={data.contract_id ?? ''} placeholder={t('contractsaipage.sin_contrato')} onChange={id => enlazar.mutate(id)} />
+              </FormField>
             </div>
 
             {data.scope_summary && (

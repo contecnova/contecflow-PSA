@@ -8,12 +8,12 @@ import { etiquetaDeTipo } from '../../lib/legible'
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Download, FileText, Lock, Play, Presentation, Send, Upload } from 'lucide-react'
-import { Button, Checkbox, Input, Select, StatusBadge, TablaSimple, Textarea, EmptyState } from '../ui'
+import { Button, Checkbox, Input, Select, SelectorDeFichero, StatusBadge, TablaSimple, Textarea, EmptyState } from '../ui'
 import { useQuery } from '@tanstack/react-query'
 import { demandaApi, type DetalleDeDemanda, type DocumentoDeExpediente, type CampoDeExpediente } from '../../services/api/demanda'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
-import { extractErr, fmtDate, fmtDateTime, downloadBlob } from '../../utils/helpers'
+import { extractErr, fmtDate, fmtDateTime, downloadBlob, fmtBytes } from '../../utils/helpers'
 import { camposCambiados, valorDeCampo } from './utilDemanda'
 import { etiquetaDe, opcionesDe, useCatalogoDemanda } from './comunes'
 import EnlaceAFicha from '../fichas/EnlaceAFicha'
@@ -179,8 +179,6 @@ export function useDescargaDeDocumento(id: string) {
   }
 }
 
-const fmtTamano = (n: number) => n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`
-
 export function DocumentosDemanda({ d }: { d: DetalleDeDemanda }) {
   const t = useAppT()
   const toast = useToast()
@@ -190,10 +188,9 @@ export function DocumentosDemanda({ d }: { d: DetalleDeDemanda }) {
   const [archivo, setArchivo] = useState<File | null>(null)
   const [etiqueta, setEtiqueta] = useState('other')
   const [personales, setPersonales] = useState(false)
-  const [claveInput, setClaveInput] = useState(0)
   const subir = useMutation({
     mutationFn: () => demandaApi.subirDocumento(d.id, { file: archivo as File, tag: etiqueta, personal_data: personales }),
-    onSuccess: () => { toast.success(t('demanda.documento_subido')); setArchivo(null); setPersonales(false); setClaveInput(n => n + 1); refrescar() },
+    onSuccess: () => { toast.success(t('demanda.documento_subido')); setArchivo(null); setPersonales(false); refrescar() },
     onError: (e: unknown) => toast.error(extractErr(e, t('demanda.error'))),
   })
   const etiquetas = catalogo.document_tags.length ? catalogo.document_tags : ['other']
@@ -203,7 +200,7 @@ export function DocumentosDemanda({ d }: { d: DetalleDeDemanda }) {
         <div className="ds-card ds-card--compacto">
           <div className="dem-bloque__titulo">{t('demanda.subir_documento')}</div>
           <div className="dem-rejilla">
-            <Input key={claveInput} label={t('demanda.archivo')} type="file" onChange={e => setArchivo(e.target.files?.[0] ?? null)} />
+            <SelectorDeFichero fichero={archivo} onFichero={setArchivo} etiqueta={t('documentos.elegir_fichero')} />
             <Select label={t('demanda.etiqueta')} placeholder={false} value={etiqueta} onChange={e => setEtiqueta(e.target.value)} options={opcionesDe(t, 'tag', etiquetas)} />
           </div>
           <Checkbox label={t('demanda.datos_personales')} ayuda={t('demanda.datos_personales_ayuda')} checked={personales} onChange={setPersonales} />
@@ -216,7 +213,7 @@ export function DocumentosDemanda({ d }: { d: DetalleDeDemanda }) {
           <tbody>
             {d.documents.map(x => (
               <tr key={x.id}>
-                <td>{x.file_name} <span className="plan-muted">{fmtTamano(x.size)}</span></td>
+                <td>{x.file_name} <span className="plan-muted">{fmtBytes(x.size)}</span></td>
                 <td>{etiquetaDe(t, 'tag', x.tag)}{x.is_annex && <> <StatusBadge kind="info">{t('demanda.anexo')}</StatusBadge></>}{x.internal && <> <StatusBadge kind="neutral">{t('demanda.interno')}</StatusBadge></>}{x.personal_data && <> <StatusBadge kind="warning">{t('demanda.datos_personales_corta')}</StatusBadge></>}</td>
                 <td>{x.phase_key ?? '—'}</td><td>{x.uploaded_by_name ?? '—'}</td><td>{fmtDate(x.created_at)}</td>
                 <td><Button size="sm" variant="subtle" icon={<Download />} onClick={() => descargar(x)}>{t('demanda.descargar')}</Button></td>

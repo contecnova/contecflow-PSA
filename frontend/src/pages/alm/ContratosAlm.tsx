@@ -127,7 +127,7 @@ function ContractModal({ contract, vendors, users, costCenters, onClose }: { con
   const camposC = useErroresDeCampo()
   const { mutate, isPending } = useMutation({
     onMutate: () => camposC.limpiar(),
-    mutationFn: (d: DatosValidos<typeof esquema>) => isEdit ? almExtApi.updateContract(contract.id, d) : almExtApi.createContract(d),
+    mutationFn: (d: DatosValidos<typeof esquema>) => contract?.id ? almExtApi.updateContract(contract.id, d) : almExtApi.createContract(d),
     onSuccess: () => { validation.setErrors({}); qc.invalidateQueries({ queryKey: ['alm-contracts'] }); qc.invalidateQueries({ queryKey: ['alm-dashboard'] }); onClose() },
     onError: (e: unknown) => { if (!camposC.recoger(e)) toast.error(extractErr(e, t('ai.generic_error'))) },
   })

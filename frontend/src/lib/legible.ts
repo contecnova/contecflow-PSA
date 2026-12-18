@@ -50,6 +50,11 @@ export function etiquetaDeCodigo(t: Traducir, catalogo: string, codigo?: string 
   return texto.charAt(0).toUpperCase() + texto.slice(1)
 }
 
+/** El nombre de un permiso («finanzas.ver») en el idioma de quien mira (PENDIENTE 84); nunca su clave. */
+export function nombreDePermiso(t: Traducir, permiso: string): string {
+  return etiquetaCodigo(t as never, 'permiso', permiso.replace(/\./g, '_'), humanizar(permiso))
+}
+
 /** Nombre de fichero legible a partir de un nombre («Revisión de accesos Q4» → «revision-de-accesos-q4»); nunca el id. */
 export function nombreDeFichero(...partes: (string | number | null | undefined)[]): string {
   const limpio = partes

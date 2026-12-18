@@ -49,7 +49,8 @@ describe('Elevación temporal', () => {
     envolver(<ElevacionesSection />)
     expect(await screen.findByText('ELV-0001')).toBeTruthy()
     expect(screen.getByText('Ana Pérez')).toBeTruthy()
-    fireEvent.click(screen.getByLabelText(/CMDB y panel de agentes/))
+    // PENDIENTE 84: el permiso se lee por su nombre en el idioma de la pantalla (`permiso.*`), no por el texto del servidor.
+    fireEvent.click(screen.getByLabelText(/cmdb/i))
     fireEvent.change(screen.getByLabelText(/pam\.motivo/), { target: { value: 'Revisar la incidencia mayor' } })
     fireEvent.click(screen.getByRole('button', { name: 'pam.pedir' }))
     await waitFor(() => expect(pam.pedir).toHaveBeenCalledWith(['cmdb.ver'], 'Revisar la incidencia mayor', 60))
@@ -82,13 +83,12 @@ describe('Clasificación', () => {
     expect(screen.getByText('Prototipo TISAX')).toBeTruthy()
     expect(screen.getByText('clasificacion.prototipo')).toBeTruthy()
   })
-  it('el catálogo crea un nivel propio con su base', async () => {
+  it('el catálogo crea un nivel propio con su base y la clave sale del nombre (PENDIENTE 84)', async () => {
     clasif.admin.mockResolvedValue({ niveles: NIVELES, bases: ['publico', 'interno', 'confidencial', 'restringido'], colores: ['info', 'danger'], max_exportacion: 'confidencial' })
     clasif.guardar.mockResolvedValue(NIVELES[1])
     envolver(<ClasificacionSection />)
     expect(await screen.findByText('Prototipo TISAX')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'clasificacion.nuevo' }))
-    fireEvent.change(screen.getByLabelText(/clasificacion\.clave/), { target: { value: 'secreto' } })
     fireEvent.change(screen.getByLabelText(/clasificacion\.nombre/), { target: { value: 'Secreto' } })
     fireEvent.click(screen.getByRole('button', { name: 'clasificacion.guardar' }))
     await waitFor(() => expect(clasif.guardar).toHaveBeenCalledWith('secreto', expect.objectContaining({ nombre: 'Secreto', base: 'confidencial' })))

@@ -57,7 +57,7 @@ function cargar(ajustes = '', red: (r: Request) => Promise<Response> = async () 
 
 /** Dispara `fetch` y devuelve la respuesta del SW, o `null` si no llamó a `respondWith` (va sin SW). */
 async function pedir(sw: ReturnType<typeof cargar>, ruta: string, init: { mode?: string; method?: string; preload?: Response } = {}) {
-  let respuesta: Promise<Response> | null = null
+  let respuesta = null as Promise<Response> | null
   const espera: Promise<unknown>[] = []
   const request = { url: ORIGEN + ruta, method: init.method ?? 'GET', mode: init.mode ?? 'cors' } as unknown as Request
   sw.manejadores.fetch({

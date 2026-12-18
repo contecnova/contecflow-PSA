@@ -45,7 +45,7 @@ export default function ScenariosPage() {
   const [editando, setEditando] = useState(false)
 
   const { data: scenarios = [], isLoading } = useQuery<ScenarioSummary[]>({ queryKey:['scenarios'], queryFn:()=>scenariosApi.list().then(r=>r.data) })
-  const { data: detail } = useQuery<ScenarioDetail>({ queryKey:['scenario-detail', selected], queryFn:()=>scenariosApi.get(selected).then(r=>r.data), enabled:!!selected })
+  const { data: detail } = useQuery<ScenarioDetail>({ queryKey:['scenario-detail', selected], queryFn:()=>scenariosApi.get(selected ?? '').then(r=>r.data), enabled:!!selected })
 
   const { mutate: compute, isPending:computing } = useMutation({
     mutationFn: (id: string | number) => scenariosApi.compute(id).then(r=>r.data),
@@ -58,7 +58,7 @@ export default function ScenariosPage() {
     onError: (e: unknown) => toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)),
   })
 
-  const results: ScenarioResults | undefined = detail?.results
+  const results: ScenarioResults | undefined = detail?.results ?? undefined
   const etiquetaEstado = (estado?: string | null) =>
     estado && ESTADOS.includes(estado) ? t(`scenarios.estado_${estado}`) : (estado ?? '—')
 

@@ -16,6 +16,7 @@ import {
 import { confirmar, pedirTexto } from '../../context/ConfirmContext'
 import { useToast } from '../../context/ToastContext'
 import { useAppLang } from '../../i18n/AppLangContext'
+import { nombreDePermiso } from '../../lib/legible'
 import { extractErr, fmtDateTime } from '../../utils/helpers'
 import { pamApi, type Elevacion, type EstadoDeElevacion } from '../../services/api/certificar'
 
@@ -71,7 +72,7 @@ export default function ElevacionesSection() {
     { key: 'codigo', label: t('pam.col_codigo') },
     { key: 'solicitante', label: t('pam.col_solicitante'), render: (_: never, e) => e.solicitante ?? '—' },
     { key: 'capacidades', label: t('pam.col_capacidades'), render: (_: never, e) => (
-      <span>{e.capacidades_nombres.join(', ')}<br /><span className="u-text2-sm">{e.motivo}</span></span>) },
+      <span>{e.capacidades.map(c => nombreDePermiso(t, c)).join(', ')}<br /><span className="u-text2-sm">{e.motivo}</span></span>) },
     { key: 'estado', label: t('pam.col_estado'), render: (_: never, e) => (
       <span><StatusBadge kind={TONO[e.estado] ?? 'neutral'}>{t(`pam.estado_${e.estado}`)}</StatusBadge>
         {e.estado === 'activa' && e.caduca_el && <><br /><span className="u-text2-sm">{t('pam.caduca', { fecha: fmtDateTime(e.caduca_el) })}</span></>}
@@ -103,7 +104,7 @@ export default function ElevacionesSection() {
               <div className="u-stack-10">
                 <GrupoDeOpciones tipo="checkbox" forma="lista" leyenda={t('pam.col_capacidades')} valor={elegidas}
                   onChange={setElegidas}
-                  opciones={d.elevables.map(c => ({ valor: c.capacidad, titulo: c.descripcion }))} />
+                  opciones={d.elevables.map(c => ({ valor: c.capacidad, titulo: nombreDePermiso(t, c.capacidad) }))} />
                 <Textarea label={t('pam.motivo')} required value={motivo} onChange={ev => setMotivo(ev.target.value)}
                   hint={t('pam.motivo_d', { minimo: d.motivo_min })} />
                 <Input label={t('pam.minutos')} type="number" value={minutos} min={1} max={d.minutos_max}

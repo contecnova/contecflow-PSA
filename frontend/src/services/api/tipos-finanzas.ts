@@ -640,6 +640,10 @@ export type ContratoIaDetalle = {
   project_id: string | null
   project_code: string | null
   project_name: string | null
+  /** PENDIENTE 90: contrato de la aplicación enlazado (vacío = sin enlazar). */
+  contract_id: string | null
+  contract_code: string | null
+  contract_name: string | null
   filename: string | null
   status: EstadoDeContratoIa
   total_value: number | null

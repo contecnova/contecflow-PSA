@@ -95,7 +95,7 @@ export type FeatureRequest = {
   title: string
   description?: string | null
   business_justification?: string | null
-  client_approved?: boolean
+  client_approved?: boolean | null
   priority?: string
   status: string
   pm_response?: string | null

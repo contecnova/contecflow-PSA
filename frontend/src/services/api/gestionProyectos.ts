@@ -62,7 +62,7 @@ export const dashboardApi = {
 }
 // ── Sprints ───────────────────────────────────────────────────────────────────
 export const sprintsApi = {
-  list:    (projectId: PathId, params?: QueryParams): Promise<AxiosResponse<Sprint[]>> => api.get('/sprints', { params: { project_id: projectId, ...params } }),
+  list:    (projectId: PathId | undefined, params?: QueryParams): Promise<AxiosResponse<Sprint[]>> => api.get('/sprints', { params: { project_id: projectId, ...params } }),
 }
 // ── Epics ─────────────────────────────────────────────────────────────────────
 export const epicsApi = {

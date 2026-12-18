@@ -48,7 +48,7 @@ export function VendorModal({ vendor, onClose }: { vendor: Partial<Vendor> | nul
   const { mutate, isPending } = useMutation({
     onMutate: () => camposD.limpiar(),
     // D-19: la ficha del tercero trae el NIF (`vat_number`), así que se edita como los demás campos.
-    mutationFn: (datos: typeof form) => isEdit ? vendorsApi.update(vendor.id, datos) : vendorsApi.create(datos),
+    mutationFn: (datos: typeof form) => vendor?.id ? vendorsApi.update(vendor.id, datos) : vendorsApi.create(datos),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['alm-vendors'] }); qc.invalidateQueries({ queryKey: ['alm-dashboard'] }); qc.invalidateQueries({ queryKey: ['subcontractors'] }); onClose() },
     onError: (e: unknown) => { if (!camposD.recoger(e)) toast.error(extractErr(e, t('ai.generic_error'))) },
   })

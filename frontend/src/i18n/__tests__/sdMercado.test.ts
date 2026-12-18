@@ -20,7 +20,7 @@ describe('sd_mercado', () => {
   })
 
   it('el catálogo de aprobaciones conoce las peticiones del catálogo', () => {
-    for (const d of [es, en, zh]) expect((d as { approvals: Record<string, string> }).approvals.entity_catalog_request).toBeTruthy()
+    for (const d of [es, en, zh]) expect((d as unknown as { approvals: Record<string, string> }).approvals.entity_catalog_request).toBeTruthy()
   })
 })
 

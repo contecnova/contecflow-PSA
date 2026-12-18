@@ -15,8 +15,7 @@ import { useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BookOpen, Library, ListChecks, Pencil, Plus, Power, RefreshCw, RotateCcw, Trash2, Upload } from 'lucide-react'
 import {
-  Aviso, Button, Buscador, Card, Checkbox, FiltrosDeLista, IconButton, Input, Modal, PieDeModal, Section, Segmentado,
-  SelectRico, StatusBadge, Tabla, Textarea,
+  Aviso, Button, Buscador, Card, Checkbox, FiltrosDeLista, IconButton, Input, Modal, PieDeModal, Section, Segmentado, SelectRico, StatusBadge, Tabla, Textarea, SelectorDeFichero,
 } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useAuth } from '../../context/AuthContext'
@@ -26,7 +25,6 @@ import { extractErr } from '../../utils/helpers'
 import { CLAVES_CERT, certApi } from '../../services/api/certificaciones'
 import type { Control, Correspondencia, Marco } from '../../services/api/certificaciones'
 import { etiquetaNivel, nombreDeMarco, useNombreDeMarco } from './comun'
-import { SelectorDeFichero } from '../documentos/comun'
 
 /** Tipos de fichero que ofrece el diálogo para el texto oficial (el servidor valida con su perfil `TEXT_IMPORT`). */
 const TIPOS_DE_TEXTO_OFICIAL = '.csv,.txt,.json,text/csv,text/plain,application/json'

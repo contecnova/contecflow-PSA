@@ -17,6 +17,10 @@ class ContractAnalyzePayload(BaseModel):
     filename: Optional[str] = Field(None, description="Nombre del archivo original del contrato", max_length=largo_de_columna("ai_contracts.filename"))
     contract_text: TextoDocumento = Field(..., description="Texto completo del contrato a analizar")
 
+class ContractLinkPayload(BaseModel):
+    """PENDIENTE 90: contrato de la aplicación al que corresponde un análisis (`null` quita el enlace)."""
+    contract: Optional[str] = Field(None, description="Contrato de la aplicación", max_length=largo_de_columna("ai_contracts.contract_id"))
+
 class VoiceCommandPayload(BaseModel):
     transcript: TextoDocumento = Field(..., description="Transcripción del comando de voz")
     confidence: Optional[float] = Field(None, description="Nivel de confianza de la transcripción (0-1)")

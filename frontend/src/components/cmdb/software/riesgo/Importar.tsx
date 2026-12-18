@@ -14,8 +14,8 @@ import { useToast } from '../../../../context/ToastContext'
 import { useAuth } from '../../../../context/AuthContext'
 import { cmdbRiesgoApi } from '../../../../services/api/cmdbRiesgo'
 import type { ResultadoDeImportacionDeTerceros } from '../../../../services/api/cmdbRiesgo'
-import { AvisoDeConfiguracion, Checkbox, EmptyState, Section, Select, Spinner } from '../../../ui'
-import { BotonFichero, ListaKv, useErr } from '../comun'
+import { AvisoDeConfiguracion, Checkbox, EmptyState, Section, Select, Spinner, BotonFichero } from '../../../ui'
+import { ListaKv, useErr } from '../comun'
 import { useEtiquetaSwr, useMetaRiesgo } from './comunRiesgo'
 
 export default function Importar() {

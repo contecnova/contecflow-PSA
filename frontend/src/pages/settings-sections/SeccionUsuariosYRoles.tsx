@@ -386,7 +386,7 @@ export function RolesSection() {
 function RoleFormModal({ role, modules, onClose, onSave }: { role: CustomRole | null; modules: ModuleOption[]; onClose: () => void; onSave: (data: RoleForm) => void }) {
   const idCampo = React.useId()
   const { t } = useAppLang()
-  const [form, setForm] = useState<RoleForm>({ name: role?.name || '', description: role?.description || '', color: /^#[0-9a-fA-F]{6}$/.test(role?.color) ? role.color : COLOR_DATO_POR_DEFECTO, module_access: role?.module_access || {} })
+  const [form, setForm] = useState<RoleForm>({ name: role?.name || '', description: role?.description || '', color: /^#[0-9a-fA-F]{6}$/.test(role?.color ?? '') ? (role?.color ?? COLOR_DATO_POR_DEFECTO) : COLOR_DATO_POR_DEFECTO, module_access: role?.module_access || {} })
   const toggleModule = (m: string) => setForm(f => ({ ...f, module_access: { ...f.module_access, [m]: !f.module_access[m] } }))
   const allOn = modules.every(m => form.module_access[m.id])
   return (

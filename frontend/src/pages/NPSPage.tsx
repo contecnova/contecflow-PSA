@@ -97,8 +97,9 @@ function HealthChart({ data }: { data?: HealthSnapshot[] }) {
     return <EmptyState icon={<Activity />} title={t('nps.no_health_snapshots')} />
   }
   const fmt = formateadorDeFecha({ day: '2-digit', month: 'short' })
-  const chartData = [...data].reverse().map(d => ({
-    date: fmt.format(new Date(d.snapshot_at)),
+  // Una foto sin fecha no tiene sitio en la línea de tiempo (antes salía como «01 ene» de 1970).
+  const chartData = [...data].reverse().filter(d => d.snapshot_at).map(d => ({
+    date: fmt.format(new Date(d.snapshot_at as string)),
     health: d.health_score,
   }))
   return (
@@ -196,19 +197,19 @@ export default function NPSPage() {
 
   const { data: summary = null, error: errorResumen } = useQuery<NpsSummary | null>({
     queryKey: ['nps-summary', clientId, periodo.params],
-    queryFn: () => npsApi.summary(clientId, { ...periodo.params }).then(r => r.data),
+    queryFn: () => npsApi.summary(clientId ?? '', { ...periodo.params }).then(r => r.data),
     enabled: !!clientId,
   })
   const errorDePeriodo = codigoDeErrorDePeriodo(errorResumen)
 
   const { data: health = [] } = useQuery({
     queryKey: ['health-history', clientId],
-    queryFn: () => npsApi.health(clientId, 30).then(r => r.data),
+    queryFn: () => npsApi.health(clientId ?? '', 30).then(r => r.data),
     enabled: !!clientId,
   })
 
   const { mutate: computeHealth, isPending: computing } = useMutation({
-    mutationFn: () => npsApi.healthCompute(clientId),
+    mutationFn: () => npsApi.healthCompute(clientId ?? ''),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['health-history', clientId] })
       qc.invalidateQueries({ queryKey: ['health-leaderboard'] })

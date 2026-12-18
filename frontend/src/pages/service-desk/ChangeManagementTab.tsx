@@ -118,7 +118,7 @@ function ChangeDetailPanel({
 
   const c = detail || change
 
-  const Section = ({ title, content: text }: { title: string; content?: string }) => text ? (
+  const Section = ({ title, content: text }: { title: string; content?: string | null }) => text ? (
     <div className="u-mb-16">
       <div className="chgm-sec__title">{title}</div>
       <div className="chgm-sec__body">{text}</div>

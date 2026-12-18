@@ -117,7 +117,7 @@ function LicenseModal({ license, vendors, contracts, costCenters, onClose }: { l
   const camposB = useErroresDeCampo()
   const { mutate, isPending } = useMutation({
     onMutate: () => camposB.limpiar(),
-    mutationFn: (d: DatosValidos<typeof esquema>) => isEdit ? licensesApi.update(license.id, d) : licensesApi.create(d),
+    mutationFn: (d: DatosValidos<typeof esquema>) => license?.id ? licensesApi.update(license.id, d) : licensesApi.create(d),
     onSuccess: () => { validation.setErrors({}); qc.invalidateQueries({ queryKey: ['alm-licenses'] }); onClose() },
     onError: (e: unknown) => { if (!camposB.recoger(e)) toast.error(extractErr(e, t('ai.generic_error'))) },
   })

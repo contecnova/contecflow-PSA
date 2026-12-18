@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import func
 
 from app.models.service_desk import CIStatus, CIType, ConfigurationItem
+from app.models.service_desk.cmdb import entorno_de_ci
 from app.services.cmdb.parser import compute_config_hash, string_similarity
 from app.services.cmdb.utils import utcnow, PROVIDER_AGENT
 from app.core.codigos_de_error import error
@@ -128,6 +129,8 @@ def _actualizar_campos(db: Session, existing: ConfigurationItem, ci_data: dict, 
     changed = False
     for field in _CAMPOS_DESCUBIERTOS:
         new_val = ci_data.get(field)
+        if field == "environment":
+            new_val = entorno_de_ci(new_val)   # como lo guarda el CI: si no, «prod» sería un cambio en cada barrido
         if new_val is None:
             continue
         if field == "status":

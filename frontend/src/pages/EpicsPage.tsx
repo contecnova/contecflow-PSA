@@ -53,13 +53,13 @@ const daysBetween = (a?: string, b?: string) => {
 // 19-11-2026: estados y prioridades de épica en UN sitio (antes, copiados en el
 // formulario y en la página).
 function cfgDeEpicas(t: (k: string) => string) {
-  const STATUS_CFG = {
+  const STATUS_CFG: Record<string, { label: string; color: string; bg: string }> = {
     open:        { label: t('epics.status_open'),        color:'var(--text-2)', bg:'color-mix(in srgb, var(--text-2) 9%, transparent)' },
     in_progress: { label: t('epics.status_in_progress'), color:'var(--accent)', bg:'var(--accent-muted)' },
     done:        { label: t('epics.status_done'),        color:'var(--success)', bg:'var(--success-bg)' },
     cancelled:   { label: t('epics.status_cancelled'),   color:'var(--danger)', bg:'var(--danger-bg)' },
   }
-  const PRIORITY_CFG = {
+  const PRIORITY_CFG: Record<string, { label: string; color: string }> = {
     low:      { label: t('epics.priority_low'),      color:'var(--text-2)' },
     medium:   { label: t('epics.priority_medium'),   color:'var(--warning)' },
     high:     { label: t('epics.priority_high'),     color:'var(--warning)' },

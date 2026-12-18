@@ -12,7 +12,7 @@ import { Calendar, CheckSquare, Hash, Link2, ListChecks, Pencil, Plus, SlidersHo
 import { useAppT } from '../i18n/AppLangContext'
 import { extractErr, fmtNumber } from '../utils/helpers'
 import './CustomFieldsPage.css'
-import { claveDesdeTexto } from '../components/demanda/utilDemanda'
+import { claveDesdeTexto } from '../lib/claves'
 
 interface FieldTypeDef {
   value: string

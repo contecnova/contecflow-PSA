@@ -1,5 +1,5 @@
 // Seccion de idiomas y textos del portal en Ajustes. 23-11-2026: troceado de SettingsAdvancedSections sin cambio de comportamiento.
-import type { CSSProperties, ChangeEvent } from 'react'
+import type { CSSProperties } from 'react'
 import { useState, useEffect, useMemo } from 'react'
 import { useToast } from '../../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -10,8 +10,8 @@ import { downloadBlob, extractErr } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import { portalClientsApi, settingsApi } from '../../services/api'
 import type { PortalDictionary } from '../../i18n/portalTranslations'
-import { Buscador, Button, Pulsable, Select, Tabs, Input, Cargando } from '../../components/ui'
-import { Check, Download, Globe, Languages, MonitorSmartphone, Save } from 'lucide-react'
+import { BotonFichero, Buscador, Button, Pulsable, Select, Tabs, Input, Cargando } from '../../components/ui'
+import { Check, Download, Globe, Languages, MonitorSmartphone, Save, Upload } from 'lucide-react'
 
 /** Textos por módulo y clave: `{módulo: {clave: texto}}`. */
 // 16-11-2026: los diccionarios pueden anidar (`almint.criterio.todos`); la
@@ -125,9 +125,7 @@ export function IdiomasSection() {
     setHasUnsaved(true)
   }
 
-  const importJSON = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
+  const importJSON = (file: File) => {
     const reader = new FileReader()
     reader.onload = (ev) => {
       try {
@@ -137,6 +135,30 @@ export function IdiomasSection() {
           return
         }
         setAppEdits(data[appLang])
+        setHasUnsaved(true)
+        toast.success(t('settingsadvanced.traducciones_importadas_revisa_y_guarda_para_aplicar'))
+      } catch {
+        toast.error(t('settingsadvanced.error_al_leer_el_archivo_json'))
+      }
+    }
+    reader.readAsText(file)
+  }
+
+  const importarPortal = (file: File) => {
+    const reader = new FileReader()
+    reader.onload = evt => {
+      try {
+        const data = JSON.parse(String(evt.target?.result ?? ''))
+        setPortalEdits(prev => {
+          const merged: EdicionesPortal = { ...prev }
+          for (const [lang, keys] of Object.entries(data as Record<string, Record<string, string>>)) {
+            for (const [key, value] of Object.entries(keys)) {
+              if (!merged[key]) merged[key] = {}
+              merged[key][lang] = value
+            }
+          }
+          return merged
+        })
         setHasUnsaved(true)
         toast.success(t('settingsadvanced.traducciones_importadas_revisa_y_guarda_para_aplicar'))
       } catch {
@@ -247,10 +269,7 @@ export function IdiomasSection() {
             </div>
             <div>
               <div className="u-text2-xs-mb4">{t('settingsadvanced.importar_json')}</div>
-              <label className="seadse-box-5">
-                {t('settingsadvanced.importar_json_2')}
-                <input type="file" accept="application/json" aria-label={t('i18n.import_json')} className="seadse-box-6" onChange={importJSON} />
-              </label>
+              <BotonFichero size="md" accept="application/json" icon={<Upload />} onFichero={importJSON}>{t('settingsadvanced.importar_json_2')}</BotonFichero>
             </div>
             <div>
               <div className="u-text2-xs-mb4">{t('settingsadvanced.exportar_json')}</div>
@@ -321,34 +340,7 @@ export function IdiomasSection() {
             </div>
             <div>
               <div className="u-text2-xs-mb4">{t('settingsadvanced.importar_json')}</div>
-              <label className="seadse-box-5">
-                {t('settingsadvanced.importar_json_2')}
-                <input type="file" accept="application/json" aria-label={t('i18n.import_json')} className="seadse-box-6" onChange={e => {
-                  const file = e.target.files?.[0]
-                  if (!file) return
-                  const reader = new FileReader()
-                  reader.onload = evt => {
-                    try {
-                      const data = JSON.parse(String(evt.target?.result ?? ''))
-                      setPortalEdits(prev => {
-                        const merged: EdicionesPortal = { ...prev }
-                        for (const [lang, keys] of Object.entries(data as Record<string, Record<string, string>>)) {
-                          for (const [key, value] of Object.entries(keys)) {
-                            if (!merged[key]) merged[key] = {}
-                            merged[key][lang] = value
-                          }
-                        }
-                        return merged
-                      })
-                      setHasUnsaved(true)
-                      toast.success(t('settingsadvanced.traducciones_importadas_revisa_y_guarda_para_aplicar'))
-                    } catch {
-                      toast.error(t('settingsadvanced.error_al_leer_el_archivo_json'))
-                    }
-                  }
-                  reader.readAsText(file)
-                }} />
-              </label>
+              <BotonFichero size="md" accept="application/json" icon={<Upload />} onFichero={importarPortal}>{t('settingsadvanced.importar_json_2')}</BotonFichero>
             </div>
             <div>
               <div className="u-text2-xs-mb4">{t('settingsadvanced.exportar_json')}</div>

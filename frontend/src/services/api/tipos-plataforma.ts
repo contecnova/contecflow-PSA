@@ -226,7 +226,7 @@ export type ParametroDeAccion = { key: string; type: string; options: string[] |
 
 /** catalogo.catalogo (GET /automations/catalog). */
 export type CatalogoDeAutomatizaciones = {
-  triggers: Array<{ type: string; category: string; fields: string[]; scan?: boolean; schedule?: boolean }>
+  triggers: Array<{ type: string; category: string; fields: string[]; values?: Record<string, string[]>; scan?: boolean; schedule?: boolean }>
   actions: Array<{ type: string; category: string; params: ParametroDeAccion[] }>
   operators: string[]
 }

@@ -160,7 +160,8 @@ def test_incidente_mayor_fechas_iso():
     from app.services.service_desk.major_incident_service import serialize_major_incident
     mi = SimpleNamespace(id="1", number="MI1", title="t", status=SimpleNamespace(value="open"),
                          severity="P1", declared_at=datetime(2026, 11, 14, 10, tzinfo=timezone.utc),
-                         resolved_at=None, commander=None, impact_statement=None, notifications_sent=0)
+                         resolved_at=None, commander=None, impact_statement=None, notifications_sent=0,
+                         incident_commander_id=None, communication_lead_id=None, resolution_summary=None)
     assert serialize_major_incident(mi)["declared_at"] == "2026-11-14T10:00:00+00:00"
 
 

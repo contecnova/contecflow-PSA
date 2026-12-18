@@ -156,7 +156,22 @@ def get_ai_contract(
     return APIResponse.ok(data=result)
 
 
-from app.schemas.ai_modules import ContractAnalyzePayload
+from app.schemas.ai_modules import ContractAnalyzePayload, ContractLinkPayload  # noqa: E402
+
+
+@router.patch("/contracts-ai/{contract_id}", summary="Enlazar un análisis con su contrato (o quitar el enlace)")
+def link_ai_contract(
+    contract_id: str,
+    payload: ContractLinkPayload,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(requiere_capacidad("ia.gestionar")),
+):
+    """PENDIENTE 90 (punto 107 del repaso): el análisis de la IA enlazado con el contrato de la aplicación."""
+    result = _svc.enlazar_con_contrato(db, contract_id, payload.contract, current_user)
+    if result is None:
+        raise error_http(404, "no_encontrado", detail="Contrato no encontrado o sin permisos", que="contrato")
+    return APIResponse.ok(data=result)
+
 
 
 @router.post("/contracts-ai/analyze", summary="Analizar contrato con IA (texto)", dependencies=[Depends(exigir_modulo_ia("contract_intelligence"))])

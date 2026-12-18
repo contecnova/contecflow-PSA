@@ -117,7 +117,7 @@ export function ApprovalGroupsTab() {
                 {users.map(u => (
                   <label key={u.id} className="apv-miembro">
                     <Checkbox checked={form.member_ids.includes(u.id)} onChange={() => toggleMember(u.id)} />
-                    {u.full_name} <span className="u-text3-xs">({t(`pol.rol_${u.role}`, u.role)})</span>
+                    {u.full_name} <span className="u-text3-xs">({t(`pol.rol_${u.role}`, u.role ?? undefined)})</span>
                   </label>
                 ))}
               </div>

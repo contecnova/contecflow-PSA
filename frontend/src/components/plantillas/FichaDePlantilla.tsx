@@ -45,7 +45,7 @@ export default function FichaDePlantilla({ plantilla: p, onClose, onUsar }: { pl
   const tareas = new Map(p.phases.flatMap(f => f.tasks).map(k => [k.id, k.title]))
   const con = (...partes: Array<string | false | null | undefined>) => partes.filter(Boolean).join(' · ')
   return (
-    <Modal open onClose={onClose} size="lg" title={p.name} subtitle={con(p.estimated_weeks && `${p.estimated_weeks} ${t('project_templates.weeks_abbr')}`, p.estimated_hours && `${p.estimated_hours} h`) || undefined}>
+    <Modal open onClose={onClose} size="lg" title={p.name} subtitle={con(!!p.estimated_weeks && `${p.estimated_weeks} ${t('project_templates.weeks_abbr')}`, !!p.estimated_hours && `${p.estimated_hours} h`) || undefined}>
       <div className="u-stack-16">
         {p.description && <p className="ds-ficha__texto">{p.description}</p>}
         {p.phases.map((f, i) => (

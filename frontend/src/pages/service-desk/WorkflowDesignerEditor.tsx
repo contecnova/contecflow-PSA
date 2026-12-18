@@ -143,11 +143,11 @@ function BlueprintEditorInner({ id, onBack }: { id: string; onBack: () => void }
   })
 
   const publishLatest = useMutation({
-    mutationFn: () => sdWorkflowDesignerApi.publish(id, blueprint.latest_version),
+    mutationFn: () => sdWorkflowDesignerApi.publish(id, blueprint?.latest_version ?? 0),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['sd-wf-blueprint', id] })
       qc.invalidateQueries({ queryKey: ['sd-wf-blueprints'] })
-      toast.success(traducir('workflowdesigner.publicada_toast', { n: blueprint.latest_version }))
+      toast.success(traducir('workflowdesigner.publicada_toast', { n: blueprint?.latest_version }))
     },
     onError: () => toast.error(traducir('workflowdesigner.error_publicar')),
   })

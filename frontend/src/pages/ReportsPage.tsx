@@ -57,7 +57,7 @@ function ReportsDashboard({ saved, onRemove, onOpen }: { saved: SavedReport[]; o
           <div className="rep-row-12">
             <div className="u-md-700">{r.name}</div>
             <div className="u-row-6">
-              <Button size="sm" variant="ghost" icon={<Pencil />} onClick={() => onOpen(r)}>{traducir('reportes_ui.editar')}</Button>
+              <Button size="sm" variant="ghost" icon={<Pencil />} onClick={() => onOpen?.(r)}>{traducir('reportes_ui.editar')}</Button>
               <IconButton variante="caja" tono="peligro" ariaLabel={traducir('reportes_ui.eliminar_informe')} title={traducir('reportes_ui.eliminar_informe')} onClick={() => openConfirmGlobal({ message: traducir('reportes_ui.eliminar_informe_confirm', { nombre: r.name || '' }), danger: true, onConfirm: () => onRemove?.(r.id) })}><Trash2 aria-hidden /></IconButton>
             </div>
           </div>
@@ -74,7 +74,7 @@ function MiniPanel({ config }: { config: SavedReport }) {
   const guardado = periodoGuardado(config)
   const { data: result, isLoading } = useQuery<MetricResult | null>({
     queryKey: ['analytics-mini', config.metric, guardado, config.projectId, config.userId, config.department, config.topN],
-    queryFn: () => analyticsApi.query(config.metric, {
+    queryFn: () => analyticsApi.query(config.metric ?? '', {
       ...(guardado ? paramsDeApi(guardado) : {}), project_id: config.projectId || undefined, user_id: config.userId || undefined,
       department: config.department || undefined, top_n: config.topN || 10,
     }).then(r => r.data),
@@ -83,11 +83,12 @@ function MiniPanel({ config }: { config: SavedReport }) {
   })
   if (isLoading) return <Cargando compacto />
   if (!result) return null
+  const totalDelResumen = result.summary?.total ?? 0
   return (
     <div>
-      {result.summary?.total > 0 && (
+      {totalDelResumen > 0 && (
         <div className="rep-mini-total rep-text-7" style={{ '--rep-text-7-color': config.color || 'var(--accent)' } as CSSProperties}>
-          {esEjeDeMoneda(result.meta?.y_label, fmtMoneda) ? fmtMoneda(result.summary.total, { decimales: 0 }) : result.summary.total.toLocaleString(localeActivo(), { maximumFractionDigits: 1 })}
+          {esEjeDeMoneda(result.meta?.y_label, fmtMoneda) ? fmtMoneda(totalDelResumen, { decimales: 0 }) : totalDelResumen.toLocaleString(localeActivo(), { maximumFractionDigits: 1 })}
           <span className="rep-text-muted-sm">{traducir('reportes_ui.total')}</span>
         </div>
       )}
@@ -103,7 +104,7 @@ function PresetsTab({ presets, supportedMetrics, onOpen }: { presets: readonly P
   const [searchQ, setSearchQ] = useState('')
   // When supportedMetrics is null the analytics catalogue is unavailable (e.g. 503).
   // In that case show all presets so the user can still browse and attempt to run them.
-  const enabledPresets = supportedMetrics !== null
+  const enabledPresets = supportedMetrics
     ? presets.filter(p => supportedMetrics.has(p.metric))
     : presets
   const cats = ['all', ...new Set(enabledPresets.map(p => p.cat).filter(Boolean))]
@@ -134,7 +135,7 @@ function PresetsTab({ presets, supportedMetrics, onOpen }: { presets: readonly P
       )}
       <div className="rep-grid-5">
         {filtered.map(p => (
-          <Pulsable className="rep-btn-3" key={p.id} type="button" onClick={() => onOpen(p)} data-plantilla={p.id}
+          <Pulsable className="rep-btn-3" key={p.id} type="button" onClick={() => onOpen?.(p)} data-plantilla={p.id}
             style={{ '--rep-btn-3-border': `1px solid ${alpha(p.color, '25')}`, '--rep-btn-3-tono': p.color } as CSSProperties}>
             <div className="rep-icono-metrica rep-text-8" style={{ '--rep-text-8-color': p.color } as CSSProperties}><IconoCategoria cat={p.cat} size={18} /></div>
             <div className="rep-text-base-strong">{traducir(p.label)}</div>

@@ -52,6 +52,7 @@ export { Tabla, TablaSimple, CeldaEditable, EditorTexto, EditorLista, EditorFech
 // 24-11-2026 (paso 4): tamaño de botón por zona (GUIA §8.1).
 export { ZonaDeBotones, useTamanoDeBoton } from './tamanoDeBoton'
 export { default as EnlaceBoton } from './EnlaceBoton'
+export { BotonFichero, SelectorDeFichero, SelectorDeFicheros } from './Ficheros'
 export type { EnlaceBotonProps } from './EnlaceBoton'
 export type { TamanoDeBoton } from './tamanoDeBoton'
 export type { TablaProps, TablaSimpleProps, ColumnaTabla, EdicionDeCelda, OrdenDeTabla, ClaveDeFila, DensidadDeTabla, VacioDeTabla, CerrarEditor } from './Tabla'

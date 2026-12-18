@@ -25,7 +25,7 @@ export function RunsTab({ blueprintId }: { blueprintId: string }) {
   })
   const { data: runDetail } = useQuery({
     queryKey: ['sd-wf-run', activeRunId],
-    queryFn: () => sdWorkflowDesignerApi.run(activeRunId).then(r => r.data),
+    queryFn: () => sdWorkflowDesignerApi.run(activeRunId ?? '').then(r => r.data),
     enabled: !!activeRunId,
     refetchInterval: POLL_RUN_DETAIL_MS,
   })

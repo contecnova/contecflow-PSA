@@ -57,7 +57,7 @@ export default function CamposDeOportunidad({ form, setForm, campos }: { form: O
       <Input label={t('pipeline.opportunity_name')} value={form.name} onChange={campo('name')} required placeholder={undefined} hint={undefined} error={campos.de('name')} />
       <div>
         <ClientSelect label={t('pipeline.cliente_existente')} value={form.client_id} placeholder={t('pipeline.cliente_nuevo')}
-          onChange={(id, cliente) => { campos.limpiar('client_id'); setForm(c => ({ ...c, client_id: id, client_name: cliente ? cliente.name : c.client_name })) }} />
+          onChange={(id, cliente) => { campos.limpiar('client_id'); setForm(c => ({ ...c, client_id: id, client_name: cliente ? (cliente.name ?? '') : c.client_name })) }} />
         {campos.de('client_id') && <div className="u-field-error">{campos.de('client_id')}</div>}
       </div>
       {!form.client_id && <Input label={t('pipeline.client_name')} value={form.client_name} onChange={campo('client_name')} required placeholder={undefined} hint={undefined} error={campos.de('client_name')} />}

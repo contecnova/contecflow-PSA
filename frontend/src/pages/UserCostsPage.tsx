@@ -335,9 +335,9 @@ function ProfileWizard({ user, countries, existing, onClose, onSaved }: { user: 
     setForm(f => ({
       ...f,
       country_code: code,
-      currency: c.currency,
-      employer_cost_pct: c.employer_cost_pct,
-      productive_hours_year: c.productive_hours_year,
+      currency: c.currency ?? f.currency,
+      employer_cost_pct: c.employer_cost_pct ?? f.employer_cost_pct,
+      productive_hours_year: c.productive_hours_year ?? f.productive_hours_year,
     }))
   }
 
@@ -481,7 +481,7 @@ function CountryEditor({ preset, onClose, onSaved }: { preset: CountryRow; onClo
     })
     if (!ok) return
     try {
-      await userCostsApi.deleteCountry(preset.id)
+      await userCostsApi.deleteCountry(preset.id ?? '')
       onSaved()
     } catch (e) {
       toast.error(extractErr(e, t('usercosts.error_eliminar')))

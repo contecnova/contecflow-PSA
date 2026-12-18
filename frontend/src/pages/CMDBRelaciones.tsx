@@ -37,7 +37,7 @@ export function RelLinea({ r, ciId }: { r: Rel; ciId: string }) {
 export function useRelaciones(ciId?: string) {
   return useQuery<Rel[]>({
     queryKey: ['item-rels', ciId],
-    queryFn: () => cmdbApi.sdRelations(ciId).then(r => r.data ?? []),
+    queryFn: () => cmdbApi.sdRelations(ciId ?? '').then(r => r.data ?? []),
     enabled: !!ciId,
   })
 }
@@ -105,7 +105,7 @@ export function RelationsModal({ item, allItems, onClose }: { item: CI; allItems
   )
 }
 
-type ChangelogEntry = { id: string; action?: string; created_at?: string; user_name?: string; summary?: string; field?: string; old_value?: string; new_value?: string }
+type ChangelogEntry = { id: string; action?: string; created_at?: string | null; user_name?: string | null; summary?: string | null; field?: string | null; old_value?: string | null; new_value?: string | null }
 
 export function ChangelogModal({ item, onClose }: { item: CI; onClose: () => void }) {
   const t = useAppT()

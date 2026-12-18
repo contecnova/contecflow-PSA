@@ -38,20 +38,6 @@
   margin-bottom: var(--space-4);
   flex-wrap: wrap;
 }
-.seadse-box-5 {
-  display: inline-block;
-  padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--surface-4);
-  background: transparent;
-  color: var(--text-2);
-  cursor: pointer;
-  font-size: var(--text-sm);
-  font-family: inherit;
-}
-.seadse-box-6 {
-  display: none;
-}
 .seadse-box-7 {
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-md);

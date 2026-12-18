@@ -78,7 +78,7 @@ export function SLAConfig() {
               <Button size="sm" variant="secondary" onClick={() => setAsignando(p)}>{t('sd_cfg.sla_assign')}</Button>
             </div>
             <div className="sdcfg-prio-grid">
-              {[['p1_critical', 'p1'], ['p2_high', 'p2'], ['p3_medium', 'p3'], ['p4_low', 'p4']].map(([prio, key]) => (
+              {([['p1_critical', 'p1'], ['p2_high', 'p2'], ['p3_medium', 'p3'], ['p4_low', 'p4']] as const).map(([prio, key]) => (
                 <div key={key} className="ds-card ds-card--compacto">
                   <div className="sdcfg-prio__label"><PBadge v={prio} /></div>
                   <div className="u-text2-sm">

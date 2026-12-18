@@ -136,7 +136,7 @@ export default function FormularioDeContrato({ contract, onClose }: { contract?:
           {clienteFijo ? <Input aria-label={t('contractspage.campo_cliente')} value={form.client_name} disabled /> : <ClientSelect id={`${idCampo}-a199`}
             value={String(form.client_id)}
             onChange={(id, client) => {
-              setForm(f => ({ ...f, client_id: id, client_name: client ? client.name : '' }))
+              setForm(f => ({ ...f, client_id: id, client_name: client ? (client.name ?? '') : '' }))
               validation.clearFieldError('client_id')
               campos.limpiar('client_id')
             }}

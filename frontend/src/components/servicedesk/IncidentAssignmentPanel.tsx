@@ -164,7 +164,7 @@ export default function IncidentAssignmentPanel() {
                     ) : (
                       <Button
                         icon={<CheckCircle2 />}
-                        onClick={() => applyMutation.mutate({ ticketId: ticketId.trim(), userId: recommendation.recommended_user_id })}
+                        onClick={() => applyMutation.mutate({ ticketId: ticketId.trim(), userId: recommendation.recommended_user_id ?? '' })}
                         disabled={applyMutation.isPending || !ticketId.trim()}
                         loading={applyMutation.isPending}
                       >

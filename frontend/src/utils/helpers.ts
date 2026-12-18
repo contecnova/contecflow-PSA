@@ -239,3 +239,10 @@ export function extractErr(e: unknown, fallbackPasado?: string): string {
   }
   return String(d) || fallback
 }
+
+export function fmtBytes(b: number | null | undefined) {
+  if (!b) return ''
+  if (b < 1024) return `${b} B`
+  if (b < 1048576) return `${(b / 1024).toFixed(1)} KB`
+  return `${(b / 1048576).toFixed(1)} MB`
+}

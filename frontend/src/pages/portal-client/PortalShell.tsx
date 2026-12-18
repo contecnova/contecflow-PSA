@@ -104,7 +104,9 @@ interface PortalShellProps {
 
 export function PortalShell({ section, onSection, branding, badges, avisosEnVivo = false, children }: PortalShellProps) {
   const traducir = useLang()
-  const { client, logout } = useClientAuth()
+  const sesion = useClientAuth()
+  const client = sesion?.client ?? null
+  const logout = sesion?.logout
   const t = useLang()
   const [collapsed, setCollapsed] = useState(() => { try { return localStorage.getItem('portal_sidebar_collapsed') === '1' } catch { /* accesorio: sin almacenamiento (23-11-2026) */ return false } })
   const [mobileOpen, setMobileOpen] = useState(false)

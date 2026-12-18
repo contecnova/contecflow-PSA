@@ -17,6 +17,7 @@ import { confirmar } from '../../context/ConfirmContext'
 import { useToast } from '../../context/ToastContext'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { extractErr } from '../../utils/helpers'
+import { claveLibre } from '../../lib/claves'
 import { clasificacionApi, type NivelDeClasificacion, type NivelIn } from '../../services/api/certificar'
 
 const CLAVE = ['clasificacion-admin']
@@ -32,7 +33,10 @@ export default function ClasificacionSection() {
   const [nuevo, setNuevo] = useState(false)
   const recargar = () => { qc.invalidateQueries({ queryKey: CLAVE }); qc.invalidateQueries({ queryKey: ['clasificacion-niveles'] }) }
   const guardar = useMutation({
-    mutationFn: (f: NivelIn & { clave: string }) => clasificacionApi.guardar(f.clave, f),
+    mutationFn: (f: NivelIn & { clave: string }) => {
+      const clave = f.clave || claveLibre(f.nombre ?? '', (q.data?.niveles ?? []).map(n => n.clave), 20, 'nivel')
+      return clasificacionApi.guardar(clave, f)
+    },
     onSuccess: () => { toast.success(t('clasificacion.guardada')); setForm(null); recargar() },
     onError: e => toast.error(extractErr(e, t('clasificacion.err'))),
   })
@@ -77,8 +81,6 @@ export default function ClasificacionSection() {
       {form && (
         <Section title={nuevo ? t('clasificacion.nuevo') : t('clasificacion.editar_x', { nivel: form.nombre || t(`documentos.clasif_${form.base}`) })}>
           <div className="u-stack-10">
-            {nuevo && <Input label={t('clasificacion.clave')} required value={form.clave} hint={t('clasificacion.clave_d')}
-              onChange={e => setForm({ ...form, clave: e.target.value.toLowerCase() })} />}
             <Input label={t('clasificacion.nombre')} required={!esD6(form.clave)} value={form.nombre ?? ''}
               hint={esD6(form.clave) ? t('clasificacion.nombre_d6_d') : undefined}
               onChange={e => setForm({ ...form, nombre: e.target.value })} />
@@ -98,7 +100,7 @@ export default function ClasificacionSection() {
             <Checkbox label={t('clasificacion.prototipo')} ayuda={t('clasificacion.prototipo_d')} checked={!!form.prototipo}
               onChange={m => setForm({ ...form, prototipo: m })} />
             <div className="u-row-6">
-              <Button loading={guardar.isPending} onClick={() => guardar.mutate(form)}>{t('clasificacion.guardar')}</Button>
+              <Button loading={guardar.isPending} disabled={!esD6(form.clave) && !form.nombre?.trim()} onClick={() => guardar.mutate(form)}>{t('clasificacion.guardar')}</Button>
               <Button variant="ghost" onClick={() => setForm(null)}>{t('clasificacion.cancelar')}</Button>
             </div>
           </div>

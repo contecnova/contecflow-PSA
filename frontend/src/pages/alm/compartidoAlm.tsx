@@ -105,7 +105,7 @@ export const etiquetaDe = (t: Traductor, prefijo: string, catalogo: Record<strin
 
 /** Tono (clase .alm-tone--*) según días que faltan: rojo, ámbar o el de por defecto. */
 /** 19-11-2026: días que faltan con UMBRAL_VENCIMIENTO_* de la empresa (antes 14/30 y 7/30 aquí). */
-export const tonoPorDias = (dias: number, umbrales: Umbrales, resto: 'success' | 'muted') => {
+export const tonoPorDias = (dias: number | null | undefined, umbrales: Umbrales, resto: 'success' | 'muted') => {
   const tono = tonoDe('vencimiento', dias, umbrales)
   return `alm-tone--${tono === 'success' || !tono ? resto : tono}`
 }

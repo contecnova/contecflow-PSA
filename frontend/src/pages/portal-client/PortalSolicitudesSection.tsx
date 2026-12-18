@@ -53,7 +53,7 @@ function PortalPeticionesClasicas() {
   const toast = useToast()
   const qc = useQueryClient()
   const formIdPrefix = useId()
-  const { client } = useClientAuth()
+  const client = useClientAuth()?.client ?? null
   // `projects` llega sin tipar en la sesión; aquí se usan id, nombre y código.
   const clientProjects = (client?.projects || []) as ClientProject[]
   const [showNew, setShowNew] = useState(false)

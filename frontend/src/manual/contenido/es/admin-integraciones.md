@@ -86,6 +86,10 @@ Está en [{{ajustes.s_enterprise}}](app:/settings/enterprise), con una pestaña 
 
 Sale {{pagina_ent.configuracion_valida}} y el botón aparece en la pantalla de entrada. Prueba en otra ventana antes de cerrar la tuya.
 
+Para dar un rol según el grupo de Microsoft, vuelve a abrir el proveedor ya guardado. En {{enterprise.sso_mapeo}}, pulsa {{enterprise.sso_mapeo_anadir}} y elige el grupo y el rol por su nombre.
+
+> [!consejo] La lista de grupos sale de Microsoft. Si en su lugar ves un aviso, pide a quien lleva Microsoft que dé a la aplicación el permiso «GroupMember.Read.All». Mientras tanto puedes pegar el «Id. de objeto» del grupo.
+
 ### {{pagina_ent.rgpd}}: alguien pide sus datos
 
 1. Pulsa {{enterprise.nueva_solicitud}}, elige el {{pagina_ent.tipo}} y la persona.

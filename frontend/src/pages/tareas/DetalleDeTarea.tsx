@@ -87,19 +87,19 @@ export function TaskDetailModal({ task, open, onClose }: { task: Task | null; op
   // Auditoría 2026-11: el catálogo de /issue-types no llegaba a las tareas.
   const { data: issueTypes = [] } = useQuery<IssueType[]>({
     queryKey: ['issue-types', task?.project_id],
-    queryFn: () => issueTypesApi.list(task.project_id).then(r => r.data),
+    queryFn: () => issueTypesApi.list(task?.project_id ?? '').then(r => r.data),
     enabled: !!task?.project_id,
     retry: false,
   })
   const { data: customFields = [] } = useQuery<CustomField[]>({
     queryKey: ['custom-fields', task?.project_id],
-    queryFn: () => customFieldsApi.list(task.project_id).then(r => r.data),
+    queryFn: () => customFieldsApi.list(task?.project_id ?? '').then(r => r.data),
     enabled: !!task?.project_id,
     retry: false,
   })
   const { data: rawCustomValues } = useQuery<CustomFieldValue[]>({
     queryKey: ['custom-field-values', task?.id],
-    queryFn: () => customFieldsApi.getValues(task.project_id, task.id).then(r => r.data),
+    queryFn: () => customFieldsApi.getValues(task?.project_id ?? '', task?.id ?? '').then(r => r.data),
     enabled: !!task?.id && !!task?.project_id,
     retry: false,
   })
@@ -124,7 +124,7 @@ export function TaskDetailModal({ task, open, onClose }: { task: Task | null; op
   })
 
   const { mutate: deleteTask, isPending: deleting } = useMutation({
-    mutationFn: () => tasksApi.delete(task.id),
+    mutationFn: () => tasksApi.delete(task?.id ?? ''),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['tasks'] }); qc.invalidateQueries({ queryKey: ['dash-my-tasks'] }); qc.invalidateQueries({ queryKey: ['dash-overdue-tasks'] }); qc.invalidateQueries({ queryKey: ['cal-tasks'] }); qc.invalidateQueries({ queryKey: ['kanban-board'] }); onClose() },
     onError: (e: unknown) => toast.error(extractErr(e, t('common.error'))),
   })
@@ -148,6 +148,7 @@ export function TaskDetailModal({ task, open, onClose }: { task: Task | null; op
   }
 
   const acceptSuggestion = () => {
+    if (!task || !form) return
     if (semSuggestion?.suggested_user_id) {
       setForm(f => f && asignacionExclusiva(f, 'assignee_id', semSuggestion.suggested_user_id || ''))
       // Persist SemAssignment so the feedback loop has a base row for this task
@@ -165,18 +166,19 @@ export function TaskDetailModal({ task, open, onClose }: { task: Task | null; op
       }).catch(() => { /* accesorio: registrar la asignación solo alimenta el bucle de feedback; no debe frenar la tarea */ })
     }
     if (semEffort?.base_hours && !form.estimated_hours)
-      setForm(f => ({ ...f, estimated_hours: String(semEffort.base_hours) }))
+      setForm(f => f && ({ ...f, estimated_hours: String(semEffort.base_hours) }))
     setSemSuggestion(null); setSemEffort(null)
   }
 
   const cancelEdit = () => {
+    if (!task) return
     // Revert form to current task values
     setForm(formularioDe(task))
     setSemSuggestion(null); setSemEffort(null)
     setIsEditing(false)
   }
 
-  const set = (k: keyof TaskForm) => (e: { target: { value: string } }) => { campos.limpiar(k); setForm(f => ({ ...f, [k]: e.target.value })) }
+  const set = (k: keyof TaskForm) => (e: { target: { value: string } }) => { campos.limpiar(k); setForm(f => f && ({ ...f, [k]: e.target.value })) }
   // 19-11-2026: persona o proveedor, excluyentes (422 `proveedor_asignacion_exclusiva` si van los dos).
   const asignar = (k: 'assignee_id' | 'supplier_id' | 'supplier_work_package_id', v: string) => {
     campos.limpiar(k)

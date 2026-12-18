@@ -50,8 +50,8 @@ function Elemento({ x, onAbrir }: { x: ElementoBandejaHe; onAbrir: (id: string) 
       </header>
       {p.motivo && <p className="hext-ayuda">{p.motivo}</p>}
       <Datos filas={[
-        p.proyecto && [th('proyecto'), p.proyecto],
-        p.sustituto && [th('sustituto'), p.sustituto],
+        !!p.proyecto && [th('proyecto'), p.proyecto],
+        !!p.sustituto && [th('sustituto'), p.sustituto],
         p.solicitante_id !== p.user_id && [th('pedida_por'), p.solicitante],
         [th('acum_dia'), horas(c.acumulados.dia)],
         [th('acum_semana'), horas(c.acumulados.semana)],

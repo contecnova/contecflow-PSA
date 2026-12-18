@@ -102,7 +102,7 @@ export function GovernanceTab() {
                   {l.action_taken ? traducir(`aihub.taken_${l.action_taken}`, l.action_taken) : traducir('aihub.action_none')}
                 </span>
                 {(l.pii_types_found || []).length > 0 && (
-                  <span className="u-warning">{traducir('aihub.pii_found')}: {l.pii_types_found.map(x => traducir(`aihub.dato_${x}`, x)).join(', ')}</span>
+                  <span className="u-warning">{traducir('aihub.pii_found')}: {(l.pii_types_found || []).map(x => traducir(`aihub.dato_${x}`, x)).join(', ')}</span>
                 )}
               </Pulsable>
             ))}

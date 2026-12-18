@@ -6,8 +6,10 @@ import { useId } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
 import { useAppT } from '../i18n/AppLangContext'
-import { clientsApi } from '../services/api'
-import { Button, Checkbox, IconButton, Input, Select, Textarea } from '../components/ui'
+import { clientsApi, enterpriseApi } from '../services/api'
+import { extractErr } from '../utils/helpers'
+import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
+import { Aviso, Button, Checkbox, IconButton, Input, Select, Textarea } from '../components/ui'
 
 export interface Asignacion { tipo: 'grupo' | 'dominio'; valor: string; cliente: string }
 
@@ -43,14 +45,87 @@ export function asignacionesA(filas: Asignacion[]): { grupos: Record<string, str
   return salida
 }
 
+export interface FilaDeRol { grupo: string; rol: string }
+
+/** Grupos del inquilino de Entra, para elegirlos por su nombre (PENDIENTE 84). Sin lista, se escribe el identificador. */
+export interface GruposDeEntra { grupos: { id: string; name: string }[]; aviso: string | null }
+
+export function useGruposDeEntra(configId: string | null, esEntra: boolean): GruposDeEntra {
+  const tr = useAppT()
+  const { data, error } = useQuery({
+    queryKey: ['sso-grupos', configId],
+    queryFn: () => enterpriseApi.ssoGroups(configId as string).then(r => r.data),
+    enabled: esEntra && !!configId,
+    retry: false,
+    meta: { errorToast: false },  // el motivo se enseña junto a los campos, no como aviso suelto
+  })
+  if (!esEntra) return { grupos: [], aviso: null }
+  if (!configId) return { grupos: [], aviso: tr('enterprise.sso_grupos_guarda') }
+  if (error) return { grupos: [], aviso: tr('enterprise.sso_grupos_manual', { motivo: extractErr(error, GENERIC_ERROR_FALLBACK) }) }
+  return { grupos: data?.items ?? [], aviso: data?.truncated ? tr('enterprise.sso_grupos_mas') : null }
+}
+
+/** Un grupo: de la lista de Entra si se ha podido leer; si no (u otro proveedor), escrito a mano. */
+function CampoDeGrupo({ id, valor, cambiar, entra }: { id: string; valor: string; cambiar: (v: string) => void; entra: GruposDeEntra }) {
+  const tr = useAppT()
+  // Con la lista incompleta también se puede escribir: el grupo puede ser uno de los que no caben.
+  if (!entra.grupos.length || entra.aviso) {
+    return (
+      <Input label={tr('enterprise.sso_mapeo_grupo')} id={id} value={valor} onChange={e => cambiar(e.target.value)}
+        hint={entra.grupos.find(g => g.id === valor)?.name} />
+    )
+  }
+  return (
+    <Select label={tr('enterprise.sso_mapeo_grupo')} id={id} value={valor} placeholder={tr('enterprise.sso_grupo_elige')} onChange={e => cambiar(e.target.value)}>
+      {valor && !entra.grupos.some(g => g.id === valor) && <option value={valor}>{tr('enterprise.sso_grupo_fuera')}</option>}
+      {entra.grupos.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
+    </Select>
+  )
+}
+
+/** Rol que recibe quien entra según su grupo: filas de grupo y rol, los dos elegidos por su nombre. */
+export function MapeoDeRoles({ filas, cambiar, roles, entra }: {
+  filas: FilaDeRol[]
+  cambiar: (filas: FilaDeRol[]) => void
+  roles: { id: string; etiqueta: string }[]
+  entra: GruposDeEntra
+}) {
+  const tr = useAppT()
+  const id = useId()
+  const fila = (i: number, cambio: Partial<FilaDeRol>) => cambiar(filas.map((f, j) => (j === i ? { ...f, ...cambio } : f)))
+  return (
+    <div className="u-col-full u-stack-12" role="group" aria-label={tr('enterprise.sso_mapeo')}>
+      <strong className="u-text1">{tr('enterprise.sso_mapeo')}</strong>
+      <div className="u-text2-xs">{tr('enterprise.sso_mapeo_ayuda')}</div>
+      {entra.aviso && <Aviso>{entra.aviso}</Aviso>}
+      {filas.map((f, i) => (
+        <div key={i} className="u-actions-8">
+          <CampoDeGrupo id={`${id}-g${i}`} valor={f.grupo} cambiar={grupo => fila(i, { grupo })} entra={entra} />
+          <Select label={tr('enterprise.sso_mapeo_rol')} id={`${id}-r${i}`} placeholder={false} value={f.rol} onChange={e => fila(i, { rol: e.target.value })}>
+            {roles.map(r => <option key={r.id} value={r.id}>{r.etiqueta}</option>)}
+          </Select>
+          <IconButton variante="caja" tono="peligro" ariaLabel={tr('enterprise.sso_mapeo_quitar')}
+            onClick={() => cambiar(filas.filter((_, j) => j !== i))}><Trash2 aria-hidden /></IconButton>
+        </div>
+      ))}
+      <div>
+        <Button size="sm" variant="secondary" icon={<Plus />} onClick={() => cambiar([...filas, { grupo: '', rol: roles[0]?.id ?? '' }])}>
+          {tr('enterprise.sso_mapeo_anadir')}
+        </Button>
+      </div>
+    </div>
+  )
+}
+
 interface Props {
   valor: CamposEntra
   cambiar: (cambio: Partial<CamposEntra>) => void
   claveGuardada: boolean
   huella?: string | null
+  entra: GruposDeEntra
 }
 
-export function CamposEntraId({ valor, cambiar, claveGuardada, huella }: Props) {
+export function CamposEntraId({ valor, cambiar, claveGuardada, huella, entra }: Props) {
   const tr = useAppT()
   const id = useId()
   const esPortal = valor.ambito === 'portal'
@@ -91,13 +166,15 @@ export function CamposEntraId({ valor, cambiar, claveGuardada, huella }: Props) 
         <div className="u-text2-xs">{tr('enterprise.sso_asignacion_ayuda')}</div>
         {valor.asignaciones.map((a, i) => (
           <div key={i} className="u-actions-8">
-            <Select label={tr('enterprise.sso_asignacion_tipo_grupo')} placeholder={false} id={`${id}-t${i}`} value={a.tipo}
-              onChange={e => fila(i, { tipo: e.target.value as Asignacion['tipo'] })}>
+            <Select label={tr('enterprise.sso_asignacion_valor')} placeholder={false} id={`${id}-t${i}`} value={a.tipo}
+              onChange={e => fila(i, { tipo: e.target.value as Asignacion['tipo'], valor: '' })}>
               <option value="grupo">{tr('enterprise.sso_asignacion_tipo_grupo')}</option>
               <option value="dominio">{tr('enterprise.sso_asignacion_tipo_dominio')}</option>
             </Select>
-            <Input label={tr('enterprise.sso_asignacion_valor')} id={`${id}-v${i}`} value={a.valor}
-              onChange={e => fila(i, { valor: e.target.value })} />
+            {a.tipo === 'grupo'
+              ? <CampoDeGrupo id={`${id}-v${i}`} valor={a.valor} cambiar={v => fila(i, { valor: v })} entra={entra} />
+              : <Input label={tr('enterprise.sso_asignacion_tipo_dominio')} id={`${id}-v${i}`} value={a.valor}
+                  onChange={e => fila(i, { valor: e.target.value })} />}
             <Select label={tr('enterprise.sso_asignacion_cliente')} id={`${id}-c${i}`} value={a.cliente}
               onChange={e => fila(i, { cliente: e.target.value })}>
               {clientes.map(c => <option key={c.id} value={c.id}>{c.code ? `${c.code} · ${c.name}` : c.name}</option>)}

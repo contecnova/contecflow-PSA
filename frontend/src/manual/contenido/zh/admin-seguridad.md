@@ -82,7 +82,7 @@ Ana 多次输错了密码。
 | {{pagina_grc.matriz_de_permisos}} | 每个角色可以做什么。勾选即保存：见[人员与权限](manual:admin-personas-y-permisos) |
 | {{pagina_grc.flujos_de_mitigacion}} | 出现无法避免的冲突时，由谁来额外复核 |
 | {{pagina_grc.audit_log}} | 谁在何时做了什么 |
-| {{grc.acceso_pestana}} | 某人为什么能或不能做某件事：选择该人员，按名称查找操作并点击 {{grc.acceso_explicar}} |
+| {{grc.acceso_pestana}} | 某人为什么能或不能做某件事：选择该人员并按名称选择权限（如果还想知道其在某个项目中能做什么，再选择该项目），然后点击 {{grc.acceso_explicar}} |
 | {{grc.informe_pestana}} | 为审核员提供 {{grc.informe_regenerar}} 和 {{grc.informe_descargar}} |
 | {{grc.evidencias_pestana}} | 每项控制的证据：{{grc.evidencias_registrar}} |
 

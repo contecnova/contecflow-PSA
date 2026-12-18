@@ -35,7 +35,7 @@ describe('IA que traduce', () => {
   it('el Hub nombra cada función en el idioma del operador', () => {
     const claves = [...rutas.matchAll(/^\s+"([a-z_0-9]+)":\s*"/gm)].map(m => m[1])
     expect(claves.length).toBeGreaterThan(10)
-    for (const d of [es, en, zh] as Array<Record<string, Record<string, Record<string, string>>>>) {
+    for (const d of [es, en, zh] as unknown as Array<Record<string, Record<string, Record<string, string>>>>) {
       for (const k of claves) expect(typeof d.aihub.modulo[k], k).toBe('string')
     }
     expect(hub).toMatch(/aihub\.modulo\.\$\{m\.key\}/)

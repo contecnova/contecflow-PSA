@@ -113,9 +113,6 @@ def test_solo_admin_y_solo_gente_de_su_empresa(client, db, admin_token, pm_token
                       headers=auth(admin_token)).status_code == 404
     assert client.get(URL, params={"user_id": _usuario(db, "pm_test").id, "path": "/api/v1/projects"},
                       headers=auth(pm_token)).status_code == 403
-    rutas = client.get(URL + "/routes", headers=auth(admin_token)).json()["data"]
-    assert ("GET", "/api/v1/projects") in {(r["method"], r["path"]) for r in rutas} and len(rutas) > 1000
-    assert all(r["nombre"] for r in rutas)  # la pantalla enseña el nombre, no la dirección
 
 
 @pytest.mark.parametrize("usuario,token", [("dev_test", "dev_token"), ("admin", "admin_token")])
@@ -125,10 +122,11 @@ def test_el_explicador_dice_lo_que_hace_la_api(client, db, request, usuario, tok
     internos), y lo que da por permitido, la API no lo rechaza con 403. Lo que no
     sabe evaluar queda en «unknown», nunca en «allow». Dice cuántas miró."""
     from app.main import app
-    from app.services.explicar_acceso import explicar, rutas
+    from app.services.explicar_acceso import explicar
     u, tok = _usuario(db, usuario), request.getfixturevalue(token)
-    candidatas = [r["path"] for r in rutas(app) if r["method"] == "GET" and "{" not in r["path"]
-                  and "/stream" not in r["path"] and "/export" not in r["path"]]
+    candidatas = sorted({r.path for r in app.routes if getattr(r, "dependant", None) is not None
+                         and "GET" in (getattr(r, "methods", None) or ()) and r.path.startswith("/api/v1/")
+                         and "{" not in r.path and "/stream" not in r.path and "/export" not in r.path})
     veredictos = {c: explicar(db, app, u, "GET", c)["verdict"] for c in candidatas}
     assert len(candidatas) > 500
     assert sum(v == "allow" for v in veredictos.values()) > 300

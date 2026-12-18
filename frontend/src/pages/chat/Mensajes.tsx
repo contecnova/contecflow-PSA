@@ -134,7 +134,7 @@ export function MessageBubble({ msg, compact, isMine, showName = true, onReact, 
 }
 
 function groupReactions(rs: Reaction[]) {
-  const out: Record<string, string[]> = {}
+  const out: Record<string, (string | null)[]> = {}
   for (const r of rs) {
     out[r.emoji] = out[r.emoji] || []
     out[r.emoji].push(r.user_id || r.client_user_id)
@@ -252,7 +252,7 @@ function AttachmentChip({ att }: { att: Attachment }) {
 
   if (isImage && previewUrl) {
     return (
-      <a href={downloadUrl} target="_blank" rel="noopener noreferrer"
+      <a href={downloadUrl ?? undefined} target="_blank" rel="noopener noreferrer"
         className="chat-att-img">
         <img src={previewUrl} alt={att.name} loading="lazy" decoding="async" />
       </a>

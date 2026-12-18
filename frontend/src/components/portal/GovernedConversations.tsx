@@ -265,7 +265,7 @@ export function GovernedConversationInbox({
   })
 
   const reviewMessage = useMutation({
-    mutationFn: ({ messageId, decision }: { messageId: string; decision: 'approved' | 'rejected' }) => portalConversationsApi.reviewMessage(selectedConversationId, messageId, { decision }),
+    mutationFn: ({ messageId, decision }: { messageId: string; decision: 'approved' | 'rejected' }) => portalConversationsApi.reviewMessage(selectedConversationId ?? '', messageId, { decision }),
     onSuccess: () => {
       refrescar()
       toast.success(t('governedconversations.revision_aplicada'))
@@ -633,7 +633,7 @@ export function TeamGovernedConversationInbox(props: Partial<GovernedConversatio
 }
 
 export function ClientGovernedConversationInbox(props: Partial<GovernedConversationInboxProps>) {
-  const { client } = useClientAuth()
+  const client = useClientAuth()?.client ?? null
   return (
     <GovernedConversationInbox
       {...props}

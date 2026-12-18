@@ -14,9 +14,9 @@ export const chip = (color: string): CSSProperties => ({ '--cmdb-chip': color } 
 
 export type CI = {
   id: string; code?: string; name?: string; ci_type?: string; status?: string
-  environment?: string; description?: string; hostname?: string; ip_address?: string; version?: string
-  criticality?: string; attributes?: Record<string, unknown>; is_discovered?: boolean
-  discovery_provider?: string; drift_detected_at?: string
+  environment?: string | null; description?: string | null; hostname?: string | null; ip_address?: string | null; version?: string | null
+  criticality?: string | null; attributes?: Record<string, unknown>; is_discovered?: boolean
+  discovery_provider?: string | null; drift_detected_at?: string | null
 }
 
 // Las clases de `CIType` en el servidor (app/models/service_desk/_enums.py).
@@ -50,7 +50,7 @@ export function useEtiquetaDeCampo() {
 
 export const STATUS_COLOR: Record<string, string> = { operational:'var(--success)', degraded:'var(--orange)', maintenance:'var(--warning)', retired:'var(--text-2)' }
 
-export const ENV_COLOR: Record<string, string> = { production:'var(--danger)', staging:'var(--warning)', test:'var(--purple)', development:'var(--accent)' }
+export const ENV_COLOR: Record<string, string> = { production:'var(--danger)', staging:'var(--warning)', test:'var(--purple)', development:'var(--accent)', dr:'var(--text-2)' }
 
 export const CRITICALITIES = ['low','medium','high','critical']
 

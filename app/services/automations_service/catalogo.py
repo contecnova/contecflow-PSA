@@ -135,9 +135,36 @@ CAMPOS_ACTUALIZABLES: dict[str, tuple[str, str]] = {
 CATALOGO_ACCIONES["update_field"]["params"][0]["options"] = sorted(CAMPOS_ACTUALIZABLES)
 
 
+def _valores_por_campo(disparador: str) -> dict[str, list[str]]:
+    """Los valores posibles de los campos de lista cerrada de un disparador (PENDIENTE 84): la pantalla los ofrece con
+    su nombre en vez de pedir que se escriba el código. Salen de los enumerados del modelo, no de una copia."""
+    from app.models.billing_reports import InvoiceStatus
+    from app.models.pipeline import OpportunityStage, RiskStatus
+    from app.models.project import ProjectStatus
+    from app.models.service_desk._enums import SupportLevel, TicketPriority, TicketStatus, TicketType
+    from app.models.task import TaskPriority, TaskStatus
+    from app.services.approval_engine.fuentes import TIPOS
+    if disparador == "risk_score_high":          # el estado es el del riesgo, no el del proyecto
+        enumerados = {"status": RiskStatus}
+    else:
+        enumerados = {
+            "tasks": {"status": TaskStatus, "old_status": TaskStatus, "priority": TaskPriority},
+            "projects": {"status": ProjectStatus, "old_status": ProjectStatus},
+            "service_desk": {"status": TicketStatus, "priority": TicketPriority, "ticket_type": TicketType,
+                             "support_level": SupportLevel},
+            "finance": {"status": InvoiceStatus, "stage": OpportunityStage, "old_stage": OpportunityStage},
+        }.get(CATALOGO_DISPARADORES[disparador]["category"], {})
+    valores = {campo: [v.value for v in enum] for campo, enum in enumerados.items()}
+    if disparador.startswith("approval_"):
+        valores = {"entity_type": list(TIPOS), "status": ["pending", "approved", "rejected"]}
+    if disparador == "scheduled":
+        valores = {"weekday": [str(d) for d in range(1, 8)]}     # isoweekday: 1 = lunes
+    return {campo: valores[campo] for campo in CATALOGO_DISPARADORES[disparador]["fields"] if campo in valores}
+
+
 def catalogo() -> dict:
     return {
-        "triggers": [{"type": k, **{c: v for c, v in d.items()}} for k, d in CATALOGO_DISPARADORES.items()],
+        "triggers": [{"type": k, **d, "values": _valores_por_campo(k)} for k, d in CATALOGO_DISPARADORES.items()],
         "actions": [{"type": k, **d} for k, d in CATALOGO_ACCIONES.items()],
         "operators": sorted(_OPERADORES),
     }

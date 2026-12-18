@@ -1993,8 +1993,10 @@ y estado de la cadena.
 por control (con huella SHA-256 del fichero) y estado de cada control. Un control que el informe mide en
 «atención» no pasa por tener evidencias.
 
-**GRC → Explicar acceso** (`GET /api/v1/grc/access-explainer`): dado un usuario, un método y una ruta, dice si puede
-y qué capa lo decide.
+**GRC → Explicar acceso** (`GET /api/v1/grc/access-explainer`): dado un usuario y un permiso (`permission`, de
+`/access-explainer/permissions`; con `project_id`, también en ese proyecto), dice si puede y qué capa lo decide. Sigue
+aceptando `method` y `path` para una operación concreta de la API. La pantalla enseña cada permiso por su nombre en el
+idioma de quien mira (`permiso.*`).
 
 ### 15.5 Recertificación de accesos
 

@@ -260,7 +260,7 @@ function PageModal({ spaceId, parentId, editPage, onClose }: { spaceId?: string;
     onMutate: () => campos.limpiar(),
     // `WikiPageIn` no lleva visibilidad (se ignoraba): va por su ruta propia si cambia.
     mutationFn: async (d: Record<string, unknown>) => {
-      const guardada = (isEdit ? await wikiApi.updatePage(editPage!.id, d) : await wikiApi.createPage(spaceId, d)).data
+      const guardada = (isEdit ? await wikiApi.updatePage(editPage!.id, d) : await wikiApi.createPage(spaceId ?? '', d)).data
       if (guardada.visibility !== visibility) await wikiApi.portalUpdatePage(guardada.id, { visibility })
       return guardada
     },

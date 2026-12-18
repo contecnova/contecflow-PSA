@@ -29,8 +29,34 @@ def _enlaces(db: Session, c: AIContract) -> dict:
     if cliente_id is None and c.client_name:
         cliente_id = db.query(Client.id).filter(Client.organization_id == c.organization_id,
                                                 Client.name == c.client_name).limit(1).scalar()
+    k = c.contrato
     return {"project_code": p.code if p else None, "project_name": p.name if p else None, "client_id": cliente_id,
-            "client_name": c.client_name or (p.client_name if p else None)}
+            "client_name": c.client_name or (p.client_name if p else None),
+            "contract_id": c.contract_id, "contract_code": k.code if k else None, "contract_name": k.name if k else None}
+
+
+def enlazar_con_contrato(db: Session, analisis_id: str, contrato_id, current_user) -> dict | None:
+    """PENDIENTE 90: enlaza el análisis con un contrato de la empresa (o lo desenlaza con `None`). Auditado.
+
+    `None` si el análisis no existe o no se ve (como el detalle); 422 si el contrato no es de la empresa.
+    """
+    from app.core.codigos_de_error import error
+    from app.models.pipeline import Contract
+    from app.services.audit import audit_log
+    if get_ai_contract(db, analisis_id, current_user=current_user) is None:
+        return None
+    analisis = db.get(AIContract, analisis_id)
+    if contrato_id:
+        contrato = db.query(Contract).filter(Contract.id == contrato_id,
+                                             Contract.organization_id == analisis.organization_id).first()
+        if contrato is None:
+            raise error(422, "no_encontrado", que="contrato")
+    antes = analisis.contract_id
+    analisis.contract_id = contrato_id or None
+    audit_log(db, current_user, "UPDATE", "ai_contracts", analisis.id, analisis.filename or analisis.client_name,
+              old_values={"contract_id": antes}, new_values={"contract_id": analisis.contract_id})
+    db.commit()
+    return get_ai_contract(db, analisis_id, current_user=current_user)
 
 
 def list_ai_contracts(db: Session, project_id=None, current_user=None):
@@ -67,7 +93,7 @@ def list_ai_contracts(db: Session, project_id=None, current_user=None):
     else:
         contracts = q.order_by(AIContract.created_at.desc()).limit(50).all()
     return [{
-        "id": c.id, "client_name": c.client_name, "project_id": c.project_id,
+        "id": c.id, "client_name": c.client_name, "project_id": c.project_id, "contract_id": c.contract_id,
         "filename": c.filename, "status": c.status,
         "total_value": c.total_value, "risk_level": c.risk_level,
         "scope_creep_alerts": c.scope_creep_alerts,

@@ -86,6 +86,10 @@ resumen: 邮件、签名、许可证、Microsoft 365、Git、Jira、单点登录
 
 会显示 {{pagina_ent.configuracion_valida}}，登录页面上会出现该按钮。在关闭您自己的窗口之前，请先在另一个窗口中测试。
 
+要按 Microsoft 组分配角色，请重新打开已保存的提供方。在 {{enterprise.sso_mapeo}} 中点击 {{enterprise.sso_mapeo_anadir}}，然后按名称选择组和角色。
+
+> [!consejo] 组列表来自 Microsoft。如果看到的是提示信息，请让负责 Microsoft 的人员为该应用授予“GroupMember.Read.All”权限。在此期间可以粘贴组的“对象 ID”。
+
 ### {{pagina_ent.rgpd}}：有人要求获取其数据
 
 1. 点击 {{enterprise.nueva_solicitud}}，选择 {{pagina_ent.tipo}} 和对应人员。

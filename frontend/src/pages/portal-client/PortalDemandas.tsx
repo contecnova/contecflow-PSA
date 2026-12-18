@@ -9,7 +9,7 @@
  * queda bloqueada: el cliente solo añade comentarios y anexos registrados.
  * Textos: claves `dem_*` de los 8 diccionarios de `i18n/portal`.
  */
-import { useId, useMemo, useState } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Download, FilePlus2, Lock, Plus, Send, Undo2, Upload } from 'lucide-react'
 import { useToast } from '../../context/ToastContext'
@@ -203,7 +203,7 @@ function DetalleDeDemanda({ id, onVolver }: { id: string; onVolver: () => void }
   const [justificacion, setJustificacion] = useState('')
   const [archivo, setArchivo] = useState<File | null>(null)
   const [tag, setTag] = useState('other')
-  const [claveArchivo, setClaveArchivo] = useState(0)
+  const selector = useRef<HTMLInputElement>(null)
   const { data: d, isLoading } = useQuery<DetalleDelPortal>({ queryKey: ['portal-demand', id], queryFn: () => CLIENT_API.get(`/portal/demand/requests/${id}`).then(r => r.data as DetalleDelPortal) })
   const refrescar = () => { qc.invalidateQueries({ queryKey: ['portal-demand', id] }); qc.invalidateQueries({ queryKey: ['portal-demand-list'] }) }
   const onError = (e: unknown) => toast.error(errorDe(e, t('pas_err_generic')))
@@ -220,7 +220,7 @@ function DetalleDeDemanda({ id, onVolver }: { id: string; onVolver: () => void }
       fd.append('file', archivo as File); fd.append('tag', tag)
       return CLIENT_API.post(`/portal/demand/requests/${id}/documents`, fd)
     },
-    onSuccess: () => { toast.success(t('dem_adjunto_subido')); setArchivo(null); setClaveArchivo(n => n + 1); refrescar() }, onError,
+    onSuccess: () => { toast.success(t('dem_adjunto_subido')); setArchivo(null); refrescar() }, onError,
   })
   const descargar = async (docId: string, nombre: string) => {
     try { const r = await CLIENT_API.get(`/portal/demand/requests/${id}/documents/${docId}/download`, { responseType: 'blob' }); downloadBlob(r.data as Blob, nombre) } catch (e) { onError(e) }
@@ -302,7 +302,13 @@ function DetalleDeDemanda({ id, onVolver }: { id: string; onVolver: () => void }
             ))}
             {d.actions.can_upload && (
               <div className="u-stack-12">
-                <PortalField label={t('dem_archivo')}><PortalInput key={claveArchivo} type="file" onChange={e => setArchivo(e.target.files?.[0] ?? null)} /></PortalField>
+                {/* Campo nativo oculto: su texto sale en el idioma del navegador, no en el del portal. */}
+                <div>
+                  <input ref={selector} type="file" hidden aria-hidden="true" tabIndex={-1}
+                    onChange={e => { setArchivo(e.target.files?.[0] ?? null); e.target.value = '' }} />
+                  <PortalButton variant="secondary" icon={<FilePlus2 />} onClick={() => selector.current?.click()}>{t('dem_archivo')}</PortalButton>
+                  {archivo && <> <span>{archivo.name}</span></>}
+                </div>
                 <PortalField label={t('dem_etiqueta')}>
                   <PortalSelect value={tag} onChange={e => setTag(e.target.value)}>
                     {ETIQUETAS_DE_ADJUNTO.map(k => <option key={k} value={k}>{etiqueta('tag', k)}</option>)}

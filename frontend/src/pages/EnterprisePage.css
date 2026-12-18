@@ -303,10 +303,6 @@
   cursor: pointer;
 }
 
-.ent-input {
-  display: none;
-}
-
 .ent-box-13 {
   margin-top: var(--space-3);
   padding: var(--space-3) var(--space-3);

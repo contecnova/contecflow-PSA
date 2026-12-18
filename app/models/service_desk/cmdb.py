@@ -1,7 +1,7 @@
 """service_desk.cmdb models — split from the former 1385-LOC god-file."""
 
 from sqlalchemy import Column, String, DateTime, ForeignKey, Text, Boolean, Enum, Integer, UniqueConstraint, false
-from sqlalchemy.orm import relationship
+from sqlalchemy.orm import relationship, validates
 from sqlalchemy.sql import func
 import uuid
 from app.db.base import Base
@@ -9,6 +9,24 @@ from app.db.base import Base
 
 from app.models.service_desk._enums import CIRelationType, CIStatus, CIType
 from app.models.fichas import Ficha
+
+#: Entornos de un CI y cómo los escriben las nubes, los agentes y los ficheros importados (PENDIENTE 84). Sin unificar,
+#: «prod» y «production» salían como dos entornos en las métricas y sin traducir en la pantalla.
+ENTORNOS_DE_CI: dict[str, tuple[str, ...]] = {
+    "production": ("prod", "pro", "prd", "live"),
+    "staging": ("pre", "preprod", "pre-production", "stage", "stg", "uat"),
+    "test": ("testing", "qa"),
+    "development": ("dev", "develop"),
+    "dr": ("disaster-recovery",),
+}
+_ENTORNO_UNICO = {alias: entorno for entorno, aliases in ENTORNOS_DE_CI.items() for alias in (entorno, *aliases)}
+
+
+def entorno_de_ci(valor):
+    """El entorno con su clave única; uno propio de la empresa se queda como está."""
+    texto = str(valor or "").strip()
+    return _ENTORNO_UNICO.get(texto.lower(), texto) or None
+
 
 class ConfigurationItem(Base):
     __tablename__ = "sd_configuration_items"
@@ -64,6 +82,10 @@ class ConfigurationItem(Base):
     __table_args__ = (
         UniqueConstraint("organization_id", "code", name="uq_sd_ci_code_per_org"),
     )
+
+    @validates("environment")
+    def _unifica_entorno(self, _campo, valor):
+        return entorno_de_ci(valor)
 
     project = relationship("Project", foreign_keys=[project_id])
     owner = relationship("User", foreign_keys=[owner_user_id])

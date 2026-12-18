@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
-  camposCambiados, claveDesdeTexto, definicionVacia, faseNueva, justificacionObligatoria, leerDefinicion, mover, renombrarFase, validarLocal,
+  camposCambiados, definicionVacia, faseNueva, justificacionObligatoria, leerDefinicion, mover, renombrarFase, validarLocal,
 } from '../components/demanda/utilDemanda'
+import { claveDesdeTexto, claveLibre } from '../lib/claves'
 
 describe('flujo de demanda: ayudas puras', () => {
   it('la justificación es obligatoria en reject/return/request_info/skip/hold', () => {
@@ -15,6 +16,12 @@ describe('flujo de demanda: ayudas puras', () => {
     expect(justificacionObligatoria('to_committee', true)).toBe(false)
   })
 
+  it('claveLibre no pisa una clave que ya existe', () => {
+    expect(claveLibre('Acta de reunión', ['acta'], 60, 'plantilla')).toBe('acta_de_reunion')
+    expect(claveLibre('Acta', ['acta', 'acta_2'], 60, 'plantilla')).toBe('acta_3')
+    expect(claveLibre('会议纪要', [], 60, 'plantilla')).toBe('plantilla')
+    expect(claveLibre('Confidencial de dirección', ['confidencial_de_dire'], 20, 'nivel')).toBe('confidencial_de_di_2')
+  })
   it('claveDesdeTexto limpia acentos y símbolos', () => {
     expect(claveDesdeTexto('Revisión de Pares')).toBe('revision_de_pares')
     expect(claveDesdeTexto('1 fase')).toBe('x_1_fase')

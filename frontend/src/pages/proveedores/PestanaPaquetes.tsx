@@ -17,7 +17,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Briefcase, CheckCircle2, ClipboardCheck, FileBarChart, Globe, Link2, ListPlus, Paperclip, Pencil, Play, Plus, Send, X } from 'lucide-react'
-import { Button, Card, Checkbox, EmptyState, Input, Modal, PieDeModal, Select, Spinner, useErroresDeCampo, Textarea, Aviso, Pulsable } from '../../components/ui'
+import { Button, Card, Checkbox, EmptyState, Input, Modal, PieDeModal, Select, SelectorDeFicheros, Spinner, useErroresDeCampo, Textarea, Aviso, Pulsable } from '../../components/ui'
 import EnlaceAFicha from '../../components/fichas/EnlaceAFicha'
 import FichaDePaquete from './FichaDePaquete'
 import StatusBadge from '../../components/ui/StatusBadge'
@@ -230,8 +230,8 @@ export function FormularioDeInforme({ sub, paqueteId, servicioId, onClose }: { s
         <Textarea label={t('proveedores.riesgos')} id="prv-informe-riesgos" value={f.risks} onChange={set('risks')} />
         <Input label={t('proveedores.evidencia_enlace')} value={f.enlace} onChange={set('enlace')} placeholder="https://" error={campos.de('attachments')} />
         <div className="ui-field">
-          <label htmlFor="prv-informe-ficheros" className="uiinde-estiloetiqueta">{t('proveedores.evidencias')}</label>
-          <input id="prv-informe-ficheros" type="file" multiple className="ds-input" onChange={e => setFicheros(Array.from(e.target.files || []))} />
+          <div className="uiinde-estiloetiqueta">{t('proveedores.evidencias')}</div>
+          <SelectorDeFicheros ficheros={ficheros} onFicheros={setFicheros} etiqueta={t('documentos.elegir_fichero')} />
         </div>
         <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>

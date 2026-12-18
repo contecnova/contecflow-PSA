@@ -36,12 +36,12 @@ export function ProjectFormModal({ open, onClose, project = null }: { open: bool
   // Cargar datos completos del proyecto cuando se edita
   const { data: fullProject } = useQuery({
     queryKey: ['project', project?.id],
-    queryFn: () => projectsApi.get(project.id).then(r => r.data as ProjectDetail),
+    queryFn: () => projectsApi.get(project?.id ?? '').then(r => r.data as ProjectDetail),
     enabled: !!project?.id,
   })
 
   // Usar fullProject si está disponible (tiene todos los campos), sino el project del prop
-  const src: ProjectDetail = fullProject || project
+  const src: ProjectDetail | null = fullProject || project
 
   const [form, setForm] = useState<ProjectForm>({
     name: '', project_type: '', status: 'planning',
@@ -160,7 +160,7 @@ export function ProjectFormModal({ open, onClose, project = null }: { open: bool
           <ClientSelect
             id={`${idCampo}-cliente`}
             value={form.client_id}
-            onChange={(id, client) => { campos.limpiar('client_id'); setForm(f => ({ ...f, client_id: id, client_name: client ? client.name : '', is_billable: !!client && client.kind !== 'interno' })) }}
+            onChange={(id, client) => { campos.limpiar('client_id'); setForm(f => ({ ...f, client_id: id, client_name: client ? (client.name ?? '') : '', is_billable: !!client && client.kind !== 'interno' })) }}
             placeholder={traducir('projects.selecciona_un_cliente')}
           />
         </FormField>
