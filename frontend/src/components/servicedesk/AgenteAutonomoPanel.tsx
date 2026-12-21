@@ -25,7 +25,7 @@ import { useAuth } from '../../context/AuthContext'
 import { confirmar } from '../../context/ConfirmContext'
 import { extractErr } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
-import { AvisoDeConfiguracion, Button, Checkbox, EmptyState, KpiCard, Modal, PieDeModal, Section, Select, Spinner, StatusBadge, Tabs, useErroresDeCampo, Input, Textarea } from '../ui'
+import { AvisoDeConfiguracion, Button, Checkbox, DatosDeFicha, EmptyState, KpiCard, Modal, PieDeModal, Section, Select, Spinner, StatusBadge, Tabs, useErroresDeCampo, Input, Textarea } from '../ui'
 import type { StatusBadgeKind } from '../ui/StatusBadge'
 import Pagination from '../ui/Pagination'
 import EnlaceAFicha from '../fichas/EnlaceAFicha'
@@ -150,6 +150,8 @@ function Playbooks({ esAdmin }: { esAdmin: boolean }) {
   const toast = useToast()
   const qc = useQueryClient()
   const [editando, setEditando] = useState<Playbook | 'nuevo' | null>(null)
+  const [viendo, setViendo] = useState<Playbook | null>(null)
+  const nombreDe = (p: Playbook) => p.source === 'builtin' ? etiquetaCodigo(t, 'sd_mercado.pb', p.id, p.name) : p.name
   const { data = [], isLoading } = useQuery({ queryKey: ['sdm-agente-playbooks'], queryFn: agenteAutonomoApi.playbooks })
   const borrar = useMutation({
     mutationFn: agenteAutonomoApi.borrarPlaybook,
@@ -165,7 +167,7 @@ function Playbooks({ esAdmin }: { esAdmin: boolean }) {
           <li key={p.id} className="sdm-list__item">
             <div className="u-flex1-min0 u-stack-6">
               <div className="u-wrap-8">
-                <span className="u-text1-sm-600">{p.source === 'builtin' ? etiquetaCodigo(t, 'sd_mercado.pb', p.id, p.name) : p.name}</span>
+                <Button variant="link" className="u-text1-sm-600" onClick={() => setViendo(p)}>{nombreDe(p)}</Button>
                 <StatusBadge kind={p.source === 'builtin' ? 'neutral' : 'accent'} caps={false}>{t(p.source === 'builtin' ? 'sd_mercado.de_serie' : 'sd_mercado.propio')}</StatusBadge>
                 <StatusBadge kind={p.enabled ? 'success' : 'neutral'} caps={false}>{t(p.enabled ? 'sd_mercado.activo' : 'sd_mercado.apagado')}</StatusBadge>
                 {p.conditions.auto_resolve && <StatusBadge kind="warning" caps={false}>{t('sd_mercado.puede_resolver')}</StatusBadge>}
@@ -184,9 +186,47 @@ function Playbooks({ esAdmin }: { esAdmin: boolean }) {
           </li>
         ))}
       </ul>
+      {viendo && <DetalleDePlaybook playbook={viendo} nombre={nombreDe(viendo)} onClose={() => setViendo(null)}
+        onEditar={esAdmin && viendo.source === 'custom' ? () => { setEditando(viendo); setViendo(null) } : undefined} />}
       {editando && <PlaybookModal inicial={editando === 'nuevo' ? null : editando} onClose={() => setEditando(null)}
         onSaved={() => { setEditando(null); qc.invalidateQueries({ queryKey: ['sdm-agente-playbooks'] }); toast.success(t('sd_mercado.guardado')) }} />}
     </div>
+  )
+}
+
+/** Detalle de un playbook (también los de serie y para quien no puede editarlos): condiciones y pasos. */
+function DetalleDePlaybook({ playbook: p, nombre, onClose, onEditar }: { playbook: Playbook; nombre: string; onClose: () => void; onEditar?: () => void }) {
+  const t = useAppT()
+  const lista = (xs?: string[]) => (xs && xs.length ? xs.join(', ') : '—')
+  return (
+    <Modal open size="lg" onClose={onClose} title={nombre}>
+      <div className="u-stack-12">
+        <div className="u-wrap-8">
+          <StatusBadge kind={p.source === 'builtin' ? 'neutral' : 'accent'} caps={false}>{t(p.source === 'builtin' ? 'sd_mercado.de_serie' : 'sd_mercado.propio')}</StatusBadge>
+          <StatusBadge kind={p.enabled ? 'success' : 'neutral'} caps={false}>{t(p.enabled ? 'sd_mercado.activo' : 'sd_mercado.apagado')}</StatusBadge>
+          {p.conditions.auto_resolve && <StatusBadge kind="warning" caps={false}>{t('sd_mercado.puede_resolver')}</StatusBadge>}
+        </div>
+        <DatosDeFicha datos={[
+          { clave: 'descripcion', etiqueta: t('sd_mercado.descripcion'), valor: p.description || '—' },
+          { clave: 'palabras', etiqueta: t('sd_mercado.palabras'), valor: lista(p.conditions.trigger_keywords) },
+          { clave: 'categorias', etiqueta: t('sd_mercado.categorias'), valor: lista(p.conditions.trigger_categories) },
+          { clave: 'prioridad', etiqueta: t('sd_mercado.hasta_prioridad'), valor: etiquetaCodigo(t, 'estado', p.conditions.max_priority || 'p3_medium') },
+        ]} />
+        <div className="ds-eyebrow">{t('sd_mercado.pasos')}</div>
+        <ol className="sdm-steps">
+          {p.steps.map((s, i) => (
+            <li key={i} className="u-stack-6">
+              <span className="u-text1-sm-600">{etiquetaCodigo(t, 'sd_mercado.paso', s.type)}</span>
+              {s.content && <span className="u-text2-sm sdm-wrap">{s.content}</span>}
+            </li>
+          ))}
+        </ol>
+        <PieDeModal>
+          {onEditar && <Button variant="secondary" onClick={onEditar}>{t('sd_mercado.editar')}</Button>}
+          <Button onClick={onClose}>{t('common.close')}</Button>
+        </PieDeModal>
+      </div>
+    </Modal>
   )
 }
 

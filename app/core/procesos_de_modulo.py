@@ -128,7 +128,6 @@ PROCESOS_DE_MODULO: dict[str, tuple[str, ...]] = {
     "portal-alertas": ("portal_security_alert",),            # PENDIENTE 76, bloque 6: centro de alertas
     "formacion-portal": ("portal_training_assignment",),     # PENDIENTE 76, bloque 7: formación del portal
     "portal-autoservicio": ("portal_self_service",),         # PENDIENTE 76, bloque 5: autoservicio y agenda
-    "portal-ai": ("portal_knowledge_question",),
     "portal-call-recording": ("portal_conversation",),
     "portfolio-intake": ("portfolio_review",),
     "portfolios": ("portfolio_review",),

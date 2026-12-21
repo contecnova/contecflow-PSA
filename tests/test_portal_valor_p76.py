@@ -7,7 +7,7 @@ Lo que se mide:
 - aprobación por el cliente con el motor común (paso `cliente`): firma con huella, decisión con
   `approver_client_user_id`, sin doble voto y sin permiso → 403; un interno no la ve en su bandeja;
 - facturas: estado de cobro, previsión por hitos, pago online con el doble de pruebas (y rechazado en producción);
-- estado y proyecto en vivo; asistente de la cuenta sin IA (tarjetas) y propuesta → petición confirmada;
+- estado y proyecto en vivo; asistente de la cuenta (por el asistente único, PENDIENTE 91) y propuesta → petición;
 - votos: poner y quitar, y alimentan el peso de la necesidad del FDE;
 - aislamiento: otra empresa cliente no ve nada; retención de votos con bloqueo legal.
 """
@@ -193,7 +193,7 @@ def test_estado_proyecto_asistente_y_votos(client, db, pm_token):
     riesgos = viv["proyectos"][0]["riesgos"]
     assert riesgos[0]["descripcion"].startswith("Posible retraso") and "Interno" not in str(riesgos)
     # Asistente sin IA: tarjetas de datos, sin texto inventado.
-    a = client.post(f"{P}/asistente", json={"mensaje": "¿Cuántas incidencias llevamos?"}).json()["data"]
+    a = client.post("/api/v1/portal/asistente", json={"mensaje": "¿Cuántas incidencias llevamos?"}).json()["data"]  # PENDIENTE 91: asistente único
     assert a["motor"] == "reglas" and a["respuesta"] is None and "cuenta_incidencias" in a["datos"]
     # Votos.
     v = client.post(f"{P}/votaciones/FR-001/voto").json()["data"]
@@ -225,19 +225,24 @@ def test_ficha_de_la_peticion_votada(client, db, pm_token):
 
 
 def test_asistente_propone_y_confirma_peticion(client, db, pm_token, monkeypatch):
+    """PENDIENTE 91: el asistente de la cuenta va por el asistente único del portal (`/portal/asistente`)."""
     import json as _json
     from app.services.portal_valor import asistente
+    from app.services.service_desk import asistente_del_portal_ia
     _c, p = _cuenta(db, "Asis", "ASI1")
     respuestas = iter([_json.dumps({"herramientas": [{"nombre": "cuenta_valor", "args": {}}],
                                     "peticion": {"titulo": "Informe por sede", "descripcion": "Desglose"}}),
                        "Llevan un resultado conseguido."])
     monkeypatch.setattr(asistente, "_ia", lambda *a, **k: next(respuestas))
-    _portal(client, pm_token, p.id, "asis@cli.example")
-    d = client.post(f"{P}/asistente", json={"mensaje": "Quiero un informe por sede"}).json()["data"]
+    monkeypatch.setattr(asistente_del_portal_ia, "_llamar_ia", lambda *a, **k: None)
+    _portal(client, pm_token, p.id, "asis@cli.example", can_request_changes=True)
+    d = client.post("/api/v1/portal/asistente", json={"mensaje": "Quiero un informe por sede"}).json()["data"]
     assert d["motor"] == "ia" and d["respuesta"] and d["propuesta"]["titulo"] == "Informe por sede"
-    r = client.post(f"{P}/asistente/{d['propuesta']['accion']}/confirmar")
+    assert d["propuesta"]["tipo"] == "peticion"
+    r = client.post(f"/api/v1/portal/asistente/acciones/{d['propuesta']['accion']}/confirmar")
     assert r.status_code == 200, r.text
     assert r.json()["data"]["codigo"].startswith("FR-")
+    assert client.post(f"{P}/asistente", json={"mensaje": "x"}).status_code in (404, 405)   # la ruta antigua ya no está
 
 
 def test_aislamiento_entre_empresas_cliente(client, db, pm_token):

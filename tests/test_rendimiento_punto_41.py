@@ -345,7 +345,12 @@ def _cliente_del_portal(client, admin_token, proyectos: list, correo: str) -> No
 RUTAS_DEL_PORTAL = [
     ("portal_catalogo", "get", "/api/v1/sd/catalog", None, 25),
     ("portal_panel", "get", "/api/v1/portal/dashboard", None, 7),
-    ("portal_asistente", "post", "/api/v1/portal/ai-chat", {"message": "¿Cómo va mi proyecto?"}, 32),
+    # PENDIENTE 91 (21-12-2026, MEDIDO): el asistente único del portal (soporte + cuenta + proyectos + base de
+    # conocimiento) sustituye a los tres anteriores. Primera medida 104: la empresa del cliente se leía 6 veces, las
+    # políticas de IA 6 y, sin proveedor, cada una de las tres llamadas repetía gobierno, auditoría y gasto. Con las
+    # dos cosas guardadas en la petición y sin repetir llamadas sin proveedor, 72, iguales con 2 y con 8 proyectos.
+    # Unas 30 son las tarjetas de la cuenta (presupuesto, costes, hitos, aprobaciones), las mismas que antes.
+    ("portal_asistente", "post", "/api/v1/portal/asistente", {"mensaje": "¿Cómo va mi proyecto?"}, 72),
 ]
 
 

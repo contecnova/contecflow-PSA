@@ -5,10 +5,12 @@ import { LayoutDashboard, FlaskConical, Lightbulb, Map, BookOpen, FileText, Rece
 import { useClientAuth, useLang } from './portalClientContext'
 import PortalQuickCreateMenu from './PortalQuickCreateMenu'
 import CampanaDelPortal from './CampanaDelPortal'
+// PENDIENTE 91: el asistente único del portal (icono en la barra superior, como NexusAssist en el backoffice).
+import { PortalAsistente } from './PortalAsistente'
 // PENDIENTE 76, bloques 5-7: alertas (y su banner), mi formación, documentación viva y reuniones.
 import { BookOpenText, CalendarClock, GraduationCap, ShieldAlert } from 'lucide-react'
 import { BannerDeAlertas } from './BannerDeAlertas'
-import { Buscador, Contador, EnlaceBoton, Pulsable } from '../../components/ui'
+import { Buscador, Contador, EnlaceBoton, IconButton, Pulsable } from '../../components/ui'
 import { paginaDelPortal } from '../../manual/indice'
 
 // ── Section configuration (grouped like the backoffice) ──────────────────────
@@ -38,7 +40,6 @@ export const PORTAL_NAV_GROUPS = [
       { id: 'support',  icon: Headphones,     labelKey: 'nav_support',  fallback: 'Soporte' },
       { id: 'messages', icon: MessageSquare,  labelKey: 'nav_messages', fallback: 'Mensajes' },
       { id: 'estado', icon: Activity, labelKey: 'pv.nav_estado', fallback: 'Estado del servicio' },
-      { id: 'asistente_cuenta', icon: Bot, labelKey: 'pv.nav_asistente', fallback: 'Pregunta a tu cuenta' },
       { id: 'alertas', icon: ShieldAlert, labelKey: 'ps.al.nav', fallback: 'Alertas' },
       { id: 'reuniones', icon: CalendarClock, labelKey: 'ps.ag.nav', fallback: 'Reuniones' },
     ],
@@ -112,6 +113,7 @@ export function PortalShell({ section, onSection, branding, badges, avisosEnVivo
   const [mobileOpen, setMobileOpen] = useState(false)
   const [filter, setFilter] = useState('')
   const [quickOpen, setQuickOpen] = useState(false)
+  const [asistenteAbierto, setAsistenteAbierto] = useState(false)
 
   useEffect(() => { try { localStorage.setItem('portal_sidebar_collapsed', collapsed ? '1' : '0') } catch { /* accesorio: sin almacenamiento, no se recuerda el menú plegado */ } }, [collapsed])
 
@@ -263,6 +265,11 @@ export function PortalShell({ section, onSection, branding, badges, avisosEnVivo
             >
               <Plus size={16} />
             </Pulsable>
+            {/* PENDIENTE 91: el asistente único (cuenta, proyectos, soporte y base de conocimiento). */}
+            <IconButton variante="caja" tono={asistenteAbierto ? 'acento' : 'neutro'} ariaLabel={t('asis.abrir')}
+              aria-pressed={asistenteAbierto} aria-haspopup="dialog" onClick={() => setAsistenteAbierto(a => !a)}>
+              <Bot />
+            </IconButton>
             <EnlaceBoton variant="secondary" icon={<CircleHelp />} externo href={`/portal/ayuda/${paginaDelPortal(section) ?? ''}`} title={t('ayuda.abrir_titulo')}>{t('ayuda.abrir')}</EnlaceBoton>
             {/* Campana de avisos del cliente (16-11-2026): contador y panel. */}
             <CampanaDelPortal onSection={onSection} enVivo={avisosEnVivo} />
@@ -281,6 +288,9 @@ export function PortalShell({ section, onSection, branding, badges, avisosEnVivo
       {mobileOpen && (
         <div role="presentation" onClick={() => setMobileOpen(false)} className="portalui-sx3" />
       )}
+
+      {/* Asistente único: montado siempre para que la conversación siga al cambiar de sección. */}
+      <PortalAsistente open={asistenteAbierto} onClose={() => setAsistenteAbierto(false)} onSection={onSection} />
 
       {/* Quick create floating panel (réplica del backoffice) */}
       {quickOpen && (

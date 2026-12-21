@@ -16,7 +16,7 @@ paga, sabe cómo está su servicio y su proyecto, pregunta por su cuenta y vota 
 | Servicios | `app/services/portal_valor/` (`portada`, `informes`, `aprobaciones`, `facturas`, `pasarelas`, `estado`, `proyecto`, `asistente`, `votos`, `equipo`, `tareas`, `comun`) y `app/services/approval_engine/externo.py` |
 | API del cliente | `app/api/v1/endpoints/portal_valor.py`, prefijo `/api/v1/portal/valor`, sesión del portal (`get_current_client`) |
 | API del equipo | `app/api/v1/endpoints/portal_valor_equipo.py`, prefijo `/api/v1/portal-valor`, capacidad `fde.trabajo` y solo las cuentas que la persona ve (`fde.comun.clientes_visibles`/`exigir_cuenta`) |
-| Portal | `frontend/src/pages/portal-client/`: `PortalValor`, `PortalAprobaciones`, `PortalFacturas`, `PortalEstado`, `PortalProyectoEnVivo`, `PortalAsistenteCuenta`, `PortalVotaciones` y `portalValorApi.ts`; claves `pv.*` en los 8 diccionarios del portal |
+| Portal | `frontend/src/pages/portal-client/`: `PortalValor`, `PortalAprobaciones`, `PortalFacturas`, `PortalEstado`, `PortalProyectoEnVivo`, `PortalVotaciones` y `portalValorApi.ts` (el asistente, en `PortalAsistente.tsx` y `portalAsistenteApi.ts`: §8); claves `pv.*` en los 8 diccionarios del portal |
 | Equipo | `/fde?pestana=portal` (`frontend/src/components/fde/PortalFde.tsx`, `services/api/portalValorEquipo.ts`); claves `pve.*` en es/en/zh |
 | Tarea | `app.worker.portal_valor` cada hora (minuto 15): informes del mes, envío programado, avisos de votos entregados y purgas |
 | Ajustes | grupo en vivo `portal_valor` (10 claves, [`REFERENCIA_DE_AJUSTES.md`](../REFERENCIA_DE_AJUSTES.md)) |
@@ -24,8 +24,9 @@ paga, sabe cómo está su servicio y su proyecto, pregunta por su cuenta y vota 
 | Demo | `app/db/seed_parts/historia/p71_portal_valor.py` (orden 71) |
 
 En el menú del portal: «Lo conseguido» (Resumen), «Proyecto en vivo», «Aprobaciones» y «Votaciones» (Entrega), «Estado
-del servicio» y «Pregunta a tu cuenta» (Soporte); «Facturas» amplía la sección de siempre. Los avisos llevan a cada
-sección con `?seccion=` (`valor`, `aprobaciones`, `invoices`, `estado`, `proyecto`, `votaciones`, `asistente_cuenta`).
+del servicio» (Soporte); «Facturas» amplía la sección de siempre. El asistente no está en el menú: es el icono de la
+barra superior (§8). Los avisos llevan a cada sección con `?seccion=` (`valor`, `aprobaciones`, `invoices`, `estado`,
+`proyecto`, `votaciones`).
 
 ## 2. Permisos del usuario del portal
 
@@ -134,18 +135,56 @@ El FDE anuncia y cambia los mantenimientos desde `/fde?pestana=portal`.
 - **Riesgos en lenguaje de negocio**: solo los que el equipo marca visibles **con** texto para el cliente
   (`descripcion_cliente`), abiertos, con su nivel. Nunca el texto interno.
 
-## 8. Asistente de la cuenta
+## 8. Asistente único del portal (PENDIENTE 91)
 
-`POST /portal/valor/asistente`. Responde a preguntas sobre la cuenta **solo** con herramientas de lectura acotadas a la
-empresa del usuario y a sus permisos: `cuenta_incidencias`, `cuenta_gasto` (presupuesto), `cuenta_decisiones` (de las
-reuniones), `cuenta_aprobaciones`, `cuenta_facturas` (presupuesto) y `cuenta_valor`. Son herramientas MCP
-(`mcp_herramientas.Herramienta`, argumentos validados) con su política en `POLITICAS_DEL_PORTAL` (falla cerrado).
+Hasta el 21-12-2026 el portal tenía tres asistentes: «Pregunta a tu cuenta» (menú, `POST /portal/valor/asistente`),
+la pestaña «Asistente» de Soporte (`/sd/portal-assistant/*`) y la burbuja flotante (`/portal/ai-chat`). Ahora hay
+**uno**, como NexusAssist en el backoffice: un icono en la barra superior del portal (`PortalShell`) abre un panel
+lateral (`PortalAsistente.tsx`, `Drawer` del kit y piezas de `components/chat`). Soporte queda con Mis tickets, Base
+de conocimiento, Comunicados y Chat en vivo.
 
-- La IA (ruta `portal_valor`, tope `PORTAL_ASISTENTE_CUENTA_MAX_TOKENS`) elige herramientas y redacta con sus datos.
-- Sin IA responde «reglas»: tarjetas de datos de incidencias, aprobaciones y valor, sin texto inventado.
-- Si pide algo nuevo, **propone** una petición (acción pendiente del asistente del portal de siempre); se crea solo si
-  el cliente la confirma (`…/confirmar`; `…/cancelar` la descarta).
-- Cada pregunta queda auditada (herramientas usadas, motor y si propuso algo); el texto de la pregunta no se guarda.
+**Servidor** — un único punto de entrada, `app/api/v1/endpoints/portal_asistente.py` (prefijo `/api/v1/portal/asistente`,
+sesión del portal `get_current_client`), y su orquestador `app/services/portal_valor/asistente_unico.py`, que reutiliza:
+
+| Fuente | Servicio | Qué aporta |
+|---|---|---|
+| Intenciones de soporte | `service_desk/asistente_del_portal.interpretar` (reglas o IA, ruta `portal_assistant`) | estado de tickets, artículos, propuesta de ticket del catálogo o de restablecer la contraseña |
+| Cuenta y proyectos | `portal_valor/asistente.responder` (ruta `portal_valor`, herramientas MCP con política en `POLITICAS_DEL_PORTAL`, falla cerrado) | `cuenta_incidencias`, `cuenta_gasto`, `cuenta_decisiones`, `cuenta_aprobaciones`, `cuenta_facturas`, `cuenta_valor` y `cuenta_proyectos` (lo que antes daba la burbuja: avance y tareas abiertas de sus proyectos); propuesta de petición |
+| Base de conocimiento | `kb_calidad.contexto(origen="portal_chat")` y, si la documentación está activa, `conocimiento.preguntar_portal` | contexto para la IA, fuentes (`KB-…`) y citas de la documentación; los huecos se registran como siempre |
+
+| Ruta | Qué hace |
+|---|---|
+| `POST /portal/asistente` | pregunta (`mensaje`, `sesion`, `idioma`); 20/min. Devuelve texto (si hay IA), tarjetas (`tickets`, `articulos`, `datos` por herramienta, `fuentes`, `citas`), `propuesta` (`accion`, `tipo` = `catalogo`/`contrasena`/`peticion`, `titulo`) y el id de la respuesta para valorarla |
+| `POST /portal/asistente/acciones/{accion}/confirmar` | crea lo propuesto (ticket del catálogo, restablecimiento o petición `FR-`); 409 si ya no está pendiente |
+| `POST /portal/asistente/acciones/{accion}/cancelar` | descarta la propuesta |
+| `GET /portal/asistente/historial?sesion=` | mensajes de la conversación (para recuperarla al volver) |
+| `POST /portal/asistente/mensajes/{mensaje}/valoracion` | 👍/👎 (`util`, `comentario` opcional) en `ai_answer_feedback` |
+
+Reglas:
+
+- Primero se interpretan las intenciones de soporte; si no es de soporte (o pide algo que no está en el catálogo, o
+  pregunta «cómo va» sin número de ticket), contesta la cuenta. Sin IA responde con reglas: solo tarjetas, sin texto
+  inventado, y avisa de que la IA no está disponible.
+- **Nada se crea sin confirmar** (`sd_portal_assistant_actions`, con caducidad). Lo que el usuario no puede hacer no se
+  le propone: sin `can_request_changes` no hay peticiones; sin `can_view_budget` no hay gasto ni facturas (ni se le
+  ofrecen esas herramientas a la IA).
+- Solo datos de su empresa: una sesión, propuesta o respuesta de otra empresa da 404 (o empieza una conversación nueva).
+- El interruptor `portal_ai` de Gobierno de IA apaga el asistente (403 `modulo_ia_desactivado`).
+- La conversación se guarda en `ai_client_chat_sessions`/`ai_client_chat_messages` (las de la burbuja de antes; sin
+  migración) y en la sesión del navegador, así que sigue entre páginas.
+- «Hablar con una persona» abre la pestaña Chat en vivo de Soporte y le pasa al equipo un resumen de lo preguntado
+  (últimos 6 turnos, como primer mensaje del chat, que pide persona directamente).
+- En pantalla nunca hay ids: códigos (`INC-`, `KB-`, `FR-`, `REQ-`) y títulos.
+- Auditoría (`audit_log`, recurso `portal_asistente`): `ASK` por pregunta (motor, intención, herramientas, tipo de
+  propuesta y número de citas y fuentes; **sin el texto**) y `RATE` por valoración (útil o no y si hubo comentario);
+  las confirmaciones y descartes se auditan como siempre (`PORTAL_ASSISTANT` y `portal_asistente_cuenta`).
+- Errores con código: `mensaje_vacio` (422), `respuesta_no_encontrada` (404), los de las propuestas del asistente de
+  soporte y `modulo_ia_desactivado`.
+
+Rutas retiradas (ver [`RUTAS_OBSOLETAS.md`](../integraciones/RUTAS_OBSOLETAS.md)): `POST /portal/valor/asistente`
+(+ `…/{id}/confirmar|cancelar`), `POST /sd/portal-assistant/intent` (+ `actions/{id}/confirm|cancel`),
+`POST /portal/ai-chat`, `POST /portal/ai-chat/messages/{id}/feedback`, `GET /portal/ai-chat/{session}/messages` y
+`POST /portal-ai/chat`.
 
 ## 9. Votación de peticiones
 
@@ -185,6 +224,11 @@ riesgos visibles con su texto y demos de entregas).
 ## 11. GRC, RGPD y privilegios
 
 - **Auditoría**: todo cambio (y la descarga del PDF de una factura) a `audit_logs` con su actor (usuario interno o del portal).
+- **RGPD del asistente** (§8): la conversación (texto de preguntas y respuestas) está en `ai_client_chat_sessions` y
+  `ai_client_chat_messages`; entra en la copia y la supresión del usuario del portal (`cab_service/gdpr.py` →
+  `asistente_unico.rgpd_copia`/`rgpd_suprimir`, respetando el bloqueo legal `ai_client_chats`) y se purga con la
+  retención de siempre de esas tablas. Las valoraciones van a `ai_answer_feedback`; las propuestas, a
+  `sd_portal_assistant_actions` (caducan).
 - **RGPD**: votos (`client_user_id`), destinatarios (correo y nombre), pagos (`client_user_id`) y firmas (nombre, cargo,
   IP) son datos personales de usuarios del cliente. Entran en la copia genérica del art. 15/20
   (`rgpd_cobertura`, por sus columnas de persona) y en la supresión de siempre. Retención en ajustes y **bloqueo legal**

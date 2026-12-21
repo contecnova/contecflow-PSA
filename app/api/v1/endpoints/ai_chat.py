@@ -10,7 +10,7 @@ meetings         — Smart Meeting Assistant
 contracts        — AI Contract Intelligence
 kb               — AI Knowledge Base
 voice            — Voice Interface
-portal-ai        — Intelligent Client Portal chat
+(portal-ai se retiró el 18-12-2026, PENDIENTE 91: el portal usa POST /portal/asistente)
 governance       — AI Governance Dashboard
 """
 from app.core.constantes import NOMBRE_DEL_PRODUCTO

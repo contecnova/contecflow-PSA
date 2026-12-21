@@ -1227,3 +1227,15 @@ Total de casos: 99.
   - La ejecución queda en la auditoría con los tipos de paso y su resultado, sin la configuración de los pasos.
   - El agente sin la capacidad y el ticket sin servicio (o con el aprovisionamiento apagado) no ven el botón; lanzarlo por la API sobre un ticket de otro servicio da error 422 con mensaje traducido.
 - **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-SOP-103 · Detalle de un playbook del agente autónomo
+- **Ruta:** `/service-desk` (Agente autónomo → Playbooks) · **Rol:** agente de service desk y admin · **Tipo:** funcional
+- **Precondición:** Playbooks de serie y al menos uno propio.
+- **Pasos:**
+  1. Como agente sin permiso de administrar, pulsar el nombre de un playbook de serie y luego el de uno propio.
+  2. Como admin, abrir uno propio y pulsar «Editar».
+- **Esperado:**
+  - El detalle enseña las palabras y categorías que lo activan, la prioridad máxima, si puede resolver y sus pasos con su nombre.
+  - Los de serie y, sin permiso, los propios se ven sin botón de editar.
+  - El admin pasa del detalle al formulario de edición del propio.
+- **Resultado:** ☐ OK ☐ KO — notas:

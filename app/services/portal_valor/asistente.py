@@ -1,7 +1,9 @@
-"""Asistente sobre los datos de SU cuenta (PENDIENTE 76, bloque 4; docs/portal/PORTAL_DE_VALOR.md §7).
+"""Herramientas de la cuenta del asistente del portal (PENDIENTE 76, bloque 4; docs/portal/PORTAL_DE_VALOR.md §8).
 
 Preguntas como «¿cuántas incidencias críticas llevamos este trimestre?», «¿cuánto llevamos gastado en la fase 2?» o
-«¿qué decidimos en la última reunión?». Es el asistente del portal de siempre con más herramientas:
+«¿qué decidimos en la última reunión?». PENDIENTE 91: ya no tiene ruta propia; lo usa el asistente único del portal
+(`app/services/portal_valor/asistente_unico.py`, `POST /portal/asistente`), que le pasa la pregunta cuando no es de
+soporte y guarda la conversación:
 
 - **Herramientas de solo lectura** acotadas a la empresa cliente del usuario (`comun.cliente_de`) y a sus permisos
   (`can_view_budget` para gasto y facturas): incidencias, valor, gasto por fase, decisiones de reuniones con el
@@ -12,7 +14,9 @@ Preguntas como «¿cuántas incidencias críticas llevamos este trimestre?», «
 - **IA del catálogo** (función `portal_valor`, `call_ai`; nunca un proveedor fijo): elige las herramientas y redacta
   la respuesta SOLO con sus datos. Sin IA (o con el tratamiento con IA limitado por RGPD) responde con las tarjetas de
   datos de las herramientas básicas (incidencias, aprobaciones y valor), sin texto inventado.
-- Rastro: cada pregunta (herramientas usadas, motor) y cada propuesta/confirmación van a la cadena HMAC.
+- Rastro: cada propuesta y confirmación van a la cadena HMAC; la pregunta la audita el asistente único.
+- PENDIENTE 91: `cuenta_proyectos` (sus proyectos, avance y tareas abiertas; lo que contestaba el chat flotante)
+  no necesita empresa cliente; las demás sí (`cliente_de`), y sin ella no se ofrecen.
 """
 from __future__ import annotations
 
@@ -109,6 +113,11 @@ def _valor(db, cliente, client_id: str, args: dict) -> dict:
                            for r in datos["resultados"]]}
 
 
+def _proyectos(db, cliente, client_id: Optional[str], args: dict) -> dict:
+    from app.services.ai_modules.client_portal import get_client_project_data
+    return get_client_project_data(cliente, db)
+
+
 def _herramientas() -> dict:
     from app.services.ai_chat.tool_execution.politica import POLITICAS_DEL_PORTAL
     from app.services.mcp_herramientas import Herramienta
@@ -126,16 +135,25 @@ def _herramientas() -> dict:
         ("cuenta_facturas", "Facturas, cobro pendiente y previsión de facturación.", {}, _facturas,
          "can_view_budget"),
         ("cuenta_valor", "Resultados de negocio conseguidos (valor) y su avance.", {}, _valor, None),
+        ("cuenta_proyectos", "Sus proyectos: estado, avance, fechas y tareas abiertas.", {}, _proyectos, None),
     ]
     return {n: Herramienta(nombre=n, titulo=n, descripcion=d, propiedades=p, politica=POLITICAS_DEL_PORTAL.get(n),
-                           escribe=False, manejador=f, extra={"permiso": perm})
+                           escribe=False, manejador=f,
+                           extra={"permiso": perm, "empresa": n not in SIN_EMPRESA_CLIENTE})
             for n, d, p, f, perm in defs}
 
 
-def disponibles(cliente) -> dict:
-    """Las herramientas que este usuario del portal puede usar (por sus permisos)."""
+#: Herramientas que no necesitan empresa cliente (el resto acota por ella).
+SIN_EMPRESA_CLIENTE = frozenset({"cuenta_proyectos"})
+#: Las que se enseñan sin IA (tarjetas de datos), en este orden.
+POR_DEFECTO = ("cuenta_incidencias", "cuenta_aprobaciones", "cuenta_valor", "cuenta_proyectos")
+
+
+def disponibles(cliente, con_empresa: bool = True) -> dict:
+    """Las herramientas que este usuario del portal puede usar (por sus permisos y si tiene empresa cliente)."""
     return {n: h for n, h in _herramientas().items()
-            if not h.extra["permiso"] or getattr(cliente, h.extra["permiso"], False)}
+            if (not h.extra["permiso"] or getattr(cliente, h.extra["permiso"], False))
+            and (con_empresa or not h.extra["empresa"])}
 
 
 def ejecutar(db, cliente, nombre: str, args: Optional[dict]) -> dict:
@@ -153,7 +171,7 @@ def ejecutar(db, cliente, nombre: str, args: Optional[dict]) -> dict:
         limpios = validar(h, args or {})
     except ArgumentosNoValidos:
         raise error(422, "valor_no_valido", campo="args")
-    return h.manejador(db, cliente, comun.cliente_de(db, cliente), limpios)
+    return h.manejador(db, cliente, comun.cliente_de(db, cliente) if h.extra["empresa"] else None, limpios)
 
 
 # ── Conversación ────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -191,23 +209,25 @@ def _proponer_peticion(db, cliente, peticion: dict) -> Optional[dict]:
     comun.auditar_cliente(db, cliente, "propose", "portal_asistente_cuenta", propuesta["id"], "feature_request",
                           {"titulo": titulo})
     db.commit()
-    return {"accion": propuesta["id"], "titulo": titulo, "caduca": propuesta["expires_at"]}
+    return {"accion": propuesta["id"], "tipo": "peticion", "titulo": titulo, "caduca": propuesta["expires_at"]}
 
 
-def preguntar(db, cliente, mensaje: str, historial: Optional[list] = None) -> dict:
-    """Responde a la pregunta del cliente sobre su cuenta. `respuesta` None = solo tarjetas de datos (sin IA)."""
-    from app.services.service_desk.asistente_del_portal_ia import _historial
-    comun.cliente_de(db, cliente)
-    utiles = disponibles(cliente)
-    idioma = comun.idioma_del_cliente(db, cliente)
+def responder(db, cliente, mensaje: str, historial: list, idioma: str, *, con_empresa: bool = True,
+              contexto: str = "") -> dict:
+    """La parte de la cuenta del asistente único: herramientas, respuesta y propuesta de petición.
+
+    `respuesta` None = solo tarjetas de datos (sin IA). `contexto`: lo que se añade a la redacción (artículos públicos
+    de la base de conocimiento, `kb_calidad.contexto`). No audita ni guarda la conversación: lo hace quien llama.
+    """
+    utiles = disponibles(cliente, con_empresa)
     catalogo = json.dumps([{"nombre": h.nombre, "descripcion": h.descripcion, "args": h.propiedades}
                            for h in utiles.values()], ensure_ascii=False)
-    mensajes = [*_historial(historial), {"role": "user", "content": mensaje[:2000]}]
+    mensajes = [*historial, {"role": "user", "content": mensaje[:2000]}]
     plan = _json(_ia(db, cliente, mensajes, _SISTEMA_ELEGIR.format(catalogo=catalogo)))
     datos, usadas, motor = {}, [], "ia" if plan else "reglas"
     pedidas = (plan or {}).get("herramientas") or []
     if not plan:
-        pedidas = [{"nombre": n, "args": {}} for n in ("cuenta_incidencias", "cuenta_aprobaciones", "cuenta_valor")]
+        pedidas = [{"nombre": n, "args": {}} for n in POR_DEFECTO]
     for p in pedidas[:4]:
         nombre = (p or {}).get("nombre") if isinstance(p, dict) else None
         if nombre not in utiles:
@@ -221,12 +241,10 @@ def preguntar(db, cliente, mensaje: str, historial: Optional[list] = None) -> di
     if plan:
         respuesta = _ia(db, cliente, [{"role": "user", "content": mensaje[:2000]}],
                         _SISTEMA_REDACTAR.format(idioma=idioma,
-                                                 datos=json.dumps(datos, ensure_ascii=False, default=str)[:8000]))
+                                                 datos=json.dumps(datos, ensure_ascii=False, default=str)[:8000])
+                        + (contexto or ""))
     propuesta = _proponer_peticion(db, cliente, plan["peticion"]) \
         if plan and isinstance(plan.get("peticion"), dict) else None
-    comun.auditar_cliente(db, cliente, "ask", "portal_asistente_cuenta", cliente.id, "pregunta",
-                          {"herramientas": usadas, "motor": motor, "propuesta": bool(propuesta)})
-    db.commit()
     return {"respuesta": respuesta.strip() if respuesta else None, "motor": motor, "datos": datos,
             "herramientas": usadas, "propuesta": propuesta}
 

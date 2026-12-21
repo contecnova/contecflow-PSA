@@ -358,6 +358,14 @@ class AIGuardrailEngine:
             and (_time.monotonic() - self._policies_cache_at) < self._POLICY_CACHE_TTL_SECONDS
         ):
             return self._policies_cache
+        # 21-12-2026 (PENDIENTE 91): varias llamadas a la IA en la misma petición (el asistente del portal hace hasta
+        # tres) leían las políticas una vez por motor y por sentido. Se guardan en la sesión de la petición, por empresa.
+        en_sesion = getattr(self.db, "info", None)
+        clave = ("_guardrails", self.org_id)
+        if isinstance(en_sesion, dict) and clave in en_sesion:
+            self._policies_cache, self._policies_cache_at = en_sesion[clave], _time.monotonic()
+            self._carga_fallida = False
+            return self._policies_cache
         try:
             rows = self.db.query(AIGuardrailPolicyModel).filter(
                 AIGuardrailPolicyModel.org_id  == self.org_id,
@@ -383,6 +391,8 @@ class AIGuardrailEngine:
                 for r in rows
             ]
             self._carga_fallida = False
+            if isinstance(en_sesion, dict):
+                en_sesion[clave] = self._policies_cache
         except Exception as exc:
             # Auditoría 22-11-2026 (A8): antes, sin poder leer las políticas, la
             # lista quedaba vacía y todo pasaba sin guardarraíles (fail-open).

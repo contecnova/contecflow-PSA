@@ -120,7 +120,7 @@ export const MANUAL: SeccionDelManual[] = [
   { id: 'portal', paginas: [
     { id: 'portal-entrar', capacidad: 'finanzas.ver', portal: ['dashboard', 'valor', 'notifications', 'profile'] },
     { id: 'portal-proyecto', capacidad: 'finanzas.ver', portal: ['roadmap', 'proyecto', 'uat', 'aprobaciones', 'requests', 'votaciones', 'reuniones'] },
-    { id: 'portal-soporte', capacidad: 'finanzas.ver', portal: ['support', 'messages', 'estado', 'asistente_cuenta', 'alertas'] },
+    { id: 'portal-soporte', capacidad: 'finanzas.ver', portal: ['support', 'messages', 'estado', 'alertas'] },
     { id: 'portal-documentos-y-facturas', capacidad: 'finanzas.ver', portal: ['documents', 'wiki', 'documentacion', 'formacion', 'invoices'] },
     { id: 'portal-mi-empresa', capacidad: 'finanzas.ver', portal: ['autoservicio', 'integraciones', 'cumplimiento', 'surveys', 'autoevaluaciones'] },
   ] },

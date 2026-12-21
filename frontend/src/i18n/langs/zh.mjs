@@ -26422,6 +26422,7 @@ const zh = {
     apagado: "关闭",
     puede_resolver: "可以解决工单",
     palabras: "关键词",
+    categorias: "类别",
     hasta_prioridad: "最高优先级",
     n_pasos: "{n} 个步骤",
     editar: "编辑",

@@ -317,7 +317,8 @@ export const OTROS_CHATS = [
   'src/pages/chat/PanelDeConversacion.tsx',
   'src/components/layout/GlobalChatPanel.tsx',
   'src/components/layout/NexusAssistPanel.tsx',
-  'src/pages/portal-client/PortalAIChatWidget.tsx',
+  // PENDIENTE 91: el asistente único del portal (sustituye a la burbuja flotante PortalAIChatWidget).
+  'src/pages/portal-client/PortalAsistente.tsx',
   'src/pages/NexusAgentPage.tsx',
   'src/pages/CallPage.tsx',
   // 29-11-2026 (motor analítico, F3): «Preguntar a los datos» (/preguntar) es un chat con el motor.

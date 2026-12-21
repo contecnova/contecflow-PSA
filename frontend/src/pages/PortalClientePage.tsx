@@ -29,7 +29,6 @@ import { PortalAprobaciones } from './portal-client/PortalAprobaciones'
 import { PortalFacturas } from './portal-client/PortalFacturas'
 import { PortalEstado } from './portal-client/PortalEstado'
 import { PortalProyectoEnVivo } from './portal-client/PortalProyectoEnVivo'
-import { PortalAsistenteCuenta } from './portal-client/PortalAsistenteCuenta'
 import { PortalVotaciones } from './portal-client/PortalVotaciones'
 import { CLAVES_PV, portalValorApi } from './portal-client/portalValorApi'
 // PENDIENTE 76, bloque 5 (docs/portal/PORTAL_SERVICIO.md): autoservicio, integraciones, cumplimiento, inicio guiado y marca.
@@ -98,7 +97,6 @@ import { PortalAutoevaluaciones } from './portal-client/PortalAutoevaluaciones'
 import { PortalNotificaciones } from './portal-client/PortalNotificaciones'
 import { CLAVE_AVISOS_DEL_PORTAL } from './portal-client/CampanaDelPortal'
 import usePortalEnVivo from './portal-client/usePortalEnVivo'
-import PortalAIChatWidget from './portal-client/PortalAIChatWidget'
 import { Pulsable, useErroresDeCampo } from '../components/ui'
 import './PortalClientePage.css'
 
@@ -249,7 +247,6 @@ function PortalAppContenido({ changeLang }: { changeLang: ChangeLangFn }) {
       {section === 'aprobaciones' && <PortalAprobaciones />}
       {section === 'estado'     && <PortalEstado onNavigate={setSection} />}
       {section === 'proyecto'   && <PortalProyectoEnVivo />}
-      {section === 'asistente_cuenta' && <PortalAsistenteCuenta />}
       {section === 'votaciones' && <PortalVotaciones />}
       {section === 'autoservicio' && <PortalAutoservicio />}
       {section === 'integraciones' && <PortalIntegraciones />}
@@ -262,8 +259,6 @@ function PortalAppContenido({ changeLang }: { changeLang: ChangeLangFn }) {
       {section === 'autoevaluaciones' && <PortalAutoevaluaciones />}
       {section === 'notifications' && <PortalNotificaciones onSection={setSection} enVivo={avisosEnVivo} />}
       {section === 'profile'    && <PortalMyProfile changeLang={changeLang} />}
-      {/* I26: widget flotante de IA, visible desde cualquier sección del portal */}
-      <PortalAIChatWidget />
     </PortalShell>
   )
 }

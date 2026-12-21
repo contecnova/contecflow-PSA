@@ -374,9 +374,9 @@ APROBACIONES_SIN_SOD: dict[str, str] = {
         "solo el administrador de la empresa cliente); el detector no reconoce esa comparación (PENDIENTE 76)",
     "POST /portal/valor/aprobaciones/{codigo}/decision":
         "Decide el cliente o el proveedor (tercero) sobre lo que le presenta la empresa: quien pide no es quien decide",
-    "POST /portal/valor/asistente/{accion_id}/confirmar":
-        "Confirmar o descartar una propuesta del asistente del portal: no hay solicitante humano (la crea como "
-        "petición del propio cliente, con `can_request_changes`)",
+    "POST /portal/asistente/acciones/{accion_id}/confirmar":
+        "Confirmar o descartar una propuesta del asistente único del portal (PENDIENTE 91): no hay solicitante humano "
+        "(crea el ticket del catálogo, el restablecimiento o la petición del propio cliente, con sus permisos)",
     "POST /portal/valor/pagos/{codigo}/confirmar":
         "Confirmar el propio pago del doble de pruebas (sin dinero, solo si la pasarela de pruebas está disponible y "
         "el pago es de esa persona): no aprueba nada de otro",
@@ -398,8 +398,6 @@ APROBACIONES_SIN_SOD: dict[str, str] = {
         "Decide el cliente o el proveedor (tercero) sobre lo que le presenta la empresa: quien pide no es quien decide",
     "POST /sd/cmdb/discovery/providers/{provider_id}/approve-baseline":
         "Decisión sobre una propuesta que genera el sistema (ajuste, recuperación, descubrimiento): no hay solicitante humano",
-    "POST /sd/portal-assistant/actions/{action_id}/confirm":
-        "Decide el cliente o el proveedor (tercero) sobre lo que le presenta la empresa: quien pide no es quien decide",
     "POST /sd/tickets/{ticket_id}/auto-resolution/validate":
         "Aceptar o validar una propuesta de la IA: no hay solicitante humano",
     "POST /supplier-portal/autoevaluaciones/{auditoria_id}/firmas":

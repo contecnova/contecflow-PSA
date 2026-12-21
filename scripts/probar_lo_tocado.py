@@ -168,7 +168,7 @@ def pasar_pytest(tests: list[str]) -> str:
     if not tests:
         return "pytest: nada que pasar"
     n = workers()
-    base = [PY, "-m", "pytest", "-q", "-p", "no:logging", "--tb=short", "-rfE"] + (["-n", str(n)] if n > 1 else [])
+    base = [PY, "-m", "pytest", "-q", "--tb=short", "-rfE"] + (["-n", str(n)] if n > 1 else [])
     rc, out = sh(base + tests, timeout=3600)
     resumen = (out.strip().splitlines() or ["?"])[-1]
     if rc in (0, 5):
@@ -177,7 +177,7 @@ def pasar_pytest(tests: list[str]) -> str:
     print(out[-4000:])
     if not fallados:
         return f"pytest: FALLA — {resumen}"
-    rc2, out2 = sh([PY, "-m", "pytest", "-q", "-p", "no:logging", "--tb=short", "-rfE"] + fallados, timeout=1800)
+    rc2, out2 = sh([PY, "-m", "pytest", "-q", "--tb=short", "-rfE"] + fallados, timeout=1800)
     if rc2 == 0:
         return f"pytest: {resumen} → los {len(fallados)} fallados pasan solos (inestables por carga)"
     print(out2[-4000:])
@@ -210,7 +210,8 @@ def pasar_vitest(fuente: list[str], tests: list[str]) -> str:
 
 
 def pasar_tipos_y_estilo(fich: list[str]) -> list[str]:
-    front = [f[len("frontend/"):] for f in fich if f.startswith("frontend/") and re.search(r"\.(ts|tsx|mjs)$", f)
+    # Solo `frontend/src`: los scripts de Node (`frontend/scripts`) no están en el ámbito de eslint del proyecto.
+    front = [f[len("frontend/"):] for f in fich if f.startswith("frontend/src/") and re.search(r"\.(ts|tsx|mjs)$", f)
              and not f.startswith("frontend/src/i18n/langs/")]
     py = [f for f in fich if f.endswith(".py") and f.startswith(("app/", "scripts/", "tests/", "alembic/"))]
     salida = []

@@ -4,6 +4,28 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 21-12-2026 — Un solo asistente en el portal, detalle de los playbooks y Gantt al bajar
+
+- **Portal de clientes: un solo asistente.** Había tres («Pregunta a tu cuenta» en el menú, la pestaña «Asistente» de
+  Soporte y la burbuja de abajo a la derecha). Ahora es uno, con un icono en la barra superior como en el backoffice.
+  Responde sobre la cuenta, los proyectos y la documentación, propone tickets o peticiones que el cliente confirma, se
+  puede valorar cada respuesta y «Hablar con una persona» pasa al chat en vivo con el resumen de lo preguntado.
+  Soporte se queda con Mis tickets, Base de conocimiento, Comunicados y Chat en vivo. Las conversaciones entran ya en
+  la copia y la supresión de datos personales (RGPD). Cada pregunta hace 72 consultas a la base, las mismas con
+  pocos o muchos datos: la empresa del cliente y las políticas de IA se leen una vez por petición y, sin proveedor
+  de IA, no se repiten las llamadas.
+- **Playbooks del agente autónomo** (Service Desk): cada playbook se abre en su detalle con las palabras y categorías
+  que lo activan, la prioridad máxima y sus pasos. También los de serie y para quien no puede editarlos; antes los de
+  serie no tenían forma de verse y los propios solo los abría un administrador para editarlos.
+- **Arreglado:** en el Gantt, al bajar, los nombres de las tareas no aparecían hasta volver a subir y bajar. La columna
+  de nombres ahora tiene el mismo alto que el diagrama y la rueda del ratón sobre ella desplaza los dos.
+
+### Avisos al actualizar
+
+- Se retiran las rutas de los tres asistentes antiguos del portal (`/portal/valor/asistente…`,
+  `/sd/portal-assistant/…`, `/portal/ai-chat…` y `/portal-ai/chat`): las sustituye `/portal/asistente`. Solo las usaba
+  el propio portal; detalle en `docs/integraciones/RUTAS_OBSOLETAS.md`.
+
 ## 18-12-2026 — Todo lo que se puede editar tiene su pantalla
 
 - **Tareas recurrentes:** pestaña «Recurrentes» en Tareas para crear, editar, pausar y borrar las tareas que se repiten

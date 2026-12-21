@@ -224,7 +224,9 @@ consentido todos los clientes de la llamada.
 24-11-2026, migración `211_chat_en_vivo_completo` (padre `210_chat_del_portal_colaboracion`). Es el tercer chat del
 portal: **Portal → Soporte → Chat en vivo** (`PortalChatEnVivo` en
 `frontend/src/pages/portal-client/PortalAsistenteYChat.tsx`): empieza con el asistente (artículos de la base de
-conocimiento) y pasa a una persona del equipo; el operador lo atiende en **Service Desk → Bandeja de canales**
+conocimiento) y pasa a una persona del equipo. Desde el 21-12-2026 (PENDIENTE 91) también se llega desde el asistente
+único del portal (icono de la barra superior, [PORTAL_DE_VALOR.md §8](PORTAL_DE_VALOR.md)) con «Hablar con una persona»: abre
+esta pestaña, envía como primer mensaje un resumen de lo preguntado al asistente y pide persona directamente; el operador lo atiende en **Service Desk → Bandeja de canales**
 (`frontend/src/components/servicedesk/BandejaDeCanales.tsx`). Cada mensaje sigue siendo también comentario público
 del ticket. Backend: `app/services/service_desk/chat_en_vivo.py` (nuevo), `conversaciones.py`, `canales_en_vivo.py`
 y las rutas de `app/api/v1/endpoints/service_desk/canales.py`. Solo para conversaciones `livechat` (WhatsApp, Slack y
@@ -337,8 +339,8 @@ su inicial y su nombre):
   una pastilla.
 - Las reacciones van en pastillas bajo la burbuja; al pasar el ratón (o con el teclado) aparece la barra de
   acciones al lado de la burbuja (a la izquierda de las tuyas, a la derecha de las de los demás).
-- El asistente de Soporte y el asistente de IA del portal se ven igual: tu pregunta a la derecha y la respuesta
-  del asistente a la izquierda, con el mismo cuadro de escribir.
+- El asistente único del portal (`PortalAsistente.tsx`, PENDIENTE 91) usa las mismas piezas: tu pregunta a la
+  derecha y la respuesta del asistente a la izquierda, con el mismo cuadro de escribir.
 
 Regla de diseño: `docs/GUIA_DE_DISENO.md` §17.1.
 

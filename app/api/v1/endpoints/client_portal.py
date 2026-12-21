@@ -118,7 +118,7 @@ class ClientLoginIn(BaseModel):
 
 # ClientCreateIn vive en app/schemas/client_portal.py (lo usa también client_service).
 from app.schemas.client_portal import ClientCreateIn  # noqa: E402
-from app.core.topes_de_texto import TextoCodigo, TextoId, TextoLargo, TextoNombre, largo_de_columna
+from app.core.topes_de_texto import TextoCodigo, TextoNombre, largo_de_columna
 
 class FeatureRequestIn(BaseModel):
     title: str = Field(..., min_length=4, max_length=120)
@@ -1000,63 +1000,5 @@ def save_portal_translations(
     return APIResponse.ok(data={"ok": True})
 
 
-# ── AI Chat (I26) — cookie-auth para el widget flotante del portal ───────────
-
-class _PortalAIChatIn(BaseModel):
-    message: TextoLargo
-    session_id: Optional[TextoId] = None
-
-
-@router.post("/ai-chat", summary="Chat IA del portal (auth por cookie)")
-def portal_ai_chat(
-    payload: _PortalAIChatIn,
-    current_client: ClientUser = Depends(get_current_client),
-    db: Session = Depends(get_db),
-):
-    """Variante cookie-auth de ``/ai-modules/portal-ai/chat``.
-
-    El portal cliente se autentica por cookie httponly (``portal_access_token``)
-    que no es legible desde JavaScript, así que no podemos pasar el JWT como
-    ``client_token`` en el body. Este endpoint usa ``get_current_client`` como
-    dependencia y delega la lógica al servicio compartido.
-    """
-    import app.services.ai_modules as _ai_svc
-    try:
-        return APIResponse.ok(data=_ai_svc.client_portal_chat_authenticated(
-            db, current_client, payload.message, payload.session_id
-        ))
-    except ValueError as e:
-        err = str(e)
-        # 16-11-2026: con codigo (`err_srv.*` en el portal); `detail` como antes.
-        from app.core.errores import ErrorDeDominio
-        if "missing_fields" in err:
-            raise ErrorDeDominio(400, "message required", code="mensaje_obligatorio", params={})
-        if "invalid_token" in err:
-            raise ErrorDeDominio(401, "Token inválido", code="sesion_invalida", params={})
-        raise desde_valor(400, e)
-
-
-class _ValoracionIn(BaseModel):
-    helpful: bool
-    comment: Optional[TextoLargo] = None
-
-
-@router.post("/ai-chat/messages/{message_id}/feedback", summary="Valorar una respuesta del chat del portal (👍/👎)")
-def valorar_respuesta_del_portal(message_id: str, payload: _ValoracionIn,
-                                 current_client: ClientUser = Depends(get_current_client),
-                                 db: Session = Depends(get_db)):
-    from app.services.valoracion_de_respuestas import valorar_del_portal
-    try:
-        return APIResponse.ok(data=valorar_del_portal(db, current_client, message_id, payload.helpful, payload.comment))
-    except LookupError:
-        raise error(404, "respuesta_no_encontrada")
-
-
-@router.get("/ai-chat/{session_id}/messages", summary="Histórico de la sesión IA del portal")
-def portal_ai_chat_history(
-    session_id: str,
-    current_client: ClientUser = Depends(get_current_client),
-    db: Session = Depends(get_db),
-):
-    import app.services.ai_modules as _ai_svc
-    return APIListResponse.ok(items=_ai_svc.list_client_chat_messages(db, current_client, session_id))
+# PENDIENTE 91 (18-12-2026): el chat IA del portal (`/ai-chat`, historial y valoración) se retiró; lo sirve el
+# asistente único del portal, `/portal/asistente` (app/api/v1/endpoints/portal_asistente.py).

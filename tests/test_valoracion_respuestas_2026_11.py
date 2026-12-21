@@ -16,7 +16,9 @@ from tests.test_kb_calidad_2026_11 import _cliente_del_portal, _portal_chat
 @pytest.fixture
 def ia(monkeypatch):
     monkeypatch.setattr("app.api.v1.endpoints.ai_chat.call_ai", lambda db, messages, system=None, **k: "respuesta")
-    monkeypatch.setattr("app.services.ai_modules.client_portal.call_ai_unified", lambda db, messages, system=None, **k: "respuesta")
+    # PENDIENTE 91: el portal pregunta al asistente único (su cuenta redacta con `_ia`; sin IA de soporte).
+    monkeypatch.setattr("app.services.portal_valor.asistente._ia", lambda *a, **k: "respuesta")
+    monkeypatch.setattr("app.services.service_desk.asistente_del_portal_ia._llamar_ia", lambda *a, **k: None)
 
 
 def _preguntar(client, token, texto):
@@ -53,11 +55,11 @@ def test_nadie_valora_la_respuesta_de_otro(client, pm_token, dev_token, db, ia):
 def test_EL_HALLAZGO_el_cliente_del_portal_valora_y_avisa_al_equipo(client, admin_token, db, ia):
     _cliente_del_portal(client, admin_token)
     datos = _portal_chat(client, "¿Puedo ampliar el alcance del soporte a fines de semana?")
-    r = client.post(f"/api/v1/portal/ai-chat/messages/{datos['message_id']}/feedback", json={"helpful": False})
+    r = client.post(f"/api/v1/portal/asistente/mensajes/{datos['mensaje']}/valoracion", json={"util": False})
     assert r.status_code == 200, r.text
     # Sin artículo ya quedó apuntada al preguntar; el 👎 suma sobre la misma pregunta.
     db.expire_all()
     hueco = db.query(KBGap).one()
     assert hueco.times_asked == 2
-    historial = client.get(f"/api/v1/portal/ai-chat/{datos['session_id']}/messages").json()["items"]
-    assert all("id" in m for m in historial)
+    historial = client.get("/api/v1/portal/asistente/historial", params={"sesion": datos["sesion"]}).json()["items"]
+    assert all("id" in m for m in historial) and [m["role"] for m in historial] == ["user", "assistant"]

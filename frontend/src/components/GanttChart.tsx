@@ -79,7 +79,7 @@ const HEADER_H = HDR_TOP + HDR_BOT
 const LABEL_W  = 252
 const BAR_PAD  = 7
 const MS_R     = 7
-/** Alto visible (el `max-height` de `.gantchar-box-9`) y margen que se pinta por encima y por debajo. */
+/** Alto visible (el `max-height` de `.gantchar-box-9` y `.gantchar-stack-1`) y margen que se pinta por encima y por debajo. */
 const ALTO_VISIBLE = 540
 const MARGEN_DE_FILAS = 400
 
@@ -473,7 +473,8 @@ export default function GanttChart({
               {mode === 'portfolio' ? traducir('ganttchart.col_proyecto') : traducir('ganttchart.col_tarea_fase')}
             </span>
           </div>
-          <div ref={labelRef} className="gantchar-box-5">
+          <div ref={labelRef} className="gantchar-box-5"
+            onWheel={e => { if (scrollRef.current) scrollRef.current.scrollBy({ top: e.deltaY, left: e.deltaX }) }}>
             <div className="gantchar-hueco" style={{ '--gantt-chart-height': px(huecoArriba) } as CSSProperties} />
             {visibles.map(({ item, h, isGroup }) => {
               const dueD = parseDate(item.due_date)

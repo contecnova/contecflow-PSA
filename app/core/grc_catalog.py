@@ -35,7 +35,6 @@ from typing import Iterable, Optional
 GRC_EXEMPT_PREFIXES: dict[str, str] = {
     "/api/v1/auth":           "flujo de autenticación: cerrarlo dejaría a ese rol sin poder entrar",
     "/api/v1/portal":         "principal ClientUser, no User",
-    "/api/v1/portal-ai":      "principal ClientUser, no User",
     "/api/v1/scim":           "token de máquina SCIM (RFC 7644)",
     "/api/v1/ws":             "WebSocket, autenticado por ticket en el handshake",
     "/api/v1/client-errors":  "público: sólo registra el error de render en el log",

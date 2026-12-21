@@ -88,10 +88,11 @@ def test_modulo_de_ia_apagado_con_codigo(monkeypatch):
 def test_chat_de_ia_del_portal_sin_mensaje_con_codigo(client, admin_token, db):
     email, clave, _, _ = _cliente_del_portal(client, admin_token, db, code="PUC")
     _entrar(client, email, clave)
-    r = client.post("/api/v1/portal/ai-chat", json={"message": ""})
-    assert r.status_code == 400
+    # PENDIENTE 91: el asistente único del portal (`/portal/asistente`); un mensaje en blanco, con su código.
+    r = client.post("/api/v1/portal/asistente", json={"mensaje": "   "})
+    assert r.status_code == 422
     cuerpo = r.json()
-    assert (cuerpo["code"], cuerpo["detail"]) == ("mensaje_obligatorio", "message required")
+    assert (cuerpo["code"], cuerpo["detail"]) == ("mensaje_vacio", "El mensaje está vacío")
 
 
 def test_mensajes_del_portal_con_codigo(client, admin_token, db):

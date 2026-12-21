@@ -1,16 +1,18 @@
-"""ai_modules.client_portal — extracted from the former ai_modules_service god-file."""
+"""ai_modules.client_portal — extracted from the former ai_modules_service god-file.
+
+PENDIENTE 91 (18-12-2026): el chat IA del portal se retiró (lo sirve el asistente único, `/portal/asistente`); aquí
+quedan los datos de sus proyectos (`get_client_project_data`, herramienta `cuenta_proyectos`) y la lectura de su
+conversación (`list_client_chat_messages`)."""
 
 from __future__ import annotations
 import json
 import logging
 from datetime import timedelta
-from app.core.constantes import NOMBRE_DEL_PRODUCTO
 from app.core.timeutil import utcnow
 
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
-from app.core.security import verify_client_token
 from app.models.ai_chat import (
     AIClientChatSession, AIClientChatMessage,
 )
@@ -20,21 +22,10 @@ from app.models.project import Project
 _log = logging.getLogger(__name__)
 
 
-from app.services.textos_de_salida import texto
-from app.services.ai_modules._base import (
-    call_ai_unified, log_action,
-)
-
-_CLIENT_AI_SYSTEM = """Eres el asistente de IA del portal de cliente de """ + NOMBRE_DEL_PRODUCTO + """.
-Ayudas a los clientes a entender el estado de sus proyectos de forma clara y profesional.
-IMPORTANTE: Solo tienes acceso a los datos del proyecto del cliente. Nunca reveles información de otros clientes,
-datos financieros internos (márgenes, costes internos) ni información confidencial del equipo.
-Responde siempre en el idioma del cliente. Sé transparente y profesional.
-Datos disponibles del proyecto:
-{project_data}"""
+from app.services.ai_modules._base import log_action
 
 def get_client_project_data(client_user, db: Session) -> dict:
-    """Datos de SUS proyectos para el prompt del chat del portal.
+    """Datos de SUS proyectos (herramienta `cuenta_proyectos` del asistente único del portal).
 
     Revision 2026-11: antes se buscaban por `client_name ILIKE '%<empresa>%'`.
     Con la empresa vacia (el campo es opcional) casaba con todos los proyectos
@@ -63,130 +54,9 @@ def get_client_project_data(client_user, db: Session) -> dict:
         })
     return {"projects": result}
 
-def client_demo_response(message: str, project_data: dict, idioma: str | None = None) -> str:
-    """Respuesta sin IA para el cliente: su proyecto, sin instrucciones internas.
-
-    Antes le decia al cliente que configurara un proveedor en «IA &
-    Conectores», una pantalla que el no tiene.
-    """
-    projects = project_data.get("projects", [])
-    if projects:
-        p = projects[0]
-        return texto("portal_ia.sin_asistente_con_resumen", idioma, nombre=p['name'],
-                     pct=p['progress_pct'], abiertas=p['open_tasks'])
-    return texto("portal_ia.sin_asistente", idioma)
-
-def client_portal_chat(db: Session, payload: dict) -> dict:
-
-    client_token = payload.get("client_token")
-    message      = payload.get("message", "")
-    session_id   = payload.get("session_id")
-
-    if not client_token or not message:
-        raise ValueError("missing_fields")
-
-    try:
-        client_user = verify_client_token(client_token, db)
-    except Exception:
-        _log.warning("Client portal chat: invalid client token presented", exc_info=True)
-        raise ValueError("invalid_token")
-
-    if not client_user:
-        raise ValueError("invalid_token")
-
-    return _client_portal_chat_for_user(db, client_user, message, session_id)
-
-def client_portal_chat_authenticated(db: Session, client_user, message: str, session_id: str | None = None) -> dict:
-    """Variante del chat del portal que recibe el ``client_user`` ya autenticado
-    (vía cookie portal en el endpoint). Reusa toda la lógica de sesión, history
-    y guardrails. Se añadió para I26 — el widget flotante en el portal usa
-    autenticación por cookie httponly, que no es legible desde JS, así que no
-    podemos pasar el JWT como ``client_token`` en el body.
-    """
-    if not message:
-        raise ValueError("missing_fields")
-    if not client_user:
-        raise ValueError("invalid_token")
-    # Revisión 2026-11: el interruptor «portal_ai» de Gobierno de IA no se comprobaba.
-    from app.core.modulos_ia import comprobar_modulo
-    comprobar_modulo(db, getattr(client_user, "organization_id", None), "portal_ai")
-    return _client_portal_chat_for_user(db, client_user, message, session_id)
-
-
-def _respuesta_de_la_ia(db: Session, client_user, session, message: str, messages: list, system: str,
-                        project_data: dict) -> str:
-    """La respuesta del modelo al cliente (o el aviso de tope, o la respuesta de demostración si falla)."""
-    try:
-        response_text = call_ai_unified(
-            db, messages, system=system,
-            module="client_portal", max_tokens=settings.AI_MEDIUM_ANSWER_MAX_TOKENS,
-            # Auditoría 22-11-2026 (A8): con la empresa del cliente, para que se apliquen
-            # los guardarraíles y políticas de IA de esa empresa (antes sin usuario ni
-            # empresa: el portal quedaba fuera de la gobernanza).
-            organization_id=getattr(client_user, "organization_id", None)
-        )
-    except Exception as exc:
-        from app.services.ai_provider_service import PresupuestoDeIAAgotado
-        if isinstance(exc, PresupuestoDeIAAgotado):
-            # Revisión 2026-11: el tope diario de la empresa; se dice, no se inventa.
-            # 16-11-2026: en el idioma de la ficha del cliente (8 idiomas del portal).
-            from app.services.traduccion.textos_del_sistema import aviso
-            response_text = aviso("ia_limite_de_uso", getattr(client_user, "language", None))
-        else:
-            _log.exception("Client portal chat AI call failed for session=%s", getattr(session, "id", None))
-            response_text = client_demo_response(message, project_data, getattr(client_user, "language", None))
-    return response_text
-
-
-def _client_portal_chat_for_user(db: Session, client_user, message: str, session_id: str | None) -> dict:
-    session = None
-    if session_id:
-        session = db.query(AIClientChatSession).filter(
-            AIClientChatSession.id == session_id,
-            AIClientChatSession.client_user_id == client_user.id,
-        ).first()
-    if not session:
-        session = AIClientChatSession(client_user_id=client_user.id)
-        db.add(session); db.flush()
-
-    project_data = get_client_project_data(client_user, db)
-
-    db.add(AIClientChatMessage(session_id=session.id, role="user", content=message))
-
-    history = db.query(AIClientChatMessage).filter(
-        AIClientChatMessage.session_id == session.id
-    ).order_by(AIClientChatMessage.created_at.desc()).limit(8).all()
-    history.reverse()
-
-    messages = [{"role": m.role, "content": m.content} for m in history[:-1]]
-    messages.append({"role": "user", "content": message})
-
-    system = _CLIENT_AI_SYSTEM.format(project_data=json.dumps(project_data, ensure_ascii=False))
-    # Revisión 2026-11: la base de conocimiento pública (antes no la miraba), y
-    # la pregunta sin artículo queda en «Preguntas sin respuesta».
-    from app.services.service_desk.kb_calidad import contexto as contexto_kb
-    kb = contexto_kb(db, message, solo_publico=True, origen="portal_chat")
-    system += kb["prompt"]
-
-    # PENDIENTE 7b: el cliente con el tratamiento con IA limitado (o sin consentimiento) no pasa por el modelo.
-    from app.services import rgpd_tratamiento as rt
-    if rt.bloqueado(db, getattr(client_user, "organization_id", None), rt.IA, "ia/portal-chat",
-                    email=getattr(client_user, "email", None)):
-        from app.services.traduccion.textos_del_sistema import aviso
-        response_text = aviso("ia_rgpd_excluida", getattr(client_user, "language", None))
-    else:
-        response_text = _respuesta_de_la_ia(db, client_user, session, message, messages, system, project_data)
-
-    respuesta = AIClientChatMessage(session_id=session.id, role="assistant", content=response_text)
-    db.add(respuesta)
-    db.commit()
-
-    return {"session_id": session.id, "response": response_text, "sources": kb["sources"],
-            "message_id": respuesta.id}   # revisión 2026-11: para valorarla
-
 def list_client_chat_messages(db: Session, client_user, session_id: str, limit: int = 50) -> list:
-    """Lee historial de mensajes de una sesión, verificando ownership. Útil
-    para que el widget muestre la conversación al reabrirlo."""
+    """Lee historial de mensajes de una sesión, verificando ownership. Lo usa el asistente único del portal
+    (PENDIENTE 91, `app/services/portal_valor/asistente_unico.py`) para enseñar la conversación al reabrirlo."""
     session = db.query(AIClientChatSession).filter(
         AIClientChatSession.id == session_id,
         AIClientChatSession.client_user_id == client_user.id,

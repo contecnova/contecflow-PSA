@@ -74,8 +74,11 @@ def _comprobar(db, org, cliente) -> None:
     comprobar_modulo(db, org, ajustes.MODULO_IA, None)
 
 
-def preguntar_portal(db, cliente, pregunta: str, *, lang: Optional[str] = None) -> dict:
-    """Respuesta con cita sobre lo publicado para `cliente`. Confirma la transacción."""
+def preguntar_portal(db, cliente, pregunta: str, *, lang: Optional[str] = None, apuntar_hueco: bool = True) -> dict:
+    """Respuesta con cita sobre lo publicado para `cliente`. Confirma la transacción.
+
+    `apuntar_hueco=False` cuando quien llama ya apuntó la pregunta sin respuesta (asistente único del portal, PENDIENTE
+    91): si no, la misma pregunta contaba dos veces en los huecos de la base de conocimiento."""
     from app.core.codigos_de_error import error
     from app.models.conocimiento import ConocimientoPregunta
     from app.services.documentos.comun import tope_ia_externa
@@ -111,7 +114,7 @@ def preguntar_portal(db, cliente, pregunta: str, *, lang: Optional[str] = None) 
         ms=ms)
     db.add(fila)
     db.flush()
-    if modo == "abstencion":
+    if modo == "abstencion" and apuntar_hueco:
         _preguntar.apuntar_hueco(db, org, fila.pregunta, f"indice_{CANAL}")
     auditar(db, None, "CONOCIMIENTO_PREGUNTA", "conocimiento_preguntas", fila.id, None, org=org, metadatos={
         "canal": CANAL, "client_user_id": cliente.id, "modo": modo, "busqueda": b.modo,

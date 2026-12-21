@@ -76,7 +76,7 @@ describe('un solo chat', () => {
     // 24-11-2026 (burbujas): el resto de chats de la aplicación.
     'components/layout/GlobalChatPanel.tsx',
     'components/layout/NexusAssistPanel.tsx',
-    'pages/portal-client/PortalAIChatWidget.tsx',
+    'pages/portal-client/PortalAsistente.tsx',   // PENDIENTE 91: asistente único (antes la burbuja flotante)
     'pages/NexusAgentPage.tsx',
     'pages/CallPage.tsx',
   ]

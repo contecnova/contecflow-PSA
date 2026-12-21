@@ -26418,6 +26418,7 @@ const en = {
     apagado: "Off",
     puede_resolver: "May resolve the ticket",
     palabras: "Keywords",
+    categorias: "Categories",
     hasta_prioridad: "Up to priority",
     n_pasos: "{n} steps",
     editar: "Edit",

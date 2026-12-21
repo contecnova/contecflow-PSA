@@ -26013,6 +26013,7 @@ la_contrasena_se_gestiona_desde_tu_proveedor: '). La contraseña se gestiona des
     apagado: "Apagado",
     puede_resolver: "Puede resolver el ticket",
     palabras: "Palabras",
+    categorias: "Categorías",
     hasta_prioridad: "Hasta la prioridad",
     n_pasos: "{n} pasos",
     editar: "Editar",

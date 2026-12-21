@@ -436,12 +436,16 @@ def _suprimir_del_portal(db: Session, cuentas_del_portal: list, org) -> dict:
     grabaciones_suprimidas = grabaciones_del_portal.suprimir_rgpd(db, cuentas_del_portal, org)
     from app.services.conocimiento import portal as conocimiento_portal
     preguntas_suprimidas = sum(conocimiento_portal.portal_rgpd_suprimir(db, c) for c in cuentas_del_portal)
+    # 18-12-2026 (PENDIENTE 91): conversaciones con el asistente único del portal.
+    from app.services.portal_valor import asistente_unico as asistente_del_portal
+    asistente_suprimido = asistente_del_portal.rgpd_suprimir(db, cuentas_del_portal, org)
     # 13-12-2026 (PENDIENTE 76, bloques 5-7): acuses, formación, certificados, comentarios, reservas, papeles y push.
     from app.services.portal_servicio import rgpd as rgpd_portal_servicio
     servicio_suprimido = rgpd_portal_servicio.suprimir(db, cuentas_del_portal, org)
     suprimido = {"portal_chat": chat_portal_suprimido, "portal_collaboration_chat": chat_colab_suprimido,
                  "livechat": chat_soporte_suprimido, "portal_call_recordings": grabaciones_suprimidas,
                  "portal_knowledge_questions": {"erased": preguntas_suprimidas},
+                 "portal_assistant": asistente_suprimido or None,
                  "portal_service": servicio_suprimido or None}
     return {k: v for k, v in suprimido.items() if v is not None}
 
@@ -477,6 +481,9 @@ def _copia_del_portal(db: Session, cuentas_del_portal: list, org, export_data: d
     from app.services.conocimiento import portal as conocimiento_portal
     export_data["portal_knowledge_questions"] = [
         p for c in cuentas_del_portal for p in conocimiento_portal.portal_rgpd_copia(db, c)]
+    # 18-12-2026 (PENDIENTE 91): conversaciones con el asistente único del portal.
+    from app.services.portal_valor import asistente_unico as asistente_del_portal
+    export_data.update(asistente_del_portal.rgpd_copia(db, cuentas_del_portal, org))
     # 13-12-2026 (PENDIENTE 76, bloques 5-7): alertas leídas, formación, certificados, peticiones, reservas...
     from app.services.portal_servicio import rgpd as rgpd_portal_servicio
     servicio = rgpd_portal_servicio.copia(db, cuentas_del_portal, org)

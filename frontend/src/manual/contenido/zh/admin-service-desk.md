@@ -108,6 +108,8 @@ resumen: 可以申请什么、多长时间内必须响应、谁接收每张工�
 2. 在几周内保持只提出建议的模式，观察它是否准确。
 3. 之后再切换到自动执行模式，并将 {{sd_mercado.umbral_resolver}} 设得较高，例如 0.9。
 
+在 {{sd_mercado.agente_titulo}} → {{sd_mercado.agente_playbooks}} 中点击剧本名称，可查看触发它的关键词和类别、它处理的最高优先级以及它的步骤。内置剧本只能查看；自定义剧本由服务台管理员编辑。
+
 ### {{ajustes.s_sd_autorresolucion}}
 
 回答以前已经解决过的问题。在[此处](app:/settings/sd-autorresolucion)，您可以决定它需要多大把握才能自行回答、客户有多长时间可以表示没有帮助，以及多少小时后关闭。自行解决的置信度必须高于给出建议的置信度。

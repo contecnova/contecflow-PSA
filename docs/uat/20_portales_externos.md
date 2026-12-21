@@ -20,6 +20,7 @@ Alcance: todo lo que usan personas que no son operadores internos: portal de cli
 | Tickets resueltos en el portal | UAT-POR-083 a 084 |
 | Ayuda del portal | UAT-POR-085 |
 | Todo se abre, se edita y se enlaza | UAT-POR-086 a 088 |
+| Asistente único del portal | UAT-POR-089 a 091 |
 
 ## Acceso al portal de cliente
 
@@ -245,14 +246,17 @@ Alcance: todo lo que usan personas que no son operadores internos: portal de cli
   - Solo se muestran artículos publicados para clientes; las estadísticas y el estado son de su cuenta.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
-### UAT-POR-022 · Pregunta a tu cuenta y Soporte
-- **Ruta:** /portal > Pregunta a tu cuenta, Soporte · **Rol:** contacto de cliente · **Tipo:** funcional
+### UAT-POR-022 · Asistente del portal y Soporte
+- **Ruta:** /portal > icono «Abrir el asistente» (barra superior), Soporte · **Rol:** contacto de cliente · **Tipo:** funcional
 - **Precondición:** funciones activas para la empresa.
 - **Pasos:**
-  1. Hacer una pregunta en «Pregunta a tu cuenta».
-  2. Abrir «Soporte» y lanzar una solicitud de catálogo.
+  1. Pulsar el icono del asistente y preguntar «¿cuántas incidencias tuvimos este mes?».
+  2. Abrir «Soporte» y mirar las pestañas.
+  3. Pedir al asistente algo del catálogo y pulsar «Sí, pedirlo».
 - **Esperado:**
-  - La respuesta usa solo datos del cliente; la solicitud genera su ticket.
+  - La respuesta usa solo datos del cliente. En el menú no hay «Pregunta a tu cuenta» y no hay burbuja flotante.
+  - Soporte tiene Mis tickets, Base de conocimiento, Comunicados y Chat en vivo (sin «Asistente»).
+  - La solicitud genera su ticket, con su código en el asistente.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-POR-023 · Aislamiento entre empresas
@@ -947,4 +951,45 @@ Alcance: todo lo que usan personas que no son operadores internos: portal de cli
   - Aparece «Informe guardado» y el responsable ve el texto nuevo.
   - El retirado deja de verse para los dos.
   - El revisado no se cambia. Los dos movimientos quedan en la auditoría como hechos desde el portal.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+## Asistente único del portal
+
+### UAT-POR-089 · Un solo asistente con datos, propuestas y valoración
+- **Ruta:** /portal > icono «Abrir el asistente» · **Rol:** contacto de cliente · **Tipo:** funcional
+- **Precondición:** Pedro García con proyectos asignados, tickets y permiso para pedir cambios.
+- **Pasos:**
+  1. Abrir el asistente desde la barra superior (también con el teclado: Tab hasta el icono, Intro; Esc lo cierra).
+  2. Preguntar «¿cómo va el proyecto?» y luego «¿cómo va el ticket …?» con el número de uno suyo.
+  3. Pedir algo nuevo («quiero un informe mensual de horas») y pulsar «No, gracias»; repetirlo y pulsar «Crear petición».
+  4. Marcar 👍 en una respuesta.
+  5. Ir a otra sección del portal y volver a abrir el asistente.
+- **Esperado:**
+  - Las respuestas traen fichas con códigos y títulos (INC-…, KB-…, FR-…); ningún identificador interno.
+  - «No, gracias» no crea nada; «Crear petición» crea la petición y enseña su código.
+  - El 👍 queda marcado. La conversación sigue al cambiar de sección.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-090 · Del asistente a una persona
+- **Ruta:** /portal > asistente > «Hablar con una persona» · **Rol:** contacto de cliente · **Tipo:** funcional
+- **Precondición:** chat en vivo activo y un operador en Service Desk → Bandeja de canales.
+- **Pasos:**
+  1. Hacer dos preguntas al asistente.
+  2. Pulsar «Hablar con una persona».
+- **Esperado:**
+  - Se cierra el panel y se abre Soporte → Chat en vivo.
+  - El primer mensaje del chat resume lo preguntado y el operador lo ve en la bandeja, pendiente de una persona.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-091 · Sin permisos, sin IA y sin datos ajenos
+- **Ruta:** /portal > asistente · **Rol:** contacto de cliente · **Tipo:** seguridad
+- **Precondición:** un contacto sin «ver presupuesto» ni «pedir cambios»; la IA del portal sin proveedor configurado.
+- **Pasos:**
+  1. Preguntar «¿cuánto llevamos gastado?» y pedir algo nuevo.
+  2. Con IA apagada en Gobierno de IA (módulo del portal), volver a preguntar.
+  3. Revisar la auditoría de la empresa.
+- **Esperado:**
+  - No enseña gasto ni facturas y no propone peticiones; con la IA sin proveedor responde con fichas y avisa de que la IA no está disponible.
+  - Con el módulo apagado, el asistente dice que está desactivado.
+  - La auditoría tiene una entrada por pregunta y por valoración, sin el texto de la pregunta.
 - **Resultado:** ☐ OK ☐ KO — notas:

@@ -274,7 +274,6 @@ ABAC_EXEMPT_PREFIXES: dict[str, str] = {
     # Principal distinto: el portal de cliente autentica ClientUser, no User, y ABAC
     # se evalúa sobre atributos de User. Su aislamiento es por cliente/proyecto.
     "/api/v1/portal":          "principal ClientUser, no User",
-    "/api/v1/portal-ai":       "principal ClientUser, no User",
     # 24-11-2026 (migración 214): grabación con consentimiento de las llamadas del portal. Prefijo
     # mixto: `/portal/*` lo usa el cliente (principal ClientUser) y el resto el operador con
     # capacidades clientes.llamar / clientes.gestionar; el servicio acota a la llamada y su empresa.

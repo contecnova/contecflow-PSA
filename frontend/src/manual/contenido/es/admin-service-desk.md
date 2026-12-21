@@ -108,6 +108,8 @@ Lee los tickets nuevos y propone qué hacer. Necesita [inteligencia artificial](
 2. Déjalo en el modo que solo propone durante unas semanas y mira si acierta.
 3. Solo entonces cambia al modo que actúa solo, con una {{sd_mercado.umbral_resolver}} alta, como 0,9.
 
+En {{sd_mercado.agente_titulo}} → {{sd_mercado.agente_playbooks}} pulsa el nombre de un playbook para ver qué palabras y categorías lo activan, hasta qué prioridad actúa y sus pasos. Los de serie solo se ven; los propios los edita quien administra el service desk.
+
 ### {{ajustes.s_sd_autorresolucion}}
 
 Contesta dudas ya resueltas antes. En [este apartado](app:/settings/sd-autorresolucion) decides cuánta seguridad necesita para responder sola, cuánto tiene el cliente para decir que no le sirvió y a las cuántas horas se cierra. La confianza para resolver tiene que ser mayor que la de sugerir.

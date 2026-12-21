@@ -1,13 +1,10 @@
 /**
- * PortalAsistenteYChat — en el portal de clientes (mejoras de mercado 16-11-2026):
+ * PortalAsistenteYChat — chat en vivo de Soporte en el portal de clientes.
  *
- * - **Asistente que actúa**: entiende «¿cómo va INC-0042?», «necesito un
- *   portátil» o «he olvidado la contraseña», contesta el estado al momento y
- *   PROPONE la petición del catálogo; solo se crea si el cliente la confirma.
- *   17-11-2026: entiende con la IA de la empresa (también busca en la base de
- *   conocimiento y contesta en el idioma del portal); si la IA no está, avisa y
- *   sigue con el reconocimiento por palabras. Conserva los turnos de la charla
- *   como contexto.
+ * PENDIENTE 91 (18-12-2026): el «asistente que actúa» que vivía aquí (pestaña «Asistente» de Soporte) se unió con
+ * «Pregunta a tu cuenta» y la burbuja flotante en el asistente único del portal (`PortalAsistente.tsx`, icono de la
+ * barra superior). Aquí queda el chat en vivo, que recibe el resumen de «Hablar con una persona» (`traspaso`).
+ *
  * - **Chat en vivo**: contesta con artículos de la base de conocimiento y, si
  *   el cliente lo pide, pasa a una persona del equipo (traspaso a agente).
  *   24-11-2026 (docs/portal/CHAT_DEL_PORTAL.md §10): igual que el chat interno
@@ -18,11 +15,11 @@
  *
  * Textos en todos los idiomas del portal (`i18n/portal/*.ts`, claves `sdm_*`).
  */
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { AlertTriangle, Bot, BookOpen, Check, MessagesSquare, Pencil, Phone, PhoneIncoming, PhoneOff, Reply, UserRound, Video, X } from 'lucide-react'
-import { CLIENT_API, useClientAuth, useErrorDelPortal, useIdiomaDelPortal, useLang } from './portalClientContext'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { MessagesSquare, Pencil, Phone, PhoneIncoming, PhoneOff, Reply, UserRound, Video } from 'lucide-react'
+import { CLIENT_API, useClientAuth, useErrorDelPortal, useLang } from './portalClientContext'
 import { Button, EmptyState } from '../../components/ui'
-import { AvisoDelEditor, CabeceraDeConversacion, EditorDeChat, Escribiendo, FilaDeMensaje, MensajeDeSistema, PanelDeChat, PantallaDeChat, SeparadorDeDia, ZonaDeMensajes, cambiaDeDia } from '../../components/chat'
+import { AvisoDelEditor, CabeceraDeConversacion, EditorDeChat, Escribiendo, MensajeDeSistema, PanelDeChat, PantallaDeChat, SeparadorDeDia, ZonaDeMensajes, cambiaDeDia } from '../../components/chat'
 import { confirmar } from '../../context/ConfirmContext'
 import { chatEnVivoApi } from '../../components/portal/chatEnVivoApi'
 import MensajeDelChatEnVivo from '../../components/portal/MensajeDelChatEnVivo'
@@ -30,7 +27,7 @@ import LlamadaDelPortal from '../../components/portal/LlamadaDelPortal'
 import type { MensajeDeCanal } from '../../services/api/serviceDeskMercado'
 import type { PortalAjustesDelChat, PortalLlamada } from '../../services/api/tipos-alm'
 import '../../components/portal/ChatDelPortal.css'
-import { PortalButton, PortalCard, PortalTabs } from './PortalUI'
+import { PortalButton } from './PortalUI'
 import usePortalEnVivo, { enviarPorElPortal, type MensajeDelPortal } from './usePortalEnVivo'
 import '../../components/servicedesk/sdMercado.css'
 
@@ -40,184 +37,9 @@ const SONDEO_DEL_CHAT_MS = 5000
 const ESCRIBIENDO_MS = 6000
 /** Cada cuánto se avisa como mucho de que el cliente escribe (ms). */
 const AVISO_DE_ESCRITURA_MS = 3000
-/** Turnos que se mandan al asistente como contexto. */
-const TURNOS_DE_CONTEXTO = 6
 
 const D = <T,>(p: Promise<{ data: unknown }>) => p.then(r => r.data as T)
-const sustituir = (texto: string, valores: Record<string, string | number>) =>
-  Object.entries(valores).reduce((acc, [k, v]) => acc.split(`{${k}}`).join(String(v)), texto)
-
-interface Accion { id: string; action: string; params: { service_name?: string; description?: string }; expires_at: string }
-interface Articulo { id: string; number?: string | null; title: string; summary?: string | null }
-interface Intencion {
-  intent: string
-  engine?: 'ai' | 'rules'
-  reply?: string | null
-  notice?: string
-  action?: Accion
-  articles?: Articulo[]
-  result?: { tickets: { id: string; number: string; title: string; status: string }[]; asked_number: string | null }
-}
-interface Turno { id: number; pregunta: string; respuesta: Intencion; fecha: string }
 interface Conversacion { id: string; status: string; ticket_number: string | null; agent_read_at?: string | null }
-
-/** 16-11-2026 (pasada de diseño): Soporte enseña el asistente y el chat como
- *  pestañas propias (un solo nivel de pestañas); esta vista con sub-pestañas
- *  queda para quien la monte suelta. */
-export default function PortalAsistenteYChat() {
-  const tr = useLang()
-  const [vista, setVista] = useState('assistant')
-  return (
-    <div className="u-stack-12">
-      <PortalTabs value={vista} onChange={setVista} ariaLabel={tr('sdm_titulo')} tabs={[
-        { id: 'assistant', label: tr('sdm_asistente'), icon: <Bot size={14} /> },
-        { id: 'chat', label: tr('sdm_chat'), icon: <MessagesSquare size={14} /> },
-      ]} />
-      {vista === 'assistant' ? <PortalAsistente /> : <PortalChatEnVivo />}
-    </div>
-  )
-}
-
-/** Lo que el asistente contestó, como texto para el contexto de la IA. */
-function textoDeLaRespuesta(r: Intencion): string {
-  if (r.reply) return r.reply
-  if (r.result) return r.result.tickets.map(t => `${t.number} ${t.title} (${t.status})`).join('; ')
-  if (r.action) return `${r.action.action}: ${r.action.params.service_name || ''}`
-  return r.intent
-}
-
-export function PortalAsistente() {
-  const tr = useLang()
-  const idioma = useIdiomaDelPortal()
-  const [texto, setTexto] = useState('')
-  const [enviando, setEnviando] = useState(false)
-  const [turnos, setTurnos] = useState<Turno[]>([])
-  const [hecho, setHecho] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const siguiente = useRef(1)
-
-  const preguntar = async () => {
-    const pregunta = texto.trim()
-    if (!pregunta) return
-    setEnviando(true); setError(null); setHecho(null)
-    const history = turnos.slice(-TURNOS_DE_CONTEXTO).flatMap(t => [
-      { role: 'user', content: t.pregunta }, { role: 'assistant', content: textoDeLaRespuesta(t.respuesta).slice(0, 1900) }])
-    try {
-      const respuesta = await D<Intencion>(CLIENT_API.post('/sd/portal-assistant/intent', { message: pregunta, language: idioma, history }))
-      setTurnos(prev => [...prev, { id: siguiente.current++, pregunta, respuesta, fecha: new Date().toISOString() }])
-      setTexto('')
-    } catch { setError(tr('sdm_error')) }
-    finally { setEnviando(false) }
-  }
-  const decidir = async (turno: Turno, accion: Accion, confirmar: boolean) => {
-    setEnviando(true); setError(null)
-    try {
-      if (confirmar) {
-        const r = await D<{ ticket_number: string; approval_status: string | null }>(CLIENT_API.post(`/sd/portal-assistant/actions/${accion.id}/confirm`))
-        setHecho(sustituir(tr(r.approval_status === 'pending' ? 'sdm_pedido_pendiente' : 'sdm_pedido_creado'), { n: r.ticket_number }))
-      } else {
-        await CLIENT_API.post(`/sd/portal-assistant/actions/${accion.id}/cancel`)
-        setHecho(tr('sdm_cancelado'))
-      }
-      // La propuesta ya está decidida: deja de ofrecer los botones.
-      setTurnos(prev => prev.map(t => t.id === turno.id ? { ...t, respuesta: { ...t.respuesta, action: undefined } } : t))
-    } catch { setError(tr('sdm_error')) }
-    finally { setEnviando(false) }
-  }
-
-  return (
-    <PortalCard>
-      <div className="u-stack-12">
-        <div className="u-text2-xs">{tr('sdm_asistente_ayuda')}</div>
-        {/* 24-11-2026 (burbujas «como WhatsApp»): la misma fila y el mismo editor que los
-            chats; la pregunta del cliente a la derecha y el asistente a la izquierda. */}
-        {(turnos.length > 0 || enviando) && (
-          <div className="sdm-chat" role="log" aria-live="polite" aria-label={tr('sdm_asistente')}>
-            {turnos.map(t => (
-              <Fragment key={t.id}>
-                <FilaDeMensaje propio autor={tr('pas_you')} fecha={t.fecha}
-                  textos={{ mensajeDe: tr('governedconversations.mensaje_de', { name: tr('pas_you') }) }}
-                  cuerpo={<div className="chat-msg__body">{t.pregunta}</div>} />
-                <FilaDeMensaje autor={tr('sdm_asistente')} fecha={t.fecha} esBot
-                  textos={{ mensajeDe: tr('governedconversations.mensaje_de', { name: tr('sdm_asistente') }) }}
-                  cuerpo={<div className="chat-msg__body"><Respuesta r={t.respuesta} enviando={enviando} onDecidir={(a, ok) => decidir(t, a, ok)} /></div>} />
-              </Fragment>
-            ))}
-            {enviando && (
-              <FilaDeMensaje autor={tr('sdm_asistente')} fecha={null} esBot
-                textos={{ mensajeDe: tr('governedconversations.mensaje_de', { name: tr('sdm_asistente') }) }}
-                cuerpo={<div className="chat-msg__pensando" role="status">{tr('portalaichatwidget.pensando')}</div>} />
-            )}
-          </div>
-        )}
-        <EditorDeChat
-          valor={texto}
-          onCambiar={setTexto}
-          onEnviar={() => { if (texto.trim() && !enviando) void preguntar() }}
-          etiquetaCampo={tr('sdm_asistente')}
-          placeholder={tr('sdm_placeholder')}
-          etiquetaEnviar={tr('sdm_enviar')}
-          etiquetaEmoji={tr('governedconversations.insertar_emoji')}
-          desactivado={enviando}
-        />
-        {error && <div role="alert" className="u-danger u-text2-xs">{error}</div>}
-        {hecho && <div role="status" className="u-success u-text2-xs">{hecho}</div>}
-      </div>
-    </PortalCard>
-  )
-}
-
-function Respuesta({ r, enviando, onDecidir }: { r: Intencion; enviando: boolean; onDecidir: (a: Accion, ok: boolean) => void }) {
-  const tr = useLang()
-  const aviso = r.notice === 'ai_unavailable' && (
-    <div className="u-row-center-6 u-text3-xs" role="note"><AlertTriangle size={12} aria-hidden="true" />{tr('sdm_ia_no_disponible')}</div>
-  )
-  const respuestaLibre = r.reply ? <div>{r.reply}</div> : null
-  let cuerpo: ReactNode = null
-  if (r.intent === 'ticket_status' && r.result) {
-    cuerpo = r.result.tickets.length === 0
-      ? (respuestaLibre ? null : <div className="u-text2-xs">{r.result.asked_number ? sustituir(tr('sdm_ticket_no_encontrado'), { n: r.result.asked_number }) : tr('sdm_sin_abiertos')}</div>)
-      : (
-        <ul className="sdm-list">
-          {r.result.tickets.map(tk => (
-            <li key={tk.id} className="sdm-list__item"><span className="u-mono">{tk.number}</span>
-              <span className="u-flex1-min0 sdm-wrap">{tk.title}</span><span className="u-text2-xs">{tr(`sdm_estado_${tk.status}`)}</span></li>
-          ))}
-        </ul>
-      )
-  } else if (r.intent === 'kb_answer') {
-    cuerpo = r.articles && r.articles.length > 0 ? (
-      <div className="u-stack-8">
-        <div className="u-text3-2xs">{tr('sdm_articulos_sugeridos')}</div>
-        <ul className="sdm-list">
-          {r.articles.map(a => (
-            <li key={a.id} className="sdm-list__item"><BookOpen size={14} aria-hidden="true" />
-              <span className="u-flex1-min0 sdm-wrap"><span className="u-mono">{a.number}</span> {a.title}
-                {a.summary && <span className="u-text3-xs"> — {a.summary}</span>}</span></li>
-          ))}
-        </ul>
-      </div>
-    ) : (respuestaLibre ? null : <div className="u-text2-xs">{tr('sdm_kb_sin_resultados')}</div>)
-  } else if ((r.intent === 'catalog_request' || r.intent === 'password_reset') && r.action) {
-    const a = r.action
-    cuerpo = (
-      <div className="u-stack-8">
-        <div className="u-text1-sm-600">{sustituir(tr(r.intent === 'password_reset' ? 'sdm_propuesta_contrasena' : 'sdm_propuesta_catalogo'), { s: a.params.service_name || '' })}</div>
-        <div className="u-text3-xs">{tr('sdm_confirmar_ayuda')}</div>
-        <div className="u-actions-8">
-          <PortalButton variant="secondary" size="sm" icon={<X />} disabled={enviando} onClick={() => onDecidir(a, false)}>{tr('sdm_no')}</PortalButton>
-          <PortalButton size="sm" icon={<Check />} disabled={enviando} onClick={() => onDecidir(a, true)}>{tr('sdm_si_pedir')}</PortalButton>
-        </div>
-      </div>
-    )
-  } else if (!respuestaLibre && r.intent !== 'catalog_request' && r.intent !== 'password_reset') {
-    const claves: Record<string, string> = {
-      password_reset_unavailable: 'sdm_contrasena_no_disponible', catalog_no_match: 'sdm_catalogo_sin_coincidencia', none: 'sdm_no_entiendo',
-    }
-    cuerpo = <div className="u-text2-xs">{tr(claves[r.intent] || 'sdm_no_entiendo')}</div>
-  }
-  return <div className="u-stack-8">{aviso}{respuestaLibre}{cuerpo}</div>
-}
 
 /**
  * Chat en vivo de Soporte, lado del cliente (24-11-2026, docs/portal/CHAT_DEL_PORTAL.md §10).
@@ -229,7 +51,11 @@ function Respuesta({ r, enviando, onDecidir }: { r: Intencion; enviando: boolean
  * el cliente NO llama; ve el aviso de llamada del equipo con Aceptar y
  * Rechazar y cuelga (el servidor impone «solo el operador llama»).
  */
-export function PortalChatEnVivo() {
+export function PortalChatEnVivo({ traspaso = null, onTraspasado }: {
+  /** PENDIENTE 91: resumen que deja el asistente al pulsar «Hablar con una persona»; se envía y se pide a una persona. */
+  traspaso?: string | null
+  onTraspasado?: () => void
+} = {}) {
   const tr = useLang()
   const errorDe = useErrorDelPortal()
   const client = useClientAuth()?.client ?? null
@@ -270,6 +96,20 @@ export function PortalChatEnVivo() {
   }
   useEffect(() => { empezar() /* abre o sigue la conversación */ // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+  // PENDIENTE 91: «Hablar con una persona» desde el asistente: el resumen entra en el chat y se pide a una persona.
+  const traspasado = useRef<string | null>(null)
+  useEffect(() => {
+    if (!traspaso || traspasado.current === traspaso) return
+    traspasado.current = traspaso
+    void (async () => {
+      try {
+        const r = await D<{ conversation: Conversacion; messages: MensajeDeCanal[] }>(CLIENT_API.post('/sd/channels/livechat', { body: traspaso, language: document.documentElement.lang || undefined }))
+        setConv(r.conversation); anadir(r.messages)
+        if (r.conversation.status === 'bot') setConv(await D<Conversacion>(CLIENT_API.post(`/sd/channels/livechat/${r.conversation.id}/agent`)))
+      } catch (e) { fallo('sdm_error')(e) }
+      onTraspasado?.()
+    })()
+  }, [traspaso]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { api.ajustes().then(setAjustes).catch(() => { /* accesorio: sin ajustes no se ofrece adjuntar */ }) }, [api])
   const ponerAlDia = useCallback(async (id: string, completo = false) => {
     try {

@@ -386,6 +386,13 @@ def call_ai(
     tráfico IA bypasaba policies.
     """
     org_de_la_llamada = _org_de_la_llamada(db, organization_id, user_id)
+    # 21-12-2026 (PENDIENTE 91): si en esta misma petición ya no hubo ningún proveedor para la empresa, no se repite
+    # todo (gobierno, auditoría, gasto) para acabar igual: el asistente del portal llama hasta tres veces. No sale
+    # nada hacia ninguna IA, así que no hay entrada que filtrar. Solo con «sin proveedor», nunca tras un error puntual.
+    en_sesion = getattr(db, "info", None)
+    clave_sin_ia = ("_sin_proveedor_de_ia", organization_id or org_de_la_llamada)
+    if isinstance(en_sesion, dict) and en_sesion.get(clave_sin_ia):
+        return aviso_sin_proveedor()
     # 23-11-2026 (C-SD2): sin usuario, las politicas de la empresa de la llamada.
     governance_user = _resolver_usuario_de_gobernanza(
         db, user_id, skip_guardrails, organization_id or org_de_la_llamada)
@@ -446,6 +453,8 @@ def call_ai(
     # Si falló el provider, devolvemos un texto explícito de error que el
     # caller puede distinguir (#43): prefijo "⚠️". `es_aviso_de_ia()` lo detecta.
     if error_msg == SIN_PROVEEDOR:
+        if isinstance(en_sesion, dict):
+            en_sesion[clave_sin_ia] = True
         return aviso_sin_proveedor()
     if error_msg is not None:
         # M45 (auditoría 22-11-2026): al usuario solo el tipo de error (p. ej.

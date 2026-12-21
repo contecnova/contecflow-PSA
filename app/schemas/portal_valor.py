@@ -35,8 +35,15 @@ class DecisionIn(_Base):
 
 
 class PreguntaIn(_Base):
+    """Pregunta al asistente único del portal (PENDIENTE 91). El contexto sale de la conversación guardada."""
     mensaje: str = Field(min_length=1, max_length=2000)
-    historial: Optional[list[dict]] = Field(default=None, max_length=20)
+    sesion: Optional[str] = Field(default=None, max_length=_ID)
+    idioma: Optional[str] = Field(default=None, max_length=16)
+
+
+class ValoracionIn(_Base):
+    util: bool
+    comentario: Optional[str] = Field(default=None, max_length=2000)
 
 
 # ── Equipo (FDE) ────────────────────────────────────────────────────────────────────────────────────────────────────

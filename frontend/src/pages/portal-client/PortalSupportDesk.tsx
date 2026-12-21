@@ -9,7 +9,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   Headphones, Plus, Search, ArrowLeft, Megaphone, Bug, BookOpen,
   AlertTriangle, Wrench, CheckCircle2, Star, Send,
-  ClipboardList, HelpCircle, GitBranch, Clock, Bot, ArrowRight, MessagesSquare, Eye, ThumbsUp, Tag,
+  ClipboardList, HelpCircle, GitBranch, Clock, ArrowRight, MessagesSquare, Eye, ThumbsUp, Tag,
 } from 'lucide-react'
 import { useToast } from '../../context/ToastContext'
 import { fmtDate, fmtDateTime } from '../../utils/helpers'
@@ -17,7 +17,8 @@ import { CLIENT_API, useErrorDelPortal, useLang, useIdiomaDelPortal, useEtiqueta
 import PortalKbArticulo from './PortalKbArticulo'
 import { EVENTO_ABRIR_TICKET } from './CampanaDelPortal'
 import TraduccionAutomatica, { MarcaDeTraduccion, textoDe } from './TraduccionAutomatica'
-import { PortalAsistente, PortalChatEnVivo } from './PortalAsistenteYChat'
+import { PortalChatEnVivo } from './PortalAsistenteYChat'
+import { CLAVE_RESUMEN_PARA_PERSONA, EVENTO_ABRIR_CHAT_EN_VIVO } from './portalAsistenteApi'
 import {
   PortalPageHeader, PortalCard,
   PortalEmpty, PortalBadge,
@@ -101,7 +102,19 @@ export function PortalSupportDesk() {
   const [searchKB, setSearchKB] = useState('')
   // Revisión 2026-11: el artículo se listaba y no se podía abrir.
   const [articuloAbierto, setArticuloAbierto] = useState<string | null>(null)
-  const [tab, setTab] = useState('tickets')
+  // PENDIENTE 91: «Hablar con una persona» del asistente del portal abre el chat en vivo con su resumen.
+  const resumenPendiente = () => { try { const v = sessionStorage.getItem(CLAVE_RESUMEN_PARA_PERSONA); return v ? JSON.parse(v) as string : null } catch { /* accesorio: sin almacenamiento */ return null } }
+  const [traspaso, setTraspaso] = useState<string | null>(resumenPendiente)
+  const [tab, setTab] = useState(() => (traspaso ? 'chat' : 'tickets'))
+  useEffect(() => {
+    const abrir = () => { setTraspaso(resumenPendiente()); setTab('chat') }
+    window.addEventListener(EVENTO_ABRIR_CHAT_EN_VIVO, abrir)
+    return () => window.removeEventListener(EVENTO_ABRIR_CHAT_EN_VIVO, abrir)
+  }, [])
+  const traspasado = () => {
+    try { sessionStorage.removeItem(CLAVE_RESUMEN_PARA_PERSONA) } catch { /* accesorio */ }
+    setTraspaso(null)
+  }
   const [newComment, setNewComment] = useState('')
   const [createForm, setCreateForm] = useState({
     title: '', description: '', ticket_type: 'incident',
@@ -232,9 +245,8 @@ export function PortalSupportDesk() {
     { id: 'tickets', label: _t('support_tab_tickets'), icon: <Headphones size={14} />, badge: tickets.length },
     { id: 'kb',      label: _t('support_tab_kb'),      icon: <BookOpen size={14} /> },
     { id: 'announcements', label: _t('support_tab_ann'), icon: <Megaphone size={14} />, badge: announcements.length },
-    // Mejoras de mercado 16-11-2026: asistente que actúa y chat en vivo con traspaso a agente
-    // (pestañas de primer nivel: antes iban en una segunda barra dentro de «Asistente»).
-    { id: 'assistant', label: _t('sdm_asistente'), icon: <Bot size={14} /> },
+    // Mejoras de mercado 16-11-2026: chat en vivo con traspaso a agente. PENDIENTE 91: la pestaña «Asistente» se
+    // retiró; el asistente único del portal se abre desde la barra superior.
     { id: 'chat', label: _t('sdm_chat'), icon: <MessagesSquare size={14} /> },
   ]
 
@@ -445,8 +457,7 @@ export function PortalSupportDesk() {
       <PortalTabs tabs={tabs} value={tab} onChange={setTab} ariaLabel={_t('nav_support')} />
 
       {/* Tickets */}
-      {tab === 'assistant' && <PortalAsistente />}
-      {tab === 'chat' && <PortalChatEnVivo />}
+      {tab === 'chat' && <PortalChatEnVivo traspaso={traspaso} onTraspasado={traspasado} />}
       {tab === 'tickets' && (
         tickets.length === 0 ? (
           <PortalEmpty icon={Headphones} title={traducir('portalsupportdesk.no_tienes_tickets')}

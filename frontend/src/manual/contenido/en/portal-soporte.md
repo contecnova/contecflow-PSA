@@ -11,7 +11,7 @@ Each problem or request is a ticket: it has a number and its whole conversation 
 | Something is failing or you want to ask for something | [{{portal:nav_support}}](portal:support) |
 | Talk about the project with the team | [{{portal:nav_messages}}](portal:messages) |
 | Find out whether there is a general outage | [{{portal:pv.nav_estado}}](portal:estado) |
-| Ask about your data | [{{portal:pv.nav_asistente}}](portal:asistente_cuenta) |
+| Ask about your account, your projects or your tickets | The {{portal:asis.abrir}} icon, top right |
 
 ## Opening a ticket
 
@@ -56,10 +56,10 @@ While you type, articles with the solution may appear. If one works for you, pre
 
 ## Talking to someone now
 
-In [{{portal:nav_support}}](portal:support) you have two more tabs:
+You have two ways:
 
-- **{{portal:sdm_asistente}}:** replies instantly. Ask it about a ticket or ask it for something from the catalogue. It requests nothing until you press {{portal:sdm_si_pedir}}.
-- **{{portal:sdm_chat}}:** press {{portal:sdm_hablar_persona}} and someone from the team will help you.
+- **{{portal:asis.titulo}}:** replies instantly from any page. It is explained below.
+- **{{portal:sdm_chat}}:** in [{{portal:nav_support}}](portal:support), press {{portal:sdm_hablar_persona}} and someone from the team will help you.
 
 If we call you through the portal, the notice appears with {{portal:governedconversations.aceptar}} and {{portal:governedconversations.rechazar}}. No call is recorded unless you say yes.
 
@@ -72,18 +72,24 @@ If we call you through the portal, the notice appears with {{portal:governedconv
 
 Press an incident of yours to open its ticket. Those opened by someone else are only shown by name.
 
-## Asking about your account
+## Asking the assistant
 
-1. Open [{{portal:pv.nav_asistente}}](portal:asistente_cuenta).
-2. Write in {{portal:pv.tu_pregunta}}, for example: “how many incidents did we have this month?”.
-3. Press {{portal:pv.preguntar}}. It answers using only your company's data.
-4. If it offers to create a request and you agree, press {{portal:pv.crear_peticion}}.
+The {{portal:asis.titulo}} is in the top bar, on every page. It answers using only your company's data.
+
+1. Press the {{portal:asis.abrir}} icon. A panel opens on the right.
+2. Write your question, for example: “how many incidents did we have this month?”, “how is ticket 1234 going?” or “how is the website project going?”.
+3. The answer comes with cards showing the data and, if it comes from the knowledge base, the articles it is based on.
+4. If it offers to order something from the catalogue or create a request, it does nothing until you press {{portal:sdm_si_pedir}} or {{portal:pv.crear_peticion}}. If you do not want it, press {{portal:sdm_no}}.
+5. Mark the answer with 👍 or 👎 to say whether it helped. It helps us improve it.
+6. If you would rather talk to a person, press {{portal:sdm_hablar_persona}}: the {{portal:sdm_chat}} opens with what you have already asked.
+
+The conversation stays when you move to another page. To start a new one, press {{portal:portalaichatwidget.nueva_conversacion}}.
 
 ## If something goes wrong
 
 | What you see | What to do |
 |---|---|
 | The button to open the ticket is greyed out | The title or the description is missing |
-| {{portal:pv.asistente_sin_datos}} | Ask it another way or open a ticket |
+| {{portal:asis.no_entiendo}} | Ask it another way, press {{portal:sdm_hablar_persona}} or open a ticket |
 | You cannot find a colleague's ticket | Ask them for the number: your list shows your own |
 | Your chat gets no reply | Open a ticket: it is not lost and we will notify you by email |

@@ -66,13 +66,22 @@ def cliente_de(db, cliente) -> str:
     """La empresa cliente del usuario del portal; 403 `portal_sin_cliente` si no tiene ninguna."""
     if getattr(cliente, "client_org_id", None):
         return cliente.client_org_id
-    from app.models.project import Project
-    ids = cliente.get_project_ids()
-    if ids:
-        fila = db.query(Project.client_id).filter(Project.organization_id == cliente.organization_id,
-                                                  Project.id.in_(ids), Project.client_id.isnot(None)).first()
-        if fila and fila[0]:
-            return fila[0]
+    # 21-12-2026 (PENDIENTE 91): el asistente del portal la pedía 6 veces por pregunta; una por petición.
+    clave = ("_cliente_de", getattr(cliente, "id", None))
+    en_sesion = getattr(db, "info", None)
+    if isinstance(en_sesion, dict) and clave in en_sesion:
+        valor = en_sesion[clave]
+    else:
+        from app.models.project import Project
+        ids = cliente.get_project_ids()
+        fila = db.query(Project.client_id).filter(
+            Project.organization_id == cliente.organization_id, Project.id.in_(ids),
+            Project.client_id.isnot(None)).first() if ids else None
+        valor = fila[0] if fila and fila[0] else None
+        if isinstance(en_sesion, dict):
+            en_sesion[clave] = valor
+    if valor:
+        return valor
     raise error(403, "portal_sin_cliente")
 
 

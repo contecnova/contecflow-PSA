@@ -52,7 +52,6 @@ from app.api.v1.endpoints.service_desk import (
     sla_y_ciclos,
     canales,
     cmdb_mercado,
-    asistente_del_portal,
     cambios_estandar,
 )
 
@@ -97,12 +96,12 @@ router.include_router(canal_correo.router)
 router.include_router(change_calendar.router)
 router.include_router(monitorizacion.router)
 # Mejoras de mercado 16-11-2026: IA del ticket, SLA condicionales y ciclos de
-# vida, canales (Slack, Teams, WhatsApp, chat en vivo), clases de CI y el
-# asistente del portal que actua.
+# vida, canales (Slack, Teams, WhatsApp, chat en vivo) y clases de CI. El asistente del
+# portal que actua (`/portal-assistant`) se retiro el 18-12-2026 (PENDIENTE 91): lo sirve
+# el asistente unico del portal, `/portal/asistente`.
 router.include_router(ia_del_ticket.router)
 router.include_router(sla_y_ciclos.router)
 router.include_router(canales.router)
 router.include_router(cmdb_mercado.router)
-router.include_router(asistente_del_portal.router)
 # 23-11-2026 (A-SD19): catalogo de cambios estandar del CAB.
 router.include_router(cambios_estandar.router)

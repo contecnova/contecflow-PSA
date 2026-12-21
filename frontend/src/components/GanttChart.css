@@ -46,6 +46,9 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  /* 21-12-2026: el mismo alto que el diagrama (`.gantchar-box-9`). Sin tope, la columna crecía con todas las filas,
+     estiraba la tarjeta y al bajar con la página salía hueco: solo se pintan las filas del tramo a la vista. */
+  max-height: 540px;
 }
 .gantchar-txt-2 {
   font-size: var(--text-2xs);
@@ -57,6 +60,7 @@
 .gantchar-box-5 {
   overflow: hidden;
   flex: 1;
+  min-height: 0; /* sin esto el hijo flexible crece con su contenido y `scrollTop` no hace nada */
 }
 .gantchar-box-6 {
   background: none;

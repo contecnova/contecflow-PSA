@@ -108,6 +108,8 @@ It reads new tickets and proposes what to do. It needs [artificial intelligence]
 2. Leave it in the mode that only proposes for a few weeks and see whether it gets it right.
 3. Only then switch to the mode that acts on its own, with a high {{sd_mercado.umbral_resolver}}, such as 0.9.
 
+In {{sd_mercado.agente_titulo}} → {{sd_mercado.agente_playbooks}}, click a playbook's name to see which words and categories trigger it, up to which priority it acts and its steps. Built-in ones can only be viewed; your own are edited by whoever administers the service desk.
+
 ### {{ajustes.s_sd_autorresolucion}}
 
 It answers questions that were already resolved before. In [this section](app:/settings/sd-autorresolucion) you decide how sure it must be to answer on its own, how long the client has to say it didn't help and after how many hours it closes. The confidence to resolve has to be higher than the one to suggest.

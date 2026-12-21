@@ -7,7 +7,7 @@
  */
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Button, Input, Modal, PieDeModal, Select, Textarea } from '../ui'
+import { Button, EmptyState, Input, Modal, PieDeModal, Select, Textarea } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
 import { autoWorkflowsApi } from '../../services/api'
@@ -64,7 +64,7 @@ export default function EditarFlujo({ flujo, onClose }: { flujo: FlujoDeAutomati
         <Select label={t('pagina_ent.flujo_estado')} placeholder={false} value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value }))}
           options={ESTADOS_DE_FLUJO.map(v => ({ value: v, label: etiquetaCodigo(t, 'estado', v) }))} />
         <div className="ds-eyebrow">{t('pagina_ent.flujo_reintentos_por_paso')}</div>
-        {pasos.length === 0 ? <div className="u-text2-sm">{t('pagina_ent.flujo_sin_pasos')}</div> : pasos.map(p => (
+        {pasos.length === 0 ? <EmptyState compacto title={t('pagina_ent.flujo_sin_pasos')} /> : pasos.map(p => (
           <div key={p.id} className="ds-card ds-card--inset u-stack-14">
             <div className="u-text1-base-600">{p.name || t('pagina_ent.flujo_paso_n', { n: p.order + 1 })}</div>
             <div className="ui-rejilla-campos">

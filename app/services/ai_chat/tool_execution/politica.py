@@ -124,10 +124,12 @@ POLITICAS_DEL_PORTAL: dict[str, PoliticaDelPortal] = {
     # lectura acotada a la empresa cliente y a los permisos del usuario del portal.
     "cuenta_incidencias":     PoliticaDelPortal(_GET, "/portal/valor/estado", False),
     "cuenta_gasto":           PoliticaDelPortal(_GET, "/portal/valor/proyecto", False),
-    "cuenta_decisiones":      PoliticaDelPortal(_GET, "/portal/valor/asistente", False),
+    "cuenta_decisiones":      PoliticaDelPortal(_GET, "/portal/asistente", False),
     "cuenta_aprobaciones":    PoliticaDelPortal(_GET, "/portal/valor/aprobaciones", False),
     "cuenta_facturas":        PoliticaDelPortal(_GET, "/portal/valor/facturas", False),
     "cuenta_valor":           PoliticaDelPortal(_GET, "/portal/valor/portada", False),
+    # PENDIENTE 91 (asistente único del portal): sus proyectos, lo que contestaba el antiguo chat flotante.
+    "cuenta_proyectos":       PoliticaDelPortal(_GET, "/portal/dashboard", False),
 }
 
 

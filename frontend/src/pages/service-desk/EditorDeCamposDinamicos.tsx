@@ -8,7 +8,7 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Trash2 } from 'lucide-react'
-import { Button, Checkbox, IconButton, Input } from '../../components/ui'
+import { Button, Checkbox, EmptyState, IconButton, Input } from '../../components/ui'
 import { sdDynamicFormsApi } from '../../services/api'
 import type { SdCampoDinamico, SdReglasDinamicas } from '../../services/api/tipos-sd'
 import { useAppT } from '../../i18n/AppLangContext'
@@ -47,7 +47,7 @@ export default function EditorDeCamposDinamicos({ reglas }: { reglas: SdReglasDi
   return (
     <div className="u-stack-10">
       <div className="u-text2-sm">{t('createticket.editar_campos_ayuda')}</div>
-      {campos.length === 0 && <div className="u-text3-xs">{t('createticket.sin_campos')}</div>}
+      {campos.length === 0 && <EmptyState compacto title={t('createticket.sin_campos')} />}
       {campos.map((c, i) => (
         <div key={c.id} className="u-row-between">
           <div className="u-flex1-min0 ui-rejilla-campos">

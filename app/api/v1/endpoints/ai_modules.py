@@ -3,17 +3,15 @@ ai_modules — thin router delegating to app.services.ai_modules
 """
 from app.core.constantes import NOMBRE_DEL_PRODUCTO
 from app.core.modulos_ia import exigir_modulo_ia
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFile, File, Body
+from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, Body
 from sqlalchemy.orm import Session
 from typing import Optional
 
 from app.db.session import get_db
 from app.core.deps import get_current_user, requiere_capacidad
-from app.core.ratelimit import limiter
 from app.core.uploads import UploadProfile, read_and_validate_upload_sync, read_upload_within_limit_sync, validate_audio_upload
 from app.core.responses import APIListResponse, APIResponse
 from app.models.user import User
-from app.core.deps import get_current_portal_client
 import app.services.ai_modules as _svc
 from app.core.codigos_de_error import error_http, desde_valor
 
@@ -368,56 +366,8 @@ def process_voice_command(
     ))
 
 
-# ═══════════════════════════════════════════════════════════════════════════════
-# INTELLIGENT CLIENT PORTAL AI
-# ═══════════════════════════════════════════════════════════════════════════════
-
-CLIENT_AI_SYSTEM = """Eres el asistente de IA del portal de cliente de """ + NOMBRE_DEL_PRODUCTO + """.
-Ayudas a los clientes a entender el estado de sus proyectos de forma clara y profesional.
-IMPORTANTE: Solo tienes acceso a los datos del proyecto del cliente. Nunca reveles información de otros clientes,
-datos financieros internos (márgenes, costes internos) ni información confidencial del equipo.
-Responde siempre en el idioma del cliente. Sé transparente y profesional.
-Datos disponibles del proyecto:
-{project_data}"""
-
-
-@router.post("/portal-ai/chat", summary="Chat IA en portal de cliente")
-# Rate limit: esto llama a un LLM de pago. Sin tope, un token de cliente filtrado
-# —o simplemente un bucle— quema presupuesto de proveedor sin freno.
-# (auditoría 2026-08, docs/AUDIT_2026_08_SECOND_PASS.md §6)
-@limiter.limit("20/minute")
-def client_portal_chat(
-    request: Request,
-    payload: dict = Body(...),
-    db: Session = Depends(get_db),
-    client=Depends(get_current_portal_client),
-):
-    """Chat IA del portal.
-
-    CAMBIO DE CONTRATO (auditoría 2026-08 §6): antes el token de cliente viajaba en
-    el body como `client_token`. Ahora se autentica por cookie de portal o cabecera
-    `Authorization`, como el resto de la superficie de portal. Motivos: un token en
-    el body acaba en logs con más facilidad, y la authz por dependencia sí es
-    auditable por herramientas (antes esta ruta figuraba como "pública" en el
-    guard-test de cobertura de authz).
-
-    El frontend ya usaba la variante por cookie (`POST /portal/ai-chat`), así que
-    este cambio no afecta a la aplicación; sí afectaría a integraciones externas que
-    siguieran enviando `client_token` en el body.
-    """
-    try:
-        return APIResponse.ok(data=_svc.client_portal_chat_authenticated(
-            db, client, payload.get("message", ""), payload.get("session_id"),
-        ))
-    except ValueError as e:
-        err = str(e)
-        # 16-11-2026: con codigo (`err_srv.*` en el portal); `detail` como antes.
-        from app.core.errores import ErrorDeDominio
-        if "missing_fields" in err:
-            raise ErrorDeDominio(400, "message required", code="mensaje_obligatorio", params={})
-        if "invalid_token" in err:
-            raise ErrorDeDominio(401, "Token de cliente inválido", code="sesion_invalida", params={})
-        raise desde_valor(400, e)
+# PENDIENTE 91 (18-12-2026): el chat IA del portal (`POST /portal-ai/chat`) se retiró; el portal tiene un único
+# asistente en `POST /portal/asistente` (app/api/v1/endpoints/portal_asistente.py).
 
 
 # ─── Revenue forecast (pure-Python linear regression) ────────────────────────

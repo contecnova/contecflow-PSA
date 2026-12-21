@@ -64,6 +64,9 @@ router.include_router(mis_datos_rgpd.router, prefix="/mis-datos-rgpd", tags=["Mi
 from app.api.v1.endpoints import portal_valor, portal_valor_equipo  # noqa: E402
 router.include_router(portal_valor.router, prefix="/portal/valor", tags=["Portal Cliente — valor"])
 router.include_router(portal_valor_equipo.router, prefix="/portal-valor", tags=["Portal de valor (equipo)"])
+# PENDIENTE 91: asistente único del portal (sustituye a /portal/valor/asistente, /sd/portal-assistant y /portal/ai-chat).
+from app.api.v1.endpoints import portal_asistente  # noqa: E402
+router.include_router(portal_asistente.router, prefix="/portal/asistente", tags=["Portal Cliente — asistente"])
 # PENDIENTE 76, bloques 5-7 (docs/portal/PORTAL_SERVICIO.md): autoservicio, reuniones, documentación viva,
 # integraciones, cumplimiento, alertas y formación del portal (antes de client_portal por sus rutas genéricas).
 from app.api.v1.endpoints import portal_servicio, portal_servicio_equipo  # noqa: E402

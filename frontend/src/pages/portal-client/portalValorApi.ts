@@ -1,7 +1,7 @@
 /**
  * Portal de valor (PENDIENTE 76, bloques 1-4; docs/portal/PORTAL_DE_VALOR.md): llamadas del portal a
  * `/portal/valor/*` (app/api/v1/endpoints/portal_valor.py) y sus tipos. Todo va por código (INF-, APC-, número de
- * factura, FR-…); los ids solo viajan (la propuesta del asistente) y nunca se pintan.
+ * factura, FR-…); los ids nunca se pintan. El asistente está en `portalAsistenteApi.ts` (PENDIENTE 91).
  */
 import { CLIENT_API } from './portalClientContext'
 
@@ -91,11 +91,6 @@ export interface ProyectoEnVivo {
   }
 }
 
-export interface RespuestaDelAsistente {
-  respuesta: string | null; motor: 'ia' | 'reglas'; datos: Record<string, Record<string, unknown>>
-  herramientas: string[]; propuesta: { accion: string; titulo: string; caduca: string | null } | null
-}
-
 export interface Votacion {
   codigo: string; titulo: string; descripcion: string; estado: string; prioridad: string | null
   proyecto: ProyectoRef | null; votos: number; mio: boolean; creada: string | null; propia: boolean
@@ -121,9 +116,6 @@ export const portalValorApi = {
   confirmarPagoDePruebas: (codigo: string) => D<{ codigo: string; estado: string; factura: string | null }>(CLIENT_API.post(`${B}/pagos/${encodeURIComponent(codigo)}/confirmar`)),
   estado: () => D<EstadoDelServicio>(CLIENT_API.get(`${B}/estado`)),
   proyecto: () => D<{ proyectos: ProyectoEnVivo[]; ve_presupuesto: boolean }>(CLIENT_API.get(`${B}/proyecto`)),
-  preguntar: (mensaje: string, historial: { role: string; content: string }[]) => D<RespuestaDelAsistente>(CLIENT_API.post(`${B}/asistente`, { mensaje, historial })),
-  confirmarPropuesta: (accion: string) => D<{ codigo: string | null; titulo: string | null }>(CLIENT_API.post(`${B}/asistente/${encodeURIComponent(accion)}/confirmar`)),
-  cancelarPropuesta: (accion: string) => D<unknown>(CLIENT_API.post(`${B}/asistente/${encodeURIComponent(accion)}/cancelar`)),
   votaciones: () => D<Votacion[]>(CLIENT_API.get(`${B}/votaciones`)),
   votacion: (codigo: string) => D<VotacionDetalle>(CLIENT_API.get(`${B}/votaciones/${encodeURIComponent(codigo)}`)),
   votar: (codigo: string) => D<{ codigo: string; votos: number; mio: boolean }>(CLIENT_API.post(`${B}/votaciones/${encodeURIComponent(codigo)}/voto`)),

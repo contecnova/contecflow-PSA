@@ -11,7 +11,7 @@ Cada problema o petición es un ticket: tiene un número y toda su conversación
 | Algo falla o quieres pedir algo | [{{portal:nav_support}}](portal:support) |
 | Hablar del proyecto con el equipo | [{{portal:nav_messages}}](portal:messages) |
 | Saber si hay una avería general | [{{portal:pv.nav_estado}}](portal:estado) |
-| Preguntar por tus datos | [{{portal:pv.nav_asistente}}](portal:asistente_cuenta) |
+| Preguntar por tu cuenta, tus proyectos o tus tickets | El icono {{portal:asis.abrir}}, arriba a la derecha |
 
 ## Abrir un ticket
 
@@ -56,10 +56,10 @@ Mientras escribes pueden salir artículos con la solución. Si uno te sirve, pul
 
 ## Hablar con alguien ahora
 
-En [{{portal:nav_support}}](portal:support) tienes dos pestañas más:
+Tienes dos formas:
 
-- **{{portal:sdm_asistente}}:** contesta al momento. Pregúntale por un ticket o pídele algo del catálogo. No pide nada hasta que pulses {{portal:sdm_si_pedir}}.
-- **{{portal:sdm_chat}}:** pulsa {{portal:sdm_hablar_persona}} y te atenderá alguien del equipo.
+- **{{portal:asis.titulo}}:** contesta al momento desde cualquier página. Lo explicamos abajo.
+- **{{portal:sdm_chat}}:** en [{{portal:nav_support}}](portal:support), pulsa {{portal:sdm_hablar_persona}} y te atenderá alguien del equipo.
 
 Si te llamamos por el portal, saldrá el aviso con {{portal:governedconversations.aceptar}} y {{portal:governedconversations.rechazar}}. Ninguna llamada se graba sin que tú digas que sí.
 
@@ -72,18 +72,24 @@ Si te llamamos por el portal, saldrá el aviso con {{portal:governedconversation
 
 Pulsa una incidencia tuya para abrir su ticket. Las que ha abierto otra persona solo se ven por el nombre.
 
-## Preguntar por tu cuenta
+## Preguntar al asistente
 
-1. Abre [{{portal:pv.nav_asistente}}](portal:asistente_cuenta).
-2. Escribe en {{portal:pv.tu_pregunta}}, por ejemplo: «¿cuántas incidencias tuvimos este mes?».
-3. Pulsa {{portal:pv.preguntar}}. Contesta solo con los datos de tu empresa.
-4. Si te propone crear una petición y te parece bien, pulsa {{portal:pv.crear_peticion}}.
+El {{portal:asis.titulo}} está en la barra de arriba, en todas las páginas. Contesta solo con los datos de tu empresa.
+
+1. Pulsa el icono {{portal:asis.abrir}}. Se abre un panel a la derecha.
+2. Escribe tu pregunta, por ejemplo: «¿cuántas incidencias tuvimos este mes?», «¿cómo va el ticket 1234?» o «¿cómo va el proyecto de la web?».
+3. La respuesta trae fichas con los datos y, si viene de la base de conocimiento, los artículos en que se apoya.
+4. Si te propone pedir algo del catálogo o crear una petición, no hace nada hasta que pulses {{portal:sdm_si_pedir}} o {{portal:pv.crear_peticion}}. Si no lo quieres, pulsa {{portal:sdm_no}}.
+5. Marca con 👍 o 👎 si la respuesta te ha servido. Nos ayuda a mejorarla.
+6. Si prefieres a una persona, pulsa {{portal:sdm_hablar_persona}}: se abre el {{portal:sdm_chat}} con lo que ya has preguntado.
+
+La conversación se mantiene aunque cambies de página. Para empezar otra, pulsa {{portal:portalaichatwidget.nueva_conversacion}}.
 
 ## Si algo no sale
 
 | Qué ves | Qué hacer |
 |---|---|
 | El botón de abrir el ticket está apagado | Faltan el título o la descripción |
-| {{portal:pv.asistente_sin_datos}} | Pregúntalo de otra manera o abre un ticket |
+| {{portal:asis.no_entiendo}} | Pregúntalo de otra manera, pulsa {{portal:sdm_hablar_persona}} o abre un ticket |
 | No encuentras el ticket de un compañero | Pídele el número: en tu lista salen los tuyos |
 | Tu chat no tiene respuesta | Abre un ticket: no se pierde y te avisamos por correo |

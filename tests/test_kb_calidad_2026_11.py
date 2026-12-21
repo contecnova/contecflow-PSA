@@ -41,7 +41,10 @@ def ia(monkeypatch):
         vistos.append(system or "")
         return "respuesta"
     monkeypatch.setattr("app.api.v1.endpoints.ai_chat.call_ai", _falso)
-    monkeypatch.setattr("app.services.ai_modules.client_portal.call_ai_unified", _falso)
+    # PENDIENTE 91: el portal pregunta al asistente único; su cuenta redacta con `_ia` (y sin IA de soporte).
+    monkeypatch.setattr("app.services.portal_valor.asistente._ia",
+                        lambda db, cliente, mensajes, sistema: _falso(db, mensajes, system=sistema))
+    monkeypatch.setattr("app.services.service_desk.asistente_del_portal_ia._llamar_ia", lambda *a, **k: None)
     return vistos
 
 
@@ -74,7 +77,7 @@ def _cliente_del_portal(client, admin_token):
 
 
 def _portal_chat(client, texto):
-    r = client.post("/api/v1/portal/ai-chat", json={"message": texto})
+    r = client.post("/api/v1/portal/asistente", json={"mensaje": texto})
     assert r.status_code == 200, r.text
     return r.json()["data"]
 
@@ -90,9 +93,9 @@ def test_EL_HALLAZGO_la_pregunta_del_cliente_sin_articulo_queda_como_hueco(clien
 def test_el_portal_cita_solo_articulos_publicos(client, admin_token, db, ia):
     _articulo(db, is_public=False)
     _cliente_del_portal(client, admin_token)
-    assert _portal_chat(client, "Como configuro la VPN de la oficina")["sources"] == []
+    assert _portal_chat(client, "Como configuro la VPN de la oficina")["fuentes"] == []
     _articulo(db, numero="KB-0902")
-    assert [s["number"] for s in _portal_chat(client, "Como configuro la VPN de la oficina")["sources"]] == ["KB-0902"]
+    assert [s["numero"] for s in _portal_chat(client, "Como configuro la VPN de la oficina")["fuentes"]] == ["KB-0902"]
 
 
 def test_EL_HALLAZGO_la_correccion_se_aplica_al_momento(client, admin_token, pm_token, db, ia):

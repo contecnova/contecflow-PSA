@@ -110,26 +110,41 @@ def test_EL_HALLAZGO_lo_que_crea_un_superadmin_hereda_la_organizacion_del_proyec
 
 
 def test_EL_HALLAZGO_el_chat_del_portal_solo_ve_los_proyectos_del_cliente(client, pm_token, db, monkeypatch):
-    """Sin empresa, `client_name ILIKE '%%'` le pasaba al modelo los de otros clientes."""
-    from app.services.ai_modules import client_portal as chat
+    """Sin empresa, `client_name ILIKE '%%'` le pasaba al modelo los de otros clientes.
+
+    PENDIENTE 91: el chat flotante es ahora el asistente único (`/portal/asistente`, herramienta `cuenta_proyectos`)."""
+    import json
+    from app.services.portal_valor import asistente as cuenta
+    from app.services.service_desk import asistente_del_portal_ia
     otro = client.post("/api/v1/projects", headers=auth(pm_token), json={
         "name": "De otro cliente", "code": "OTRO1", "status": "active", "billing_type": "time_material"})
     assert otro.status_code in (200, 201), otro.text
     _portal(client, pm_token)
-    vistos = {}
+    vistos = []
+    respuestas = iter([json.dumps({"herramientas": [{"nombre": "cuenta_proyectos", "args": {}}]}), "ok"])
 
-    def _ia(db, messages, system=None, **k):
-        vistos["system"] = system
-        return "ok"
-    monkeypatch.setattr(chat, "call_ai_unified", _ia)
-    r = client.post("/api/v1/portal/ai-chat", json={"message": "¿Cómo va?"})
+    def _ia(db, cliente, mensajes, sistema):
+        vistos.append(sistema)
+        return next(respuestas)
+    monkeypatch.setattr(cuenta, "_ia", _ia)
+    monkeypatch.setattr(asistente_del_portal_ia, "_llamar_ia", lambda *a, **k: None)
+    r = client.post("/api/v1/portal/asistente", json={"mensaje": "¿Qué tal vamos?"})
     assert r.status_code == 200, r.text
-    assert "Revision" in vistos["system"] and "De otro cliente" not in vistos["system"]
+    assert "Revision" in vistos[-1] and "De otro cliente" not in vistos[-1]
 
 
 def test_EL_HALLAZGO_sin_IA_el_cliente_recibe_su_resumen_y_no_instrucciones_internas(client, pm_token, db, monkeypatch):
-    from app.services.ai_modules import client_portal as chat
+    from app.services.portal_valor import asistente as cuenta
+    from app.services.service_desk import asistente_del_portal_ia
     _portal(client, pm_token)
-    monkeypatch.setattr(chat, "call_ai_unified", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("⚠️ No hay ningún proveedor")))
-    texto = client.post("/api/v1/portal/ai-chat", json={"message": "hola"}).json()["data"]["response"]
-    assert "Revision" in texto and "Conectores" not in texto and "Error del asistente" not in texto
+    monkeypatch.setattr(cuenta, "_ia", lambda *a, **k: None)
+    monkeypatch.setattr(asistente_del_portal_ia, "_llamar_ia", lambda *a, **k: None)
+    d = client.post("/api/v1/portal/asistente", json={"mensaje": "hola"}).json()["data"]
+    assert d["motor"] == "reglas" and d["respuesta"] is None
+    assert [p["name"] for p in d["datos"]["cuenta_proyectos"]["projects"]] == ["Revision"]
+    assert "Conectores" not in json_de(d) and "Error del asistente" not in json_de(d)
+
+
+def json_de(d) -> str:
+    import json
+    return json.dumps(d, ensure_ascii=False)

@@ -11,7 +11,7 @@ import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Pencil, Plus, Repeat, Trash2 } from 'lucide-react'
 import {
-  AccionesDeFila, BarraDeFiltros, Button, CampoFecha, EmptyState, GrupoDeOpciones, IconButton, Input, isoLocal, Modal, Select,
+  AccionesDeFila, Button, CampoFecha, EmptyState, GrupoDeOpciones, IconButton, Input, isoLocal, Modal, Select, SelectorDeContexto,
   StatusBadge, Switch, Tabla, Textarea, useErroresDeCampo,
 } from '../../components/ui'
 import type { ColumnaTabla } from '../../components/ui'
@@ -225,14 +225,14 @@ export function TareasRecurrentes({ projectId, onProyecto, proyectos, personas }
 
   return (
     <>
-      <BarraDeFiltros acciones={nueva}>
-        <Select suelto placeholder={false} aria-label={t('tasks.all_projects')} value={projectId} onChange={e => onProyecto(e.target.value)}>
+      <SelectorDeContexto acciones={nueva}>
+        <Select label={t('tareas_recurrentes.col_proyecto')} placeholder={false} value={projectId} onChange={e => onProyecto(e.target.value)}>
           <option value="">{t('tasks.all_projects')}</option>
           {proyectos.map(p => <option key={p.id} value={p.id}>{nombreDeProyecto(p)}</option>)}
         </Select>
-      </BarraDeFiltros>
+      </SelectorDeContexto>
       {!isLoading && reglas.length === 0 ? (
-        <EmptyState icon={<Repeat size={28} />} title={t('tareas_recurrentes.vacio_titulo')}
+        <EmptyState icon={<Repeat />} title={t('tareas_recurrentes.vacio_titulo')}
           description={t(gestiona ? 'tareas_recurrentes.vacio_desc_gestion' : 'tareas_recurrentes.vacio_desc')} action={nueva} />
       ) : (
         <Tabla etiqueta={t('tareas_recurrentes.titulo_lista')} filas={reglas} claveDeFila={r => r.id} columnas={columnas}

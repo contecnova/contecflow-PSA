@@ -4586,3 +4586,15 @@ La dirección de un proyecto concreto lleva su identificador interno; en pantall
   - La primera no tiene «Subir» activo ni la última «Bajar».
   - El orden se mantiene al recargar. Con el sprint de otra empresa o de otro proyecto la ruta responde que no existe.
 - **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-PRY-355 · Gantt con muchas tareas: bajar y subir
+- **Ruta:** `/gantt` (también el Gantt del proyecto y de épicas) · **Rol:** pm · **Tipo:** regresión
+- **Precondición:** Un proyecto con más de 100 tareas (la demo).
+- **Pasos:**
+  1. Bajar hasta el final con la rueda sobre el diagrama y después sobre la columna de nombres.
+  2. Subir de nuevo.
+- **Esperado:**
+  - Los nombres y las barras salen siempre alineados en cada tramo, sin huecos vacíos ni tener que volver a subir.
+  - La rueda sobre los nombres desplaza el diagrama.
+  - La tarjeta no se estira más que el diagrama.
+- **Resultado:** ☐ OK ☐ KO — notas:

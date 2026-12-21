@@ -53,7 +53,6 @@ SIN_AUDITORIA_COMUN: dict[str, str] = {
     r"^/api/v1/auth(/|$)": "acceso a la plataforma: eventos de seguridad propios (security_events, sesiones) y "
                            "la auditoría del login",
     r"^/api/v1/portal(/|$)": "principal del portal (ClientUser): sus servicios auditan con su propio registro",
-    r"^/api/v1/portal-ai(/|$)": "principal del portal (ClientUser)",
     r"^/api/v1/supplier-portal(/|$)": "principal del portal del proveedor: auditado en app/services/proveedores/portal.py",
     r"^/api/v1/scim(/|$)": "token de máquina SCIM: el alta y la baja de personas se auditan en user_service",
     r"^/api/v1/collaboration(/|$)": "chat interno: registro de cumplimiento en la auditoría común "

@@ -1449,6 +1449,46 @@ Cada ruta que el servidor dejaba editar sin pantalla tiene ahora pantalla, o se 
 - **RGPD y retención:** sin datos personales nuevos. El borrador del chat es texto de la propia persona: se borra al
   enviarlo.
 
+## 7.45 Asistente único del portal (PENDIENTE 91, 21-12-2026; sin migración)
+
+Los tres asistentes del portal («Pregunta a tu cuenta», la pestaña «Asistente» de Soporte y la burbuja de IA) pasan a
+ser uno: icono en la barra superior y `POST /portal/asistente` (detalle en
+[portal/PORTAL_DE_VALOR.md §8](portal/PORTAL_DE_VALOR.md)). Se retiran 10 rutas (`/portal/valor/asistente*`,
+`/sd/portal-assistant/*`, `/portal/ai-chat*` y `/portal-ai/chat`) y sus entradas de catálogo GRC, ABAC, auditoría de
+escrituras y procesos de módulo.
+
+- **Privilegios:** solo la sesión del portal (`get_current_client`); nada del equipo. Datos solo de su empresa y de sus
+  proyectos asignados: sesión, propuesta o respuesta ajena = 404 (o conversación nueva). Herramientas de la cuenta con
+  política en `POLITICAS_DEL_PORTAL` (falla cerrado; la nueva `cuenta_proyectos` no necesita permiso especial). Sin
+  `can_view_budget` no hay gasto ni facturas; sin `can_request_changes`, no se propone petición. Nada se crea sin que
+  el cliente confirme (`sd_portal_assistant_actions`, con caducidad); confirmar dos veces da 409. Gobierno de IA:
+  el módulo `portal_ai` apagado deja el asistente en 403. `privilegios_clasificados.py`: la confirmación nueva sustituye
+  a las dos antiguas (no hay solicitante humano).
+- **Auditoría (cadena HMAC, `audit_log`):** `ASK` por pregunta y `RATE` por valoración, recurso `portal_asistente`,
+  actor el usuario del portal. Se guarda el motor, la intención, las herramientas, el tipo de propuesta y cuántas citas
+  y fuentes hubo; **ni la pregunta ni el comentario**. Proponer, confirmar y descartar se auditan como antes
+  (`PORTAL_ASSISTANT` y `portal_asistente_cuenta`). Las solicitudes y peticiones creadas siguen su proceso.
+- **RGPD:** la conversación (texto de preguntas y respuestas, fecha) está en `ai_client_chat_sessions` y
+  `ai_client_chat_messages` (antes las usaba solo la burbuja y **no entraban** en la copia ni en la supresión del
+  usuario del portal: hueco cerrado). Ahora `cab_service/gdpr.py` las incluye en la copia (`portal_assistant`) y las
+  borra en la supresión, salvo las retenidas por bloqueo legal (tipo `ai_client_chats`). Las valoraciones van a
+  `ai_answer_feedback`; las preguntas a la documentación, a `conocimiento_preguntas`, como hasta ahora. La IA pasa por
+  `rgpd_tratamiento.bloqueado` y por el proveedor de la propia empresa (rutas `portal_assistant`, `portal_valor` y la de
+  la documentación).
+- **Retención:** la de «Retención de datos» de tipo `ai_client_chats` (bloqueo legal incluido); las propuestas caducan
+  con `SD_PORTAL_ASSISTANT_ACTION_TTL_MINUTES`. En el navegador solo se guarda la conversación en curso
+  (`sessionStorage`, se borra al cerrar la pestaña).
+- **BPM:** sin procesos nuevos. Las peticiones (`FR-`) y los tickets del catálogo que crea siguen sus procesos de
+  siempre; «Hablar con una persona» entra en el chat en vivo de Soporte.
+- **Multitenant:** las consultas nuevas llevan filtro explícito de empresa además del de la sesión y RLS.
+
+## 7.46 Detalle de los playbooks y Gantt (21-12-2026; sin migración)
+
+- **Playbooks del agente autónomo:** el detalle es de solo lectura con los datos que ya trae la lista
+  (`GET /sd/autonomous/playbooks`); no cambia quién los ve ni quién los edita (`sd.administrar`, solo los propios).
+  Sin datos personales ni nada que se guarde.
+- **Gantt:** solo pantalla. Sin cambios de datos, privilegios ni procesos.
+
 ## 8. Descartado (no es proceso de negocio)
 
 Ver `SIN_PROCESO` y `SIN_PROCESO_CAPACIDAD` en `app/core/procesos_de_modulo.py` (cada uno con su motivo): búsqueda,

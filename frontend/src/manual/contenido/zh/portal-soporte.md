@@ -11,7 +11,7 @@ resumen: 创建工单，跟踪进展，与真人沟通，并查看是否有故�
 | 出了故障，或想提出需求 | [{{portal:nav_support}}](portal:support) |
 | 与团队讨论项目 | [{{portal:nav_messages}}](portal:messages) |
 | 了解是否存在大范围故障 | [{{portal:pv.nav_estado}}](portal:estado) |
-| 询问您的数据 | [{{portal:pv.nav_asistente}}](portal:asistente_cuenta) |
+| 询问您的账户、项目或工单 | 右上角的 {{portal:asis.abrir}} 图标 |
 
 ## 创建工单
 
@@ -56,10 +56,10 @@ resumen: 创建工单，跟踪进展，与真人沟通，并查看是否有故�
 
 ## 立即与人沟通
 
-在[{{portal:nav_support}}](portal:support)中还有两个选项卡：
+有两种方式：
 
-- **{{portal:sdm_asistente}}：** 即时答复。您可以向它询问某张工单，或请它办理目录中的事项。在您点击 {{portal:sdm_si_pedir}} 之前，它不会提交任何申请。
-- **{{portal:sdm_chat}}：** 点击 {{portal:sdm_hablar_persona}}，团队中会有人接待您。
+- **{{portal:asis.titulo}}：** 在任何页面都能即时答复，详见下文。
+- **{{portal:sdm_chat}}：** 在[{{portal:nav_support}}](portal:support)中点击 {{portal:sdm_hablar_persona}}，团队中会有人接待您。
 
 如果我们通过门户呼叫您，会出现带有 {{portal:governedconversations.aceptar}} 和 {{portal:governedconversations.rechazar}} 的提示。未经您同意，任何通话都不会被录音。
 
@@ -72,18 +72,24 @@ resumen: 创建工单，跟踪进展，与真人沟通，并查看是否有故�
 
 点击您自己的事件可以打开对应的工单。由其他人提交的事件只显示名称。
 
-## 询问您的账户
+## 询问助手
 
-1. 打开[{{portal:pv.nav_asistente}}](portal:asistente_cuenta)。
-2. 在 {{portal:pv.tu_pregunta}} 中输入，例如：“这个月我们有多少次故障？”
-3. 点击 {{portal:pv.preguntar}}。它只会使用您公司的数据来回答。
-4. 如果它建议创建一个申请并且您认可，请点击 {{portal:pv.crear_peticion}}。
+{{portal:asis.titulo}} 位于顶部栏，每个页面都有。它只会使用您公司的数据来回答。
+
+1. 点击 {{portal:asis.abrir}} 图标，右侧会打开一个面板。
+2. 输入您的问题，例如：“这个月我们有多少次故障？”、“1234 号工单进展如何？”或“网站项目进展如何？”
+3. 答复中会附带显示数据的卡片；如果答案来自知识库，还会列出所依据的文章。
+4. 如果它建议办理目录中的事项或创建申请，在您点击 {{portal:sdm_si_pedir}} 或 {{portal:pv.crear_peticion}} 之前不会执行任何操作。如果不需要，请点击 {{portal:sdm_no}}。
+5. 用 👍 或 👎 标记答复是否有帮助，这能帮助我们改进。
+6. 如果您更想与人沟通，请点击 {{portal:sdm_hablar_persona}}：会打开 {{portal:sdm_chat}}，并带上您已经问过的内容。
+
+切换页面时对话会保留。要开始新的对话，请点击 {{portal:portalaichatwidget.nueva_conversacion}}。
 
 ## 遇到问题时
 
 | 您看到的情况 | 处理方法 |
 |---|---|
 | 创建工单的按钮是灰色的 | 缺少标题或描述 |
-| {{portal:pv.asistente_sin_datos}} | 请换一种方式提问，或创建一张工单 |
+| {{portal:asis.no_entiendo}} | 请换一种方式提问、点击 {{portal:sdm_hablar_persona}}，或创建一张工单 |
 | 找不到同事的工单 | 请向他索取编号：您的列表中只显示您自己的 |
 | 您的聊天没有回复 | 请创建一张工单：不会丢失，我们会通过邮件通知您 |

@@ -19,8 +19,7 @@ from app.core.responses import APIResponse
 from app.db.session import get_db
 from app.models.client_portal import ClientUser
 from app.schemas import portal_valor as s
-from app.services.portal_valor import (aprobaciones, asistente, estado, facturas, informes, portada, proyecto,
-                                       votos)
+from app.services.portal_valor import aprobaciones, estado, facturas, informes, portada, proyecto, votos
 
 router = APIRouter()
 
@@ -121,25 +120,7 @@ def ver_proyecto(db: Session = Depends(get_db), cliente: ClientUser = Depends(ge
     return APIResponse.ok(data=proyecto.en_vivo(db, cliente))
 
 
-# ── Bloque 4: asistente de la cuenta y votaciones ───────────────────────────────────────────────────────────────────
-@router.post("/asistente", summary="Preguntar al asistente sobre los datos de mi cuenta (solo lectura)")
-def preguntar(payload: s.PreguntaIn, db: Session = Depends(get_db),
-              cliente: ClientUser = Depends(get_current_client)):
-    return APIResponse.ok(data=asistente.preguntar(db, cliente, payload.mensaje, payload.historial))
-
-
-@router.post("/asistente/{accion_id}/confirmar", summary="Confirmar la petición que propuso el asistente")
-def confirmar_propuesta(accion_id: str, db: Session = Depends(get_db),
-                        cliente: ClientUser = Depends(get_current_client)):
-    return APIResponse.ok(data=asistente.confirmar(db, cliente, accion_id))
-
-
-@router.post("/asistente/{accion_id}/cancelar", summary="Descartar la petición que propuso el asistente")
-def cancelar_propuesta(accion_id: str, db: Session = Depends(get_db),
-                       cliente: ClientUser = Depends(get_current_client)):
-    return APIResponse.ok(data=asistente.cancelar(db, cliente, accion_id))
-
-
+# ── Bloque 4: votaciones (el asistente de la cuenta está en el asistente único, `/portal/asistente`, PENDIENTE 91) ──
 @router.get("/votaciones", summary="Peticiones de mi empresa con sus votos")
 def listar_votaciones(db: Session = Depends(get_db), cliente: ClientUser = Depends(get_current_client)):
     return APIResponse.ok(data=votos.listar(db, cliente))

@@ -9,7 +9,7 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
-import { Button, Checkbox, EstadoDeError, IconButton, Modal, Select, Spinner, Switch, Textarea } from '../../components/ui'
+import { Button, Checkbox, EmptyState, EstadoDeError, IconButton, Modal, Select, Spinner, Switch, Textarea } from '../../components/ui'
 import { sdCatalogApi, sdGroupsApi } from '../../services/api'
 import type { SdPasoDeAprovisionamiento } from '../../services/api/tipos-sd'
 import { useAppT } from '../../i18n/AppLangContext'
@@ -68,7 +68,7 @@ export default function AprovisionamientoDelServicio({ servicio, onClose }: { se
           <Switch label={t('sd_cfg.aprov_activo')} ayuda={t('sd_cfg.aprov_activo_ayuda')} checked={activo} onChange={setActivo} />
           <Checkbox label={t('sd_cfg.aprov_avisar')} checked={avisar} onChange={setAvisar} />
           <h4 className="u-text1-sm-600">{t('sd_cfg.aprov_pasos')}</h4>
-          {pasos.length === 0 && <p className="u-text2-xs">{t('sd_cfg.aprov_sin_pasos')}</p>}
+          {pasos.length === 0 && <EmptyState compacto title={t('sd_cfg.aprov_sin_pasos')} />}
           {pasos.map((p, i) => (
             <div key={i} className="u-row-between">
               <div className="u-flex1-min0 u-stack-6">
