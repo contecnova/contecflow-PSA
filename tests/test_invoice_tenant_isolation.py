@@ -60,18 +60,23 @@ def _outsider_token(client):
     return token
 
 
-def test_invoice_list_hides_other_tenant_invoices(client, pm_token, seed_multitenant):
+def test_invoice_list_hides_other_tenant_invoices(client, pm_token, seed_multitenant, db):
     payload = {**BASE_PAYLOAD, "project_id": "project-a-test"}
     create_res = client.post("/api/v1/invoices", json=payload, headers=auth(pm_token))
     assert create_res.status_code == 201, create_res.text
     invoice_id = create_res.json()["data"]["id"]
+    propias = client.get("/api/v1/invoices", headers=auth(pm_token))
+    assert any(i["id"] == invoice_id for i in propias.json()["items"]), "la organización A debe ver su factura"
 
+    # PENDIENTE 94: con el «outsider» empleado la lista daba 403 y el aislamiento no se probaba. Se le hace PM de
+    # la organización B (rol con `facturacion.gestionar`): lista con 200 y sin la factura de A.
+    from app.models.user import User, UserRole
+    db.query(User).filter(User.id == "outsider-test-id").update({"role": UserRole.pm}, synchronize_session=False)
+    db.commit()
     outsider = _outsider_token(client)
     list_res = client.get("/api/v1/invoices", headers=auth(outsider))
-    # Revisión 2026-11: la lista es de gestión (el «outsider» es empleado): 403; y si entrara, sin las ajenas.
-    assert list_res.status_code in (200, 403), list_res.text
-    items = (list_res.json().get("items") or []) if list_res.status_code == 200 else []
-    assert all(item.get("id") != invoice_id for item in items)
+    assert list_res.status_code == 200, list_res.text
+    assert all(item.get("id") != invoice_id for item in list_res.json()["items"])
 
 
 def test_invoice_status_update_blocks_cross_tenant(client, pm_token, seed_multitenant):

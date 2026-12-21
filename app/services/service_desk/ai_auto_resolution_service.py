@@ -939,6 +939,37 @@ def _apply_auto_resolution(
     )
 
 
+def _tickets_a_analizar(db: Session, limit: int | None, organization_id: str | None) -> list:
+    """Tickets abiertos, sin auto-resolver y con más de 15 min, del más nuevo al más viejo (tope del ajuste)."""
+    cfg = get_auto_resolution_config(db, organization_id)
+    configured_limit = int(cfg.get("default_job_limit", 100))
+    safe_limit = max(1, min(int(limit if limit is not None else configured_limit), 500))
+    # Solo analiza tickets con al menos 15 min de antigüedad para evitar
+    # interrumpir creación + asignación humana inmediata.
+    cutoff = datetime.now(timezone.utc) - timedelta(minutes=15)
+    q = (
+        db.query(Ticket)
+        .filter(
+            Ticket.status.notin_(
+                [TicketStatus.resolved, TicketStatus.closed, TicketStatus.cancelled]
+            ),
+            Ticket.auto_resolved == False,
+            Ticket.created_at <= cutoff,
+        )
+    )
+    if organization_id:
+        # Auditoria 2026-08: aqui habia un `outerjoin` a `Project` con un
+        # comentario que decia «Ticket no tiene organization_id propia». Ese
+        # comentario esta obsoleto: **si la tiene**, y el filtro que
+        # implementaba era peor, porque su
+        # `or_(project_id IS NULL, Project.organization_id == org)` dejaba
+        # pasar los tickets sin proyecto a TODAS las organizaciones. Es
+        # ademas la columna que usa la propia guarda de tenant de
+        # `TenantSession`, asi que filtrar por otra via era incoherente.
+        q = q.filter(Ticket.organization_id == organization_id)
+    return q.order_by(Ticket.created_at.desc()).limit(safe_limit).all()
+
+
 def run_daily_auto_resolution_job(db: Session, *, limit: int | None = None,
                                   organization_id: str | None = None) -> dict:
     """
@@ -950,65 +981,36 @@ def run_daily_auto_resolution_job(db: Session, *, limit: int | None = None,
     También sustituye la condición ``created_at <= now()`` (siempre true) por
     ``<= cutoff`` para no procesar tickets recién creados.
 
-    Returns stats: {"processed", "auto_resolved", "suggested", "failed"}.
+    Returns stats: {"processed", "auto_resolved", "suggested", "failed", "failed_tickets"}.
+
+    Revisión 21-12-2026 (PENDIENTE 94 D): antes un `except Exception` envolvía todo el trabajo y,
+    si fallaba la configuración o la consulta, devolvía ceros como si no hubiera nada que hacer.
+    Ahora ese fallo sube a quien lanza la pasada (`auto_resolucion_operaciones`, que lo apunta como
+    `failed` con su error), y el de cada ticket queda en el registro con su traza
+    (`logger.exception`), contado en `failed` y con el número del ticket en `failed_tickets`.
     """
-    stats = {"processed": 0, "auto_resolved": 0, "suggested": 0, "failed": 0}
+    stats = {"processed": 0, "auto_resolved": 0, "suggested": 0, "failed": 0, "failed_tickets": []}
+    for ticket in _tickets_a_analizar(db, limit, organization_id):
+        try:
+            analysis = analyze_ticket_for_resolution(db, ticket)
+            stats["processed"] += 1
+            if analysis["action_taken"] == "auto-resolved":
+                stats["auto_resolved"] += 1
+            elif analysis["action_taken"] == "suggested":
+                stats["suggested"] += 1
+            db.commit()
+        except Exception:
+            numero = ticket.number
+            db.rollback()
+            _logger.exception("Auto-resolución: falló el ticket %s", numero)
+            stats["failed"] += 1
+            stats["failed_tickets"].append(numero)
 
-    try:
-        cfg = get_auto_resolution_config(db, organization_id)
-        configured_limit = int(cfg.get("default_job_limit", 100))
-        safe_limit = max(1, min(int(limit if limit is not None else configured_limit), 500))
-        # Solo analiza tickets con al menos 15 min de antigüedad para evitar
-        # interrumpir creación + asignación humana inmediata.
-        cutoff = datetime.now(timezone.utc) - timedelta(minutes=15)
-        q = (
-            db.query(Ticket)
-            .filter(
-                Ticket.status.notin_(
-                    [TicketStatus.resolved, TicketStatus.closed, TicketStatus.cancelled]
-                ),
-                Ticket.auto_resolved == False,
-                Ticket.created_at <= cutoff,
-            )
-        )
-        if organization_id:
-            # Auditoria 2026-08: aqui habia un `outerjoin` a `Project` con un
-            # comentario que decia «Ticket no tiene organization_id propia». Ese
-            # comentario esta obsoleto: **si la tiene**, y el filtro que
-            # implementaba era peor, porque su
-            # `or_(project_id IS NULL, Project.organization_id == org)` dejaba
-            # pasar los tickets sin proyecto a TODAS las organizaciones. Es
-            # ademas la columna que usa la propia guarda de tenant de
-            # `TenantSession`, asi que filtrar por otra via era incoherente.
-            q = q.filter(Ticket.organization_id == organization_id)
-        open_tickets = q.order_by(Ticket.created_at.desc()).limit(safe_limit).all()
-
-        for ticket in open_tickets:
-            try:
-                analysis = analyze_ticket_for_resolution(db, ticket)
-                stats["processed"] += 1
-
-                if analysis["action_taken"] == "auto-resolved":
-                    stats["auto_resolved"] += 1
-                elif analysis["action_taken"] == "suggested":
-                    stats["suggested"] += 1
-
-                db.commit()
-
-            except Exception as exc:
-                _logger.error("Error processing ticket %s: %s", ticket.number, exc)
-                stats["failed"] += 1
-                db.rollback()
-
-        _logger.info(
-            "Auto-resolution job completed: processed=%d, resolved=%d, suggested=%d, failed=%d",
-            stats["processed"],
-            stats["auto_resolved"],
-            stats["suggested"],
-            stats["failed"],
-        )
-
-    except Exception as exc:
-        _logger.error("Auto-resolution job failed: %s", exc)
-
+    _logger.info(
+        "Auto-resolution job completed: processed=%d, resolved=%d, suggested=%d, failed=%d",
+        stats["processed"],
+        stats["auto_resolved"],
+        stats["suggested"],
+        stats["failed"],
+    )
     return stats

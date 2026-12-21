@@ -2,7 +2,7 @@
  * DeveloperPortalPage — Manage OAuth2 applications
  */
 import { useState, useId } from 'react'
-import type { CSSProperties, ChangeEvent } from 'react'
+import type { ChangeEvent } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { developerAppsApi, apiUrl, apiUrlAbsoluta } from '../services/api'
 import type { AplicacionOAuth, SecretoRotado } from '../services/api/tipos-plataforma'
@@ -112,7 +112,7 @@ function AppModal({ app, onClose }: { app?: AplicacionOAuth | null; onClose: () 
           <label className="developer-portal-page-e7">{t('developer.app_scopes_label')}</label>
           <div className="u-wrap-8">
             {AVAILABLE_SCOPES.map(s => (
-              <Pulsable type="button" key={s} aria-pressed={f.scopes.includes(s)} onClick={() => toggleScope(s)} className={`devp-btn develope-sx3 ${f.scopes.includes(s) ? 'develope-sx4' : 'develope-sx5'} developer-portal-page-e4`} style={{ '--developer-portal-page-border': `1px solid ${f.scopes.includes(s) ? 'var(--accent)' : 'var(--surface-4)'}` } as CSSProperties}>{t(`developer.scope_${s}`)}</Pulsable>
+              <Pulsable type="button" key={s} aria-pressed={f.scopes.includes(s)} onClick={() => toggleScope(s)} className={`devp-btn develope-sx3 developer-portal-page-ambito${f.scopes.includes(s) ? ' developer-portal-page-ambito--activo' : ''}`}>{t(`developer.scope_${s}`)}</Pulsable>
             ))}
           </div>
         </div>

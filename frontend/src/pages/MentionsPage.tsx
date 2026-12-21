@@ -47,7 +47,7 @@ function MentionCard({ mention, onRead, onVerHilo }: { mention: MentionItem; onR
     return t('mentions.time_minutes', { count: m })
   }
   return (
-    <div className={`ment-box mentions-sx1 ${mention.is_read ? 'mentions-sx2' : 'mentions-sx3'} mentions-page-e1`} style={{ '--mentions-page-border': `1px solid ${mention.is_read?'var(--surface-4)':'var(--accent-glow)'}` } as CSSProperties}>
+    <div className={`ment-box mentions-sx1 mentions-page-mencion${mention.is_read ? '' : ' mentions-page-mencion--sin-leer'}`}>
       <div className="ment-row">
         <div className="ment-box-2"><Icono size={18} aria-hidden /></div>
         <div className="u-flex1">
@@ -113,7 +113,7 @@ function ThreadedCommentSection({ entityType, entityId, title }: { entityType: s
 
   const CommentNode = ({ comment, depth=0 }: { comment: CommentItem; depth?: number }) => (
     <div className="ment-box-3 mentions-page-e2" style={{ '--mentions-page-margin-left': px(depth*20) } as CSSProperties}>
-      <div className={`ment-box-4 mentions-sx1 ${comment.is_resolved ? 'mentions-sx4' : 'mentions-sx5'} mentions-page-e1`} style={{ '--mentions-page-border': `1px solid ${comment.is_resolved?'var(--surface-4)':'var(--surface-4)'}` } as CSSProperties}>
+      <div className={`ment-box-4 mentions-sx1 mentions-page-comentario${comment.is_resolved ? ' mentions-page-comentario--resuelto' : ''}`}>
         <div className="ment-row-3">
           <div className="u-row-center-8">
             <span className="ment-label">{comment.created_by_email || comment.created_by_name || t('pagina_ment.usuario')}</span>

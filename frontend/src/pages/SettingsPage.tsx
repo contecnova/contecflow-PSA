@@ -53,7 +53,7 @@ export default function SettingsPage() {
     const q = normalizar(consulta.trim())
     if (!q) return visibles
     return visibles.filter(s => normalizar(`${titulo(s)} ${descripcion(s)} ${nombreDeGrupo(s.grupo)}`).includes(q))
-  }, [consulta, visibles]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [consulta, visibles]) // eslint-disable-line react-hooks/exhaustive-deps -- las funciones de texto (`titulo`, `descripcion`…) solo cambian con el idioma, que ya cambia `visibles`
 
   const params = new URLSearchParams(search)
   const destinoDe = (id: string) => `/settings/${IDS_ANTIGUOS[id] ?? id}`

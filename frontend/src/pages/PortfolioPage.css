@@ -136,7 +136,10 @@
 .pf-td { padding: var(--space-3) var(--space-4); color: var(--text-1); }
 .pf-td--nombre { font-weight: 600; }
 .pf-td--muted { color: var(--text-2); font-variant-numeric: tabular-nums; }
-.pf-td--indice { font-weight: 600; color: var(--pf-color); font-variant-numeric: tabular-nums; }
+.pf-td--indice { font-weight: 600; font-variant-numeric: tabular-nums; }
+.pf-td--indice-sin-dato { color: var(--text-3); }
+.pf-td--indice-bien { color: var(--success); }
+.pf-td--indice-mal { color: var(--danger); }
 .pf-barra {
   width: 56px;
   height: 5px;

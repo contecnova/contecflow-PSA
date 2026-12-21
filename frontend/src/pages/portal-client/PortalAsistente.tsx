@@ -256,7 +256,7 @@ export function PortalAsistente({ open, onClose, onSection }: PortalAsistentePro
       setTurnos(recuperados)
     }).catch(() => { /* la conversación guardada ya no existe: se empieza otra */ setSesion(null) })
     return () => { vivo = false }
-  }, [open, sesion]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, sesion]) // eslint-disable-line react-hooks/exhaustive-deps -- se recupera la conversación al abrir o cambiar de sesión; las funciones de apoyo se rehacen en cada render
   useEffect(() => { fin.current?.scrollIntoView?.({ block: 'end' }) }, [turnos, ocupado, open])
 
   const preguntar = async (pregunta: string) => {

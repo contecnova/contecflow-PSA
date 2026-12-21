@@ -114,7 +114,7 @@ class TestWebhookEventSubscription:
         assert hook.get("events") == ["*"] or "*" in (hook.get("events") or [])
 
     def test_multiple_event_types(self, client, admin_token, db):
-        events = ["task.created", "task.updated", "project.closed", "invoice.approved"]
+        events = ["task.created", "task.updated", "project.status_changed", "expense.approved"]
         hook = _create_webhook(client, admin_token, events=events)
         assert hook.get("id")
 
@@ -125,8 +125,44 @@ class TestWebhookEventSubscription:
                   "events": ["invalid.not.a.real.event.xyz"], "is_active": True},
             headers=auth(admin_token),
         )
-        # Some implementations accept any event name, others validate
-        assert res.status_code in (200, 201, 400, 422)
+        # PENDIENTE 94 D: los eventos se validan contra el catálogo (`WebhookEvent`).
+        assert res.status_code == 422, res.text
+        assert res.json().get("code") == "webhook_evento_no_valido", res.text
+
+    def test_evento_no_valido_al_editar(self, client, admin_token, db):
+        hook = _create_webhook(client, admin_token)
+        res = client.patch(f"/api/v1/enterprise/webhooks/{hook['id']}", json={"events": ["invoice.approved"]},
+                           headers=auth(admin_token))
+        assert res.status_code == 422, res.text
+
+
+def test_catalogo_cubre_lo_que_se_emite():
+    """PENDIENTE 94 D: todo evento que llega a `fire_webhook` se puede suscribir.
+
+    Barre `app/`: cada `EventType.X` que se usa fuera de `app/core/events.py` y cada texto que se pasa a
+    `emit`/`emit_event` tiene que estar en `WebhookEvent`; si no, una suscripción a él daría 422.
+    """
+    import ast
+    import pathlib
+    from app.core.events import EventType
+    from app.models.enterprise import WebhookEvent
+
+    catalogo = {e.value for e in WebhookEvent}
+    emitidos = {}
+    for ruta in pathlib.Path("app").rglob("*.py"):
+        if ruta.as_posix().endswith("core/events.py"):
+            continue
+        fuente = ruta.read_text(encoding="utf-8")
+        if "app.core.events" not in fuente:
+            continue
+        for n in ast.walk(ast.parse(fuente)):
+            if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id == "EventType":
+                emitidos[getattr(EventType, n.attr)] = str(ruta)
+            elif (isinstance(n, ast.Call) and getattr(n.func, "id", getattr(n.func, "attr", None)) in ("emit", "emit_event")
+                  and len(n.args) > 1 and isinstance(n.args[1], ast.Constant) and isinstance(n.args[1].value, str)):
+                emitidos[n.args[1].value] = str(ruta)
+    faltan = {e: r for e, r in emitidos.items() if e not in catalogo}
+    assert not faltan, f"Eventos emitidos que no están en WebhookEvent: {faltan}"
 
 
 # ── Webhook Test Delivery ──────────────────────────────────────────────────────
@@ -204,7 +240,7 @@ class TestWebhookSigningUnit:
         hook = Webhook(
             name="Scoped Hook",
             url="https://example.com/scoped",
-            events=json.dumps(["invoice.approved"]),
+            events=json.dumps(["expense.approved"]),
             is_active=True,
         )
         db.add(hook)

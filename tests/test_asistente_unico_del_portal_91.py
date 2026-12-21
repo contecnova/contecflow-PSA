@@ -8,6 +8,8 @@ Un solo punto de entrada (`/api/v1/portal/asistente`) en lugar de los tres de an
 - PENDIENTE 93: con IA, UNA sola llamada por pregunta (soporte, base de conocimiento, cuenta y proyectos juntos) y la IA
   nunca ve los datos;
 - propuesta de ticket del catálogo: nada sin confirmar; confirmada crea el ticket; descartada no crea nada;
+- PENDIENTE 94: sin integración de contraseñas no propone; tickets ajenos o inexistentes no se enseñan; con IA, un id de
+  catálogo inventado o una herramienta desconocida no se ejecutan y la base de conocimiento solo da lo público;
 - otra empresa cliente no ve, no confirma ni valora lo de otra; su conversación no se lee;
 - sin permiso de presupuesto no ve las facturas (ni pidiéndolas la IA);
 - historial entre páginas, valoración 👍/👎 y rastro en la cadena (`ASK`, `RATE`, sin el texto de la pregunta);
@@ -28,14 +30,12 @@ A = "/api/v1/portal/asistente"
 def ia(monkeypatch):
     """La única llamada a la IA del asistente, controlada por el test (`respuestas`; sin respuesta, sin IA)."""
     from app.services.portal_valor import asistente as cuenta
-    from app.services.service_desk import asistente_del_portal_ia
     estado = {"respuestas": [], "sistemas": []}
 
     def _ia(db, cliente, mensajes, sistema):
         estado["sistemas"].append(sistema)
         return estado["respuestas"].pop(0) if estado["respuestas"] else None
     monkeypatch.setattr(cuenta, "_ia", _ia)
-    monkeypatch.setattr(asistente_del_portal_ia, "_llamar_ia", lambda *a, **k: None)
     return estado
 
 
@@ -116,6 +116,45 @@ def test_propuesta_de_ticket_confirmada_y_descartada(client, db, pm_token, ia):
     r = client.post(f"{A}/acciones/{otra['propuesta']['accion']}/cancelar")
     assert r.status_code == 200 and r.json()["data"] == {"estado": "cancelled"}
     assert db.query(Ticket).count() == antes + 1
+
+
+def test_soporte_sin_integracion_ni_tickets_ajenos(client, db, pm_token, ia):
+    """PENDIENTE 94 (antes en `test_sd_mercado` y `test_canales_tiempo_real` contra el asistente antiguo): sin
+    integración de contraseñas lo dice y no propone nada; un ticket que no es suyo (o no existe) no se enseña."""
+    from app.models.service_desk import Ticket
+    db.add(Ticket(organization_id="1", number="INC-0777", ticket_type="incident", title="Ajeno", description="x"))
+    db.commit()
+    _c, p = _cuenta(db, "Soporte", "SOP1")
+    _portal(client, pm_token, p.id, "soporte@cli.example")
+    d = _preguntar(client, "He olvidado mi contraseña")
+    assert d["intencion"] == "password_reset_unavailable" and d["propuesta"] is None
+    for numero in ("INC-0777", "INC-9999"):
+        d = _preguntar(client, f"¿Cómo va {numero}?")
+        assert d["intencion"] == "ticket_status" and d["tickets"] == [] and d["ticket_pedido"] == numero
+
+
+def test_con_ia_no_se_ejecuta_lo_inventado_y_la_kb_es_solo_la_publica(client, db, pm_token, ia):
+    """PENDIENTE 94 (antes contra el asistente antiguo): un id de catálogo inventado no se propone, una herramienta
+    desconocida no se ejecuta y la base de conocimiento solo da artículos publicados y públicos."""
+    from app.models.service_desk import KBArticle, KBStatus, Ticket
+    db.add(KBArticle(organization_id="1", number="KB-PUB", title="Configurar la VPN", body="Abre el cliente VPN y entra",
+                     status=KBStatus.published, is_public=True))
+    db.add(KBArticle(organization_id="1", number="KB-INT", title="VPN interna", body="Solo para el equipo VPN",
+                     status=KBStatus.published, is_public=False))
+    db.commit()
+    _servicio_visible(db)
+    _c, p = _cuenta(db, "Inventos", "INV1")
+    _portal(client, pm_token, p.id, "inventos@cli.example")
+    antes = db.query(Ticket).count()
+    ia["respuestas"] = [json.dumps({"herramientas": [{"nombre": "soporte_catalogo", "args": {"servicio": "inventado"}},
+                                                     {"nombre": "borrar_todo", "args": {}}], "respuesta": "Vale"})]
+    d = _preguntar(client, "Quiero un yate")
+    assert d["motor"] == "ia" and d["intencion"] == "catalog_no_match" and d["propuesta"] is None
+    assert d["herramientas"] == [] and db.query(Ticket).count() == antes
+    ia["respuestas"] = [json.dumps({"herramientas": [{"nombre": "buscar_conocimiento",
+                                                      "args": {"consulta": "configurar VPN"}}]})]
+    d = _preguntar(client, "¿Cómo configuro la VPN?")
+    assert "KB-INT" not in [a["numero"] for a in d["articulos"]] and "KB-INT" not in json.dumps(d)
 
 
 def test_otra_empresa_no_ve_ni_decide_lo_de_otra(client, db, pm_token, ia):

@@ -428,9 +428,6 @@
 .layout-e13 {
   border: var(--layout-border);
 }
-.layout-e19 {
-  transform: var(--layout-transform);
-}
 .layout-e35 {
   margin-left: auto;
   background: transparent;
@@ -487,16 +484,6 @@
 }
 .layout-m21 {
   width: 222px;
-}
-.layout-m22 {
-  position: fixed;
-  left: 0;
-  z-index: calc(var(--z-mobile-nav) + 20);
-  box-shadow: var(--shadow-sidebar);
-}
-.layout-m23 {
-  position: sticky;
-  box-shadow: none;
 }
 .layout-m24 {
   padding: var(--space-3) var(--space-2);
@@ -585,3 +572,17 @@
 .icon-button.nav-personalizar__abrir { color: var(--text-3); }
 .icon-button.nav-personalizar__abrir:hover,
 .icon-button.nav-personalizar__abrir[aria-pressed="true"] { color: var(--accent); }
+/* PENDIENTE 94 (21-12-2026): el estado (activo, error…) va en una clase modificadora; antes era una variable CSS con valor fijo puesta en línea. */
+.layout-boton-ia { border: 1px solid var(--surface-4); background: var(--surface-3); color: var(--text-2); }
+.layout-boton-ia--activo { border-color: color-mix(in srgb, var(--accent) 35%, transparent); background: var(--accent-muted); color: var(--accent); }
+.layout-nav-superpuesta { position: fixed; left: 0; z-index: calc(var(--z-mobile-nav) + 20); box-shadow: var(--shadow-sidebar); transform: translateX(-100%); }
+.layout-nav-superpuesta.mobile-open { transform: translateX(0); }
+.layout-nav-fija { position: sticky; box-shadow: none; transform: none; }
+/* PENDIENTE 94 (E, 21-12-2026): pasos del ratón de la barra y del menú lateral en la hoja (antes, onMouseEnter/
+   onMouseLeave tocaban el estilo desde JS) y bloqueo del desplazamiento con el menú móvil abierto. */
+.icon-button.layo-row-17:hover { color: var(--text-2); }
+.layo-row-7:hover { opacity: 0.85; }
+.layo-row-8:hover { color: var(--accent); }
+.layout-e36:hover { border-color: var(--surface-5); color: var(--text-2); }
+.layout-boton-atajos:hover { color: var(--text-2); }
+body.layout-sin-desplazamiento { overflow: hidden; }

@@ -109,7 +109,7 @@ export default function SelectorDeEmpresaDePlataforma() {
     if (falta <= 0) return
     const id = window.setTimeout(avisar, falta)
     return () => window.clearTimeout(id)
-  }, [acceso?.id, acceso?.expira]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [acceso?.id, acceso?.expira]) // eslint-disable-line react-hooks/exhaustive-deps -- el aviso se programa por acceso; `toast`, `t` y el nombre no deben reprogramarlo
 
   // Con una sola empresa para elegir, ya viene puesta.
   useEffect(() => {

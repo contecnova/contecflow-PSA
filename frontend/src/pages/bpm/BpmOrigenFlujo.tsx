@@ -27,7 +27,7 @@ export default function BpmOrigenFlujo({ procesoId, origen }: { procesoId: strin
       .finally(() => { if (vigente) setCargando(false) })
     return () => { vigente = false }
     // `t` cambia con el idioma; solo se vuelve a pedir al cambiar de proceso.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `t` cambia con el idioma; solo se vuelve a pedir al cambiar de proceso
   }, [procesoId])
 
   const tipo = t(`bpm_flujos.tipo_${origen.tipo}`)

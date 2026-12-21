@@ -125,7 +125,7 @@ export function useTextosUiGlobales(): { t: Traducir; errorDelServidor: Traducto
     },
     errorDelServidor: (codigo: string, params?: Record<string, unknown> | null) =>
       actual()?.errorDelServidor?.(codigo, params) ?? null,
-  }), [operador, v])  // eslint-disable-line react-hooks/exhaustive-deps
+  }), [operador, v])  // eslint-disable-line react-hooks/exhaustive-deps -- `v` es la versión del registro de textos: fuerza el recálculo al montar o cambiar el contexto
 }
 
 /** Solo tests: vacía la pila de proveedores. */

@@ -115,7 +115,6 @@ def test_EL_HALLAZGO_el_chat_del_portal_solo_ve_los_proyectos_del_cliente(client
     PENDIENTE 91: el chat flotante es ahora el asistente único (`/portal/asistente`, herramienta `cuenta_proyectos`)."""
     import json
     from app.services.portal_valor import asistente as cuenta
-    from app.services.service_desk import asistente_del_portal_ia
     otro = client.post("/api/v1/projects", headers=auth(pm_token), json={
         "name": "De otro cliente", "code": "OTRO1", "status": "active", "billing_type": "time_material"})
     assert otro.status_code in (200, 201), otro.text
@@ -127,7 +126,6 @@ def test_EL_HALLAZGO_el_chat_del_portal_solo_ve_los_proyectos_del_cliente(client
         vistos.append(sistema)
         return next(respuestas)
     monkeypatch.setattr(cuenta, "_ia", _ia)
-    monkeypatch.setattr(asistente_del_portal_ia, "_llamar_ia", lambda *a, **k: None)
     r = client.post("/api/v1/portal/asistente", json={"mensaje": "¿Qué tal vamos?"})
     assert r.status_code == 200, r.text
     # PENDIENTE 93: la IA (una sola llamada) no ve datos; la tarjeta de sus proyectos solo trae los suyos.
@@ -137,10 +135,8 @@ def test_EL_HALLAZGO_el_chat_del_portal_solo_ve_los_proyectos_del_cliente(client
 
 def test_EL_HALLAZGO_sin_IA_el_cliente_recibe_su_resumen_y_no_instrucciones_internas(client, pm_token, db, monkeypatch):
     from app.services.portal_valor import asistente as cuenta
-    from app.services.service_desk import asistente_del_portal_ia
     _portal(client, pm_token)
     monkeypatch.setattr(cuenta, "_ia", lambda *a, **k: None)
-    monkeypatch.setattr(asistente_del_portal_ia, "_llamar_ia", lambda *a, **k: None)
     d = client.post("/api/v1/portal/asistente", json={"mensaje": "hola"}).json()["data"]
     assert d["motor"] == "reglas" and d["respuesta"] is None
     assert [p["name"] for p in d["datos"]["cuenta_proyectos"]["projects"]] == ["Revision"]

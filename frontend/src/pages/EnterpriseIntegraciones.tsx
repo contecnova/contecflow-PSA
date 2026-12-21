@@ -1,7 +1,6 @@
 // Pestaña de integraciones de Enterprise. 23-11-2026: troceado de EnterprisePage sin cambio de comportamiento.
 import { useAppLang, useAppT } from '../i18n/AppLangContext'
 import { useState, useId } from 'react'
-import type { CSSProperties } from 'react'
 import { openConfirmGlobal } from '../context/ConfirmContext'
 import { extractErr, fmtDate } from '../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
@@ -159,7 +158,7 @@ export function IntegrationsTab() {
 
           {/* Test result */}
           {testResult && (
-            <div className={`ent-row-8 enterpri-sx5 ${testResult.ok ? 'enterpri-sx6' : 'enterpri-sx7'} enterprise-page-e7`} style={{ '--enterprise-page-border': `1px solid ${testResult.ok ? 'var(--success-border)' : 'var(--danger-border)'}` } as CSSProperties}>
+            <div className={`ent-row-8 enterpri-sx5 enterprise-page-resultado${testResult.ok ? '' : ' enterprise-page-resultado--error'}`}>
               <span className="ent-resultado">{testResult.ok ? <CheckCircle2 size={14} aria-hidden /> : <XCircle size={14} aria-hidden />} {testResult.message}</span>
               <IconButton ariaLabel={t('pagina_ent.cerrar')} onClick={() => setTestResult(null)}><X size={14} aria-hidden /></IconButton>
             </div>

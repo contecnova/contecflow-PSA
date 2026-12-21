@@ -143,14 +143,6 @@
 .develope-sx3.develope-sx3 {
   border-radius: var(--radius-xl);
 }
-.develope-sx4.develope-sx4 {
-  background: var(--accent-muted);
-  color: var(--accent);
-}
-.develope-sx5.develope-sx5 {
-  background: transparent;
-  color: var(--text-2);
-}
 .develope-sx6.develope-sx6 {
   background: var(--success-border);
   color: var(--success);
@@ -168,9 +160,6 @@
   display: block;
   margin-bottom: var(--space-1-5);
   color: var(--text-2);
-}
-.developer-portal-page-e4 {
-  border: var(--developer-portal-page-border);
 }
 .developer-portal-page-e5 {
   font-variant-numeric: tabular-nums;
@@ -197,3 +186,6 @@
 }
 
 /* <<< estilos-en-linea */
+/* PENDIENTE 94 (21-12-2026): el estado (activo, error…) va en una clase modificadora; antes era una variable CSS con valor fijo puesta en línea. */
+.developer-portal-page-ambito { border: 1px solid var(--surface-4); background: transparent; color: var(--text-2); }
+.developer-portal-page-ambito--activo { border-color: var(--accent); background: var(--accent-muted); color: var(--accent); }

@@ -6,7 +6,7 @@ import { useState, useId } from 'react'
 import { useToast } from '../../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { customFieldsApi, semanticApi, usersApi, type ProjectListItem, type PersonaVisible } from '../../services/api'
-import { Button, Modal, PieDeModal, Select, Checkbox, IconButton, useErroresDeCampo, Input } from '../../components/ui'
+import { Button, Modal, PieDeModal, Select, IconButton, useErroresDeCampo, Input } from '../../components/ui'
 import { Brain, X } from 'lucide-react'
 import { fmtNumber, extractErr } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
@@ -19,7 +19,6 @@ import {
   type CustomField,
   type CustomValues,
   ESTILO_EDITOR_ALTA,
-  etiquetaDeCampo,
   type NewTaskForm,
   nombreDeComplejidad,
   type SemEffort,
@@ -28,6 +27,7 @@ import {
   type TaskBody,
 } from './compartido'
 import { useWorkflowStatusOptions } from './TarjetasKanban'
+import { CamposPersonalizadosDeTarea, claveDeCampo, erroresDeObligatorios, valoresParaGuardar } from './CamposPersonalizados'
 
 export function CreateTaskModal({ open, onClose, projects }: { open: boolean; onClose: () => void; projects: ProjectListItem[] }) {
   const idCampo = useId()
@@ -66,8 +66,7 @@ export function CreateTaskModal({ open, onClose, projects }: { open: boolean; on
       const res = await tareas.create(taskData)
       const task = res.data
       if (cfFields.length > 0 && task?.id) {
-        const payload = cfFields.map(f => ({ field_id: f.id, value: cfValues[f.id] ?? null }))
-        await customFieldsApi.setValues(task.project_id, task.id, payload)
+        await customFieldsApi.setValues(task.project_id, task.id, valoresParaGuardar(cfFields, cfValues))
       }
       return task
     },
@@ -104,6 +103,13 @@ export function CreateTaskModal({ open, onClose, projects }: { open: boolean; on
   const asignar = (k: 'assignee_id' | 'supplier_id' | 'supplier_work_package_id', v: string) => {
     campos.limpiar(k)
     setForm(f => asignacionExclusiva(f, k, v))
+  }
+
+  // PENDIENTE 94 D: los obligatorios vacíos se marcan antes de crear la tarea (antes se creaba y los valores daban 422).
+  const crear = () => {
+    const faltan = erroresDeObligatorios(customFields, customValues, t('tasks.campo_personalizado_obligatorio'))
+    if (Object.keys(faltan).length) { campos.fijar(faltan); return }
+    mutate({ taskData: form, cfValues: customValues, cfFields: customFields })
   }
 
   const analyzeWithAI = async () => {
@@ -212,36 +218,12 @@ export function CreateTaskModal({ open, onClose, projects }: { open: boolean; on
         </div>
         {/* Campos personalizados del proyecto */}
         {customFields.length > 0 && <div className="ui-rejilla-campos__ancho tsk-label tsk-label--lg">{t('tasks.custom_fields_label')}</div>}
-        {customFields.map(f => {
-          const ancho = (f.field_type === 'text' || f.field_type === 'url') ? 'ui-rejilla-campos__ancho' : undefined
-          // 24-11-2026 (campos al kit): la etiqueta es la prop `label` del control del kit.
-          if (f.field_type === 'select') return (
-            <Select key={f.id} label={etiquetaDeCampo(f)} placeholder={false} value={customValues[f.id] ?? ''} onChange={e => setCustomValues(v => ({ ...v, [f.id]: e.target.value }))}>
-              <option value="">{t('tasks.select_option')}</option>
-              {(f.options || []).map(o => <option key={o} value={o}>{o}</option>)}
-            </Select>
-          )
-          if (f.field_type === 'boolean') return (
-            <Checkbox key={f.id} label={etiquetaDeCampo(f)} checked={customValues[f.id] === 'true'} onChange={m => setCustomValues(v => ({ ...v, [f.id]: m ? 'true' : 'false' }))} />
-          )
-          if (f.field_type === 'date') return (
-            <DateInput key={f.id} label={etiquetaDeCampo(f)}
-              value={String(customValues[f.id] ?? '')}
-              onChange={e => setCustomValues(v => ({ ...v, [f.id]: e.target.value }))}
-            />
-          )
-          return (
-            <Input key={f.id} className={ancho} label={etiquetaDeCampo(f)}
-              type={f.field_type === 'number' ? 'number' : f.field_type === 'url' ? 'url' : 'text'}
-              value={customValues[f.id] ?? ''}
-              onChange={e => setCustomValues(v => ({ ...v, [f.id]: e.target.value }))}
-            />
-          )
-        })}
+        <CamposPersonalizadosDeTarea campos={customFields} valores={customValues} error={campos.de}
+          onChange={(id, valor) => { campos.limpiar(claveDeCampo(id)); setCustomValues(v => ({ ...v, [id]: valor })) }} />
       </div>
       <PieDeModal>
         <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
-        <Button onClick={() => mutate({ taskData: form, cfValues: customValues, cfFields: customFields })} disabled={isPending || !form.title || !form.project_id} loading={isPending}>
+        <Button onClick={crear} disabled={isPending || !form.title || !form.project_id} loading={isPending}>
           {isPending ? t('tasks.creating') : t('tasks.create_task_btn')}
         </Button>
       </PieDeModal>

@@ -57,7 +57,7 @@ def test_start_sprint(client, pm_token, db):
         headers=auth(pm_token)).json()["data"]
     res = client.post(f"/api/v1/sprints/{pid}/sprints/{sprint['id']}/start",
         headers=auth(pm_token))
-    assert res.status_code in (200, 400)  # 400 si ya hay sprint activo
+    assert res.status_code == 200, res.text  # PENDIENTE 94: proyecto nuevo, sin otro sprint activo
 
 
 def test_backlog_empty(client, pm_token, db):

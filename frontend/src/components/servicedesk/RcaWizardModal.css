@@ -131,17 +131,8 @@
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.rca-wizard-modal-e1 {
-  border: var(--rca-wizard-modal-border);
-}
 .rca-wizard-modal-e6 {
   width: var(--rca-wizard-modal-width);
-}
-.rca-wizard-modal-m2 {
-  background: var(--accent-muted);
-}
-.rca-wizard-modal-m3 {
-  background: var(--surface-3);
 }
 .rca-wizard-modal-m4 {
   color: var(--accent);
@@ -150,3 +141,6 @@
   color: var(--text-1);
 }
 /* <<< estilos-en-linea */
+/* PENDIENTE 94 (21-12-2026): el estado (activo, error…) va en una clase modificadora; antes era una variable CSS con valor fijo puesta en línea. */
+.rca-wizard-modal-plantilla { border: 1px solid var(--surface-4); background: var(--surface-3); }
+.rca-wizard-modal-plantilla--elegida { border-color: var(--accent); background: var(--accent-muted); }

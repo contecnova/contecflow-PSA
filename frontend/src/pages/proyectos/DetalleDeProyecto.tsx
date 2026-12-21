@@ -73,8 +73,7 @@ export function ProjectDetailModal({ project, detail, open, onClose, onEdit }: {
       {/* Tab bar */}
       <div className="prj-row-5">
         {TABS.map(t => (
-          <Pulsable className="prj-btn-xs-2" aria-pressed={tab === t.id} key={t.id} onClick={() => setTab(t.id)}
-            style={{ '--prj-btn-xs-2-border': `1px solid ${tab === t.id ? 'var(--accent)' : 'var(--surface-4)'}`, '--prj-btn-xs-2-background': tab === t.id ? 'var(--accent-muted)' : 'transparent', '--prj-btn-xs-2-color': tab === t.id ? 'var(--accent)' : 'var(--text-2)' } as CSSProperties}>
+          <Pulsable className={`prj-pestana${tab === t.id ? ' prj-pestana--activa' : ''}`} aria-pressed={tab === t.id} key={t.id} onClick={() => setTab(t.id)}>
             {t.label}
           </Pulsable>
         ))}
@@ -130,7 +129,7 @@ export function ProjectDetailModal({ project, detail, open, onClose, onEdit }: {
                 const isResponding = respondingFr === fr.id
                 const canRespond = ['new', 'reviewing', 'estimated'].includes(fr.status)
                 return (
-                  <div className="prj-card-5" key={fr.id} style={{ '--prj-card-5-border': `1px solid ${isResponding ? 'var(--accent)' : 'var(--surface-4)'}` } as CSSProperties}>
+                  <div className={`ds-card prj-solicitud${isResponding ? ' prj-solicitud--respondiendo' : ''}`} key={fr.id}>
                     <div className="prj-row-8">
                       <div className="u-flex1-min0">
                         <div className="prj-row-9">

@@ -206,7 +206,7 @@ export default function LoginPage(): JSX.Element {
       .then(({ data }) => procesar(data))
       .catch(e => setError(extractErrorMsg(e, t('login.sso_error'))))
       .finally(() => setSsoLoading(false))
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps -- el ticket SAML se canjea una sola vez al cargar la página
 
   // ── Vuelta del proveedor SSO (?code=…&state=…) ─────────────────────────────
   // Auditoría 2026-11: el proveedor redirigía aquí y nada canjeaba el código.
@@ -222,7 +222,7 @@ export default function LoginPage(): JSX.Element {
       .then(({ data }) => { recordarProveedorSso(configId); procesar(data) })
       .catch(e => setError(extractErrorMsg(e, t('login.sso_error'))))
       .finally(() => setSsoLoading(false))
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps -- el código SSO se canjea una sola vez al cargar la página
 
   useEffect(() => {
     authApi.entryConfig().then(({ data }) => setEntrada(data)).catch(() => { /* accesorio: sin la configuración de entrada se muestra el login estándar */ })

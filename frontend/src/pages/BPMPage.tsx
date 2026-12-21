@@ -259,7 +259,7 @@ export default function BPMPage(): JSX.Element {
     })
     return () => { vigente = false }
     // `traducir` cambia con el idioma; el efecto ya depende de `lang`.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `traducir` cambia con el idioma; el efecto ya depende de `lang`
   }, [lang])
   const PROCESS_CATALOG = useMemo<ProcesoCatalogo[]>(() => catalogo?.procesos ?? [], [catalogo])
   const [selectedCat, setSelectedCat]         = useState('all')

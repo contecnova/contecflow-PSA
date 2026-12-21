@@ -148,3 +148,7 @@
 
 /* Entradas del menú (IconButton con role="menuitem"): sin el line-height: 0 del botón de icono. */
 .icon-button.qucrme-row-3 { line-height: inherit; }
+/* PENDIENTE 94 (E, 21-12-2026): foco y paso del ratón en la hoja (antes, onFocus/onBlur y onMouseEnter/onMouseLeave
+   tocaban el estilo desde JS). El campo con foco lleva el borde de acento entero sobre el anillo del kit. */
+.uiinde-box-18.ui-campo-borde.qucrme-box-2:focus { border-color: var(--accent); }
+.icon-button.qucrme-row-3:hover { background: var(--surface-3); }

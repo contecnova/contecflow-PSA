@@ -209,10 +209,18 @@ class BaseConnector(ABC):
 
     def entidad(self, config: Dict[str, Any]) -> str:
         """La configurada o la primera que declara; una desconocida es un error."""
-        e = (config.get("entity") or "").strip() or self.entidades[0]
-        if e not in self.entidades:
-            raise ValueError(f"Entidad «{e}» no soportada por {self.name}: {', '.join(self.entidades)}")
-        return e
+        return self.exigir_entidad((config.get("entity") or "").strip() or self.entidades[0])
+
+    def exigir_entidad(self, entity: str) -> str:
+        """La entidad, solo si está en el catálogo del conector (PENDIENTE 94).
+
+        Los extractores que la ponen dentro de una consulta (SOQL de Salesforce, consulta de QuickBooks) la
+        comprueban también aquí y no solo en ``entidad()``: ``extract`` es público y un nombre libre sería una
+        inyección en la consulta del proveedor.
+        """
+        if entity not in self.entidades:
+            raise ValueError(f"Entidad «{entity}» no soportada por {self.name}: {', '.join(self.entidades)}")
+        return entity
 
     def probar(self, config: Dict[str, Any]) -> int:
         """Conecta y extrae sin guardar nada: cuántos registros traería."""
@@ -319,8 +327,19 @@ class SalesforceConnector(BaseConnector):
             domain=config.get("domain", "login"),
         )
 
+    #: Campos por entidad (PENDIENTE 94): antes se pedían los de Opportunity a todas y Account, Contact y Lead,
+    #: que están en el catálogo, fallaban en Salesforce (no tienen Amount ni StageName).
+    _CAMPOS = {
+        "Opportunity": "Id, Name, Amount, CloseDate, StageName, AccountId",
+        "Account": "Id, Name, Type, Industry",
+        "Contact": "Id, Name, Email, AccountId",
+        "Lead": "Id, Name, Company, Status, Email",
+    }
+
     def extract(self, client: Any, entity: str = "Opportunity", filters: Optional[Dict] = None) -> List[Dict]:
-        soql = f"SELECT Id, Name, Amount, CloseDate, StageName, AccountId FROM {entity} LIMIT {_tam()}"  # noqa: S608
+        entity = self.exigir_entidad(entity)
+        # S608: la entidad y sus campos salen del catálogo cerrado (`exigir_entidad`, `_CAMPOS`); el tope es un entero.
+        soql = f"SELECT {self._CAMPOS[entity]} FROM {entity} LIMIT {_tam()}"  # noqa: S608
         result = client.query_all(soql)
         records = result.get("records", [])
         return [{k: v for k, v in r.items() if k != "attributes"} for r in records]
@@ -655,7 +674,9 @@ class QuickBooksConnector(BaseConnector):
 
     def extract(self, client: Any, entity: str = "Invoice", filters: Optional[Dict] = None) -> List[Dict]:
         try:
+            entity = self.exigir_entidad(entity)
             base = "sandbox-quickbooks.api.intuit.com" if client["sandbox"] else "quickbooks.api.intuit.com"
+            # S608: la entidad sale del catálogo cerrado (`exigir_entidad`) y el tope es un entero.
             url = f"https://{base}/v3/company/{client['realm_id']}/query?query=select * from {entity} MAXRESULTS {_tam()}"  # noqa: S608
             data = _http_get(
                 url,

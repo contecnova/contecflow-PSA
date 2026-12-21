@@ -1,5 +1,5 @@
 import { PRODUCT_NAME } from '../../constants/brand'
-import { type CSSProperties, useState, useId } from 'react'
+import { useState, useId } from 'react'
 import { useToast } from '../../context/ToastContext'
 import { pedirTexto } from '../../context/ConfirmContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -323,7 +323,7 @@ export function PortalUsersTab({ cid, clientName }: PortalUsersTabProps) {
                   que el elemento del array — lo que `strictFunctionTypes`
                   rechaza, con razón. */}
               {PORTAL_PERMISSIONS.map((p) => (
-                <label className={`pousta-row-6 portalus-sx1 portal-users-tab-e8 ${editForm[p.key] ? 'portal-users-tab-m9' : 'portal-users-tab-m10'}`} key={p.key} style={{ '--portal-users-tab-border': `1px solid ${editForm[p.key] ? 'var(--accent)' : 'var(--surface-4)'}` } as CSSProperties}>
+                <label className={`pousta-row-6 portalus-sx1 portal-users-tab-permiso${editForm[p.key] ? ' portal-users-tab-permiso--activo' : ''}`} key={p.key}>
                   <Checkbox checked={!!editForm[p.key]}
                     onChange={(_, e) => setEditForm(f => f && ({ ...f, [p.key]: e.target.checked }))}
                     className="pousta-box-17" />
@@ -384,7 +384,7 @@ export function PortalUsersTab({ cid, clientName }: PortalUsersTabProps) {
             <div className="pousta-box-16">{t('portalusers.permisos_en_el_portal')}</div>
             <div className="pousta-grid-2">
               {PORTAL_PERMISSIONS.map(p => (
-                <label className={`pousta-row-6 portalus-sx1 portal-users-tab-e8 ${form[p.key] ? 'portal-users-tab-m9' : 'portal-users-tab-m10'}`} key={p.key} style={{ '--portal-users-tab-border': `1px solid ${form[p.key] ? 'var(--accent)' : 'var(--surface-4)'}` } as CSSProperties}>
+                <label className={`pousta-row-6 portalus-sx1 portal-users-tab-permiso${form[p.key] ? ' portal-users-tab-permiso--activo' : ''}`} key={p.key}>
                   <Checkbox checked={form[p.key]} onChange={(_, e) => setForm(f => ({ ...f, [p.key]: e.target.checked }))}
                     className="pousta-box-17" />
                   <div>

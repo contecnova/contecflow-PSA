@@ -196,8 +196,6 @@ export default function ProjectsPage() {
           {sortedProjects.map(p => (
             <div className="prj-grid-6 prj-box-14" key={p.id}
               style={{ '--prj-box-14-grid-template-columns': colTemplate } as CSSProperties}
-              onPointerEnter={e => e.currentTarget.style.background = 'var(--surface-3)'}
-              onPointerLeave={e => e.currentTarget.style.background = 'transparent'}
             >
               {visCols.includes('name') && (
                 <Pulsable className="prj-btn-ghost-4" onClick={() => setSelected(p)}>
@@ -208,7 +206,7 @@ export default function ProjectsPage() {
               {visCols.includes('type') && <span className="u-text2-sm"><EtiquetaDeCatalogo catalogo="project-types" clave={p.project_type} /></span>}
               {visCols.includes('pm') && <span className="u-sm">{p.pm_name || '—'}</span>}
               {visCols.includes('status') && <EstadoEditable project={p} onUpdate={status => updateStatus({ id: p.id, status })} />}
-              {visCols.includes('budget') && <span className="prj-text-sm-mono" style={{ '--prj-text-sm-mono-color': tono('presupuesto', p.budget_used_pct ?? 0) === 'danger' ? 'var(--danger)' : 'var(--text-2)' } as CSSProperties}>{p.budget_used_pct?.toFixed(0) ?? 0}%</span>}
+              {visCols.includes('budget') && <span className={`prj-presupuesto-fila${tono('presupuesto', p.budget_used_pct ?? 0) === 'danger' ? ' prj-presupuesto-fila--excedido' : ''}`}>{p.budget_used_pct?.toFixed(0) ?? 0}%</span>}
               {visCols.includes('progress') && <span className="u-text2-sm">{p.progress_pct?.toFixed(0) ?? 0}%</span>}
               {visCols.includes('risk') && <Badge label={p.risk_level} display={undefined} _color={undefined} />}
             </div>
@@ -224,8 +222,7 @@ export default function ProjectsPage() {
         <div>
           <div className="prj-row-15">
             {[['portfolio', traducir('proyectos_ui.gantt_portfolio')], ['project', traducir('proyectos_ui.gantt_por_proyecto')]].map(([m, label]) => (
-              <Pulsable className="prj-btn-xs-4" aria-pressed={ganttMode === m} key={m} onClick={() => setGanttMode(m)}
-                style={{ '--prj-btn-xs-4-border': `1px solid ${ganttMode === m ? 'var(--accent)' : 'var(--surface-4)'}`, '--prj-btn-xs-4-background': ganttMode === m ? 'var(--accent-muted)' : 'transparent', '--prj-btn-xs-4-color': ganttMode === m ? 'var(--accent)' : 'var(--text-2)' } as CSSProperties}>
+              <Pulsable className={`prj-modo-gantt${ganttMode === m ? ' prj-modo-gantt--activo' : ''}`} aria-pressed={ganttMode === m} key={m} onClick={() => setGanttMode(m)}>
                 {label}
               </Pulsable>
             ))}

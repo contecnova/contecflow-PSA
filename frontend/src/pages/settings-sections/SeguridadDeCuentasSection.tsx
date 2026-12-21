@@ -233,7 +233,7 @@ function UsuariosPanel() {
           {u.active_sessions > 0 && <Button size="sm" variant="secondary" onClick={() => accion(u, 'sesiones')}>{t('seguridad_cuentas.a_sesiones')}</Button>}
         </div>
       ) },
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- las columnas solo cambian con el idioma; `accion` se rehace en cada render y lee el estado al pulsar
   ], [t])
 
   return (

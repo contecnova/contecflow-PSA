@@ -2,7 +2,6 @@
  * GlobalSearch — Cmd+K search palette with keyboard navigation
  */
 import { useState, useEffect, useRef, useMemo } from 'react'
-import type { MouseEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { searchApi } from '../../services/api'
@@ -49,20 +48,6 @@ type FlatItem =
 
 interface Props {
   onClose: () => void
-}
-
-// Resalte al pasar el ratón sobre una fila no seleccionada (delegado en el contenedor de la lista).
-function filaDeNavegacion(e: MouseEvent<HTMLElement>): HTMLElement | null {
-  const fila = (e.target as HTMLElement).closest<HTMLElement>('[data-nav-item]')
-  return fila && !fila.dataset.sel ? fila : null
-}
-function resaltarFila(e: MouseEvent<HTMLElement>) {
-  const fila = filaDeNavegacion(e)
-  if (fila) fila.style.background = 'var(--surface-2)'
-}
-function apagarFila(e: MouseEvent<HTMLElement>) {
-  const fila = filaDeNavegacion(e)
-  if (fila) fila.style.background = 'transparent'
 }
 
 export default function GlobalSearch({ onClose }: Props) {
@@ -165,7 +150,7 @@ export default function GlobalSearch({ onClose }: Props) {
           <Pulsable onClick={onClose} className="globsear-box-2">Esc</Pulsable>
         </div>
 
-        <div ref={listRef} className="globsear-box-3" role="presentation" onMouseOver={resaltarFila} onMouseOut={apagarFila}>
+        <div ref={listRef} className="globsear-box-3" role="presentation">
           {debouncedQ.length < 2 ? (
             <div>
               <div className="globsear-box-4">

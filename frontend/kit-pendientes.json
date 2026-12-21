@@ -47,7 +47,8 @@
     "espacioLiteral": {},
     "colorSinToken": {},
     "altoDeControlAMano": {},
-    "estiloEnLineaNoVariable": {}
+    "estiloEnLineaNoVariable": {},
+    "estiloCambiadoPorJs": {}
   },
   "iconosYBotones": {
     "tamanoDeIconoFueraDeEscala": {},

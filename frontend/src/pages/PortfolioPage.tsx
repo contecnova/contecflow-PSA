@@ -301,8 +301,8 @@ function PortfolioDashboard({ portfolioId, onClose }: { portfolioId: string | nu
                             <span className="u-xs">{p.pct_complete}%</span>
                           </div>
                         </td>
-                        <td className="pf-td pf-td--indice" style={{ '--pf-color': p.cpi == null ? 'var(--text-3)' : p.cpi >= 0.9 ? 'var(--success)' : 'var(--danger)' } as CSSProperties}>{fmtI(p.cpi)}</td>
-                        <td className="pf-td pf-td--indice" style={{ '--pf-color': p.spi == null ? 'var(--text-3)' : p.spi >= 0.9 ? 'var(--success)' : 'var(--danger)' } as CSSProperties}>{fmtI(p.spi)}</td>
+                        <td className={`pf-td pf-td--indice pf-td--indice-${p.cpi == null ? 'sin-dato' : p.cpi >= 0.9 ? 'bien' : 'mal'}`}>{fmtI(p.cpi)}</td>
+                        <td className={`pf-td pf-td--indice pf-td--indice-${p.spi == null ? 'sin-dato' : p.spi >= 0.9 ? 'bien' : 'mal'}`}>{fmtI(p.spi)}</td>
                         <td className="pf-td pf-td--muted">{fmtMoneda(p.bac, { decimales: 0 })}</td>
                         <td className="pf-td pf-td--muted">{fmtMoneda(p.ac, { decimales: 0 })}</td>
                         <td className="pf-td">

@@ -371,9 +371,6 @@
 .ui-index-e6 {
   color: var(--ui-index-color);
 }
-.ui-index-e7 {
-  border: var(--ui-index-border);
-}
 .ui-index-e10 {
   width: var(--ui-index-width);
   height: var(--ui-index-height);
@@ -713,4 +710,13 @@ input.ui-input--icono-fin.ui-input--icono-fin { padding-inline-end: var(--campo-
   display: inline-flex;
   gap: var(--space-1);
   align-items: center;
+}
+/* PENDIENTE 94 (21-12-2026): el estado (activo, error…) va en una clase modificadora; antes era una variable CSS con valor fijo puesta en línea. */
+.ui-campo-borde { border: 1px solid var(--surface-4); }
+.ui-campo-borde--error { border-color: var(--danger-border); }
+/* PENDIENTE 94 (E, 21-12-2026): foco de Input y Textarea en la hoja (antes, onFocus/onBlur tocaban el estilo
+   desde JS). `:focus` y no `:focus-visible` para que también lo vea quien entra con el ratón, como antes. */
+.uiinde-box-18.ui-campo-borde:focus {
+  border-color: color-mix(in srgb, var(--accent) 50%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 8%, transparent);
 }

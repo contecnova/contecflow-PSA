@@ -230,7 +230,7 @@ export default function WorkDashboardPage(): JSX.Element {
   const algunFallo = taskStatsError || e1 || e2 || e3 || e4 || e5 || e6
   useEffect(() => {
     if (algunFallo) toast.error(t('work_dashboard.metrics_load_error'))
-  }, [algunFallo]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [algunFallo]) // eslint-disable-line react-hooks/exhaustive-deps -- un aviso por fallo nuevo; `toast` y `t` no deben repetirlo
 
   const tasksOpen    = taskStats?.open ?? 0
   const tasksOverdue = taskStats?.overdue ?? 0

@@ -52,7 +52,7 @@ function TemplateSelector({ onStart, isPending }: { onStart: (template: string) 
         {activas.map(p => {
           const nombre = p.is_system ? etiquetaCodigo(t, 'sd_mercado.rca_tipo', p.template_type, p.name) : p.name
           return (
-            <label htmlFor={`tpl-${p.id}`} className={`rcwimo-row-4 rcawizar-sx1 rca-wizard-modal-e1 ${elegida === p.id ? 'rca-wizard-modal-m2' : 'rca-wizard-modal-m3'}`} key={p.id} style={{ '--rca-wizard-modal-border': `1px solid ${elegida === p.id ? 'var(--accent)' : 'var(--surface-4)'}` } as CSSProperties}>
+            <label htmlFor={`tpl-${p.id}`} className={`rcwimo-row-4 rcawizar-sx1 rca-wizard-modal-plantilla${elegida === p.id ? ' rca-wizard-modal-plantilla--elegida' : ''}`} key={p.id}>
               <Radio id={`tpl-${p.id}`} name="tpl" value={p.id} aria-label={nombre} checked={elegida === p.id} onChange={() => setTpl(p.id)} className="rcwimo-box-1" />
               <div>
                 <div className={`rcwimo-txt-2 ${elegida === p.id ? 'rca-wizard-modal-m4' : 'rca-wizard-modal-m5'}`}>{nombre}</div>

@@ -161,7 +161,7 @@ export default function ContecflowAssistPanel({ open, onClose, context }: Props)
     }
 
     restore()
-  }, [open, restoredOnce, convId, messages.length, conversations]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, restoredOnce, convId, messages.length, conversations]) // eslint-disable-line react-hooks/exhaustive-deps -- la restauración se hace una sola vez (`restoredOnce`); `restore` y sus funciones son internas del efecto
 
   // Detección de contexto entity-level desde la URL (project_id, ticket_id, etc.)
   // Cableando A2 que estaba muerto: el backend soporta context_type/context_id

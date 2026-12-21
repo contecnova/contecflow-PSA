@@ -12,7 +12,7 @@ import { apiUrlAbsoluta, sinPrefijoDelServidor } from '../services/api/urls'
 import { useAuth } from '../context/AuthContext'
 import { useConfirm } from '../context/ConfirmContext'
 import { useToast } from '../context/ToastContext'
-import { Card, Button, EmptyState, Table, StatusBadge as DsBadge, ProjectSelect, Page, IconButton, Input, Cargando } from '../components/ui'
+import { Card, Button, EmptyState, Table, StatusBadge as DsBadge, ProjectSelect, Page, IconButton, Input, Cargando, SelectorDeContexto } from '../components/ui'
 import { extractErr, fmtDateTime } from '../utils/helpers'
 import { etiquetaCodigo } from '../i18n/etiquetaCodigo'
 import { useAppT } from '../i18n/AppLangContext'
@@ -291,7 +291,9 @@ export default function JiraIntegrationPage(): JSX.Element {
           <Card>
             <SectionTitle>{t('jira_integration.sync_actions_section')}</SectionTitle>
             <div className="u-stack-10">
-              <ProjectSelect value={proyectoPush} onChange={(id) => setProyectoPush(id)} placeholder={t('pagina_jira.proyecto_de_las_tareas')} />
+              <SelectorDeContexto>
+                <ProjectSelect label={t('uikit.etiqueta_proyecto')} value={proyectoPush} onChange={(id) => setProyectoPush(id)} placeholder={t('pagina_jira.proyecto_de_las_tareas')} />
+              </SelectorDeContexto>
               {/* 16-11-2026 (pasada de diseño): eran tarjetas-botón propias que,
                   desactivadas, quedaban casi ilegibles. */}
               <div className="jira-accion">

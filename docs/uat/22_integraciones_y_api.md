@@ -777,3 +777,14 @@ Alcance: claves de API (`nxpm_`, cabecera `X-API-Key` o `Authorization: Bearer`)
 - **Esperado:**
   - Consta el ticket creado por correo con la hora; no se guarda el secreto.
 - **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-API-081 · Webhook con un evento que no existe
+- **Ruta:** Ajustes → Integraciones → Webhooks (y `POST/PATCH /api/v1/enterprise/webhooks`) · **Rol:** admin · **Tipo:** negativo
+- **Precondición:** sesión admin.
+- **Pasos:**
+  1. Abrir la lista de eventos al crear un webhook.
+  2. Por API, crear un webhook con el evento `invoice.approved` y editar otro para suscribirlo a `project.closed`.
+- **Esperado:**
+  - La lista trae los eventos que de verdad se emiten (entre ellos `task.updated`, `ticket.updated`, los de cartera, riesgo, aprobación y conversación del portal) y ya no `project.closed`, `task.status_changed`, `sprint.started`, `sprint.closed`, `timesheet.submitted` ni `timesheet.approved`.
+  - Las dos llamadas dan 422 «El evento «…» no existe: elige uno de la lista» (`webhook_evento_no_valido`); `*` sigue valiendo para todos.
+- **Resultado:** ☐ OK ☐ KO — notas:

@@ -15,9 +15,8 @@ def test_projects_health(client, admin_token, db):
     assert isinstance(rows, list)
 
 
-def test_my_tasks_summary(client, dev_token, db):
-    res = client.get("/api/v1/dashboard/my-tasks", headers=auth(dev_token))
-    assert res.status_code in (200, 404)  # puede no existir el endpoint
+# PENDIENTE 94: `test_my_tasks_summary` se retiró: pedía `/dashboard/my-tasks`, que no existe, y aceptaba el 404
+# (siempre verde sin probar nada). El panel de «Mi trabajo» tiene sus propias pruebas.
 
 
 def test_alerts_list(client, admin_token, db):

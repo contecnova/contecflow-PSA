@@ -188,7 +188,7 @@ function Conversacion({ id, onAbrirTicket, enVivo, aviso }: { id: string; onAbri
       else if (aviso.status) setLlamada({ ...llamada, status: aviso.status as PortalLlamada['status'] })
     }
     return undefined
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- se reacciona a cada aviso nuevo, no a cambios de la llamada en curso
   }, [aviso])
   // Leído por el agente: lo que el cliente escribió y el agente tiene delante.
   const ultimoDelCliente = [...(data?.messages ?? [])].reverse().find(m => m.direction === 'in')?.id

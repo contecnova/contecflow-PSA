@@ -420,9 +420,7 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
                   const tone = m.days < 0 ? 'danger' : m.days < hitoInminente ? 'warning' : 'accent'
                   return (
                     <div key={m.id} className="u-row-center-12">
-                      <div className="portdash-row-14 portal-dashboard-e6" style={{ '--portal-dashboard-background': tone === 'danger' ? 'var(--danger-bg)'
-                          : tone === 'warning' ? 'var(--warning-bg)'
-                          : 'var(--accent-muted)', '--portal-dashboard-color': tone === 'danger' ? 'var(--danger)' : tone === 'warning' ? 'var(--warning)' : 'var(--accent)' } as CSSProperties}>{m.days < 0 ? '!' : m.days}</div>
+                      <div className={`portdash-row-14 portal-dashboard-dias portal-dashboard-dias--${tone}`}>{m.days < 0 ? '!' : m.days}</div>
                       <div className="u-flex1-min0">
                         <div className="portdash-box-5">{m.name}</div>
                         <div className="u-text3-xs">

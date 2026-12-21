@@ -76,7 +76,7 @@ export default function SelectorDePeriodo({
     setEditando(valor.preset === 'custom')
     if (valor.preset === 'custom') setBorrador(borradorDe(valor))
     setError(null)
-  }, [valor.preset, valor.desde, valor.hasta, conHora]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [valor.preset, valor.desde, valor.hasta, conHora]) // eslint-disable-line react-hooks/exhaustive-deps -- se sigue el valor por sus campos; `valor` es un objeto nuevo en cada render
 
   const { desde: rDesde, hasta: rHasta } = rangoDe(valor)
   const efectiva = resolverGranularidad(rDesde, rHasta, valor.granularidad, admitidas, limites)

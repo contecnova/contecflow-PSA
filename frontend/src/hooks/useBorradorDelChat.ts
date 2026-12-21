@@ -60,7 +60,7 @@ export function useBorradorDelChat(
       }
     }
     // `setTexto` es el setter de un estado (estable); `guardar` solo cambia con el idioma.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `setTexto` es estable y `guardar` solo cambia con el idioma
   }, [convId])
 
   // Guarda con espera mientras se escribe.

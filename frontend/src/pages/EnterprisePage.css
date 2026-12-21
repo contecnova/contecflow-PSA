@@ -612,14 +612,6 @@
 .enterpri-sx5.enterpri-sx5 {
   border-radius: var(--radius-md);
 }
-.enterpri-sx6.enterpri-sx6 {
-  background: var(--success-bg);
-  color: var(--success);
-}
-.enterpri-sx7.enterpri-sx7 {
-  background: var(--danger-bg);
-  color: var(--danger);
-}
 .enterpri-sx8.enterpri-sx8 {
   border-radius: var(--radius-md);
 }
@@ -712,3 +704,6 @@
 .ent-catalogo:hover { border-color: var(--accent-glow); }
 .ent-catalogo[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-muted); }
 .ent-plantilla { display: block; width: 100%; text-align: left; color: inherit; font-family: inherit; }
+/* PENDIENTE 94 (21-12-2026): el estado (activo, error…) va en una clase modificadora; antes era una variable CSS con valor fijo puesta en línea. */
+.enterprise-page-resultado { border: 1px solid var(--success-border); background: var(--success-bg); color: var(--success); }
+.enterprise-page-resultado--error { border-color: var(--danger-border); background: var(--danger-bg); color: var(--danger); }

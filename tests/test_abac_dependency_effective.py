@@ -93,8 +93,8 @@ def test_prefijo_de_prueba_sigue_declarado():
 def test_sin_politicas_la_peticion_pasa(client, usuario_org):
     """Fail-open: sin políticas activas, ABAC no restringe. Es el estado por defecto."""
     ruta = _una_ruta_get_bajo(PREFIJO_SIN_COBERTURA_PREVIA)
-    if ruta is None:
-        pytest.skip(f"no hay ruta GET sin parámetros bajo {PREFIJO_SIN_COBERTURA_PREVIA}")
+    # PENDIENTE 94: antes se saltaba y el test quedaba verde sin probar nada; sin ruta es un fallo (cambiar el prefijo).
+    assert ruta is not None, f"no hay ruta GET sin parámetros bajo {PREFIJO_SIN_COBERTURA_PREVIA}"
     res = client.get(ruta, headers=_auth(usuario_org))
     assert res.status_code != 403, (
         f"sin políticas ABAC no debe denegarse nada; {ruta} devolvió 403"
@@ -109,8 +109,8 @@ def test_una_politica_deny_ahora_SI_se_aplica(client, db, usuario_org):
     enforce_abac, así que la política no se consultaba nunca.
     """
     ruta = _una_ruta_get_bajo(PREFIJO_SIN_COBERTURA_PREVIA)
-    if ruta is None:
-        pytest.skip(f"no hay ruta GET sin parámetros bajo {PREFIJO_SIN_COBERTURA_PREVIA}")
+    # PENDIENTE 94: antes se saltaba y el test quedaba verde sin probar nada; sin ruta es un fallo (cambiar el prefijo).
+    assert ruta is not None, f"no hay ruta GET sin parámetros bajo {PREFIJO_SIN_COBERTURA_PREVIA}"
 
     resource_type, _action = ABAC_COVERED_PREFIXES[PREFIJO_SIN_COBERTURA_PREVIA]
 
@@ -147,8 +147,8 @@ def test_una_politica_deny_ahora_SI_se_aplica(client, db, usuario_org):
 def test_el_superadmin_no_queda_atrapado_por_la_politica(client, db, usuario_org):
     """La dependencia no debe encerrar al superadmin: enforce_abac lo exime."""
     ruta = _una_ruta_get_bajo(PREFIJO_SIN_COBERTURA_PREVIA)
-    if ruta is None:
-        pytest.skip(f"no hay ruta GET sin parámetros bajo {PREFIJO_SIN_COBERTURA_PREVIA}")
+    # PENDIENTE 94: antes se saltaba y el test quedaba verde sin probar nada; sin ruta es un fallo (cambiar el prefijo).
+    assert ruta is not None, f"no hay ruta GET sin parámetros bajo {PREFIJO_SIN_COBERTURA_PREVIA}"
 
     resource_type, _ = ABAC_COVERED_PREFIXES[PREFIJO_SIN_COBERTURA_PREVIA]
     svc = ABACService(db=db, org_id="1")

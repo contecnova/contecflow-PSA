@@ -171,7 +171,7 @@ function Formulario({ ficha, canal, t, mensajeDeError, idioma, refrescar }: Prop
     const alVolver = () => { void subirCola() }
     window.addEventListener('online', alVolver)
     return () => { vivo = false; window.removeEventListener('online', alVolver) }
-  }, [almacen, ficha.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [almacen, ficha.id]) // eslint-disable-line react-hooks/exhaustive-deps -- la cola se sube al abrir la ficha o al volver la conexión; `subirCola` se rehace en cada render
   // URLs locales de las evidencias guardadas en el dispositivo (descifradas en memoria).
   useEffect(() => {
     if (!almacen) return undefined
@@ -255,7 +255,7 @@ function Formulario({ ficha, canal, t, mensajeDeError, idioma, refrescar }: Prop
     if (!editable || pendientes.size === 0 || guardar.isPending) return
     if (temporizador.current) window.clearTimeout(temporizador.current)
     temporizador.current = window.setTimeout(() => guardar.mutate(Array.from(pendientes)), RETARDO_MS)
-  }, [pendientes, editable]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pendientes, editable]) // eslint-disable-line react-hooks/exhaustive-deps -- guardado diferido: solo al cambiar lo pendiente; `guardar` (mutación) cambia en cada render
 
   const responder = (k: string, cambio: Partial<Respuesta>) => {
     if (!editable) return

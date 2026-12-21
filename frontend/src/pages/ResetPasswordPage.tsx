@@ -48,7 +48,7 @@ export default function ResetPasswordPage() {
     authApi.resetPasswordPolicy(token)
       .then(r => setPolitica(r.data))
       .catch(e => setError(extractErr(e, t('reset_password.invalid_token_error'))))
-  }, [token])  // eslint-disable-line react-hooks/exhaustive-deps
+  }, [token])  // eslint-disable-line react-hooks/exhaustive-deps -- la política se pide una vez por token; `t` cambia con el idioma
 
   const score = useMemo(() => strengthScore(password), [password])
   const strengthLabels = [
@@ -123,15 +123,13 @@ export default function ResetPasswordPage() {
               {t('reset_password.new_password_placeholder')}
             </label>
             <div className="rpw-box-2">
-              <Input inputClassName="rpw-input"
+              <Input inputClassName="rpw-input rpw-campo-foco"
                 id={`${idCampo}-pwd`}
                 aria-labelledby={`${idCampo}-etpwd`}
                 type={showPwd ? 'text' : 'password'}
                 value={password}
                 onChange={e => setPassword(e.target.value)}
                 autoComplete="new-password"
-                onFocus={e => { e.target.style.borderColor = 'var(--accent)' }}
-                onBlur={e => { e.target.style.borderColor = 'var(--surface-4)' }}
               />
               <Pulsable className="rpw-btn"
                 type="button"
@@ -164,7 +162,7 @@ export default function ResetPasswordPage() {
           </div>
 
           {/* Confirm */}
-          <Input label={t('reset_password.confirm_password_placeholder')} id={`${idCampo}-1`} type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} autoComplete="new-password" onFocus={e => { e.target.style.borderColor = 'var(--accent)' }} onBlur={e => { e.target.style.borderColor = 'var(--surface-4)' }} />
+          <Input label={t('reset_password.confirm_password_placeholder')} id={`${idCampo}-1`} type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} autoComplete="new-password" inputClassName="rpw-campo-foco" />
 
           {error && (
             <Aviso tono="peligro">{error}</Aviso>

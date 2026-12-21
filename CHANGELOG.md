@@ -20,6 +20,20 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
 - **Playbooks del agente autónomo** (Service Desk): cada playbook se abre en su detalle con las palabras y categorías
   que lo activan, la prioridad máxima y sus pasos. También los de serie y para quien no puede editarlos; antes los de
   serie no tenían forma de verse y los propios solo los abría un administrador para editarlos.
+- **Revisión de trucos y puntos ciegos (PENDIENTE 94).** Los gastos con importe cero o negativo ya no se guardan
+  (salvo los de kilometraje, cuyo importe calcula el servidor). Un campo personalizado obligatorio vacío ya no se
+  guarda. Las consultas a Salesforce y QuickBooks solo aceptan entidades del catálogo, y cada entidad de Salesforce
+  pide sus propios campos (antes pedía los de Oportunidad a todas). Las pruebas que aceptaban cualquier respuesta o se
+  saltaban según los datos de partida comprueban ahora lo que toca. El vigilante del aislamiento entre empresas ve
+  también el SQL escrito a mano y el motor analítico tiene sus excepciones fichero a fichero. El vigilante del kit ve
+  los valores fijos dentro de ternarios, los tamaños de icono en constantes y los selectores de contexto con cualquier
+  nombre: en Gastos (equipo), Jira y la predicción de abandono de BI, el proyecto o el cliente pasan a la tarjeta de
+  contexto, y los iconos del menú lateral pasan de 13 a 14 px.
+  También arreglado: la salud de un cliente solo la ve quien dirige clientes; un proyecto con código repetido ya no se
+  crea sin empresa; reservas y políticas dejan rastro en la auditoría; los webhooks solo aceptan eventos que existen;
+  las reglas SoD no se duplican; un Excel dañado al importar tablas da un aviso claro y no un error del servidor; en
+  tareas, los campos personalizados obligatorios se piden antes de guardar. Ningún estilo cambia ya desde JavaScript
+  (pasan a CSS: el foco de los campos, los resaltes al pasar el ratón y el bloqueo del menú en el móvil).
 - **Arreglado:** en el Gantt, al bajar, los nombres de las tareas no aparecían hasta volver a subir y bajar. La columna
   de nombres ahora tiene el mismo alto que el diagrama y la rueda del ratón sobre ella desplaza los dos.
 
@@ -28,6 +42,21 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
 - Se retiran las rutas de los tres asistentes antiguos del portal (`/portal/valor/asistente…`,
   `/sd/portal-assistant/…`, `/portal/ai-chat…` y `/portal-ai/chat`): las sustituye `/portal/asistente`. Solo las usaba
   el propio portal; detalle en `docs/integraciones/RUTAS_OBSOLETAS.md`.
+- Los gastos con importe 0 o negativo (sin kilómetros) dan 422 (`mayor_que` sobre `amount`) por API e importación.
+- Se retira `POST /automations/test-trigger` (solo existía para un test).
+- Se retira el ajuste `SD_PORTAL_ASSISTANT_MAX_TOKENS` (el tope del asistente es `PORTAL_ASISTENTE_CUENTA_MAX_TOKENS`); si
+  sigue en un `.env`, se ignora.
+- Se retira la función «Asistente del portal» (`portal_assistant`) del Hub de IA → «Por función»: quien tuviera ahí un
+  proveedor o modelo debe ponerlo en «Portal de valor»; la ruta guardada se ignora.
+- `/clients/{id}/health-composite` y `/customers/{id}/health-composite` exigen ahora la capacidad `clientes.dirigir`.
+- Crear un proyecto con un código propio que ya existe da 409 `proyecto_codigo_repetido` (antes se le ponía otro código
+  sin avisar).
+- El catálogo de eventos de webhook es el de lo que de verdad se emite (38). Salen seis que nunca se emitían
+  (`project.closed`, `task.status_changed`, `sprint.started`, `sprint.closed`, `timesheet.submitted`,
+  `timesheet.approved`): las suscripciones guardadas siguen, pero editar un webhook con alguno de ellos da 422
+  `webhook_evento_no_valido` hasta quitarlo.
+- Las reglas SoD duplicadas (también A–B frente a B–A) dan 409 `sod_regla_repetida`.
+- Las estadísticas de la autorresolución diaria traen `failed_tickets`; un fallo general ya no devuelve ceros.
 
 ## 18-12-2026 — Todo lo que se puede editar tiene su pantalla
 

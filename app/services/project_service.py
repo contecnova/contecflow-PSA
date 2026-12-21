@@ -411,12 +411,39 @@ def get_project_scoped_or_404(db: Session, project_id: str, current_user):
     return project
 
 
-def create_project_record(db: Session, payload, current_user):
-    """Build, flush, and return a new Project (with phases, code generation, org isolation, retry on code clash)."""
+def _exigir_codigo_libre(db: Session, code: str, organization_id) -> None:
+    """409 si la empresa ya tiene un proyecto con ese código (incluidos los dados de baja: el índice es único)."""
+    existe = db.query(Project.id).filter(Project.code == code, Project.organization_id == organization_id).first()
+    if existe:
+        raise error(409, "proyecto_codigo_repetido", valor=code)
 
+
+def _insertar_proyecto(db: Session, project_data: dict, code: str, current_user):
+    """Inserta en un punto de guardado: un choque de código deshace solo esta fila y devuelve ``None``."""
+    project = Project(**project_data, code=code, created_by=current_user.id)
+    try:
+        with db.begin_nested():
+            db.add(project)
+            db.flush()
+    except IntegrityError as e:
+        if "unique" not in str(e).lower():
+            raise
+        return None
+    return project
+
+
+def create_project_record(db: Session, payload, current_user):
+    """Build, flush, and return a new Project (with phases, code generation, org isolation, retry on code clash).
+
+    Revisión 21-12-2026 (PENDIENTE 94 D): con un código ya usado en la empresa, antes se cambiaba
+    en silencio por uno de la secuencia y el reintento perdía `organization_id` (rehacía los datos
+    del cuerpo). Ahora, como los demás códigos que escribe una persona (`*_codigo_repetido`), un
+    código propio repetido es 409 `proyecto_codigo_repetido`; solo el código de la secuencia se
+    reintenta, y con los mismos datos (empresa y PM incluidos).
+    """
     phases_data = payload.phases or []
     project_data = payload.model_dump(exclude={"phases"})
-    code = project_data.pop("code", None) or build_project_code(db)
+    code_propio = project_data.pop("code", None)
     if current_user.role == UserRole.pm and not project_data.get("pm_id"):
         project_data["pm_id"] = current_user.id
     if not project_data.get("organization_id") and current_user.organization_id:
@@ -424,24 +451,14 @@ def create_project_record(db: Session, payload, current_user):
     # Revision multitenant 2026-11: el limite de proyectos del plan.
     from app.services.organizations_service import exigir_cupo
     exigir_cupo(db, project_data.get("organization_id"), "projects")
+    if code_propio:
+        _exigir_codigo_libre(db, code_propio, project_data.get("organization_id"))
 
-    project = Project(**project_data, code=code, created_by=current_user.id)
-    db.add(project)
-    try:
-        db.flush()
-    except IntegrityError as e:
-        db.rollback()
-        if "UNIQUE" in str(e).upper() or "unique" in str(e).lower():
-            code = build_project_code(db)
-            project_data_retry = payload.model_dump(exclude={"phases"})
-            project_data_retry.pop("code", None)
-            if current_user.role == UserRole.pm and not project_data_retry.get("pm_id"):
-                project_data_retry["pm_id"] = current_user.id
-            project = Project(**project_data_retry, code=code, created_by=current_user.id)
-            db.add(project)
-            db.flush()
-        else:
-            raise
+    project = _insertar_proyecto(db, project_data, code_propio or build_project_code(db), current_user)
+    if project is None and not code_propio:
+        project = _insertar_proyecto(db, project_data, build_project_code(db), current_user)
+    if project is None:
+        raise error(409, "proyecto_codigo_repetido", valor=code_propio or "")
 
     for i, phase_data in enumerate(phases_data):
         phase = ProjectPhase(**phase_data.model_dump(), project_id=project.id, order=i)

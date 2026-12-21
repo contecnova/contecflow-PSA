@@ -175,8 +175,19 @@ def _guardar_secreto(db: Session, hook, secreto, *, actor_id=None) -> None:
                                 valor=str(secreto), organization_id=hook.organization_id, actor_id=actor_id)
 
 
+def _validar_eventos(eventos) -> None:
+    """422 `webhook_evento_no_valido` si algún evento no está en `WebhookEvent` (``*`` = todos; PENDIENTE 94 D)."""
+    from app.core.codigos_de_error import error
+    from app.models.enterprise import WebhookEvent
+    validos = {e.value for e in WebhookEvent} | {"*"}
+    for evento in eventos or []:
+        if evento not in validos:
+            raise error(422, "webhook_evento_no_valido", evento=evento)
+
+
 def create_webhook(payload, current_user, db: Session) -> dict:
     import json as _json
+    _validar_eventos(payload.events)
     # SSRF guard at the source: never persist a webhook pointing at an internal
     # or non-HTTPS destination. Raises ValueError → mapped to 400 by the router.
     _validate_webhook_url(payload.url)
@@ -203,6 +214,7 @@ def update_webhook(hook_id: str, payload, current_user, db: Session) -> dict:
     if data.get("url"):
         _validate_webhook_url(data["url"])
     if "events" in data:
+        _validar_eventos(data["events"])
         data["events"] = _json.dumps(data["events"])
     secreto = data.pop("secret", None) if "secret" in data else None
     if secreto:   # vacío = se queda el que hay

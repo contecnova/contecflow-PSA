@@ -12,6 +12,8 @@ Cada consulta va además acotada a la empresa (`organization_id`) y la sesión d
 """
 from __future__ import annotations
 
+import json
+import re
 from datetime import date, datetime, timezone
 from typing import Iterable, Optional
 
@@ -31,6 +33,35 @@ AJUSTES = {
 
 #: Función de la IA (Hub de IA → «Por función»): informe ejecutivo y asistente de la cuenta.
 MODULO_IA = "portal_valor"
+#: Turnos anteriores de la conversación que se le pasan a la IA como contexto, y su largo.
+MAX_TURNOS = 6
+MAX_LARGO_DE_TURNO = 1000
+_JSON = re.compile(r"\{.*\}", re.S)
+
+
+def leer_json(texto: Optional[str]) -> Optional[dict]:
+    """El objeto JSON de la respuesta de la IA (aunque venga con texto alrededor), o None."""
+    hallado = _JSON.search(texto or "")
+    if not hallado:
+        return None
+    try:
+        datos = json.loads(hallado.group(0))
+    except ValueError:
+        return None
+    return datos if isinstance(datos, dict) else None
+
+
+def turnos_para_la_ia(historial: Optional[list]) -> list[dict]:
+    """Los últimos `MAX_TURNOS` turnos válidos (`user`/`assistant`, recortados); el primero, del cliente."""
+    salida = []
+    for turno in (historial or [])[-MAX_TURNOS:]:
+        rol = (turno or {}).get("role")
+        contenido = str((turno or {}).get("content") or "").strip()[:MAX_LARGO_DE_TURNO]
+        if rol in ("user", "assistant") and contenido:
+            salida.append({"role": rol, "content": contenido})
+    while salida and salida[0]["role"] != "user":
+        salida.pop(0)
+    return salida
 
 
 def ahora() -> datetime:

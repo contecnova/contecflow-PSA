@@ -2320,6 +2320,7 @@ La pantalla «Tiempo» tiene tres pestañas: «Registrar», «Cronómetro» y «
   1. Guardar sin descripción, con importe 0 o negativo y con fecha futura (si la política lo impide).
 - **Esperado:**
   - Se señalan los campos obligatorios («Descripción *», «Importe *», «Fecha del gasto *») y el servidor rechaza importes inválidos con «No se pudo guardar el gasto».
+  - Importe 0 o negativo (al crear y al editar): el servidor lo rechaza y el error sale junto a «Importe» («debe ser mayor que 0», en el idioma del operador). Con kilómetros el importe vacío sí vale: lo calcula el servidor (PENDIENTE 94).
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-MIT-204 · Adjuntar justificantes y comprobar políticas
@@ -2959,4 +2960,24 @@ El portal del proveedor es para personas externas con acceso concedido; el detal
   - El equipo cambia de nombre en la lista sin recargar.
   - El texto escrito sigue ahí al volver y tras recargar; al enviarlo, el borrador desaparece.
   - Unos meses por defecto mayores que el tope no se guardan y se dice por qué. El cambio queda en la auditoría.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-MIT-264 · Tarea nueva con un campo personalizado obligatorio vacío
+- **Ruta:** `/tasks` → Nueva tarea · **Rol:** pm · **Tipo:** negativo · i18n
+- **Precondición:** el proyecto tiene un campo personalizado de tarea obligatorio de texto (y uno sí/no obligatorio).
+- **Pasos:**
+  1. Rellenar título y proyecto, dejar vacío (o solo con espacios) el campo obligatorio y pulsar «Crear tarea».
+  2. Escribir un valor en el campo y volver a pulsar.
+- **Esperado:**
+  - En el paso 1 el campo queda marcado con «Este campo es obligatorio» (en/zh en su idioma) y **no se crea la tarea** (antes se creaba y después fallaban los valores).
+  - Al escribir, el error del campo se quita; en el paso 2 se crea con sus valores. El sí/no sin marcar se guarda como «no».
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-MIT-265 · Editar una tarea dejando vacío un campo personalizado obligatorio
+- **Ruta:** `/tasks` → ficha de la tarea → Editar · **Rol:** pm · **Tipo:** negativo
+- **Precondición:** tarea con el campo obligatorio relleno.
+- **Pasos:**
+  1. Vaciar el campo obligatorio, cambiar el título y pulsar «Guardar».
+- **Esperado:**
+  - El campo se marca con «Este campo es obligatorio» y no se guarda nada (ni el título).
 - **Resultado:** ☐ OK ☐ KO — notas:

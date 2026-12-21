@@ -468,8 +468,7 @@ def test_la_sugerencia_del_service_desk_trae_documentos_del_indice(client, db, a
     _indexar(db, doc)
     r = client.post("/api/v1/sd/tickets", json={"title": "No funciona la VPN", "description": "reiniciar la VPN"},
                     headers=auth(admin_token))
-    if r.status_code not in (200, 201):
-        pytest.skip(f"alta de ticket no disponible en este entorno: {r.status_code}")
+    assert r.status_code in (200, 201), r.text  # PENDIENTE 94: antes se saltaba y el test salía verde sin probar nada
     cuerpo = r.json()
     ticket_id = (cuerpo.get("data") or cuerpo).get("id")
     from app.services.service_desk.ai_suggest_service import build_ai_ticket_suggestion

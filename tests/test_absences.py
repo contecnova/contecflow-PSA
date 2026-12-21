@@ -20,14 +20,16 @@ def test_create_absence(client, dev_token, db):
 
 
 def test_absence_overlap_same_user(client, dev_token, db):
-    client.post("/api/v1/absences/my",
+    primera = client.post("/api/v1/absences/my",
         headers=auth(dev_token),
         json={"type": "vacation", "start_date": "2025-09-01", "end_date": "2025-09-10"})
+    assert primera.status_code in (200, 201), primera.text
     res = client.post("/api/v1/absences/my",
         headers=auth(dev_token),
         json={"type": "vacation", "start_date": "2025-09-05", "end_date": "2025-09-15"})
-    # Backend puede aceptarla o rechazarla dependiendo de la validación
-    assert res.status_code in (200, 201, 400, 409, 422)
+    # PENDIENTE 94: la que pisa otra viva se rechaza (`ausencias/solicitudes._solapada`).
+    assert res.status_code == 400, res.text
+    assert res.json().get("code") == "ausencia_solapada", res.text
 
 
 def test_update_absence(client, dev_token, db):

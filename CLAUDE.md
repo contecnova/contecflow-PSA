@@ -55,8 +55,8 @@ Da igual que trabaje un agente o mil: las reglas son las mismas y el resultado t
 - Mientras se trabaja **no se prueba nada** (ni los agentes): código, tests escritos y docs. Una sola prueba al final.
 - Prueba final: `python scripts/probar_lo_tocado.py` (nivel 1: elige desde `git diff` los tests de pytest que usan lo
   cambiado, `vitest related`, los vigilantes de su ámbito, ruff, tsc y eslint; lo pasa en orden, nunca dos baterías a
-  la vez, y repite solo lo fallado). `--e2e` (nivel 2) solo en encargos grandes, migraciones, entrada, permisos o
-  navegación. `--ver` dice qué pasaría.
+  la vez, y repite solo lo fallado). `--e2e` (nivel 2, ~30 min) SOLO si cambia la entrada, el menú o
+  qué pantallas ve cada rol; nunca por tamaño del encargo ni por una migración (esa se prueba subiéndola y bajándola). `--ver` dice qué pasaría.
 - Antes medir RAM y elegir `-n` según memoria; una pasada, luego solo los fallados, y confirmación. Límite de tiempo y sin
   procesos colgados.
 - La suite completa (incluido PostgreSQL con `./setup.sh test-postgres` y Docker vía setup) es el punto 62, al final.

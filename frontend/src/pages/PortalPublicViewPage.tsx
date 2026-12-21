@@ -1,4 +1,3 @@
-import type { CSSProperties } from 'react'
 import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useParams } from 'react-router-dom'
@@ -91,7 +90,7 @@ function VistaPublica(): JSX.Element {
               milestones.map(m => (
                 <div className="ppv-row" key={m.id}>
                   <span>{m.name}</span>
-                  <span className="ppv-text-2" style={{ '--ppv-text-2-color': m.is_completed ? 'var(--success)' : 'var(--warning)' } as CSSProperties}>{m.is_completed ? t('portal_public.completed') : (m.due_date ? fmtDate(m.due_date) : t('portal_public.pending'))}</span>
+                  <span className={`ppv-estado-hito${m.is_completed ? ' ppv-estado-hito--hecho' : ''}`}>{m.is_completed ? t('portal_public.completed') : (m.due_date ? fmtDate(m.due_date) : t('portal_public.pending'))}</span>
                 </div>
               ))
             )}
@@ -105,7 +104,7 @@ function VistaPublica(): JSX.Element {
               deliverables.map(d => (
                 <div className="ppv-row" key={d.id}>
                   <span>{d.name}</span>
-                  <span className="ppv-text-3" style={{ '--ppv-text-3-color': d.status === 'approved' ? 'var(--success)' : 'var(--accent)' } as CSSProperties}>{d.status ? etiquetaEstado(d.status) : t('portal_public.deliverable_pending')}</span>
+                  <span className={`ppv-estado-entregable${d.status === 'approved' ? ' ppv-estado-entregable--aprobado' : ''}`}>{d.status ? etiquetaEstado(d.status) : t('portal_public.deliverable_pending')}</span>
                 </div>
               ))
             )}

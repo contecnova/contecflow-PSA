@@ -43,7 +43,8 @@ export type TFn = (module: string, key?: string) => string
 /** Abre el modo «Personalizar menú» del menú lateral (lo lanza, p. ej., el perfil). */
 export const EVENTO_PERSONALIZAR_MENU = 'contecflow-personalizar-menu'
 
-const SZ = 13
+// Iconos del menú lateral: escalón 14 de la escala (12/14/16…); antes 13, fuera de escala.
+const SZ = 14
 
 export const PATH_NAV_KEY: Record<string, string> = {
   '/work-dashboard': 'work_dashboard', '/projects-dashboard': 'projects_dashboard',

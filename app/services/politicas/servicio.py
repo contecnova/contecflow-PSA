@@ -49,6 +49,13 @@ def _org(usuario) -> Optional[str]:
     return getattr(usuario, "organization_id", None)
 
 
+def _auditar(db: Session, usuario, accion: str, recurso: str, fila: dict, antes: Optional[dict] = None) -> None:
+    """Rastro en la cadena HMAC `audit_logs` (PENDIENTE 94 D, 21-12-2026: políticas y tablas no dejaban ninguno)."""
+    from app.services.audit import audit_log
+    audit_log(db, usuario, accion, recurso, fila.get("id"), fila.get("nombre"),
+              old_values=antes, new_values=None if accion == "DELETE" else fila)
+
+
 def _fecha(v) -> Optional[date]:
     if v in (None, ""):
         return None
@@ -287,6 +294,8 @@ def crear(db: Session, usuario, doc: dict) -> dict:
     _aplicar_doc(p, doc)
     db.add(p)
     _reglas_desde_doc(p, doc)
+    db.flush()
+    _auditar(db, usuario, "CREATE", "politicas", politica_dict(p))
     db.commit()
     motor.invalidar(p.organization_id, p.dominio)
     return detalle(db, p.id)
@@ -299,8 +308,11 @@ def guardar(db: Session, usuario, politica_id: str, doc: dict) -> dict:
         raise error(409, "politica_solo_borrador_editable")
     doc = {**doc, "dominio": p.dominio}
     _exigir_valida(db, usuario, doc)
+    antes = politica_dict(p)
     _aplicar_doc(p, doc)
     _reglas_desde_doc(p, doc)
+    db.flush()
+    _auditar(db, usuario, "UPDATE", "politicas", politica_dict(p), antes)
     db.commit()
     motor.invalidar(p.organization_id, p.dominio)
     return detalle(db, p.id)
@@ -316,6 +328,7 @@ def publicar(db: Session, usuario, politica_id: str) -> dict:
         v.estado = "retirada"
         v.updated_at = ahora
     p.estado, p.publicada_por, p.publicada_en, p.updated_at = "publicada", usuario.id, ahora, ahora
+    _auditar(db, usuario, "PUBLISH", "politicas", politica_dict(p, False), {"estado": "borrador"})
     db.commit()
     motor.invalidar(p.organization_id, p.dominio)
     dominio = catalogo.dominio(p.dominio)
@@ -336,14 +349,18 @@ def nueva_version(db: Session, usuario, politica_id: str) -> dict:
     _aplicar_doc(nueva, doc)
     db.add(nueva)
     _reglas_desde_doc(nueva, doc)
+    db.flush()
+    _auditar(db, usuario, "CREATE", "politicas", politica_dict(nueva))
     db.commit()
     return detalle(db, nueva.id)
 
 
 def activar(db: Session, usuario, politica_id: str, activa: bool) -> dict:
     p = _politica(db, politica_id)
+    antes = {"activa": bool(p.activa)}
     p.activa = bool(activa)
     p.updated_at = datetime.now(timezone.utc)
+    _auditar(db, usuario, "UPDATE", "politicas", politica_dict(p, False), antes)
     db.commit()
     motor.invalidar(p.organization_id, p.dominio)
     return detalle(db, p.id)
@@ -353,12 +370,15 @@ def borrar(db: Session, usuario, politica_id: str) -> dict:
     """Un borrador se elimina; una versión publicada se retira (queda en el historial)."""
     p = _politica(db, politica_id)
     org, dom = p.organization_id, p.dominio
+    antes = politica_dict(p)
     if p.estado == "borrador":
+        _auditar(db, usuario, "DELETE", "politicas", antes, antes)
         db.delete(p)
         resultado = {"eliminada": True}
     else:
         p.estado = "retirada"
         p.updated_at = datetime.now(timezone.utc)
+        _auditar(db, usuario, "RETIRE", "politicas", politica_dict(p, False), {"estado": antes["estado"]})
         resultado = {"retirada": True}
     db.commit()
     motor.invalidar(org, dom)
@@ -472,13 +492,16 @@ def crear_tabla(db: Session, usuario, datos: dict) -> dict:
     t = TablaDeReferencia(id=str(uuid.uuid4()), organization_id=_org(usuario), created_by=usuario.id)
     _cabecera_de_tabla(t, datos)
     db.add(t)
+    _auditar(db, usuario, "CREATE", "politica_tablas", tabla_dict(t, False))
     db.commit()
     return tabla(db, t.id)
 
 
 def editar_tabla(db: Session, usuario, tabla_id: str, datos: dict) -> dict:
     t = _tabla(db, tabla_id)
-    _cabecera_de_tabla(t, {**tabla_dict(t, False), **datos})
+    antes = tabla_dict(t, False)
+    _cabecera_de_tabla(t, {**antes, **datos})
+    _auditar(db, usuario, "UPDATE", "politica_tablas", tabla_dict(t, False), antes)
     db.commit()
     motor.invalidar(t.organization_id)
     return tabla(db, t.id)
@@ -492,6 +515,7 @@ def borrar_tabla(db: Session, usuario, tabla_id: str) -> None:
         nombres = ", ".join(sorted(set(en_uso)))
         raise error(409, "en_uso_por_politicas", detail="La usan estas políticas: " + nombres, politicas=nombres)
     org = t.organization_id
+    _auditar(db, usuario, "DELETE", "politica_tablas", tabla_dict(t, False), tabla_dict(t))
     db.delete(t)
     db.commit()
     motor.invalidar(org)
@@ -540,10 +564,12 @@ def guardar_filas(db: Session, usuario, tabla_id: str, filas: list[dict]) -> dic
     limpias, errores = validar_filas(t, filas)
     if errores:
         raise ErrorDeDominio(422, {"message": texto("pol.validar.tabla_con_errores"), "errors": errores})
+    antes = {"n_filas": len(t.filas or [])}
     t.filas.clear()
     for f in limpias:
         t.filas.append(FilaDeTablaDeReferencia(id=str(uuid.uuid4()), organization_id=t.organization_id, **f))
     t.updated_at = datetime.now(timezone.utc)
+    _auditar(db, usuario, "UPDATE", "politica_tablas", tabla_dict(t, False), antes)
     db.commit()
     motor.invalidar(t.organization_id)
     return tabla(db, t.id)
@@ -555,6 +581,28 @@ _COLUMNAS = {"pais": ("pais", "país", "country"), "ciudad": ("ciudad", "city"),
              "vigente_hasta": ("vigente_hasta", "hasta", "to", "valid_to")}
 
 
+def _filas_de_xlsx(contenido: bytes, tope: int) -> list[list[str]]:
+    """Las primeras `tope` filas de la primera hoja, como texto.
+
+    PENDIENTE 94 D (21-12-2026): un .xlsx dañado o que no es un Excel (zip roto, partes que faltan)
+    reventaba en openpyxl con un 500 (`BadZipFile`); ahora es 422 `fichero_ilegible`, traducido.
+    """
+    import zipfile
+    from itertools import islice
+    from openpyxl import load_workbook
+    from openpyxl.utils.exceptions import InvalidFileException
+    try:
+        libro = load_workbook(io.BytesIO(contenido), read_only=True, data_only=True)
+        try:
+            return [["" if c is None else (c.isoformat() if isinstance(c, (date, datetime)) else str(c))
+                     for c in fila[:MAX_COLUMNAS_IMPORTACION]]
+                    for fila in islice(libro.active.iter_rows(values_only=True), tope)]
+        finally:
+            libro.close()
+    except (zipfile.BadZipFile, InvalidFileException, KeyError, ValueError, OSError, EOFError) as e:
+        raise error(422, "fichero_ilegible") from e
+
+
 def importar(db: Session, usuario, tabla_id: str, contenido: bytes, nombre: str) -> dict:
     """Lee un CSV o XLSX y devuelve las filas para revisarlas en la rejilla. NO guarda nada."""
     from itertools import islice
@@ -564,14 +612,7 @@ def importar(db: Session, usuario, tabla_id: str, contenido: bytes, nombre: str)
     nombre = (nombre or "").lower()
     tope = MAX_FILAS + 2   # cabecera + MAX_FILAS + una de mas para detectar el exceso
     if nombre.endswith(".xlsx"):
-        from openpyxl import load_workbook
-        libro = load_workbook(io.BytesIO(contenido), read_only=True, data_only=True)
-        try:
-            filas = [["" if c is None else (c.isoformat() if isinstance(c, (date, datetime)) else str(c))
-                      for c in fila[:MAX_COLUMNAS_IMPORTACION]]
-                     for fila in islice(libro.active.iter_rows(values_only=True), tope)]
-        finally:
-            libro.close()
+        filas = _filas_de_xlsx(contenido, tope)
     else:
         texto = contenido.decode("utf-8-sig", errors="replace")
         dialecto = csv.Sniffer().sniff(texto[:2048], delimiters=",;\t") if texto.strip() else csv.excel

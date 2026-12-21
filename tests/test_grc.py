@@ -129,8 +129,22 @@ class TestSodRules:
     def test_create_duplicate_rule_name(self, client, admin_token, db):
         self._create_rule(client, admin_token, name="dup-rule")
         res = self._create_rule(client, admin_token, name="dup-rule")
-        # Should either succeed (names not unique) or return 409/422
-        assert res.status_code in (200, 201, 409, 422)
+        # PENDIENTE 94 D: el mismo par de operaciones ya es una regla viva de la empresa: 409. (`name` sigue sin
+        # guardarse: la tabla no tiene esa columna; queda anotado para el responsable.)
+        assert res.status_code == 409, res.text
+        assert res.json().get("code") == "sod_regla_repetida", res.text
+
+    def test_regla_duplicada_en_orden_inverso_y_al_editar(self, client, admin_token, db):
+        """PENDIENTE 94 D: A–B y B–A son la misma regla; un PATCH tampoco puede convertir una en otra existente."""
+        self._create_rule(client, admin_token)
+        cuerpo = {"module_a": "invoices", "action_a": "aprobar", "module_b": "invoices", "action_b": "crear"}
+        assert client.post("/api/v1/grc/sod-rules", json=cuerpo, headers=auth(admin_token)).status_code == 409
+        otra = client.post("/api/v1/grc/sod-rules", headers=auth(admin_token), json={
+            "module_a": "expenses", "action_a": "crear", "module_b": "expenses", "action_b": "aprobar"})
+        assert otra.status_code == 200, otra.text
+        r = client.patch(f"/api/v1/grc/sod-rules/{otra.json()['data']['id']}", headers=auth(admin_token),
+                         json={"module_a": "invoices", "module_b": "invoices"})
+        assert r.status_code == 409, r.text
 
 
 # ── Violations ────────────────────────────────────────────────────────────────

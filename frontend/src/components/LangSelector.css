@@ -15,19 +15,13 @@
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.lang-selector-e1 {
-  background: var(--lang-selector-background);
-  border: var(--lang-selector-border);
-}
 .lang-selector-e4 {
   display: flex;
   gap: var(--space-1-5);
   flex-wrap: wrap;
 }
-.lang-selector-m2 {
-  opacity: 1;
-}
-.lang-selector-m3 {
-  opacity: 0.7;
-}
 /* <<< estilos-en-linea */
+/* PENDIENTE 94 (21-12-2026): el estado (activo, error…) va en una clase modificadora; antes era una variable CSS con valor fijo puesta en línea. */
+.lang-selector-opcion { background: transparent; border: 1px solid var(--surface-4); opacity: 0.7; }
+.lang-selector-opcion--activa { background: var(--accent-glow); border-color: var(--accent-glow); opacity: 1; }
+.lang-selector-opcion--activa.lang-selector-opcion--oscuro { background: var(--surface-4); }

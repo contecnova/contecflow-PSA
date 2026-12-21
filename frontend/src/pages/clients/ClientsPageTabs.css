@@ -391,9 +391,6 @@
   background: var(--clients-page-tabs-background);
   color: var(--clients-page-tabs-color);
 }
-.clients-page-tabs-e2 {
-  border: var(--clients-page-tabs-border);
-}
 .clients-page-tabs-e5 {
   border-left: var(--clients-page-tabs-border-left);
 }
@@ -421,12 +418,6 @@
   color: var(--text-2);
   font-weight: 400;
 }
-.clients-page-tabs-m10 {
-  background: var(--accent-muted);
-}
-.clients-page-tabs-m11 {
-  background: transparent;
-}
 .clients-page-tabs-m12 {
   color: var(--text-1);
 }
@@ -448,3 +439,6 @@
 /* Etiquetas de acceso al portal de un contacto. */
 .clpata-portal { margin-left: var(--space-1-5); font-size: var(--text-2xs); padding: 1px var(--space-1-5); border-radius: var(--radius-xs); background: var(--success-bg); color: var(--success); }
 .clpata-portal--off { background: var(--surface-3); color: var(--text-3); }
+/* PENDIENTE 94 (21-12-2026): el estado (activo, error…) va en una clase modificadora; antes era una variable CSS con valor fijo puesta en línea. */
+.clients-page-tabs-opcion { border: 1px solid var(--surface-4); background: transparent; }
+.clients-page-tabs-opcion--activa { border-color: var(--accent); background: var(--accent-muted); }

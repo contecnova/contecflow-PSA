@@ -62,9 +62,6 @@
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.lecciones-que-aplican-e1 {
-  border-left: var(--lecciones-que-aplican-border-left);
-}
 .lecciones-que-aplican-m2 {
   background: var(--accent-muted);
   color: var(--accent);
@@ -74,3 +71,6 @@
   color: var(--text-3);
 }
 /* <<< estilos-en-linea */
+/* PENDIENTE 94 (21-12-2026): el estado (activo, error…) va en una clase modificadora; antes era una variable CSS con valor fijo puesta en línea. */
+.lecciones-que-aplican-leccion { border-left: 3px solid var(--success); }
+.lecciones-que-aplican-leccion--evitar { border-left-color: var(--danger); }

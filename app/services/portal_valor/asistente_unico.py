@@ -132,10 +132,9 @@ def _sesion(db, cliente, sesion_id: Optional[str]):
 def _turnos(db, sesion) -> list[dict]:
     """Los últimos turnos de la conversación como contexto de la IA (el primero, del cliente)."""
     from app.models.ai_chat import AIClientChatMessage as M
-    from app.services.service_desk.asistente_del_portal_ia import MAX_TURNOS, _historial
     filas = (db.query(M.role, M.content).filter(M.organization_id == sesion.organization_id, M.session_id == sesion.id)
-             .order_by(M.created_at.desc()).limit(MAX_TURNOS * 2).all())
-    return _historial([{"role": r, "content": c} for r, c in reversed(filas)])
+             .order_by(M.created_at.desc()).limit(comun.MAX_TURNOS * 2).all())
+    return comun.turnos_para_la_ia([{"role": r, "content": c} for r, c in reversed(filas)])
 
 
 def _guardar(db, sesion, rol: str, texto: str):

@@ -5,7 +5,8 @@ Docs: docs/seguridad/multitenant.md («Lo que no puede volver»).
 El filtro de empresa vive en la sesión ORM (`app/db/session.py`). Tres puertas de
 atrás que el filtro no ve, y que aquí no pueden crecer sin una decisión escrita:
 
-1. **SQL a mano** (`sqlalchemy.text`): no pasa por el filtro ORM. Debajo queda RLS en
+1. **SQL a mano** (`sqlalchemy.text`, `exec_driver_sql`, `raw_connection` y `x.execute("…")`/`x.execute(f"…")`
+   del controlador, DuckDB o sqlite3; PENDIENTE 94): no pasa por el filtro ORM. Debajo queda RLS en
    Postgres, pero en SQLite nada. Cada fichero que lo usa está en la lista con su motivo.
 2. **`sin_filtro_de_tenant`**: la lectura declarada entre empresas. Cada fichero tiene
    su cuota (cuántos bloques) y su motivo; una más, o un fichero nuevo, falla aquí.
@@ -70,26 +71,67 @@ SQL_A_MANO_PERMITIDO: dict[str, str] = {
     "services/key_management.py": _CERROJO + " (llavero JWT global)",
     "services/service_desk/status_compat.py": "reparación de estados antiguos; con `org_id` acota `AND organization_id = :org` "
                                               "(sin llamadas en producción)",
-    # Motor analítico en construcción por otro encargo (29-11-2026). Diseñado con
-    # `app.tenant` (vistas `ana_v_*` + RLS): revisar su aislamiento al cerrarlo.
-    "services/analitica/": "motor analítico (docs/MOTOR_ANALITICO.md): vistas `ana_v_*` filtradas por `app.tenant`, "
-                           "transacción de solo lectura; en construcción, revisar al cerrarlo",
+    # PENDIENTE 94 (21-12-2026): el motor analítico, fichero a fichero (antes la carpeta entera, «en construcción»).
+    # Revisado leyendo el código: todo el SQL va con la empresa en la consulta, en `app.tenant` o en su fichero.
+    "services/analitica/catalogo/vistas.py": ("DDL de las vistas `ana_v_*` (en Postgres filtran por `app.tenant`; sin "
+                                              "empresa no devuelven filas) y del rol de solo lectura (" + _ESQUEMA + ")"),
+    "services/analitica/sql/sesion.py": ("ejecuta SQL YA validado por `sql/politica.py`, que envuelve CADA referencia a "
+                                         "una vista con `organization_id = '<empresa>'`; además `app.tenant` de la "
+                                         "empresa, solo lectura, `SET LOCAL ROLE contecflow_analitica` y tiempo máximo "
+                                         "(en SQLite `PRAGMA query_only`)"),
+    "services/analitica/sql/coste.py": ("`EXPLAIN (FORMAT JSON)` del SQL ya validado, en la transacción de "
+                                        "`sql/sesion.py` (empresa en `app.tenant`); no lee filas"),
+    "services/analitica/motor/almacen.py": ("almacén DuckDB POR empresa (un fichero por `organization_id` validado con "
+                                            "`empresa_valida`): DDL y carga de sus tablas; la carga lee de las vistas "
+                                            "con `WHERE organization_id = :org` y `app.tenant`, en solo lectura"),
+    # PENDIENTE 94: lo que el detector ampliado (`exec_driver_sql`, `raw_connection`, `execute("…")`) encontró.
+    "db/lectura.py": ("réplica de lectura: `PRAGMA query_only` (SQLite), su retraso (`pg_last_xact_replay_timestamp`) "
+                      "y `SET TRANSACTION READ ONLY`; no lee filas de empresa"),
+    "db/session.py": "PRAGMAs de SQLite al conectar (claves foráneas, WAL, caché); no lee filas",
+    "services/billing_reports_service/_comun.py": ("solo `SET TRANSACTION ISOLATION LEVEL SERIALIZABLE` (escrituras "
+                                                   "financieras); no lee filas"),
+    "services/bi_data_versioning_service.py": ("DuckDB EN MEMORIA para comparar dos versiones de un conjunto ya leídas "
+                                               "de la empresa (`get_version_data(db, org_id, …)`); no toca la base"),
 }
 
+_SQL_DEL_CONTROLADOR = frozenset({"exec_driver_sql", "raw_connection"})
+_EJECUTAN_TEXTO = frozenset({"execute", "executemany", "executescript"})
+
+def _es_text(nodo: ast.AST) -> bool:
+    """¿Importa `text` de SQLAlchemy o usa `sqlalchemy.text`/`sa.text`?"""
+    if isinstance(nodo, ast.ImportFrom) and (nodo.module or "").startswith("sqlalchemy"):
+        return any(a.name == "text" for a in nodo.names)
+    return (isinstance(nodo, ast.Attribute) and nodo.attr == "text" and isinstance(nodo.value, ast.Name)
+            and nodo.value.id in ("sa", "sqlalchemy"))
+
+
+def _es_sql_del_controlador(nodo: ast.AST) -> bool:
+    """`exec_driver_sql(…)`, `raw_connection()` o `x.execute("…")`/`x.execute(f"…")` (cursor, DuckDB, sqlite3)."""
+    if not (isinstance(nodo, ast.Call) and isinstance(nodo.func, ast.Attribute)):
+        return False
+    if nodo.func.attr in _SQL_DEL_CONTROLADOR:
+        return True
+    primero = nodo.args[0] if nodo.args else None
+    return nodo.func.attr in _EJECUTAN_TEXTO and (isinstance(primero, ast.JoinedStr) or (
+        isinstance(primero, ast.Constant) and isinstance(primero.value, str)))
+
+
 def _usa_text(fuente: str) -> bool:
-    """¿Importa `text` de SQLAlchemy o llama a `sqlalchemy.text`/`sa.text`? (por AST)."""
+    """¿Escribe SQL a mano? `text` de SQLAlchemy o SQL directo al controlador (por AST; PENDIENTE 94)."""
     try:
         arbol = ast.parse(fuente)
     except SyntaxError:
         return False
-    for nodo in ast.walk(arbol):
-        if isinstance(nodo, ast.ImportFrom) and (nodo.module or "").startswith("sqlalchemy"):
-            if any(a.name == "text" for a in nodo.names):
-                return True
-        if (isinstance(nodo, ast.Attribute) and nodo.attr == "text" and isinstance(nodo.value, ast.Name)
-                and nodo.value.id in ("sa", "sqlalchemy")):
-            return True
-    return False
+    return any(_es_text(nodo) or _es_sql_del_controlador(nodo) for nodo in ast.walk(arbol))
+
+
+def test_el_detector_de_sql_a_mano_ve_las_tres_formas():
+    """PENDIENTE 94: antes solo veía `text()`; `exec_driver_sql`, `raw_connection` y DuckDB pasaban sin mirar."""
+    for fuente in ("from sqlalchemy import text", "c.exec_driver_sql('SET x')", "e.raw_connection()",
+                   "conexion.execute(f'DELETE FROM {t}')", "cur.execute('PRAGMA query_only = ON')"):
+        assert _usa_text(fuente), fuente
+    for fuente in ("db.execute(select(X))", "conexion.execute(sql)", "x.text"):
+        assert not _usa_text(fuente), fuente
 
 
 def _rel(ruta: Path) -> str:
@@ -143,7 +185,11 @@ SIN_FILTRO_PERMITIDO: dict[str, tuple[int, str]] = {
     "services/advanced_config_service/semillas.py": (2, _RECORRE),
     "services/ai_provider_service/gasto.py": (2, _ACOTADO),
     "services/alm_uso/conexiones.py": (1, _ACOTADO),
-    "services/analitica/": (99, "motor analítico en construcción por otro encargo (29-11-2026): revisar al cerrarlo"),
+    # PENDIENTE 94 (21-12-2026): el motor analítico, fichero a fichero con su cuenta real (antes 99 para la carpeta).
+    "services/analitica/catalogo/semilla.py": (1, _RECORRE + " (sincronizar el catálogo de cada empresa)"),
+    "services/analitica/gobierno/rgpd.py": (2, _RGPD + " (conversaciones, preguntas y valoraciones del motor)"),
+    "services/analitica/pregunta/ia.py": (1, _ACOTADO + " (uso de IA del motor de la empresa)"),
+    "services/analitica/pregunta/limites.py": (1, _ACOTADO + " (gasto de IA del motor del día de la empresa)"),
     "services/approval_engine/por_correo.py": (1, _ENTRADA),
     "services/ask_banco.py": (1, _ACOTADO),
     "services/ask_memoria.py": (1, _RGPD + " (conversaciones de la persona)"),

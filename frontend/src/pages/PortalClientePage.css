@@ -83,8 +83,8 @@
   text-align: left;
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
-  border: var(--pcl-btn-border);
-  background: var(--pcl-btn-background);
+  border: 1px solid var(--surface-4);
+  background: var(--surface-3);
   cursor: pointer;
   font-family: inherit;
 }
@@ -92,7 +92,7 @@
 .pcl-text-sm-strong {
   font-size: var(--text-sm);
   font-weight: 700;
-  color: var(--pcl-text-sm-strong-color);
+  color: var(--text-1);
   margin-bottom: var(--space-0-5);
 }
 
@@ -123,3 +123,6 @@
 .portalcl-sx4 {
   margin-bottom: var(--space-5);
 }
+/* PENDIENTE 94 (21-12-2026): el estado (activo, error…) va en una clase modificadora; antes era una variable CSS con valor fijo puesta en línea. */
+.pcl-btn--activo { border-color: var(--accent); background: var(--accent-muted); }
+.pcl-btn--activo .pcl-text-sm-strong { color: var(--accent); }

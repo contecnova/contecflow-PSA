@@ -66,9 +66,27 @@ def test_project_requires_auth(client, db):
 def test_create_project_duplicate_code(client, pm_token, db):
     client.post("/api/v1/projects", json=PROJECT_PAYLOAD, headers=auth(pm_token))
     res = client.post("/api/v1/projects", json=PROJECT_PAYLOAD, headers=auth(pm_token))
-    # Debe fallar o crear (depende de la implementación)
-    # Lo importante es que no crashea
-    assert res.status_code in (200, 201, 400, 409, 422)
+    # PENDIENTE 94 D: antes el servidor cambiaba en silencio el código escrito y el reintento perdía la empresa;
+    # ahora, como los demás códigos que escribe una persona, un código propio repetido es 409 con su código.
+    assert res.status_code == 409, res.text
+    assert res.json().get("code") == "proyecto_codigo_repetido", res.text
+
+
+def test_choque_del_codigo_de_la_secuencia_reintenta_sin_perder_la_empresa(client, pm_token, db, monkeypatch):
+    """PENDIENTE 94 D: si el código de la secuencia ya está cogido, se reintenta con otro y en la misma empresa."""
+    from app.services import project_service as ps
+    client.post("/api/v1/projects", json={**PROJECT_PAYLOAD, "code": "SEQ-0001"}, headers=auth(pm_token))
+    codigos = iter(["SEQ-0001", "SEQ-0002"])
+    monkeypatch.setattr(ps, "build_project_code", lambda _db: next(codigos))
+    sin_codigo = {k: v for k, v in PROJECT_PAYLOAD.items() if k != "code"}
+    res = client.post("/api/v1/projects", json={**sin_codigo, "name": "Otro"}, headers=auth(pm_token))
+    assert res.status_code == 200, res.text
+    data = res.json()["data"]
+    assert data["code"] == "SEQ-0002", res.text
+    from app.db.session import sin_filtro_de_tenant
+    from app.models.project import Project
+    with sin_filtro_de_tenant(db):
+        assert db.get(Project, data["id"]).organization_id == "1"
 
 
 def test_delete_project(client, admin_token, db):

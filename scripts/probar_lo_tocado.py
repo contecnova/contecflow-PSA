@@ -170,7 +170,9 @@ def pasar_pytest(tests: list[str]) -> str:
     n = workers()
     base = [PY, "-m", "pytest", "-q", "--tb=short", "-rfE"] + (["-n", str(n)] if n > 1 else [])
     rc, out = sh(base + tests, timeout=3600)
-    resumen = (out.strip().splitlines() or ["?"])[-1]
+    # El resumen es la última línea «N passed/failed … in Xs»; los logs pueden ir detrás.
+    resumenes = re.findall(r"^=*\s*(\d+ (?:passed|failed|error).*? in [\d.]+s.*?)\s*=*$", out, re.M)
+    resumen = resumenes[-1] if resumenes else (out.strip().splitlines() or ["?"])[-1]
     if rc in (0, 5):
         return f"pytest: {resumen}"
     fallados = sorted(set(re.findall(r"^(?:FAILED|ERROR) (\S+)", out, re.M)))

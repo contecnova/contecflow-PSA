@@ -45,9 +45,7 @@ function StatusDropdown({ project, onUpdate }: { project: Pick<ProjectSummary, '
           <div className="prj-box-2" role="presentation" onMouseDown={e => { e.stopPropagation(); setOpen(false) }} />
           <div className="prj-card-2">
             {PROJECT_STATUSES.map(s => (
-              <Pulsable className="prj-btn-base" key={s.value} onClick={e => { e.stopPropagation(); onUpdate(s.value); setOpen(false) }}
-                style={{ '--prj-btn-base-background': project.status === s.value ? 'var(--accent-muted)' : 'transparent', '--prj-btn-base-color': project.status === s.value ? 'var(--accent)' : 'var(--text-1)' } as CSSProperties}
-              >
+              <Pulsable className={`prj-opcion-estado${project.status === s.value ? ' prj-opcion-estado--actual' : ''}`} key={s.value} onClick={e => { e.stopPropagation(); onUpdate(s.value); setOpen(false) }}>
                 {traducir(s.label)}
               </Pulsable>
             ))}
@@ -104,7 +102,7 @@ export function ProjectCard({ project, onClick, onStatusChange, onEdit }: { proj
         <Pulsable className="prj-btn-ghost-3" onClick={() => onClick(project)}>
           <span className="ds-muted">{traducir('proyectos_ui.equipo')} <span className="u-text1">{project.team_size}</span></span>
           {project.budget_amount && (
-            <span className="prj-text-mono" style={{ '--prj-text-mono-color': tono('presupuesto', project.budget_used_pct) === 'danger' ? 'var(--danger)' : 'var(--text-2)' } as CSSProperties}>
+            <span className={`prj-presupuesto-tarjeta${tono('presupuesto', project.budget_used_pct) === 'danger' ? ' prj-presupuesto-tarjeta--excedido' : ''}`}>
               {traducir('proyectos_ui.pct_presupuesto', { n: project.budget_used_pct?.toFixed(0) ?? 0 })}
             </span>
           )}

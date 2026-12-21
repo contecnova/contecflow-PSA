@@ -91,6 +91,8 @@ export default function UserProfilePanel({ onClose }: Props) {
   const [pendingLang, setPendingLang] = useState<string>(activeLang)
 
   // ── Perfil ──────────────────────────────────────────────────────────────────
+  // PENDIENTE 94 (E): la vista previa del avatar que no carga se quita por estado (antes, `style.display` desde JS).
+  const [avatarFallido, setAvatarFallido] = useState('')
   const [profileForm, setProfileForm] = useState<ProfileForm>({
     email:      (user?.email      as string) || '',
     first_name: (user?.first_name as string) || '',
@@ -197,8 +199,7 @@ export default function UserProfilePanel({ onClose }: Props) {
         {/* Tabs */}
         <div className="usprpa-grid-4 user-profile-panel-e2" role="tablist" ref={teclasTabs.listRef} onKeyDown={teclasTabs.onKeyDown} aria-label={traducir('perfilpanel.tab_perfil')} style={{ '--user-profile-panel-grid-template-columns': `repeat(${TABS.length}, minmax(0, 1fr))` } as CSSProperties}>
           {TABS.map(({ id, label, Icono }) => (
-            <IconButton ariaLabel={label} className={`usprpa-stack-1 userprof-sx1 user-profile-panel-e3 ${tab === id ? 'user-profile-panel-m4' : 'user-profile-panel-m5'}`} key={id} role="tab" data-tab-id={id} aria-selected={tab === id} tabIndex={teclasTabs.focusId === id ? 0 : -1} onClick={() => setTab(id)} title={label}
-              style={{ '--user-profile-panel-border': `1px solid ${tab === id ? 'var(--accent)' : 'transparent'}` } as CSSProperties}>
+            <IconButton ariaLabel={label} className={`usprpa-stack-1 userprof-sx1 user-profile-panel-pestana${tab === id ? ' user-profile-panel-pestana--activa' : ''}`} key={id} role="tab" data-tab-id={id} aria-selected={tab === id} tabIndex={teclasTabs.focusId === id ? 0 : -1} onClick={() => setTab(id)} title={label}>
               <Icono size={16} aria-hidden />
               <span className="usprpa-box-4">{label}</span>
             </IconButton>
@@ -240,11 +241,11 @@ export default function UserProfilePanel({ onClose }: Props) {
 
               <div>
                 <Input label={traducir('userprofile.url_de_avatar_opcional')} id={`${idCampo}-6`} value={profileForm.avatar_url} onChange={e => setProfileForm(f => ({ ...f, avatar_url: e.target.value }))} placeholder="https://..." />{msg('avatar_url')}
-                {profileForm.avatar_url && (
+                {profileForm.avatar_url && profileForm.avatar_url !== avatarFallido && (
                   <img src={profileForm.avatar_url} alt="preview"
                     loading="lazy" decoding="async"
                     className="usprpa-box-8"
-                    onError={e => { (e.target as HTMLImageElement).style.display = 'none' }} />
+                    onError={() => setAvatarFallido(profileForm.avatar_url)} />
                 )}
               </div>
 
@@ -267,7 +268,7 @@ export default function UserProfilePanel({ onClose }: Props) {
                 </div>
                 <div className="u-stack-6">
                   {THEMES.map(t => (
-                    <Pulsable aria-pressed={localTheme === t.id} className={`usprpa-row-4 userprof-sx2 user-profile-panel-e3 ${localTheme === t.id ? 'user-profile-panel-m8' : 'user-profile-panel-m9'}`} key={t.id} onClick={() => applyTheme(t.id)} style={{ '--user-profile-panel-border': `1px solid ${localTheme === t.id ? 'color-mix(in srgb, var(--accent) 50%, transparent)' : 'var(--surface-4)'}` } as CSSProperties}>
+                    <Pulsable aria-pressed={localTheme === t.id} className={`usprpa-row-4 userprof-sx2 user-profile-panel-opcion${localTheme === t.id ? ' user-profile-panel-opcion--activa' : ''}`} key={t.id} onClick={() => applyTheme(t.id)}>
                       <span className="usprpa-box-10">{t.icon}</span>
                       <div className="u-flex1-min0">
                         <div className={`usprpa-txt-9 ${localTheme === t.id ? 'user-profile-panel-m10' : 'user-profile-panel-m11'}`}>
@@ -329,7 +330,7 @@ export default function UserProfilePanel({ onClose }: Props) {
                     ['normal',      '▥ Normal'],
                     ['comfortable', '▦ Confortable'],
                   ] as Array<[string, string]>).map(([val, label]) => (
-                    <Pulsable className={`usprpa-box-28 userprof-sx1 user-profile-panel-e3 ${localDensity === val ? 'user-profile-panel-m4' : 'user-profile-panel-m16'}`} key={val} onClick={() => setLocalDensity(val)} style={{ '--user-profile-panel-border': `1px solid ${localDensity === val ? 'color-mix(in srgb, var(--accent) 50%, transparent)' : 'var(--surface-4)'}` } as CSSProperties}>
+                    <Pulsable className={`usprpa-box-28 userprof-sx1 user-profile-panel-densidad${localDensity === val ? ' user-profile-panel-densidad--activa' : ''}`} key={val} onClick={() => setLocalDensity(val)}>
                       {label}
                     </Pulsable>
                   ))}
@@ -365,7 +366,7 @@ export default function UserProfilePanel({ onClose }: Props) {
               {LANGUAGES.map(lang => {
                 const isPending = pendingLang === lang.code
                 return (
-                  <Pulsable aria-pressed={isPending} className={`usprpa-row-5 userprof-sx3 user-profile-panel-e3 ${isPending ? 'user-profile-panel-m8' : 'user-profile-panel-m9'}`} key={lang.code} onClick={() => setPendingLang(lang.code)} style={{ '--user-profile-panel-border': `1px solid ${isPending ? 'color-mix(in srgb, var(--accent) 50%, transparent)' : 'var(--surface-4)'}` } as CSSProperties}>
+                  <Pulsable aria-pressed={isPending} className={`usprpa-row-5 userprof-sx3 user-profile-panel-opcion${isPending ? ' user-profile-panel-opcion--activa' : ''}`} key={lang.code} onClick={() => setPendingLang(lang.code)}>
                     <span className="usprpa-txt-4">{lang.code.toUpperCase()}</span>
                     <span className={`usprpa-box-29 ${isPending ? 'user-profile-panel-m10' : 'user-profile-panel-m11'}`}>
                       {lang.label}

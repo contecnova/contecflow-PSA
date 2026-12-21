@@ -109,8 +109,6 @@ export function SortableTH({ col, sort, onSort, children, style = {}, align = 'l
       onClick={() => onSort(col)}
       aria-label={etiqueta}
       className={`table-controls-e3 ${align === 'right' ? 'table-controls-m4' : 'table-controls-m5'} ${isActive ? 'table-controls-m6' : 'table-controls-m7'}`} style={style}
-      onMouseEnter={(e) => { if (!isActive) e.currentTarget.style.color = 'var(--text-1)' }}
-      onMouseLeave={(e) => { if (!isActive) e.currentTarget.style.color = 'var(--text-2)' }}
     >
       {children}
       <SortArrow active={isActive} dir={dir} />

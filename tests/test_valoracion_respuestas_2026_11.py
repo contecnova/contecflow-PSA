@@ -16,9 +16,8 @@ from tests.test_kb_calidad_2026_11 import _cliente_del_portal, _portal_chat
 @pytest.fixture
 def ia(monkeypatch):
     monkeypatch.setattr("app.api.v1.endpoints.ai_chat.call_ai", lambda db, messages, system=None, **k: "respuesta")
-    # PENDIENTE 91: el portal pregunta al asistente único (su cuenta redacta con `_ia`; sin IA de soporte).
+    # PENDIENTE 91: el portal pregunta al asistente único (su cuenta redacta con `_ia`).
     monkeypatch.setattr("app.services.portal_valor.asistente._ia", lambda *a, **k: "respuesta")
-    monkeypatch.setattr("app.services.service_desk.asistente_del_portal_ia._llamar_ia", lambda *a, **k: None)
 
 
 def _preguntar(client, token, texto):

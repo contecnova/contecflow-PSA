@@ -279,9 +279,17 @@ def ventanas_de_salud(db: Session, org_id: Optional[str]):
 
 # ── Cálculo público ───────────────────────────────────────────────────────────
 
-def compute_composite_health(client_id: str, db: Session) -> dict:
-    """Salud compuesta del cliente (ver docstring del módulo). 404 si no existe en la empresa."""
-    client = db.query(Client).filter(Client.id == client_id).first()
+def compute_composite_health(client_id: str, db: Session, organization_id: str | None = None) -> dict:
+    """Salud compuesta del cliente (ver docstring del módulo). 404 si no existe en la empresa.
+
+    ``organization_id`` (PENDIENTE 94 D): la empresa de quien pregunta; filtra además del
+    aislamiento de la sesión, para que un cliente de otra empresa sea 404 aunque la sesión
+    vaya sin contexto.
+    """
+    q = db.query(Client).filter(Client.id == client_id)
+    if organization_id:
+        q = q.filter(Client.organization_id == organization_id)
+    client = q.first()
     if not client:
         raise error(404, "no_encontrado", detail="Client not found", que="cliente")
 

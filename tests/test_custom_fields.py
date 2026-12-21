@@ -9,7 +9,6 @@ Covers:
   - Workflow initialization and task transition
   - Project granular permissions (viewer / editor / manager)
 """
-import pytest
 from tests.conftest import auth
 
 
@@ -184,8 +183,9 @@ class TestCustomFieldValues:
             json=[{"field_id": field["id"], "value": ""}],
             headers=auth(admin_token),
         )
-        # Should either reject or accept — test the behavior is deterministic
-        assert res.status_code in (200, 201, 400, 422)
+        # PENDIENTE 94: un campo obligatorio no admite quedarse vacío (antes se guardaba).
+        assert res.status_code == 422, res.text
+        assert res.json().get("code") == "campo_obligatorio", res.text
 
 
 # ── Workflow States ────────────────────────────────────────────────────────────

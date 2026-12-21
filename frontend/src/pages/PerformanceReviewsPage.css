@@ -507,14 +507,6 @@
 .performa-sx4.performa-sx4 {
   border-radius: var(--radius-md);
 }
-.performa-sx5.performa-sx5 {
-  background: var(--accent-muted);
-  color: var(--accent);
-}
-.performa-sx6.performa-sx6 {
-  background: var(--surface-3);
-  color: var(--text-2);
-}
 .performa-sx7.performa-sx7 {
   color: var(--success);
 }
@@ -567,9 +559,6 @@
 }
 .performance-reviews-page-e2 {
   color: var(--performance-reviews-page-color);
-}
-.performance-reviews-page-e3 {
-  border: var(--performance-reviews-page-border);
 }
 .performance-reviews-page-e4 {
   display: inline-flex;
@@ -635,3 +624,6 @@
 /* PENDIENTE 88: tarjetas que se abren. */
 .perf-evaluacion { width: 100%; text-align: left; cursor: pointer; color: inherit; }
 .perf-evaluacion:hover { border-color: var(--accent); }
+/* PENDIENTE 94 (21-12-2026): el estado (activo, error…) va en una clase modificadora; antes era una variable CSS con valor fijo puesta en línea. */
+.performance-reviews-page-opcion { border: 1px solid var(--surface-4); background: var(--surface-3); color: var(--text-2); }
+.performance-reviews-page-opcion--activa { border-color: var(--accent); background: var(--accent-muted); color: var(--accent); }

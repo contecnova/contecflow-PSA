@@ -1,5 +1,4 @@
 // Seccion de idiomas y textos del portal en Ajustes. 23-11-2026: troceado de SettingsAdvancedSections sin cambio de comportamiento.
-import type { CSSProperties } from 'react'
 import { useState, useEffect, useMemo } from 'react'
 import { useToast } from '../../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -231,7 +230,7 @@ export function IdiomasSection() {
             <div className="u-wrap-10">
               {/* Operator-facing picker: only well-covered locales (pl/zh hidden). */}
               {AVAILABLE_LANGUAGES.map(l => (
-                <Pulsable className={`seadse-box-31 settings-sx2 settings-advanced-sections-e1 ${operatorLang === l.code ? 'settings-advanced-sections-m2' : 'settings-advanced-sections-m4'}`} key={l.code} onClick={() => setOperatorLang(l.code)} style={{ '--settings-advanced-sections-border': `2px solid ${operatorLang === l.code ? 'var(--accent)' : 'var(--surface-4)'}` } as CSSProperties}>
+                <Pulsable className={`seadse-box-31 settings-sx2 settings-idioma-operador${operatorLang === l.code ? ' settings-idioma-operador--activo' : ''}`} key={l.code} onClick={() => setOperatorLang(l.code)}>
                   {l.label}
                   {operatorLang === l.code && <span className="seadse-box-3"><Check size={14} aria-hidden /></span>}
                 </Pulsable>
@@ -251,7 +250,7 @@ export function IdiomasSection() {
               <div className="u-text2-xs-mb4">{t('settingsadvanced.idioma_a_editar')}</div>
               <div className="u-row-6">
                 {APP_LANGUAGES.filter(l => l.code !== 'es').map(l => (
-                  <Pulsable className={`seadse-box-30 settings-sx1 settings-advanced-sections-e1 ${appLang === l.code ? 'settings-advanced-sections-m2' : 'settings-advanced-sections-m3'}`} key={l.code} onClick={() => setAppLang(l.code)} style={{ '--settings-advanced-sections-border': `1px solid ${appLang === l.code ? 'var(--accent)' : 'var(--surface-4)'}` } as CSSProperties}>
+                  <Pulsable className={`seadse-box-30 settings-sx1 settings-idioma${appLang === l.code ? ' settings-idioma--activo' : ''}`} key={l.code} onClick={() => setAppLang(l.code)}>
                     {l.label}
                   </Pulsable>
                 ))}
@@ -328,7 +327,7 @@ export function IdiomasSection() {
               <div className="u-text2-xs-mb4">{t('settingsadvanced.idioma_a_editar')}</div>
               <div className="u-row-6">
                 {PORTAL_LANGUAGES.filter(l => l.code !== 'es').map(l => (
-                  <Pulsable className={`seadse-box-30 settings-sx1 settings-advanced-sections-e1 ${portalLang === l.code ? 'settings-advanced-sections-m2' : 'settings-advanced-sections-m3'}`} key={l.code} onClick={() => setPortalLang(l.code)} style={{ '--settings-advanced-sections-border': `1px solid ${portalLang === l.code ? 'var(--accent)' : 'var(--surface-4)'}` } as CSSProperties}>
+                  <Pulsable className={`seadse-box-30 settings-sx1 settings-idioma${portalLang === l.code ? ' settings-idioma--activo' : ''}`} key={l.code} onClick={() => setPortalLang(l.code)}>
                     <span className="u-text3-xs">{l.code.toUpperCase()}</span> {l.label}
                   </Pulsable>
                 ))}

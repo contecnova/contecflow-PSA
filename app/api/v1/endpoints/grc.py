@@ -347,6 +347,7 @@ def create_sod_rule(
     current_user: User = Depends(requiere_capacidad("gobierno.administrar")),
 ):
     grc_svc.validar_regla_sod(db, request.app, DEFAULT_MATRIX, _org(current_user), payload.model_dump())
+    grc_svc.exigir_regla_sod_unica(db, _org(current_user), payload.model_dump())
     rule = grc_svc.create_sod_rule_db(
         db,
         module_a=payload.module_a, action_a=payload.action_a,
@@ -387,6 +388,7 @@ def update_sod_rule(
     if any(k in cambios for k in _OPERACIONES_SOD):
         a_validar.update({k: cambios.get(k, getattr(rule, k)) for k in _OPERACIONES_SOD})
     grc_svc.validar_regla_sod(db, request.app, DEFAULT_MATRIX, _org(current_user), a_validar)
+    grc_svc.exigir_regla_sod_unica(db, _org(current_user), a_validar, rule_id=rule.id)
     # Revisión GRC 2026-11b: editar o borrar una regla SoD no dejaba rastro.
     _log_grc(db, current_user.id, "sod_rule_updated", "sod_rule", rule.id, cambios,
              ip=ip_del_cliente(request), severity="warning")

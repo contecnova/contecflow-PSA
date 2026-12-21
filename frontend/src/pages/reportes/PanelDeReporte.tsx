@@ -57,7 +57,7 @@ export function ReportPanel({ inicial, onSave }: { inicial?: ReportConfig | null
   useEffect(() => {
     const guardado = periodoGuardado(inicial)
     if (guardado) periodo.cambiar(guardado)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- el periodo guardado se recupera una vez; el panel se monta de nuevo con cada informe
   }, [])
 
   const { data: catalogue } = useQuery<Catalogue>({ queryKey: ['analytics-catalogue'], queryFn: () => analyticsApi.catalogue().then(r => r.data) })
@@ -106,7 +106,7 @@ export function ReportPanel({ inicial, onSave }: { inicial?: ReportConfig | null
       {/* Controls bar */}
       {/* Las opciones del informe son un formulario (métrica, filtros, color y gráfico): se aplican al momento. */}
       <form className="ds-card rep-card-3" aria-label={traducir('reportes_ui.opciones_del_informe')} onSubmit={e => e.preventDefault()}>
-        <div className="rep-grid" style={{ '--rep-grid-grid-template-columns': narrow ? 'repeat(2, minmax(0, 1fr))' : '2fr 1.5fr 1.5fr 1fr 1fr 1fr' } as CSSProperties}>
+        <div className={`rep-grid${narrow ? ' rep-grid--estrecho' : ''}`}>
           {/* Metric selector */}
           <div className={narrow ? 'rep-campo-ancho' : undefined}>
             <Select label={traducir('reports.metrica')} placeholder={false} id={`${idCampo}-1`} value={metric} onChange={e => handleMetricChange(e.target.value)}>

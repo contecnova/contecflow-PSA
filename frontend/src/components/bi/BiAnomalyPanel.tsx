@@ -19,7 +19,7 @@ import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
 import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
 import { localeActivo } from '../../utils/helpers'
 import { AlertTriangle, Calculator, Search, TrendingDown } from 'lucide-react'
-import { Button, Card, ClientSelect, Input, Section, Select, EmptyState } from '../ui'
+import { Button, Card, ClientSelect, Input, Section, Select, EmptyState, SelectorDeContexto } from '../ui'
 import StatusBadge from '../ui/StatusBadge'
 import type { StatusBadgeKind } from '../ui/StatusBadge'
 import './BiAnomalyPanel.css'
@@ -136,14 +136,15 @@ export default function BiAnomalyPanel() {
           subtitle={t('prediccion_bi.abandono_sub')}
           actions={infoData ? estadoModelo(infoData.lgbm_available) : undefined}
         >
-          <div className="bianpa-controles">
-            <ClientSelect label={t('prediccion_bi.cliente')} id={idCliente} value={churnClientId} onChange={id => setChurnClientId(id)} />
+          <SelectorDeContexto acciones={
             <Button icon={<Calculator />}
               onClick={() => churnMutation.mutate({ client_id: churnClientId || 'demo-client', features: churnFeatures })}
               loading={churnMutation.isPending}>
               {churnMutation.isPending ? t('prediccion_bi.calculando') : t('prediccion_bi.calcular_riesgo')}
             </Button>
-          </div>
+          }>
+            <ClientSelect label={t('prediccion_bi.cliente')} id={idCliente} value={churnClientId} onChange={id => setChurnClientId(id)} />
+          </SelectorDeContexto>
 
           <div className="ui-rejilla-campos">
             {Object.entries(churnFeatures).map(([k, v]) => (

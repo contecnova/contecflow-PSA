@@ -154,13 +154,17 @@ export function recuentoIconosYBotones(raiz, detalle = false) {
       for (const n of m[1].split(',')) { const x = n.trim().split(/\s+as\s+/).pop(); if (x && !/^type\s/.test(x)) iconos.add(x) }
     }
     if (iconos.size) {
+      const constantes = new Map([...s.matchAll(/\bconst\s+([A-Za-z_$][\w$]*)\s*=\s*(\d+)\s*(?:[;\n]|$)/gm)].map((c) => [c[1], +c[2]]))
       for (const m of s.matchAll(/<([A-Z]\w*)\b/g)) {
         if (!iconos.has(m[1])) continue
         const tag = s.slice(m.index, finDeEtiqueta(s, m.index + 1) + 1)
-        const t = /\ssize=\{(\d+)\}/.exec(tag)
+        // PENDIENTE 94 (21-12-2026): también `size={SZ}` con `const SZ = 13` declarada en el mismo fichero.
+        const t = /\ssize=\{(\d+|[A-Za-z_$][\w$]*)\}/.exec(tag)
         if (!t) continue
+        const valor = /^\d+$/.test(t[1]) ? +t[1] : constantes.get(t[1])
+        if (valor === undefined) continue
         if (iconoDimensionadoPorElKit(s, m.index)) suma('tamanoDeIconoEnBoton', rel, linea(m.index))
-        else if (!ESCALA.has(+t[1])) suma('tamanoDeIconoFueraDeEscala', rel, linea(m.index))
+        else if (!ESCALA.has(valor)) suma('tamanoDeIconoFueraDeEscala', rel, linea(m.index))
       }
     }
     const pies = zonasDePie(s)

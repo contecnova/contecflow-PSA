@@ -71,7 +71,7 @@ function CreateTaskForm({ onClose }: { onClose: () => void }) {
   return (
     <form className="qucrme-stack-1" onSubmit={e => { e.preventDefault(); if (title.trim() && !isPending) create() }}>
       <div className="qucrme-box-1">{t('quickcreatemenu.nueva_tarea')}</div>
-      <Input aria-label={t('quickcreatemenu.titulo_de_la_tarea')} ref={inputRef} value={title} onChange={e => setTitle(e.target.value)} placeholder={t('quickcreatemenu.titulo_de_la_tarea')} onFocus={e => e.target.style.borderColor = 'var(--accent)'} onBlur={e => e.target.style.borderColor = 'var(--surface-4)'} inputClassName="qucrme-box-2" />
+      <Input aria-label={t('quickcreatemenu.titulo_de_la_tarea')} ref={inputRef} value={title} onChange={e => setTitle(e.target.value)} placeholder={t('quickcreatemenu.titulo_de_la_tarea')} inputClassName="qucrme-box-2" />
       {projects.length > 0 && (
         <Select suelto className={`qucrme-box-5 ${projectId ? 'quick-create-menu-m1' : 'quick-create-menu-m2'}`}
           value={projectId}
@@ -152,10 +152,7 @@ export default function QuickCreateMenu({ onClose }: { onClose: () => void }) {
             </div>
             <div role="menu" aria-label={t('quickcreatemenu.crear_nuevo')} className="qucrme-stack-2">
               {acciones.map(({ id, icon: Icon, color }) => { const label = t(`quickcreatemenu.accion_${id}`); return (
-                <IconButton key={id} ariaLabel={label} title={label} role="menuitem" onClick={() => handleAction(id)} className="qucrme-row-3"
-                  onMouseEnter={e => e.currentTarget.style.background = 'var(--surface-3)'}
-                  onMouseLeave={e => e.currentTarget.style.background = 'transparent'}
-                >
+                <IconButton key={id} ariaLabel={label} title={label} role="menuitem" onClick={() => handleAction(id)} className="qucrme-row-3">
                   <div className="qucrme-row-4 quickcre-sx2 quick-create-menu-e5" style={{ '--quick-create-menu-background': alpha(color, '15'), '--quick-create-menu-border': `1px solid ${alpha(color, '30')}` } as CSSProperties}>
                     <Icon size={15} color={color} />
                   </div>

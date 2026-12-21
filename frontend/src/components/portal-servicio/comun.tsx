@@ -110,9 +110,10 @@ export function ListaDeEleccion({ etiqueta, opciones, elegidos, onChange }: {
             {filtradas.map(o => (
               <Checkbox key={o.valor} label={o.etiqueta} checked={elegidos.includes(o.valor)} onChange={m => alternar(o.valor, m)} />
             ))}
-            {filtradas.length === MAXIMO_A_LA_VISTA && <EmptyState compacto title={t('portalServicio.afina_busqueda')} />}
           </div>
         )}
+      {/* Lista cortada: es una nota de ayuda bajo la lista, no un vacío (PENDIENTE 94). */}
+      {opciones.length > 0 && filtradas.length === MAXIMO_A_LA_VISTA && <p className="u-hint">{t('portalServicio.afina_busqueda')}</p>}
     </fieldset>
   )
 }

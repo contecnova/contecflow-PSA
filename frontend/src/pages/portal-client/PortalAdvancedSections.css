@@ -474,9 +474,6 @@
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.portal-advanced-sections-e9 {
-  border: var(--portal-advanced-sections-border);
-}
 .portal-advanced-sections-m2 {
   color: var(--danger);
 }
@@ -498,14 +495,6 @@
 .portal-advanced-sections-m8 {
   background: transparent;
   color: var(--text-1);
-}
-.portal-advanced-sections-m10 {
-  background: var(--success);
-  color: var(--on-accent-light);
-}
-.portal-advanced-sections-m11 {
-  background: var(--surface-3);
-  color: var(--text-2);
 }
 .portal-advanced-sections-m12 {
   background: var(--success-border-strong);
@@ -544,3 +533,6 @@ div.poadse-con-icono {
 div.poadse-con-icono > svg {
   margin-top: var(--space-1);
 }
+/* PENDIENTE 94 (21-12-2026): el estado (activo, error…) va en una clase modificadora; antes era una variable CSS con valor fijo puesta en línea. */
+.portal-advanced-sections-hito { border: 2px solid var(--surface-4); background: var(--surface-3); color: var(--text-2); }
+.portal-advanced-sections-hito--hecho { border-color: var(--success); background: var(--success); color: var(--on-accent-light); }

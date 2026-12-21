@@ -116,7 +116,7 @@ export default function Ejecutor({ ficha, editable, trasEnvio }: Props) {
     if (!editable || pendientes.size === 0 || guardar.isPending) return
     if (temporizador.current) window.clearTimeout(temporizador.current)
     temporizador.current = window.setTimeout(() => guardar.mutate({ claves: Array.from(pendientes) }), RETARDO_MS)
-  }, [pendientes, editable]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pendientes, editable]) // eslint-disable-line react-hooks/exhaustive-deps -- guardado diferido: solo al cambiar lo pendiente; `guardar` (mutación) cambia en cada render
 
   const responder = (clave: string, cambio: Partial<Respuesta>) => {
     if (!puedeEscribir) return

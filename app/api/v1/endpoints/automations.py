@@ -1,6 +1,5 @@
 
 from fastapi import APIRouter, Depends, Query
-from app.core.codigos_de_error import error_http
 from sqlalchemy.orm import Session
 from typing import Optional, List
 from pydantic import BaseModel
@@ -17,18 +16,8 @@ from pydantic import Field
 
 router = APIRouter()
 
-# Endpoint para testear triggers de automations (usado en test_test_trigger_invalid_entity)
-@router.post("/test-trigger", summary="Test trigger for automations (test only)")
-def test_trigger(
-    payload: dict,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(requiere_capacidad("automatizacion.gestionar")),
-):
-    # Simula la lógica: si entity_type es "nonexistent_entity" devuelve 400, si no, matched=False
-    if payload.get("entity_type") == "nonexistent_entity":
-        raise error_http(400, "no_encontrado", que="entidad")
-    return APIResponse.ok(data={"matched": False})
-
+# PENDIENTE 94: se retiró POST /test-trigger, un falso endpoint («test only») que solo existía para que un test
+# pasara (devolvía 400 si entity_type era «nonexistent_entity» y si no matched=False, sin evaluar nada).
 
 # ── Schemas ───────────────────────────────────────────────────────────────────
 

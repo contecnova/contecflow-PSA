@@ -1,0 +1,24 @@
+{
+ "codigos": {
+  "fichero_ilegible": {
+   "es": "No se puede leer el fichero: no es un Excel válido o está dañado",
+   "en": "The file cannot be read: it is not a valid Excel file or it is damaged",
+   "zh": "无法读取该文件：不是有效的 Excel 文件或已损坏"
+  },
+  "proyecto_codigo_repetido": {
+   "es": "Ya hay un proyecto con el código {valor}",
+   "en": "There is already a project with code {valor}",
+   "zh": "已存在代码为 {valor} 的项目"
+  },
+  "sod_regla_repetida": {
+   "es": "Ya hay una regla de segregación de funciones con esas dos operaciones",
+   "en": "There is already a segregation of duties rule with those two operations",
+   "zh": "已存在包含这两个操作的职责分离规则"
+  },
+  "webhook_evento_no_valido": {
+   "es": "El evento «{evento}» no existe: elige uno de la lista",
+   "en": "The event «{evento}» does not exist: choose one from the list",
+   "zh": "事件「{evento}」不存在：请从列表中选择"
+  }
+ }
+}

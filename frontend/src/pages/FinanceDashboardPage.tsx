@@ -143,7 +143,7 @@ export default function FinanceDashboardPage(): JSX.Element {
     toast.error(errorDePeriodo
       ? t(`periodo_err.${errorDePeriodo.motivo}`, errorDePeriodo.params)
       : t('pagina_findash.no_se_pudieron_cargar_todos_los'))
-  }, [algunFallo, errorDePeriodo?.motivo]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [algunFallo, errorDePeriodo?.motivo]) // eslint-disable-line react-hooks/exhaustive-deps -- un aviso por fallo o motivo nuevo; `toast` y `t` no deben repetirlo
 
   const revenue   = profitSummary?.portfolio?.total_revenue ?? 0
   const costs     = profitSummary?.portfolio?.total_cost ?? 0

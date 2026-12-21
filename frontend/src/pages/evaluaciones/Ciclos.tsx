@@ -228,7 +228,7 @@ export function NewCycleModal({ existingCycles, cycle, onClose }: { existingCycl
                 <Pulsable key={opt.id}
                   disabled={opt.disabled}
                   onClick={() => setForm(f => ({ ...f, template_mode: opt.id }))}
-                  className={`perf-btn-5 performa-sx4 ${active ? 'performa-sx5' : 'performa-sx6'} ${opt.disabled ? 'performa-sx9' : 'performa-sx10'} performance-reviews-page-e3`} style={{ '--performance-reviews-page-border': `1px solid ${active ? 'var(--accent)' : 'var(--surface-4)'}` } as CSSProperties}>
+                  className={`perf-btn-5 performa-sx4 ${opt.disabled ? 'performa-sx9' : 'performa-sx10'} performance-reviews-page-opcion${active ? ' performance-reviews-page-opcion--activa' : ''}`}>
                   {opt.label}
                 </Pulsable>
               )

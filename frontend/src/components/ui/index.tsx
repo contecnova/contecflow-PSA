@@ -502,7 +502,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(function Inp
   }
   const adornos = Boolean(icono || iconoFinal || onLimpiar)
   const conValor = value != null && String(value) !== ''
-  const clases = ['uiinde-box-18 index-sx3 ui-index-e7', icono ? 'ui-input--icono-ini' : '', (iconoFinal || onLimpiar) ? 'ui-input--icono-fin' : '', inputClassName ?? ''].filter(Boolean).join(' ')
+  const clases = ['uiinde-box-18 index-sx3 ui-campo-borde', error ? 'ui-campo-borde--error' : '', icono ? 'ui-input--icono-ini' : '', (iconoFinal || onLimpiar) ? 'ui-input--icono-fin' : '', inputClassName ?? ''].filter(Boolean).join(' ')
   const campo = (
     <input className={clases}
       ref={unirRef}
@@ -516,17 +516,8 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(function Inp
       required={required || undefined}
       aria-invalid={error ? true : undefined}
       aria-describedby={resto['aria-describedby'] ?? describedBy}
-      style={{ '--ui-index-border': `1px solid ${error ? 'var(--danger-border)' : 'var(--surface-4)'}` } as CSSProperties}
-      onFocus={e => {
-        e.target.style.borderColor = 'color-mix(in srgb, var(--accent) 50%, transparent)'
-        e.target.style.boxShadow = '0 0 0 3px color-mix(in srgb, var(--accent) 8%, transparent)'
-        onFocus?.(e)
-      }}
-      onBlur={e => {
-        e.target.style.borderColor = error ? 'var(--danger-border)' : 'var(--surface-4)'
-        e.target.style.boxShadow = 'none'
-        onBlur?.(e)
-      }}
+      onFocus={onFocus}
+      onBlur={onBlur}
     />
   )
   return (
@@ -627,7 +618,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(fun
           {label}{required && <span className="u-danger" aria-hidden="true"> *</span>}
         </label>
       )}
-      <textarea className={inputClassName ? `uiinde-box-18 index-sx3 ui-index-e7 ui-textarea ${inputClassName}` : 'uiinde-box-18 index-sx3 ui-index-e7 ui-textarea'}
+      <textarea className={`uiinde-box-18 index-sx3 ui-campo-borde${error ? ' ui-campo-borde--error' : ''} ui-textarea${inputClassName ? ` ${inputClassName}` : ''}`}
         ref={ref}
         rows={rows}
         {...resto}
@@ -637,17 +628,8 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(fun
         required={required || undefined}
         aria-invalid={error ? true : undefined}
         aria-describedby={resto['aria-describedby'] ?? describedBy}
-        style={{ '--ui-index-border': `1px solid ${error ? 'var(--danger-border)' : 'var(--surface-4)'}` } as CSSProperties}
-        onFocus={e => {
-          e.target.style.borderColor = 'color-mix(in srgb, var(--accent) 50%, transparent)'
-          e.target.style.boxShadow = '0 0 0 3px color-mix(in srgb, var(--accent) 8%, transparent)'
-          onFocus?.(e)
-        }}
-        onBlur={e => {
-          e.target.style.borderColor = error ? 'var(--danger-border)' : 'var(--surface-4)'
-          e.target.style.boxShadow = 'none'
-          onBlur?.(e)
-        }}
+        onFocus={onFocus}
+        onBlur={onBlur}
       />
       {hint && <div id={idHint} className="u-text3-xs">{hint}</div>}
       {error && <div id={idError} role="alert" className="u-field-error">{error}</div>}
@@ -705,7 +687,7 @@ export function Select({ label, value, onChange, options = [], children, classNa
   const conVaciaPropia = options.some(o => o.value === '') || React.Children.toArray(children).some(c =>
     React.isValidElement<{ value?: unknown }>(c) && c.type === 'option' && c.props.value === '')
   const control = (
-    <select className={`uiinde-box-19 index-sx3 ui-index-e7 ${vacio ? 'ui-index-m9' : 'ui-index-m8'}${tamano === 'sm' ? ' ui-select--sm' : ''}${suelto ? ' ui-select--suelto' : ''}${suelto && className ? ` ${className}` : ''}`}
+    <select className={`uiinde-box-19 index-sx3 ui-campo-borde${error || ariaInvalid ? ' ui-campo-borde--error' : ''} ${vacio ? 'ui-index-m9' : 'ui-index-m8'}${tamano === 'sm' ? ' ui-select--sm' : ''}${suelto ? ' ui-select--suelto' : ''}${suelto && className ? ` ${className}` : ''}`}
       {...resto}
       id={suelto ? id : base}
       value={value} onChange={onChange}
@@ -713,7 +695,7 @@ export function Select({ label, value, onChange, options = [], children, classNa
       aria-label={label ? undefined : ariaLabel}
       aria-invalid={error || ariaInvalid ? true : undefined}
       aria-describedby={[describedBy, ariaDescribedBy].filter(Boolean).join(' ') || undefined}
-      style={{ ...(suelto ? style : null), '--ui-index-border': `1px solid ${error || ariaInvalid ? 'var(--danger-border)' : 'var(--surface-4)'}` } as CSSProperties}
+      style={suelto ? style : undefined}
     >
       {placeholder !== false && !conVaciaPropia && <option value="">{placeholder ?? t('invoices.select')}</option>}
       {options.map(o => <option key={o.value} value={o.value} disabled={o.disabled || undefined}>{o.label}</option>)}

@@ -3,7 +3,7 @@ webhooks.py — Outbound webhook delivery service.
 
 Usage:
     from app.services.webhooks import fire_webhook
-    fire_webhook(db, "task.status_changed", {"task_id": t.id, "status": "done"}, project_id=t.project_id)
+    fire_webhook(db, "task.completed", {"task_id": t.id, "status": "done"}, project_id=t.project_id)
 
 Delivery is always asynchronous via Celery task enqueue (deliver_webhook_task).
 No synchronous network I/O is performed in the request path.

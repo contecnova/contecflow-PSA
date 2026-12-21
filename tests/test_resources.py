@@ -147,11 +147,13 @@ def test_team_health(db: Session, resource_client):
     assert "total_users" in data
     assert "billable_pct" in data
 
-    # Counters should be non-negative
-    assert data["overloaded_count"] >= 0
-    assert data["at_capacity_count"] >= 0
-    assert data["underutilized_count"] >= 0
-    assert data["total_users"] >= 0
+    # PENDIENTE 94: los `>= 0` no probaban nada (son recuentos). Hay usuarios de prueba activos y cada recuento es
+    # una parte del total.
+    total = data["total_users"]
+    assert total >= 1, data
+    assert data["overloaded_count"] + data["at_capacity_count"] <= total, data
+    assert data["underutilized_count"] <= total, data
+    assert 0 <= data["billable_pct"] <= 100, data
 
 
 # ── Skill Gaps Tests ───────────────────────────────────────────────────────

@@ -93,14 +93,14 @@ export function usePeriodo(op: OpcionesPeriodo = {}): ResultadoPeriodo {
 
   const valor = useMemo<ValorPeriodo>(
     () => ({ ...leido, granularidad: granularidadValida, comparar: comparable && leido.comparar }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `clave` resume el periodo leído de la URL; `leido` es un objeto nuevo en cada render
     [clave],
   )
   // El día cuenta para los accesos de calendario («hoy», «este mes»…).
   const hoy = new Date().toDateString()
-  const params = useMemo(() => paramsDeApi(valor), [valor, hoy]) // eslint-disable-line react-hooks/exhaustive-deps
-  const rango = useMemo(() => rangoDe(valor), [valor, hoy]) // eslint-disable-line react-hooks/exhaustive-deps
-  const fechas = useMemo(() => fechasDe(valor), [valor, hoy]) // eslint-disable-line react-hooks/exhaustive-deps
+  const params = useMemo(() => paramsDeApi(valor), [valor, hoy]) // eslint-disable-line react-hooks/exhaustive-deps -- `hoy` fuerza el recálculo al cambiar de día («hoy», «este mes»…)
+  const rango = useMemo(() => rangoDe(valor), [valor, hoy]) // eslint-disable-line react-hooks/exhaustive-deps -- `hoy` fuerza el recálculo al cambiar de día («hoy», «este mes»…)
+  const fechas = useMemo(() => fechasDe(valor), [valor, hoy]) // eslint-disable-line react-hooks/exhaustive-deps -- `hoy` fuerza el recálculo al cambiar de día («hoy», «este mes»…)
   const granularidad = resolverGranularidad(rango.desde, rango.hasta, valor.granularidad, admitidas, limites)
 
   const cambiar = useCallback((v: ValorPeriodo) => {

@@ -94,7 +94,7 @@ export function PortalChatEnVivo({ traspaso = null, onTraspasado }: {
       setConv(r.conversation); anadir(r.messages)
     } catch (e) { fallo('sdm_error')(e) }
   }
-  useEffect(() => { empezar() /* abre o sigue la conversación */ // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { empezar() /* abre o sigue la conversación */ // eslint-disable-next-line react-hooks/exhaustive-deps -- se abre o sigue la conversación una vez al montar
   }, [])
   // PENDIENTE 91: «Hablar con una persona» desde el asistente: el resumen entra en el chat y se pide a una persona.
   const traspasado = useRef<string | null>(null)
@@ -109,7 +109,7 @@ export function PortalChatEnVivo({ traspaso = null, onTraspasado }: {
       } catch (e) { fallo('sdm_error')(e) }
       onTraspasado?.()
     })()
-  }, [traspaso]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [traspaso]) // eslint-disable-line react-hooks/exhaustive-deps -- un traspaso por petición; las funciones de apoyo se rehacen en cada render
   useEffect(() => { api.ajustes().then(setAjustes).catch(() => { /* accesorio: sin ajustes no se ofrece adjuntar */ }) }, [api])
   const ponerAlDia = useCallback(async (id: string, completo = false) => {
     try {

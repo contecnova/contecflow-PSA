@@ -252,7 +252,7 @@ export default function CallPage(): JSX.Element {
       try { room?.disconnect() } catch { /* accesorio: limpieza o señal de la llamada; un fallo no cambia lo que ve el usuario */ }
       roomRef.current = null
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- una sala por URL y token; reconectar por otros cambios cortaría la llamada
   }, [isLiveKitReal, livekitUrl, livekitToken])
 
   // ── Local fallback (sin LiveKit) ───────────────────────────────────────────

@@ -142,3 +142,5 @@
   font-weight: 400;
 }
 /* <<< estilos-en-linea */
+/* PENDIENTE 94 (E, 21-12-2026): paso del ratón por una cabecera que no ordena, en la hoja (antes, desde JS). */
+.table-controls-e3.table-controls-m7:hover { color: var(--text-1); }

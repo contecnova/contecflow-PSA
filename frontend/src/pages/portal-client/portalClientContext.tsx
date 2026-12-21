@@ -3,7 +3,7 @@
  * Import from here in all portal-client sub-pages.
  */
 import { PRODUCT_FULL_NAME, PRODUCT_NAME } from '../../constants/brand'
-import React, { type CSSProperties, createContext, useContext, useState, useEffect, useId } from 'react'
+import React, { createContext, useContext, useState, useEffect, useId } from 'react'
 import { type AxiosResponse } from 'axios'
 import { useQuery } from '@tanstack/react-query'
 import { PORTAL_TRANSLATIONS as T, PORTAL_LANGUAGES as LANGUAGES, IDIOMA_FUENTE } from '../../i18n/portalTranslations'
@@ -458,9 +458,8 @@ export function LangSelector({ onChange, current, dark = false }: LangSelectorPr
   return (
     <div className="u-row-6">
       {LANGUAGES.map(l => (
-        <Pulsable className="poclco-box-12 portalcl-sx3 portal-client-context-e3" key={l.code} onClick={() => onChange(l.code)}
-          title={l.label}
-          style={{ '--portal-client-context-background': current === l.code ? (dark ? 'var(--surface-4)' : 'var(--accent-glow)') : 'transparent', '--portal-client-context-border': `1px solid ${current === l.code ? 'var(--accent-glow)' : (dark ? 'var(--surface-4)' : 'var(--on-dark-faint-xs)')}` } as CSSProperties}>
+        <Pulsable className={`poclco-box-12 portalcl-sx3 portal-client-context-idioma${current === l.code ? ' portal-client-context-idioma--activo' : ''}${dark ? ' portal-client-context-idioma--oscuro' : ''}`} key={l.code} onClick={() => onChange(l.code)}
+          title={l.label}>
           {l.code.toUpperCase()}
         </Pulsable>
       ))}

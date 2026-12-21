@@ -385,7 +385,7 @@ export function PortalField({ label, hint, required, error, children }: PortalFi
 
 export function PortalInput(props: InputHTMLAttributes<HTMLInputElement>) {
   return (
-    <Input {...props} onFocus={e => { e.target.style.borderColor = 'var(--accent-border-strong, color-mix(in srgb, var(--accent) 50%, transparent))'; e.target.style.boxShadow = '0 0 0 3px color-mix(in srgb, var(--accent) 8%, transparent)' }} onBlur={e => { e.target.style.borderColor = 'var(--surface-4)'; e.target.style.boxShadow = 'none' }} className={props.className} />
+    <Input {...props} inputClassName="portal-input" className={props.className} />
   )
 }
 

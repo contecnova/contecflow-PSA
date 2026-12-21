@@ -6,7 +6,6 @@
  *
  * Auth: separado del backoffice (ClientUser). Ver portalClientContext.jsx.
  */
-import type { CSSProperties } from 'react'
 import { PRODUCT_NAME } from '../constants/brand'
 import { useEffect, useState } from 'react'
 import type { ChangeEvent } from 'react'
@@ -451,8 +450,8 @@ function PortalMyProfile({ changeLang }: { changeLang: ChangeLangFn }) {
               {THEMES.map(th => {
                 const active = themeMode === th.id
                 return (
-                  <Pulsable className="pcl-btn" key={th.id} aria-pressed={active} onClick={() => applyTheme(th.id)} style={{ '--pcl-btn-border': `1px solid ${active ? 'var(--accent)' : 'var(--surface-4)'}`, '--pcl-btn-background': active ? 'var(--accent-muted)' : 'var(--surface-3)' } as CSSProperties}>
-                    <div className="pcl-text-sm-strong" style={{ '--pcl-text-sm-strong-color': active ? 'var(--accent)' : 'var(--text-1)' } as CSSProperties}>
+                  <Pulsable className={`pcl-btn${active ? ' pcl-btn--activo' : ''}`} key={th.id} aria-pressed={active} onClick={() => applyTheme(th.id)}>
+                    <div className="pcl-text-sm-strong">
                       <span className="pcl-text" aria-hidden="true">{th.icon}</span>{th.label}
                     </div>
                     <div className="u-text3-xs">{th.desc}</div>
@@ -566,7 +565,7 @@ function PortalClienteInner({ changeLang, currentLang }: { changeLang: ChangeLan
   const idiomaDeLaFicha = ficha ? idiomaInicialDelPortal(ficha) : null
   useEffect(() => {
     if (idiomaDeLaFicha && idiomaDeLaFicha !== currentLang) changeLang(idiomaDeLaFicha, idiomaDeLaFicha === ficha?.language)
-  }, [idiomaDeLaFicha])  // eslint-disable-line react-hooks/exhaustive-deps
+  }, [idiomaDeLaFicha])  // eslint-disable-line react-hooks/exhaustive-deps -- el idioma de la ficha se aplica al llegar; seguir `currentLang` desharía lo que el cliente elija después
   // 23-11-2026: con la contraseña generada por el sistema, primero se cambia
   // (el servidor responde 403 `portal_cambio_de_contrasena_obligatorio` al resto).
   if (client && (client as { must_change_password?: boolean }).must_change_password) {

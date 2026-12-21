@@ -58,3 +58,5 @@
 .pubf-envios { font-size: var(--text-xs); color: var(--text-3); }
 /* F7 (docs/AUDITORIAS.md §16): campos adicionales con el constructor común. */
 .pubf-subtitulo { margin: 0; font-size: var(--text-sm); font-weight: 600; color: var(--text-2); }
+/* PENDIENTE 94 (E, 21-12-2026): textarea auxiliar de «copiar enlace» sin portapapeles moderno (antes, estilo desde JS). */
+.public-forms-copia { position: fixed; opacity: 0; }

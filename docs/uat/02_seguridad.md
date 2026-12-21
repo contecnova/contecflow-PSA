@@ -2193,3 +2193,37 @@ Total: 158 casos.
   - El comando sale con 1 si hay un hallazgo de ese nivel o mayor; el informe lleva huella SHA-256 y no contiene datos personales.
   - La lista de comprobación del tercero está en `docs/seguridad/plan_de_pruebas_de_intrusion.md` (la prueba manual por un tercero es opcional y no forma parte de este UAT).
 - **Resultado:** ☐ OK ☐ KO — notas:
+
+## Revisión PENDIENTE 94 D (21-12-2026)
+
+### UAT-SEG-159 · Salud compuesta del cliente: solo con «clientes.dirigir» y de la propia empresa
+- **Ruta:** API `GET /api/v1/clients/{id}/health-composite` y `/customers/{id}/health-composite` · **Rol:** employee y admin · **Tipo:** seguridad
+- **Precondición:** un cliente de la empresa de la demo y otro de una segunda empresa.
+- **Pasos:**
+  1. Con un empleado (sin «clientes.dirigir») pedir la salud compuesta del cliente de su empresa.
+  2. Con admin pedirla del cliente de su empresa y del de la otra empresa.
+- **Esperado:**
+  - El empleado recibe 403 (antes bastaba la sesión y veía presupuesto, NPS y tickets de cualquier cliente).
+  - Admin ve la de su cliente; el de la otra empresa da 404.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-SEG-160 · Regla SoD repetida
+- **Ruta:** Ajustes → Seguridad → GRC y segregación de funciones · **Rol:** admin · **Tipo:** negativo
+- **Precondición:** existe la regla «facturas: crear / aprobar».
+- **Pasos:**
+  1. Crear otra regla con las mismas dos operaciones, y otra con el orden invertido («aprobar / crear»).
+  2. Editar otra regla para que quede con ese mismo par.
+- **Esperado:**
+  - Las tres veces sale «Ya hay una regla de segregación de funciones con esas dos operaciones» (409) en el idioma de la persona y no se guarda nada.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-SEG-161 · Reservas de recurso y políticas en la cadena de auditoría
+- **Ruta:** `/resources` (mapa de calor → nueva reserva) y `/settings/policies` · **Rol:** pm y admin · **Tipo:** auditoría
+- **Precondición:** sesión de pm y de admin.
+- **Pasos:**
+  1. Con pm crear una reserva de recurso.
+  2. Con admin crear una tabla de referencia, guardar sus filas, editarla y borrarla; crear, guardar, publicar, activar/desactivar y retirar una política.
+  3. Abrir Auditoría y verificar la cadena.
+- **Esperado:**
+  - Cada paso tiene su entrada (`resource_bookings`, `politica_tablas`, `politicas`: CREATE, UPDATE, PUBLISH, RETIRE, DELETE) con antes y después, y la cadena HMAC se verifica bien.
+- **Resultado:** ☐ OK ☐ KO — notas:

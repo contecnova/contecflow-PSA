@@ -148,7 +148,7 @@
 
 .rep-grid {
   display: grid;
-  grid-template-columns: var(--rep-grid-grid-template-columns);
+  grid-template-columns: 2fr 1.5fr 1.5fr 1fr 1fr 1fr;
   gap: var(--space-3);
   margin-bottom: var(--space-4);
 }
@@ -682,3 +682,5 @@
   color: var(--text-3);
   letter-spacing: 0.05em;
 }
+/* PENDIENTE 94 (21-12-2026): el estado (activo, error…) va en una clase modificadora; antes era una variable CSS con valor fijo puesta en línea. */
+.rep-grid--estrecho { grid-template-columns: repeat(2, minmax(0, 1fr)); }

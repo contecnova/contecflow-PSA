@@ -14,7 +14,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from app.models.service_desk import ChannelConversation, ChannelMessage, ServiceCategory, ServiceItem, Ticket, TicketComment
+from app.models.service_desk import ChannelConversation, ChannelMessage, Ticket, TicketComment
 from app.models.settings import IntegrationCredential
 from tests.conftest import auth
 
@@ -429,106 +429,13 @@ def test_operador_de_otra_empresa_no_recibe_ni_toca(client, admin_token, db, emp
     assert "u-ajeno" not in canales_en_vivo.operadores_en_bandeja(t.organization_id)
 
 
-# ── Asistente del portal con IA ───────────────────────────────────────────────
-
-def _servicio(db, org):
-    cat = ServiceCategory(organization_id=org, name="IT")
-    db.add(cat)
-    db.flush()
-    item = ServiceItem(organization_id=org, category_id=cat.id, name="Portátil", description="Equipo nuevo",
-                       is_visible_to_clients=True)
-    db.add(item)
-    db.commit()
-    return item
-
-
-@pytest.fixture
-def llm(monkeypatch):
-    from app.services.service_desk import asistente_del_portal_ia
-    estado = {"respuestas": [], "llamadas": []}
-
-    def falso(db, cliente, mensajes, sistema, max_tokens):
-        estado["llamadas"].append({"mensajes": mensajes, "sistema": sistema})
-        return estado["respuestas"].pop(0) if estado["respuestas"] else None
-    monkeypatch.setattr(asistente_del_portal_ia, "_llamar_ia", falso)
-    return estado
-
-
-def test_asistente_ia_estado_de_sus_tickets_en_su_idioma(client, admin_token, db, llm):
-    from app.models.enterprise import AuditLog
-    from app.services.service_desk import asistente_del_portal as asistente
-    t = _org(client, admin_token, db)
-    cliente = _cliente(db, t.organization_id)
-    t.requester_client_id = cliente.id
-    db.commit()
-    llm["respuestas"] = [json.dumps({"tool": "portal_ticket_status", "arguments": {"number": t.number}, "reply": ""}),
-                         "Votre ticket est en cours."]
-    r = asistente.interpretar(db, cliente, f"Où en est {t.number} ?", "fr")
-    assert r["engine"] == "ai" and r["intent"] == "ticket_status" and r["language"] == "fr"
-    assert [x["number"] for x in r["result"]["tickets"]] == [t.number] and r["reply"] == "Votre ticket est en cours."
-    assert "French" in llm["llamadas"][0]["sistema"] and "French" in llm["llamadas"][1]["sistema"]
-    assert db.query(AuditLog).filter(AuditLog.action == "PORTAL_ASSISTANT", AuditLog.resource_id == cliente.id).count() >= 1
-
-
-def test_asistente_ia_no_ve_tickets_ajenos(client, admin_token, db, llm):
-    from app.services.service_desk import asistente_del_portal as asistente
-    t = _org(client, admin_token, db)             # ticket del admin, no del cliente
-    cliente = _cliente(db, t.organization_id)
-    llm["respuestas"] = [json.dumps({"tool": "portal_ticket_status", "arguments": {"number": t.number}}), "Nada"]
-    r = asistente.interpretar(db, cliente, f"Dame el estado de {t.number}", "es")
-    assert r["result"]["tickets"] == []
-
-
-def test_asistente_ia_propone_y_solo_crea_al_confirmar(client, admin_token, db, llm):
-    from app.services.service_desk import asistente_del_portal as asistente
-    t = _org(client, admin_token, db)
-    item = _servicio(db, t.organization_id)
-    cliente = _cliente(db, t.organization_id)
-    antes = db.query(Ticket).count()
-    llm["respuestas"] = [json.dumps({"tool": "portal_catalog_request", "reply": "¿Lo pido?",
-                                     "arguments": {"service_item_id": item.id, "description": "Para Ana"}})]
-    r = asistente.interpretar(db, cliente, "Necesito un portátil para Ana", "es")
-    assert r["intent"] == "catalog_request" and r["action"]["params"]["service_item_id"] == item.id
-    assert db.query(Ticket).count() == antes      # nada sin confirmar
-    hecho = asistente.confirmar(db, cliente, r["action"]["id"])
-    assert hecho["status"] == "executed" and db.query(Ticket).count() == antes + 1
-    # Un id inventado (o de otra empresa) no se propone.
-    llm["respuestas"] = [json.dumps({"tool": "portal_catalog_request", "arguments": {"service_item_id": "inventado"}})]
-    assert asistente.interpretar(db, cliente, "Quiero un yate", "es")["intent"] == "catalog_no_match"
-
-
-def test_asistente_ia_herramienta_desconocida_y_caida_a_palabras(client, admin_token, db, llm):
-    from app.services.service_desk import asistente_del_portal as asistente
-    t = _org(client, admin_token, db)
-    cliente = _cliente(db, t.organization_id)
-    llm["respuestas"] = [json.dumps({"tool": "borrar_todo", "arguments": {}, "reply": "No puedo"})]
-    r = asistente.interpretar(db, cliente, "Borra todo", "es")
-    assert r["intent"] == "none" and r["engine"] == "ai"
-    llm["respuestas"] = []                         # IA no disponible
-    r = asistente.interpretar(db, cliente, "He olvidado mi contraseña", "de")
-    assert r["engine"] == "rules" and r["notice"] == "ai_unavailable" and r["intent"] == "password_reset_unavailable"
-
-
-def test_asistente_ia_busca_en_la_kb_publicada(client, admin_token, db, llm):
-    from app.models.service_desk import KBArticle, KBStatus
-    from app.services.service_desk import asistente_del_portal as asistente
-    t = _org(client, admin_token, db)
-    org = t.organization_id
-    db.add(KBArticle(organization_id=org, number="KB-1", title="Configurar la VPN", body="Abre el cliente VPN y entra",
-                     status=KBStatus.published, is_public=True))
-    db.add(KBArticle(organization_id=org, number="KB-2", title="VPN interna", body="Solo para el equipo VPN",
-                     status=KBStatus.published, is_public=False))
-    db.commit()
-    cliente = _cliente(db, org)
-    llm["respuestas"] = [json.dumps({"tool": "portal_kb_search", "arguments": {"query": "configurar VPN"}}),
-                         "Sigue el artículo KB-1."]
-    r = asistente.interpretar(db, cliente, "¿Cómo configuro la VPN?", "es")
-    assert r["intent"] == "kb_answer" and [a["number"] for a in r["articles"]] == ["KB-1"]
-    assert "KB-2" not in llm["llamadas"][1]["sistema"]
-
+# ── Asistente del portal ──────────────────────────────────────────────────────
+# PENDIENTE 94: los tests del asistente antiguo (`asistente_del_portal.interpretar`, retirado) pasan a
+# `tests/test_asistente_unico_del_portal_91.py` contra el asistente único.
 
 def test_politica_de_la_kb_del_portal_existe():
     from app.services.ai_chat.tool_execution.politica import POLITICAS_DEL_PORTAL
     from app.services.ai_provider_service import MODULOS_DE_IA
     assert POLITICAS_DEL_PORTAL["portal_kb_search"].escribe is False
-    assert "portal_assistant" in MODULOS_DE_IA
+    # PENDIENTE 94: el asistente usa la función `portal_valor`; la antigua `portal_assistant` se retiró.
+    assert "portal_valor" in MODULOS_DE_IA and "portal_assistant" not in MODULOS_DE_IA

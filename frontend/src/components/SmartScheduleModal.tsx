@@ -111,7 +111,7 @@ export default function SmartScheduleModal({ open, onClose, projectId, projectNa
     } else {
       resetSuggest()
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- se piden sugerencias al abrir o cambiar de proyecto; las funciones se rehacen en cada render
   }, [open, projectId])
 
   // ── Apply mutation ────────────────────────────────────────────────────────

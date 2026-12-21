@@ -86,7 +86,7 @@ function ConfigEditor({ config, onSave, saving }: { config: VoiceAgentConfig | u
   })
   useEffect(() => {
     if (config && !draft) setDraft(desdeGuardado(config))
-  }, [config]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [config]) // eslint-disable-line react-hooks/exhaustive-deps -- el borrador se crea una vez desde lo guardado; seguir `draft` pisaría lo editado
 
   if (!draft) return <Cargando />
 

@@ -754,6 +754,7 @@ Convenciones: «auditoría» = Configuración → Seguridad y GRC → «GRC y se
   3. Abrir una tarea y un cliente.
 - **Esperado:**
   - Los campos salen en las fichas correspondientes con su tipo (Texto, Número, Fecha, Selector, Sí/No, URL) y su obligatoriedad.
+  - Guardar una tarea con un campo obligatorio vacío se rechaza con «Falta el campo obligatorio: <nombre del campo>» (PENDIENTE 94; antes se guardaba vacío).
   - Las altas constan en la auditoría.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
@@ -2317,4 +2318,13 @@ Convenciones: «auditoría» = Configuración → Seguridad y GRC → «GRC y se
   - El flujo borrado desaparece de la lista.
   - El registro de auditoría enseña la ejecución y el borrado del flujo.
   - Sin la capacidad no aparece la sección.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CFG-293 · Políticas: importar un Excel dañado
+- **Ruta:** `/settings/policies` (tablas de referencia → Importar) · **Rol:** admin · **Tipo:** negativo · i18n
+- **Precondición:** una tabla de referencia creada; un fichero `.xlsx` dañado (p. ej. `tests/assets/corrupt_file.xlsx`).
+- **Pasos:**
+  1. Importar el fichero dañado en la tabla, en es, en y zh.
+- **Esperado:**
+  - Sale «No se puede leer el fichero: no es un Excel válido o está dañado» en cada idioma (422 `fichero_ilegible`), no un error interno; la tabla no cambia.
 - **Resultado:** ☐ OK ☐ KO — notas:

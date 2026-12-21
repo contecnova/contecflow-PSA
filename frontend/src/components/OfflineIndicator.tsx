@@ -9,7 +9,7 @@
  *   volver la red; lo que está en conflicto o con error se resuelve en Auditorías › Sin conexión)
  */
 
-import { type CSSProperties, useState } from 'react';
+import { useState } from 'react';
 import { syncPending } from '../services/offlineQueue';
 import useOfflineSync from '../hooks/useOfflineSync';
 import api from '../services/api';
@@ -49,7 +49,7 @@ export default function OfflineIndicator() {
       className="offlindi-stack-1"
     >
       {/* Main status pill */}
-      <div className={`offlindi-row-2 offlinei-sx1 offline-indicator-e1 ${isOnline ? 'offline-indicator-m2' : 'offline-indicator-m3'}`}
+      <div className={`offlindi-row-2 offlinei-sx1 offline-indicator-estado${isOnline ? '' : ' offline-indicator-estado--sin-conexion'}`}
         role="button"
         tabIndex={0}
         onClick={() => setExpanded(!expanded)}
@@ -59,11 +59,9 @@ export default function OfflineIndicator() {
             setExpanded((prev) => !prev);
           }
         }}
-        style={{ '--offline-indicator-border': `1px solid ${isOnline ? 'var(--success-border)' : 'var(--danger-border)'}` } as CSSProperties}
       >
         {/* Pulsing dot */}
-        <span className={`offlindi-box-7 offline-indicator-e4 ${isOnline ? 'offline-indicator-m5' : 'offline-indicator-m6'}`}
-          style={{ '--offline-indicator-box-shadow': `0 0 6px ${isOnline ? 'var(--success)' : 'var(--danger)'}` } as CSSProperties}
+        <span className={`offlindi-box-7 offline-indicator-punto${isOnline ? '' : ' offline-indicator-punto--sin-conexion'}`}
         />
 
         <span className={`offlindi-txt-2 ${isOnline ? 'offline-indicator-m7' : 'offline-indicator-m8'}`}

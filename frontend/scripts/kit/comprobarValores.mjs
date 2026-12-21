@@ -21,13 +21,31 @@
 //                           variables cuyo valor es fijo (un literal o `COLOR.x`/`alpha(COLOR.x, …)`). Regla: en línea
 //                           solo van VARIABLES CSS con valores calculados en ejecución (`style={{ '--x': valor }}`) y la
 //                           hoja las lee (`width: var(--x)`); lo fijo va en una clase.
+//                           PENDIENTE 94 (21-12-2026): un ternario o una plantilla cuyas ramas son todas fijas
+//                           (`activo ? 'var(--accent)' : 'var(--surface-4)'`) también es fijo: va en una clase
+//                           modificadora (`--activo`). El objeto se analiza con TypeScript, no partiendo por comas.
+//   estiloCambiadoPorJs     PENDIENTE 94 (E, 21-12-2026). Un .ts/.tsx que cambia el estilo desde JS, donde el vigilante de
+//                           `style={…}` no mira: `x.style.prop = …` (también `+=` y `x.style['prop'] = …`),
+//                           `x.style.cssText = …`, `x.style = …`, `x.style.setProperty(…)`,
+//                           `Object.assign(x.style, …)` y `x.setAttribute('style', …)`. El típico: el paso del ratón o el
+//                           foco en onMouseEnter/onMouseLeave/onFocus/onBlur → `:hover`, `:focus`/`:focus-visible` o una
+//                           clase modificadora en la hoja; un elemento creado con `document.createElement` → `className`.
+//                           Legítimo (no cuenta), y solo esto:
+//                           · geometría medida o que sigue al puntero: `left|top|right|bottom|inset|width|height|
+//                             min/maxWidth|min/maxHeight|transform|translate` con un valor calculado (no un literal fijo):
+//                             fantasmas de arrastre, capas colocadas junto al cursor o a un rectángulo medido, listas
+//                             virtuales. Con un literal fijo (`left = '0px'`) cuenta: va en la clase.
+//                           · `setProperty('--x', valorCalculado)`: una variable CSS con un valor de ejecución (color de
+//                             un dato, acento del usuario), la misma regla que en línea. Con valor literal cuenta.
+//                           · `removeProperty(…)`: quita lo puesto (vuelve a mandar la hoja); no pone estilo.
 // Excepciones (no cuentan): los .tsx de gráficas y SVG que pintan con la paleta (`src/charts/`, CHART_COLORS) no tienen
 // CSS; `.call-side` redefine tokens (definiciones, no cuentan). Ver docs/GUIA_DE_DISENO.md §2.6 y §5.
 import fs from 'node:fs'
 import path from 'node:path'
+import ts from 'typescript'
 import { declaraciones, analizarCss } from './comprobarCss.mjs'
 
-export const COMPROBACIONES_VALORES = ['radioLiteral', 'espacioLiteral', 'colorSinToken', 'altoDeControlAMano', 'estiloEnLineaNoVariable']
+export const COMPROBACIONES_VALORES = ['radioLiteral', 'espacioLiteral', 'colorSinToken', 'altoDeControlAMano', 'estiloEnLineaNoVariable', 'estiloCambiadoPorJs']
 
 const sinVar = (v) => v.replace(/var\((?:[^()]|\([^()]*\))*\)/g, ' ')
 const RE_PX = /(?<![\w.-])(\d+(?:\.\d+)?)px\b/g
@@ -54,23 +72,73 @@ export function analizarValoresCss(texto) {
 }
 
 const CSS_CAMEL = /^(display|position|top|left|right|bottom|width|height|min|max|margin|padding|gap|grid|flex|color|background|border|font|line|text|opacity|transform|translate|transition|z|overflow|cursor|align|justify|white|inset|outline|boxShadow|fill|stroke|visibility|pointer|order|animation|scale|rotate|aspect)/
-const FIJO = (v) => { const x = v.trim().replace(/\s+as\s+\w+$/, '').replace(/alpha\(COLOR\.\w+,\s*'\w+'\)/g, 'K').replace(/COLOR\.\w+/g, 'K').replace(/\$\{K\}/g, ''); return /^(K|'[^'$]*'|"[^"$]*"|`[^`$]*`|-?\d+(\.\d+)?)$/.test(x) }
+// PENDIENTE 94 (21-12-2026): también es fijo un ternario cuyas ramas son todas fijas (`activo ? '1' : '0'`) y una
+// plantilla cuyos huecos son todos fijos (`${abierto ? 'a' : 'b'}`): la condición se lleva a una clase modificadora.
+const fijoAst = (e) => {
+  if (!e) return false
+  switch (e.kind) {
+    case ts.SyntaxKind.StringLiteral: case ts.SyntaxKind.NumericLiteral: case ts.SyntaxKind.NoSubstitutionTemplateLiteral: return true
+    case ts.SyntaxKind.PrefixUnaryExpression: return e.operand.kind === ts.SyntaxKind.NumericLiteral
+    case ts.SyntaxKind.ParenthesizedExpression: case ts.SyntaxKind.AsExpression: return fijoAst(e.expression)
+    case ts.SyntaxKind.PropertyAccessExpression: return /^COLOR\.\w+$/.test(e.getText())
+    case ts.SyntaxKind.CallExpression: return /^alpha\(COLOR\.\w+,\s*'\w+'\)$/.test(e.getText())
+    case ts.SyntaxKind.ConditionalExpression: return fijoAst(e.whenTrue) && fijoAst(e.whenFalse)
+    case ts.SyntaxKind.TemplateExpression: return e.templateSpans.every((s) => fijoAst(s.expression))
+    default: return false
+  }
+}
 
 /** Estilos en línea que no son «variable CSS con valor calculado» en un .tsx. */
-export function analizarEstilosEnLinea(texto) {
+export function analizarEstilosEnLinea(texto, lineas = null) {
   let n = 0
   for (const m of texto.matchAll(/\bstyle=\{/g)) {
     let prof = 0, j = m.index + 6
     for (; j < texto.length; j++) { if (texto[j] === '{') prof++; else if (texto[j] === '}') { prof--; if (prof === 0) break } }
     const expr = texto.slice(m.index + 7, j)
     const claves = [...expr.matchAll(/[{,]\s*([a-zA-Z][a-zA-Z0-9]*)\s*:(?!:)/g)].map((x) => x[1])
-    if (claves.some((k) => CSS_CAMEL.test(k))) { n++; continue }
-    const obj = /^\s*\{([\s\S]*)\}\s*(as\s+\w+\s*)?$/.exec(expr)
-    if (!obj || obj[1].includes('...')) continue
-    const props = obj[1].split(/,(?![^(]*\))(?![^`]*`)/).map((p) => p.trim()).filter(Boolean)
-    const valores = props.map((p) => { const k = /^(\[[^\]]+\]|'[^']+'|"[^"]+")\s*:/.exec(p); return k ? p.slice(k[0].length) : null })
-    if (valores.length && valores.every((v) => v !== null && FIJO(v))) n++
+    const linea = () => lineas?.push(texto.slice(0, m.index).split('\n').length)
+    if (claves.some((k) => CSS_CAMEL.test(k))) { n++; linea(); continue }
+    // Objeto literal sin `...`: cuenta si todos sus valores son fijos (se analiza con TypeScript: las plantillas y los
+    // ternarios con comas o comillas no rompen el reparto en propiedades).
+    const sf = ts.createSourceFile('e.ts', `(${expr})`, ts.ScriptTarget.Latest, true)
+    let o = sf.statements.length === 1 && sf.statements[0].kind === ts.SyntaxKind.ExpressionStatement ? sf.statements[0].expression : null
+    while (o && (o.kind === ts.SyntaxKind.ParenthesizedExpression || o.kind === ts.SyntaxKind.AsExpression)) o = o.expression
+    if (!o || o.kind !== ts.SyntaxKind.ObjectLiteralExpression || !o.properties.length) continue
+    if (o.properties.every((p) => p.kind === ts.SyntaxKind.PropertyAssignment && fijoAst(p.initializer))) { n++; linea() }
   }
+  return n
+}
+
+// PENDIENTE 94 (E): propiedades de geometría que pueden ir desde JS si su valor se calcula (medida o puntero).
+const GEOMETRIA_JS = new Set(['left', 'top', 'right', 'bottom', 'inset', 'width', 'height', 'minWidth', 'minHeight', 'maxWidth', 'maxHeight', 'transform', 'translate'])
+const esPropiedad = (e, nombre) => e && e.kind === ts.SyntaxKind.PropertyAccessExpression && e.name.text === nombre
+const textoLiteral = (e) => e && (e.kind === ts.SyntaxKind.StringLiteral || e.kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral) ? e.text : null
+
+/** Cambios de estilo desde JS (ver `estiloCambiadoPorJs` en la cabecera) en un .ts/.tsx. */
+export function analizarEstiloDesdeJs(texto, lineas = null, nombre = 'f.tsx') {
+  if (!/\.style\b|setAttribute\(\s*['"`]style/.test(texto)) return 0
+  const sf = ts.createSourceFile(nombre, texto, ts.ScriptTarget.Latest, true, nombre.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
+  let n = 0
+  const contar = (nodo) => { n++; lineas?.push(sf.getLineAndCharacterOfPosition(nodo.getStart(sf)).line + 1) }
+  const visitar = (nodo) => {
+    const k = nodo.kind
+    if (k === ts.SyntaxKind.BinaryExpression && nodo.operatorToken.kind >= ts.SyntaxKind.FirstAssignment && nodo.operatorToken.kind <= ts.SyntaxKind.LastAssignment) {
+      const izq = nodo.left
+      if (esPropiedad(izq, 'style')) contar(nodo)
+      else if ((izq.kind === ts.SyntaxKind.PropertyAccessExpression || izq.kind === ts.SyntaxKind.ElementAccessExpression) && esPropiedad(izq.expression, 'style')) {
+        const prop = izq.kind === ts.SyntaxKind.PropertyAccessExpression ? izq.name.text : textoLiteral(izq.argumentExpression)
+        if (!(prop && GEOMETRIA_JS.has(prop) && !fijoAst(nodo.right))) contar(nodo)
+      }
+    } else if (k === ts.SyntaxKind.CallExpression) {
+      const f = nodo.expression, a = nodo.arguments
+      if (esPropiedad(f, 'setProperty') && esPropiedad(f.expression, 'style')) {
+        if (!((textoLiteral(a[0]) ?? '').startsWith('--') && !fijoAst(a[1]))) contar(nodo)
+      } else if (f.kind === ts.SyntaxKind.PropertyAccessExpression && f.getText(sf) === 'Object.assign' && esPropiedad(a[0], 'style')) contar(nodo)
+      else if (esPropiedad(f, 'setAttribute') && textoLiteral(a[0]) === 'style') contar(nodo)
+    }
+    ts.forEachChild(nodo, visitar)
+  }
+  visitar(sf)
   return n
 }
 
@@ -85,9 +153,14 @@ export function recuentoValores(raiz) {
       if (e.name.endsWith('.css')) {
         const a = analizarValoresCss(fs.readFileSync(p, 'utf8'))
         for (const [c, n] of Object.entries(a)) if (n) r[c][rel] = n
-      } else if (/\.tsx$/.test(e.name) && !/\.test\./.test(e.name)) {
-        const n = analizarEstilosEnLinea(fs.readFileSync(p, 'utf8'))
-        if (n) r.estiloEnLineaNoVariable[rel] = n
+      } else if (/\.tsx?$/.test(e.name) && !/\.d\.ts$|\.test\./.test(e.name)) {
+        const texto = fs.readFileSync(p, 'utf8')
+        if (e.name.endsWith('.tsx')) {
+          const n = analizarEstilosEnLinea(texto)
+          if (n) r.estiloEnLineaNoVariable[rel] = n
+        }
+        const m = analizarEstiloDesdeJs(texto, null, e.name)
+        if (m) r.estiloCambiadoPorJs[rel] = m
       }
     }
   }

@@ -101,7 +101,8 @@ def test_auditor_externo_ejecuta_con_la_ejecucion_comun(client, db, admin_token,
                     files={"fichero": ("firma.png", PNG, "image/png")})
     assert r.status_code == 200, r.text
     r = client.post(f"{BASE}/externo/{token}/auditorias/{aid}/enviar", json={})
-    assert r.status_code in (200, 422), r.text
+    assert r.status_code == 200, r.text  # PENDIENTE 94: completa (nota 100) y firmada; un 422 sería un fallo
+    assert _eventos(db, "SUBMIT")
     # Cada consulta, en el registro del acceso y en la auditoría encadenada.
     reg = client.get(f"{BASE}/accesos/{d['id']}/registro", headers=auth(admin_token)).json()["data"]
     assert {"vista", "auditoria"} <= {x["recurso"] for x in reg}
@@ -255,8 +256,8 @@ def test_autoevaluacion_de_proveedor_por_el_portal_y_riesgo(client, db, admin_to
     aid = r.json()["data"]["creadas"][0]["id"]
     # El portal del proveedor solo ve lo suyo.
     lista = client.get("/api/v1/supplier-portal/autoevaluaciones", headers=auth(sub_token))
-    if lista.status_code == 403:                     # el usuario de prueba no es contacto del portal en este entorno
-        pytest.skip("sin contacto del portal en los datos de prueba")
+    # PENDIENTE 94: antes un 403 se saltaba; el contacto del portal lo crea `_proveedor_con_contacto`: debe entrar.
+    assert lista.status_code == 200, lista.text
     assert [x["id"] for x in lista.json()["data"]] == [aid]
     assert client.post(f"/api/v1/supplier-portal/autoevaluaciones/{aid}/empezar", headers=auth(sub_token),
                        json={}).status_code == 200

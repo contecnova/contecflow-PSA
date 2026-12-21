@@ -98,7 +98,8 @@ sueltas). Nada de clases de botón propias que copien una variante: `Button` o `
 ## Valores de diseño (vigilante `valores`)
 
 Radios por `--radius-*`, gap/padding/margin por la escala `--space-*` (1px y negativos permitidos), colores por token del tema,
-altos de control por `--alto-control-*` y, en línea, solo variables CSS con valores calculados. Mira todo src (kit incluido).
+altos de control por `--alto-control-*` y, en línea, solo variables CSS con valores calculados; nada de estilo cambiado desde JS
+(hover/foco en la hoja; desde JS solo geometría medida y variables CSS calculadas). Mira todo src (kit incluido).
 Cupo que solo puede bajar:
 
 | Regla | Incumplimientos | Ficheros |
@@ -108,6 +109,7 @@ Cupo que solo puede bajar:
 | `colorSinToken` | 0 | 0 |
 | `altoDeControlAMano` | 0 | 0 |
 | `estiloEnLineaNoVariable` | 0 | 0 |
+| `estiloCambiadoPorJs` | 0 | 0 |
 
 ## Pastillas, cargas, vacíos y avisos (vigilante `estados`)
 

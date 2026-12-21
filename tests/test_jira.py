@@ -1,7 +1,6 @@
 """Tests de integración Jira — configuración, mapeos, webhooks."""
 from unittest.mock import patch, MagicMock
 from tests.conftest import auth
-from app.core.config import settings
 
 # ── helpers ────────────────────────────────────────────────────────────────────
 
@@ -81,13 +80,8 @@ def test_jira_test_connection_no_config(client, admin_token, db):
     """Test endpoint returns 400 when no Jira config is stored."""
     # Don't save any config → endpoint raises 400
     res = client.get("/api/v1/jira/test", headers=auth(admin_token))
-    assert res.status_code in (200, 400)
-    # If 400, it's because config is missing — that's correct behavior
-    if res.status_code == 400:
-        data = res.json()
-        assert "jira" in data.get("detail", "").lower() or "configur" in data.get("detail", "").lower()
-    else:
-        assert "ok" in res.json()["data"]
+    assert res.status_code == 400, res.text  # PENDIENTE 94: sin conexión guardada nunca puede dar 200
+    assert res.json().get("code") == "integracion_no_configurada", res.text
 
 
 def test_jira_test_connection_mocked(client, admin_token, db):

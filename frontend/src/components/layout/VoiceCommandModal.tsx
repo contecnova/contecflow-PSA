@@ -15,7 +15,7 @@
  * Permisos del navegador: getUserMedia({audio:true}) requiere HTTPS o
  * localhost. Si el user deniega → error claro.
  */
-import { type CSSProperties, useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { voiceApi } from '../../services/api'
 import type { AccionDeVozPendiente, ComandoDeVozTranscrito } from '../../services/api/tipos-analitica'
@@ -215,7 +215,7 @@ export default function VoiceCommandModal({ open, onClose }: VoiceCommandModalPr
         {/* Recording state */}
         {!audioBlob && !transcribeResult && (
           <div className="vocomo-box-3">
-            <div className={`vocomo-row-4 voicecom-sx4 voice-command-modal-e1 ${recording ? 'voice-command-modal-m2' : 'voice-command-modal-m3'}`} style={{ '--voice-command-modal-border': `2px solid ${recording ? 'var(--danger)' : 'var(--accent)'}` } as CSSProperties}>
+            <div className={`vocomo-row-4 voicecom-sx4 voice-command-modal-microfono${recording ? ' voice-command-modal-microfono--grabando' : ''}`}>
               <Mic size={40} color={recording ? 'var(--danger)' : 'var(--accent)'} />
             </div>
             <div className="vocomo-box-4">

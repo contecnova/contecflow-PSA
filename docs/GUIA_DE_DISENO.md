@@ -343,7 +343,7 @@ propiedades CSS) y se pasaron a clases o a variables.
 **Vigilante** de todo lo anterior: sección `valores` de
 `scripts/kit_pendientes.mjs` (`scripts/kit/comprobarValores.mjs`, todo `src`,
 kit incluido): `radioLiteral`, `espacioLiteral`, `colorSinToken`,
-`altoDeControlAMano` y `estiloEnLineaNoVariable`, con cupo por fichero que solo
+`altoDeControlAMano`, `estiloEnLineaNoVariable` y `estiloCambiadoPorJs`, con cupo por fichero que solo
 baja. Tras el paso 4 (24-11-2026), que pasó a tokens las reglas de botones (`btn`, `button`, `boton` en el selector,
 kit incluido: `Button`, `IconButton.css`, `Controles.css`, `BotonConContador.css`): `radioLiteral` 33 → **0**,
 `espacioLiteral` 257 → **18** (rellenos grandes de estados de carga y sangrías de rejilla, fuera de la escala),
@@ -351,6 +351,25 @@ kit incluido: `Button`, `IconButton.css`, `Controles.css`, `BotonConContador.css
 superior en móvil a 34 px y la fila de la rejilla persona × día). Redondeo igual que el paso 5 (al escalón más
 cercano, empate hacia arriba): el `Button` del kit pasa de 14/18/24 px de relleno lateral a 16/20/24. stylelint (`stylelint.config.mjs`) marca radios, espacios y colores como
 aviso al escribir.
+
+**Nada de estilo cambiado desde JS (PENDIENTE 94, parte E, 21-12-2026).** El
+paso del ratón, el foco o el estado no se pintan tocando `el.style` en
+`onMouseEnter`/`onMouseLeave`/`onFocus`/`onBlur` (ni con `cssText`,
+`Object.assign(el.style, …)`, `setProperty` con valor fijo o
+`setAttribute('style', …)`): van en la hoja con `:hover`, `:focus` /
+`:focus-visible` o una clase modificadora; un elemento creado con
+`document.createElement` recibe `className`. Solo valen desde JS: (1) la
+geometría calculada (`left`, `top`, `right`, `bottom`, `inset`, `width`,
+`height`, `min/max-*`, `transform`, `translate` con un valor medido o que sigue
+al puntero: fantasmas de arrastre, capas junto al cursor, listas virtuales) y
+(2) `setProperty('--x', valorCalculado)` (color de un dato, acento del usuario);
+`removeProperty` no cuenta. El foco de `Input`/`Textarea` del kit es
+`.uiinde-box-18.ui-campo-borde:focus` (borde acento al 50 % y anillo de 3 px);
+una pantalla que quiera otro borde con foco añade su clase con
+`inputClassName` (p. ej. `.uiinde-box-18.ui-campo-borde.rpw-campo-foco:focus`).
+Vigilante: `estiloCambiadoPorJs` en la sección `valores` (todos los `.ts`/`.tsx`
+de `src` sin tests). Medido el 21-12-2026: 51 cambios en 12 ficheros que no
+eran geometría ni variables calculadas → **0**.
 
 **Sombras:** `--shadow-sm` · `--shadow-md` · `--shadow-lg` · `--shadow-accent`.
 No hay `--shadow-xl`. El modal usa `0 24px 64px rgba(0,0,0,.7)`.
@@ -822,6 +841,11 @@ Claves de etiqueta comunes (es/en/zh): `uikit.etiqueta_proyecto`, `etiqueta_clie
 `Drawer` o `FormField` son campos de formulario, no contexto. El vigilante `selectorDeContextoAMano` cuenta los
 `Select`/`ProjectSelect`/`ClientSelect` de contexto fuera de `SelectorDeContexto`. Un diálogo propio (`role="dialog"`,
 p. ej. la ficha flotante de una reserva) cuenta como formulario, igual que un `Modal` (24-11-2026).
+PENDIENTE 94 (21-12-2026): el vigilante reconoce también nombres con prefijo o sufijo (`jiraProject`, `projectFilter`,
+`project_id`). No son contexto: una unidad de medida (minutos/horas), el campo de una fila de lista, el campo de un
+objeto de formulario y un filtro con opción «todos» dentro de `BarraDeFiltros`/`FiltrosDeLista` (filtra una lista, no
+cambia la pantalla). Un selector que manda en toda la pantalla aunque tenga «todos» (p. ej. gastos del equipo: KPI y
+gráficas) va en `SelectorDeContexto`.
 
 ### 8.10 Enlaces a Configuración: `AvisoDeConfiguracion` (24-11-2026)
 

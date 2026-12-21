@@ -942,8 +942,12 @@ o un proveedor de IA reales.
 > (`portal_valor/asistente_unico.py`, [portal/PORTAL_DE_VALOR.md §8](portal/PORTAL_DE_VALOR.md)) ofrece estas mismas
 > herramientas (tickets, base de conocimiento, catálogo y contraseña, con las mismas tablas, políticas y propuestas)
 > junto a las de la cuenta en **una sola llamada** a la IA (función `portal_valor`); `SD_PORTAL_ASSISTANT_AI` sigue
-> siendo el interruptor (apagado = palabras). `SD_PORTAL_ASSISTANT_MAX_TOKENS` y la función `portal_assistant` solo
-> los usa ya `asistente_del_portal_ia.entender`, que no tiene ruta. Lo de abajo es el diseño original.
+> siendo el interruptor (apagado = palabras).
+> **21-12-2026 (PENDIENTE 94):** retirado el código muerto del flujo antiguo: `asistente_del_portal_ia.py` (entero),
+> `asistente_del_portal.interpretar`, el ajuste `SD_PORTAL_ASSISTANT_MAX_TOKENS` (el tope es
+> `PORTAL_ASISTENTE_CUENTA_MAX_TOKENS`) y la función `portal_assistant` del Hub de IA (una ruta guardada con ese nombre
+> se ignora). Siguen el canal de traducción `portal_assistant`, la clave `portal_assistant` de la copia RGPD y la
+> auditoría `PORTAL_ASSISTANT`. Lo de abajo es el diseño original (histórico).
 
 - **Entiende con la IA de la empresa** (módulo `portal_assistant`: su
   proveedor y modelo se eligen en *Hub de IA → Por función*; cuenta para el
@@ -971,7 +975,6 @@ o un proveedor de IA reales.
 | `SD_SLACK_INTAKE_CHANNELS` | vacío | Canales de entrada: cada mensaje raíz abre un ticket |
 | `SD_CHANNEL_MAX_ATTACHMENT_MB` | 16 | Tope de los adjuntos de WhatsApp y Slack |
 | `SD_PORTAL_ASSISTANT_AI` | sí | El asistente del portal entiende con la IA |
-| `SD_PORTAL_ASSISTANT_MAX_TOKENS` | 700 | Tope de tokens por respuesta del asistente |
 
 Credenciales nuevas: `slack.bot_token` (cifrada), `whatsapp.template_name` y
 `whatsapp.template_language`. Migración `179_canales_tiempo_real`.

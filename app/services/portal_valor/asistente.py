@@ -183,8 +183,7 @@ def _ia(db, cliente, mensajes: list, sistema: str) -> Optional[str]:
 
 
 def _json(texto: Optional[str]) -> Optional[dict]:
-    from app.services.service_desk.asistente_del_portal_ia import _json as leer
-    return leer(texto or "")
+    return comun.leer_json(texto)
 
 
 def _proponer_peticion(db, cliente, peticion: dict) -> Optional[dict]:

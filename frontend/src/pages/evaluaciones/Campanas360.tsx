@@ -204,7 +204,7 @@ export function New360CampaignModal({ cycle, onClose }: { cycle: Cycle; onClose:
                     const sel = peerIds.includes(u.id)
                     return (
                       <Pulsable key={u.id} onClick={() => togglePeer(u.id)}
-                        className={`perf-btn-3 performa-sx4 ${sel ? 'performa-sx5' : 'performa-sx6'} performance-reviews-page-e3`} style={{ '--performance-reviews-page-border': `1px solid ${sel ? 'var(--accent)' : 'var(--surface-4)'}` } as CSSProperties}>
+                        className={`perf-btn-3 performa-sx4 performance-reviews-page-opcion${sel ? ' performance-reviews-page-opcion--activa' : ''}`}>
                         {u.full_name}
                         {u.team && <span className="perf-label-5">· {u.team}</span>}
                       </Pulsable>
@@ -232,7 +232,7 @@ export function New360CampaignModal({ cycle, onClose }: { cycle: Cycle; onClose:
                     const sel = upwardIds.includes(u.id)
                     return (
                       <Pulsable key={u.id} onClick={() => toggleUpward(u.id)}
-                        className={`perf-btn-3 performa-sx4 ${sel ? 'performa-sx5' : 'performa-sx6'} performance-reviews-page-e3`} style={{ '--performance-reviews-page-border': `1px solid ${sel ? 'var(--accent)' : 'var(--surface-4)'}` } as CSSProperties}>
+                        className={`perf-btn-3 performa-sx4 performance-reviews-page-opcion${sel ? ' performance-reviews-page-opcion--activa' : ''}`}>
                         {u.full_name}
                       </Pulsable>
                     )

@@ -1491,6 +1491,27 @@ escrituras y procesos de módulo.
   Sin datos personales ni nada que se guarde.
 - **Gantt:** solo pantalla. Sin cambios de datos, privilegios ni procesos.
 
+## 7.47 Trucos y puntos ciegos (PENDIENTE 94, 21-12-2026; sin migración)
+
+- **Privilegios:** la salud compuesta del cliente (`/clients|customers/{id}/health-composite`) pide `clientes.dirigir`
+  (antes bastaba la sesión: cualquier empleado veía presupuesto, NPS y tickets de cualquier cliente) y filtra por la
+  empresa de quien pregunta. Se retira `POST /automations/test-trigger`, que solo existía para un test.
+- **Multitenant:** crear un proyecto con código repetido ya no reintenta perdiendo la empresa: código propio repetido →
+  409 `proyecto_codigo_repetido`; la numeración automática reintenta en un savepoint con los mismos datos. El vigilante
+  (`tests/test_multitenant_estructura_2026_11_29.py`) ve también `exec_driver_sql`, `raw_connection` y `execute("…")`;
+  el motor analítico pasa de una exención de carpeta a excepciones por fichero, revisadas una a una.
+- **Auditoría (cadena HMAC):** nuevas entradas en reservas de recursos (alta, edición y baja: `resource_bookings`) y en
+  políticas y sus tablas (alta, edición, publicación, retirada, borrado y filas), que no dejaban rastro.
+- **Controles:** gastos con importe ≤ 0 (sin km) rechazados; campo personalizado obligatorio vacío rechazado (servidor y
+  formulario); reglas SoD duplicadas (también en orden inverso) → 409 `sod_regla_repetida`; eventos de webhook contra el
+  catálogo real (38, vigilado por un test) → 422 `webhook_evento_no_valido`; entidades de Salesforce/QuickBooks solo del
+  catálogo; un .xlsx dañado en la importación de tablas → 422 `fichero_ilegible` (antes 500).
+- **Operación:** la autorresolución diaria ya no se traga los errores: cada ticket que falla queda en el log con su
+  traza y en `failed_tickets`; un fallo general queda como `failed`.
+- **RGPD:** sin datos personales nuevos. Se retira el asistente antiguo del portal (código y ajuste
+  `SD_PORTAL_ASSISTANT_MAX_TOKENS`); la copia y supresión de sus conversaciones siguen en el asistente único (§7.45).
+- **BPM:** sin procesos nuevos ni cambiados.
+
 ## 8. Descartado (no es proceso de negocio)
 
 Ver `SIN_PROCESO` y `SIN_PROCESO_CAPACIDAD` en `app/core/procesos_de_modulo.py` (cada uno con su motivo): búsqueda,

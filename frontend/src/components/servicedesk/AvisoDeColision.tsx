@@ -65,13 +65,13 @@ export default function AvisoDeColision({ ticketId, escribiendo }: { ticketId: s
       if (ws) { ws.onmessage = null; ws.onopen = null; ws.close() }
       setPresentes([])
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- una conexión por ticket; `enviar` lee refs y es estable en la práctica
   }, [ticketId])
 
   useEffect(() => {
     const modo = escribiendo ? 'edit' : 'view'
     if (modo !== modoRef.current) { modoRef.current = modo; enviar(modo) }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo se avisa al cambiar entre ver y escribir; `enviar` lee refs
   }, [escribiendo])
 
   if (presentes.length === 0) return null

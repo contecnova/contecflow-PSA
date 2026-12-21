@@ -313,7 +313,7 @@ export function ViolationsTab({ roles }: { roles: Role[] }) {
       ) : (
         <div className="u-stack-10">
           {violations.map(v => (
-            <div key={v.id} className="ds-card ds-card--compacto grc-page-e10" style={{ '--grc-page-border-left': `3px solid ${v.resolved ? 'var(--success)' : 'var(--danger)'}` } as CSSProperties}>
+            <div key={v.id} className={`ds-card ds-card--compacto grc-page-incompatibilidad${v.resolved ? ' grc-page-incompatibilidad--resuelta' : ''}`}>
               <div className="grc-row-12">
                 <div>
                   <div className="grc-row-13">

@@ -104,7 +104,7 @@ function IssueTypeForm({ projectId, type, customFields, onClose }: { projectId: 
             <label className="issue-types-page-e9">{t('issue_types.required_fields_label')}</label>
             <div className="u-wrap-8">
               {customFields.map(f => (
-                <label key={f.field_key} className={`ityp-label issuetyp-sx4 ${form.field_keys.includes(f.field_key) ? 'issuetyp-sx5' : 'issuetyp-sx6'} issue-types-page-e4`} style={{ '--issue-types-page-border': `1px solid ${form.field_keys.includes(f.field_key)?'var(--accent-glow)':'var(--surface-4)'}` } as CSSProperties}>
+                <label key={f.field_key} className={`ityp-label issuetyp-sx4 issue-types-page-campo${form.field_keys.includes(f.field_key) ? ' issue-types-page-campo--elegido' : ''}`}>
                   <Checkbox aria-label={f.name} checked={form.field_keys.includes(f.field_key)}
                     onChange={() => toggleField(f.field_key)} className="ityp-input-2" />
                   {f.name}

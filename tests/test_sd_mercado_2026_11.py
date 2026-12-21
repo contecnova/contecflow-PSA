@@ -218,36 +218,8 @@ def test_panel_personal_y_widgets_validados(client, admin_token, dev_token):
 
 # ── Asistente del portal ──────────────────────────────────────────────────────
 
-def _cliente_del_portal(db, org):
-    from app.models.client_portal import ClientUser
-    c = ClientUser(organization_id=org, full_name="Cliente Uno", email="cliente.uno@example.com", is_active=True)
-    db.add(c)
-    db.commit()
-    return c
-
-
-def test_asistente_del_portal_propone_y_solo_crea_al_confirmar(client, admin_token, db):
-    from app.services.service_desk import asistente_del_portal as asistente
-    org = _org(db, _ticket(client, admin_token, "empresa"))
-    item, _ = _servicio(db, org, is_visible_to_clients=True, description="portatil nuevo para empleado")
-    cliente = _cliente_del_portal(db, org)
-    antes = db.query(Ticket).count()
-    r = asistente.interpretar(db, cliente, "Necesito un portatil nuevo para un empleado")
-    assert r["intent"] == "catalog_request" and r["action"]["params"]["service_item_id"] == item.id
-    assert db.query(Ticket).count() == antes
-    hecho = asistente.confirmar(db, cliente, r["action"]["id"])
-    assert hecho["status"] == "executed" and db.query(Ticket).count() == antes + 1
-    t = db.query(Ticket).filter(Ticket.id == hecho["ticket_id"]).one()
-    assert t.requester_client_id == cliente.id and t.service_item_id == item.id
-
-
-def test_asistente_sin_integracion_de_contrasena_no_inventa(client, admin_token, db):
-    from app.services.service_desk import asistente_del_portal as asistente
-    org = _org(db, _ticket(client, admin_token, "empresa"))
-    cliente = _cliente_del_portal(db, org)
-    assert asistente.interpretar(db, cliente, "He olvidado mi contraseña")["intent"] == "password_reset_unavailable"
-    estado = asistente.interpretar(db, cliente, "¿Cómo va INC-9999?")
-    assert estado["intent"] == "ticket_status" and estado["result"]["tickets"] == []
+# PENDIENTE 94: los tests de `asistente_del_portal.interpretar` (retirado) pasan a
+# `tests/test_asistente_unico_del_portal_91.py` contra el asistente único.
 
 
 def test_politica_del_portal_falla_cerrada():

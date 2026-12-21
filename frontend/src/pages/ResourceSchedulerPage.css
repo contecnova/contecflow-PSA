@@ -150,10 +150,10 @@
   padding: var(--space-6) 0;
 }
 
-.rsch-row-5 {
+.rsch-asignar {
   flex: 1;
   display: flex;
-  flex-direction: var(--rsch-row-5-flex-direction);
+  flex-direction: row;
   overflow: hidden;
   gap: var(--space-4);
 }
@@ -203,9 +203,9 @@
   text-overflow: ellipsis;
 }
 
-.rsch-text-3xs {
+.rsch-carga {
   font-size: var(--text-3xs);
-  color: var(--rsch-text-3xs-color);
+  color: var(--text-3);
 }
 
 .rsch-box-7 {
@@ -259,10 +259,10 @@
   margin-bottom: var(--space-0-5);
 }
 
-.rsch-text-2xs-2 {
+.rsch-semana {
   font-size: var(--text-2xs);
-  font-weight: var(--rsch-text-2xs-2-font-weight);
-  color: var(--rsch-text-2xs-2-color);
+  font-weight: 400;
+  color: var(--text-3);
 }
 
 .rsch-box-8 {
@@ -329,11 +329,6 @@
   background: var(--rsch-stack-3-background);
 }
 
-.rsch-text-2xs-3 {
-  font-size: var(--text-2xs);
-  font-weight: var(--rsch-text-2xs-3-font-weight);
-  color: var(--rsch-text-2xs-3-color);
-}
 
 .rsch-row-11 {
   border-right: 1px solid var(--surface-4);
@@ -436,3 +431,21 @@
 }
 
 /* <<< estilos-en-linea */
+/* PENDIENTE 94 (21-12-2026): el estado (activo, error…) va en una clase modificadora; antes era una variable CSS con valor fijo puesta en línea. */
+.rsch-asignar--estrecho { flex-direction: column; }
+.rsch-carga--sobrecarga { color: var(--danger); }
+.rsch-semana--hoy { font-weight: 700; color: var(--accent); }
+/* PENDIENTE 94 (E, 21-12-2026): «fantasmas» de arrastre (reserva y persona) en la hoja; antes, `cssText` y
+   `Object.assign(x.style, …)` desde JS. En JS solo quedan `left`/`top`, que siguen al puntero. */
+.rsch-fantasma-reserva {
+  position: fixed; z-index: var(--z-drag); pointer-events: none; white-space: nowrap;
+  background: var(--surface-2); border: 1.5px solid var(--accent); border-radius: var(--radius-md);
+  padding: var(--space-1-5) var(--space-3); font-size: var(--text-sm); font-weight: 700; color: var(--accent);
+  box-shadow: var(--shadow-lg);
+}
+.rsch-fantasma-persona {
+  position: fixed; z-index: var(--z-drag); pointer-events: none;
+  background: var(--accent-glow); border: 1px solid var(--accent); border-radius: var(--radius-xl);
+  padding: var(--space-1) var(--space-3); color: var(--accent); font-size: var(--text-xs); font-weight: 700;
+  font-family: var(--font-sans); box-shadow: var(--shadow-md);
+}

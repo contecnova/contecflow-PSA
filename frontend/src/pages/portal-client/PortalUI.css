@@ -742,3 +742,6 @@
   color: var(--text-2);
 }
 /* <<< estilos-en-linea */
+/* PENDIENTE 94 (E, 21-12-2026): foco del campo del portal en la hoja (antes, onFocus/onBlur desde JS): el anillo es
+   el del kit y el borde, `--accent-border-strong`. */
+.uiinde-box-18.ui-campo-borde.portal-input:focus { border-color: var(--accent-border-strong); }

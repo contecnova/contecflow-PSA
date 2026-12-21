@@ -95,26 +95,6 @@
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.offline-indicator-e1 {
-  border: var(--offline-indicator-border);
-}
-.offline-indicator-e4 {
-  box-shadow: var(--offline-indicator-box-shadow);
-}
-.offline-indicator-m2 {
-  background: var(--success-bg);
-}
-.offline-indicator-m3 {
-  background: var(--danger-bg);
-}
-.offline-indicator-m5 {
-  background: var(--success);
-  animation: pulse-glow 2s infinite;
-}
-.offline-indicator-m6 {
-  background: var(--danger);
-  animation: pulse-glow-offline 2s infinite;
-}
 .offline-indicator-m7 {
   color: var(--success);
 }
@@ -122,3 +102,8 @@
   color: var(--danger);
 }
 /* <<< estilos-en-linea */
+/* PENDIENTE 94 (21-12-2026): el estado (activo, error…) va en una clase modificadora; antes era una variable CSS con valor fijo puesta en línea. */
+.offline-indicator-estado { border: 1px solid var(--success-border); background: var(--success-bg); }
+.offline-indicator-estado--sin-conexion { border-color: var(--danger-border); background: var(--danger-bg); }
+.offline-indicator-punto { background: var(--success); box-shadow: 0 0 6px var(--success); animation: pulse-glow 2s infinite; }
+.offline-indicator-punto--sin-conexion { background: var(--danger); box-shadow: 0 0 6px var(--danger); animation: pulse-glow-offline 2s infinite; }

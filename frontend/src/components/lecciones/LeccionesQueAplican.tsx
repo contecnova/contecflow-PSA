@@ -4,7 +4,7 @@
  * («Evita: … — porque en PRJ-0007 pasó: …»), los motivos del parecido y la
  * pregunta de si sirvió, que es lo que mide la utilidad de la base.
  */
-import { type CSSProperties, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Lightbulb } from 'lucide-react'
 import { leccionesApi } from '../../services/api'
@@ -58,7 +58,7 @@ export default function LeccionesQueAplican({ contexto, id, campos }: {
       {q.isLoading ? <Spinner size={16} />
         : q.isError ? <div role="alert" className="lequap-txt-2">{extractErr(q.error, GENERIC_ERROR_FALLBACK)}</div>
         : items.length === 0 ? <EmptyState compacto title={t('lec.ninguna_aplica')} /> : items.map(r => (
-          <article className="lequap-sp-1 lecciones-que-aplican-e1" key={r.id} style={{ '--lecciones-que-aplican-border-left': `3px solid ${r.tipo === 'evitar' ? 'var(--danger)' : 'var(--success)'}` } as CSSProperties}>
+          <article className={`lequap-sp-1 lecciones-que-aplican-leccion${r.tipo === 'evitar' ? ' lecciones-que-aplican-leccion--evitar' : ''}`} key={r.id}>
             <Pulsable onClick={() => setAbierta(r.id)} className="lequap-box-1">
               {r.frase}
             </Pulsable>

@@ -51,13 +51,14 @@ def test_change_request_workflow(client, pm_token, admin_token, db):
     # Enviar para revisión
     res = client.post(f"/api/v1/changes/{pid}/{crid}/submit",
         headers=auth(pm_token))
-    assert res.status_code in (200, 400)  # 400 si ya está enviado
+    assert res.status_code == 200, res.text  # PENDIENTE 94: recién creada, el envío no puede fallar
 
     # Revisar (aprobar o rechazar)
     res = client.post(f"/api/v1/changes/{pid}/{crid}/review",
         json={"approved": True, "resolution_notes": "Aprobado por el director"},
         headers=auth(admin_token))
-    assert res.status_code in (200, 400)
+    assert res.status_code == 200, res.text
+    assert res.json()["data"]["status"] == "approved"
 
 
 def test_delete_change_request(client, pm_token, db):

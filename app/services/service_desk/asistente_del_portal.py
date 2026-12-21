@@ -20,11 +20,11 @@ Lo que se propone queda en `sd_portal_assistant_actions` y caduca a los
 `SD_PORTAL_ASSISTANT_ACTION_TTL_MINUTES`. El servidor devuelve codigos (intencion,
 estado) y datos; los textos los pone el portal en su idioma.
 
-17-11-2026: primero entiende la IA (`asistente_del_portal_ia`, con la busqueda
-en la base de conocimiento y una respuesta redactada en el idioma del cliente);
-este reconocimiento por palabras queda como respaldo cuando la IA no esta
-disponible (`notice: ai_unavailable`) o la empresa la apaga
-(`SD_PORTAL_ASSISTANT_AI`). Cada accion se audita (`PORTAL_ASSISTANT`) con su
+17-11-2026: primero entendia la IA (`asistente_del_portal_ia`) y este reconocimiento por palabras era el
+respaldo. 21-12-2026 (PENDIENTE 91, 93 y 94): quien entiende ahora es el asistente unico del portal
+(`portal_valor/asistente_unico.py`, una sola llamada a la IA); este modulo queda como las piezas comunes de soporte
+que usa: palabras clave, estado de SUS tickets, propuestas con caducidad (`_proponer`), confirmar y descartar, la
+politica del portal (`_exigir`) y la traduccion de lo que se ensena. Cada accion se audita (`PORTAL_ASSISTANT`) con su
 motor (`engine`: `ai` | `rules`), tambien la confirmacion y el descarte.
 """
 from __future__ import annotations
@@ -156,83 +156,6 @@ def idioma_de_la_respuesta(cliente, pedido: Optional[str]) -> str:
         if codigo in IDIOMAS_DEL_PORTAL:
             return codigo
     return IDIOMAS_DEL_PORTAL[0]
-
-
-def interpretar(db: Session, cliente, mensaje: str, idioma: Optional[str] = None,
-                historial: Optional[list] = None) -> dict:
-    """Que quiere el cliente: contesta (lectura) o propone (escritura).
-
-    Primero la IA (`asistente_del_portal_ia.entender`); sin ella, el
-    reconocimiento por palabras con el aviso `ai_unavailable`. Con la
-    traduccion activa, el mensaje se entiende tambien en el idioma de la
-    empresa y los titulos y servicios que se devuelven van en el del cliente.
-    """
-    if not (mensaje or "").strip():
-        raise error_con_codigo(422, "mensaje_vacio")
-    idioma = idioma_de_la_respuesta(cliente, idioma)
-    respuesta, aviso = None, None
-    if _ajuste(db, "SD_PORTAL_ASSISTANT_AI", cliente.organization_id, "bool"):
-        from app.services.service_desk import asistente_del_portal_ia
-        respuesta = asistente_del_portal_ia.entender(db, cliente, mensaje, idioma, historial)
-        if respuesta is None:
-            aviso = "ai_unavailable"
-    if respuesta is None:
-        respuesta = _interpretar(db, cliente, mensaje)
-        respuesta["engine"] = "rules"
-        _auditar(db, cliente, respuesta["intent"], {"engine": "rules", "proposed_action": (
-            respuesta.get("action") or {}).get("id")})
-        if aviso:
-            respuesta["notice"] = aviso
-    respuesta["language"] = idioma
-    tickets = (respuesta.get("result") or {}).get("tickets") or []
-    if tickets:
-        for t, titulo in zip(tickets, _al_idioma_del_cliente(db, cliente, [t["title"] for t in tickets], idioma), strict=False):
-            t["title"] = titulo
-    params = (respuesta.get("action") or {}).get("params") or {}
-    if params.get("service_name"):
-        respuesta["action"]["params"] = {**params, "service_name": _al_idioma_del_cliente(
-            db, cliente, [params["service_name"]], idioma)[0]}
-    db.commit()
-    return respuesta
-
-
-def _interpretar(db: Session, cliente, mensaje: str) -> dict:
-    from app.services.service_desk.duplicados import similitud_de_texto
-    texto = (mensaje or "").strip()
-    if not texto:
-        raise error_con_codigo(422, "mensaje_vacio")
-    original = texto
-    traducido = _en_idioma_de_la_empresa(db, cliente, texto)
-    if traducido:
-        texto = f"{texto}\n{traducido}"
-    n = _norm(texto)
-    hallado = _NUMERO.search(texto.upper())
-    numero = hallado.group(1) if hallado else None
-    org = cliente.organization_id
-
-    if any(k in n for k in _CLAVES["password_reset"]):
-        item = _servicio_de_contrasenas(db, org)
-        if item is None:
-            return {"intent": "password_reset_unavailable"}
-        _exigir(db, cliente, "portal_password_reset")
-        return {"intent": "password_reset",
-                "action": _proponer(db, cliente, "password_reset", {"service_item_id": item.id, "service_name": item.name})}
-
-    if numero or any(k in n for k in _CLAVES["ticket_status"]):
-        return {"intent": "ticket_status", "result": _estado(db, cliente, numero)}
-
-    minimo = float(_ajuste(db, "SD_PORTAL_ASSISTANT_MIN_MATCH", org, "float") or 0)
-    candidatos = sorted(((similitud_de_texto(texto, f"{s.name} {s.description or ''}"), s)
-                         for s in _servicios_visibles(db, org)), key=lambda x: x[0], reverse=True)
-    if candidatos and candidatos[0][0] >= minimo and candidatos[0][0] > 0:
-        s = candidatos[0][1]
-        _exigir(db, cliente, "portal_catalog_request")
-        return {"intent": "catalog_request",
-                "action": _proponer(db, cliente, "catalog_request",
-                                    {"service_item_id": s.id, "service_name": s.name, "description": original[:2000]})}
-    if any(k in n for k in _CLAVES["catalog_request"]):
-        return {"intent": "catalog_no_match"}
-    return {"intent": "none"}
 
 
 def _accion_del_cliente(db: Session, cliente, accion_id: str) -> PortalAssistantAction:

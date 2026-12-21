@@ -163,21 +163,54 @@ class ProjectPermission(Base):
 # ── Webhooks ──────────────────────────────────────────────────────────────────
 
 class WebhookEvent(str, enum.Enum):
-    project_created      = "project.created"
-    project_updated      = "project.updated"
-    project_closed       = "project.closed"
-    task_created         = "task.created"
-    task_status_changed  = "task.status_changed"
-    task_assigned        = "task.assigned"
-    sprint_started       = "sprint.started"
-    sprint_closed        = "sprint.closed"
-    expense_submitted    = "expense.submitted"
-    expense_approved     = "expense.approved"
-    ticket_created       = "ticket.created"
-    ticket_resolved      = "ticket.resolved"
-    timesheet_submitted  = "timesheet.submitted"
-    timesheet_approved   = "timesheet.approved"
-    risk_created         = "risk.created"
+    """Eventos a los que se puede suscribir un webhook saliente.
+
+    Revisión 21-12-2026 (PENDIENTE 94 D): son los que de verdad se emiten (`emit`/`emit_event` de
+    `app/core/events.py`, que llama a `fire_webhook`), sacados con un barrido del código. Antes faltaban
+    `task.updated`, `ticket.updated`, los de cartera, riesgo, aprobación y conversación del portal, y
+    sobraban seis que nadie emitía (`project.closed`, `task.status_changed`, `sprint.started`,
+    `sprint.closed`, `timesheet.submitted`, `timesheet.approved`): una suscripción a ellos no llegaba
+    nunca. Al crear o editar un webhook, un evento fuera de esta lista es 422 `webhook_evento_no_valido`
+    (``*`` = todos). Vigilante: `tests/test_webhooks.py::test_catalogo_cubre_lo_que_se_emite`.
+    """
+    approval_requested           = "approval.requested"
+    approval_approved            = "approval.approved"
+    approval_rejected            = "approval.rejected"
+    expense_submitted            = "expense.submitted"
+    expense_approved             = "expense.approved"
+    organization_user_assigned   = "organization.user_assigned"
+    organization_user_removed    = "organization.user_removed"
+    portal_conversation_created  = "portal_conversation.created"
+    portal_conversation_message  = "portal_conversation.message_sent"
+    portal_conversation_bot      = "portal_conversation.bot_reply"
+    portfolio_created            = "portfolio.created"
+    portfolio_updated            = "portfolio.updated"
+    portfolio_deleted            = "portfolio.deleted"
+    portfolio_project_added      = "portfolio.project_added"
+    portfolio_project_removed    = "portfolio.project_removed"
+    project_created              = "project.created"
+    project_updated              = "project.updated"
+    project_status_changed       = "project.status_changed"
+    project_member_added         = "project.member_added"
+    project_member_removed       = "project.member_removed"
+    risk_created                 = "risk.created"
+    risk_updated                 = "risk.updated"
+    risk_mitigated               = "risk.mitigated"
+    risk_closed                  = "risk.closed"
+    sprint_created               = "sprint.created"
+    sprint_deleted               = "sprint.deleted"
+    task_created                 = "task.created"
+    task_updated                 = "task.updated"
+    task_completed               = "task.completed"
+    task_assigned                = "task.assigned"
+    task_deleted                 = "task.deleted"
+    ticket_created               = "ticket.created"
+    ticket_updated               = "ticket.updated"
+    ticket_assigned              = "ticket.assigned"
+    ticket_escalated             = "ticket.escalated"
+    ticket_resolved              = "ticket.resolved"
+    ticket_closed                = "ticket.closed"
+    webhook_suspended            = "webhook.suspended"
 
 
 class Webhook(Base):

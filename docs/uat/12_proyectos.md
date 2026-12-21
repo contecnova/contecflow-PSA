@@ -4598,3 +4598,14 @@ La dirección de un proyecto concreto lleva su identificador interno; en pantall
   - La rueda sobre los nombres desplaza el diagrama.
   - La tarjeta no se estira más que el diagrama.
 - **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-PRY-356 · Código de proyecto repetido
+- **Ruta:** `/projects` (nuevo proyecto) · **Rol:** pm · **Tipo:** negativo
+- **Precondición:** existe un proyecto con código «ALPHA» en la empresa.
+- **Pasos:**
+  1. Crear un proyecto escribiendo el código «ALPHA».
+  2. Crear otro dejando el código vacío.
+- **Esperado:**
+  - El primero no se crea y sale «Ya hay un proyecto con el código ALPHA» (409) en el idioma de la persona; antes se creaba con otro código sin avisar.
+  - El segundo recibe el siguiente código de la numeración y queda en la empresa de quien lo crea.
+- **Resultado:** ☐ OK ☐ KO — notas:

@@ -140,17 +140,6 @@
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.voice-command-modal-e1 {
-  border: var(--voice-command-modal-border);
-}
-.voice-command-modal-m2 {
-  background: var(--danger-bg, var(--danger-bg-strong));
-  animation: voicePulse 1.2s ease-in-out infinite;
-}
-.voice-command-modal-m3 {
-  background: var(--accent-muted);
-  animation: none;
-}
 .voice-command-modal-m4 {
   opacity: 0.6;
 }
@@ -158,3 +147,6 @@
   opacity: 1;
 }
 /* <<< estilos-en-linea */
+/* PENDIENTE 94 (21-12-2026): el estado (activo, error…) va en una clase modificadora; antes era una variable CSS con valor fijo puesta en línea. */
+.voice-command-modal-microfono { border: 2px solid var(--accent); background: var(--accent-muted); animation: none; }
+.voice-command-modal-microfono--grabando { border-color: var(--danger); background: var(--danger-bg, var(--danger-bg-strong)); animation: voicePulse 1.2s ease-in-out infinite; }

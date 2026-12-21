@@ -28,7 +28,7 @@ export default function DiagramaDeFlujoVista({ def, onAbrirFase }: { def: Defini
     onSuccess: setDg,
     onError: (e: unknown) => toast.error(extractErr(e, t('demanda.error'))),
   })
-  useEffect(() => { pedir.mutate() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { pedir.mutate() }, []) // eslint-disable-line react-hooks/exhaustive-deps -- se pide una vez al montar; el componente se monta de nuevo con cada definición
 
   const { nodos, indice } = useMemo(() => {
     const lista: NodoDeDiagrama[] = [...(dg?.nodes || [])]

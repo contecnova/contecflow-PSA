@@ -114,7 +114,7 @@ export function PortalSettingsTab({ cid }: { cid: string }) {
             { key: 'allowEdit', val: allowEdit, set: setAllowEdit, label: traducir('clientstabs.puede_editar_perfil'), desc: traducir('clientstabs.puede_editar_perfil_desc') },
             { key: 'allowPwd', val: allowPwd, set: setAllowPwd, label: traducir('clientstabs.puede_cambiar_pwd'), desc: traducir('clientstabs.puede_cambiar_pwd_desc') },
           ].map(opt => (
-            <label className={`clpata-row-15 clientsp-sx1 clients-page-tabs-e2 ${opt.val ? 'clients-page-tabs-m10' : 'clients-page-tabs-m11'}`} key={opt.key} style={{ '--clients-page-tabs-border': `1px solid ${opt.val ? 'var(--accent)' : 'var(--surface-4)'}` } as CSSProperties}>
+            <label className={`clpata-row-15 clientsp-sx1 clients-page-tabs-opcion${opt.val ? ' clients-page-tabs-opcion--activa' : ''}`} key={opt.key}>
               <Checkbox checked={opt.val} onChange={(_, e) => opt.set(e.target.checked)} className="clpata-box-27" />
               <div>
                 <div className={`clpata-txt-7 ${opt.val ? 'clients-page-tabs-m12' : 'clients-page-tabs-m13'}`}>{opt.label}</div>

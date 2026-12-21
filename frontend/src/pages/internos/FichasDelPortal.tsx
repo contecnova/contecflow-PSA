@@ -62,7 +62,8 @@ function Bloque({ titulo, children }: { titulo: string; children: ReactNode }) {
 
 function Texto({ valor }: { valor: string | null | undefined }) {
   const t = useT()
-  return valor?.trim() ? <p className="int-ficha__texto">{valor}</p> : <EmptyState compacto title={t('internos.ficha_sin_descripcion')} />
+  // Sin descripción es un dato que falta, no una lista vacía: texto atenuado en su sitio (PENDIENTE 94).
+  return valor?.trim() ? <p className="int-ficha__texto">{valor}</p> : <p className="int-ficha__texto ds-muted">{t('internos.ficha_sin_descripcion')}</p>
 }
 
 function Carga({ cargando, error, children }: { cargando: boolean; error: unknown; children: () => ReactNode }) {

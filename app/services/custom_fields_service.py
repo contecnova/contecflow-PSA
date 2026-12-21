@@ -205,11 +205,15 @@ def get_task_custom_values(project_id: str, task_id: str, db: Session) -> list:
 def save_task_custom_values(project_id: str, task_id: str, payload: list, db: Session) -> dict:
     """Guarda valores de la tarea. Solo en campos de tarea que valen en su proyecto (antes se
     aceptaba cualquier `field_id`)."""
-    validos = {f.id for f in _campos_de_tarea(db, project_id).all()}
+    validos = {f.id: f for f in _campos_de_tarea(db, project_id).all()}
     guardados = 0
     for item in payload:
-        if item.field_id not in validos:
+        campo = validos.get(item.field_id)
+        if campo is None:
             raise error(404, "no_encontrado", detail="Campo no encontrado", que="campo")
+        # PENDIENTE 94: un campo obligatorio aceptaba quedarse vacío.
+        if campo.is_required and not (item.value or "").strip():
+            raise error(422, "campo_obligatorio", campo=campo.name)
         existing = db.query(CustomFieldValue).filter(
             CustomFieldValue.field_id == item.field_id,
             CustomFieldValue.entity_id == task_id,

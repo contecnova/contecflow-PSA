@@ -74,10 +74,16 @@
   border-bottom: 1px solid var(--surface-4);
 }
 
-.ppv-text-2 {
-  color: var(--ppv-text-2-color);
+.ppv-estado-hito {
+  color: var(--warning);
+}
+.ppv-estado-hito--hecho {
+  color: var(--success);
 }
 
-.ppv-text-3 {
-  color: var(--ppv-text-3-color);
+.ppv-estado-entregable {
+  color: var(--accent);
+}
+.ppv-estado-entregable--aprobado {
+  color: var(--success);
 }

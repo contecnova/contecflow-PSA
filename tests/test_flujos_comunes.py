@@ -264,9 +264,13 @@ def test_cab_de_proyecto_quien_pide_no_vota(db):
     from app.models.user import User
     from app.services.cab_service.cab import cast_cab_vote
     pm = db.query(User).filter(User.id == "pm-test-id").one()
-    proyecto = db.query(Project).first()
-    if proyecto is None:
-        pytest.skip("sin proyecto en la semilla")
+    # PENDIENTE 94: antes se saltaba sin proyecto en la semilla; ahora se crea el que hace falta.
+    from app.models.project import ProjectStatus, ProjectType
+    proyecto = Project(code=f"SOD-{uuid.uuid4().hex[:6]}", name="CAB SoD", organization_id=pm.organization_id,
+                       project_type=ProjectType.consulting, status=ProjectStatus.active, pm_id=pm.id,
+                       created_by=pm.id)
+    db.add(proyecto)
+    db.flush()
     cr = ChangeRequest(code=f"CR-SOD{uuid.uuid4().hex[:4]}", project_id=proyecto.id, title="t", description="d",
                        status="submitted", requested_by=pm.id, organization_id=proyecto.organization_id)
     db.add(cr)

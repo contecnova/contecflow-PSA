@@ -34,8 +34,17 @@ def test_add_entry_to_rate_card(client, admin_token, db):
     assert data["cost_rate"] == 65
 
 def test_effective_rate(client, admin_token, db):
-    res = client.get("/api/v1/rate-cards/effective", params={"role_label": "Senior Dev"}, headers=auth(admin_token))
-    assert res.status_code in (200, 404)  # 404 si no hay tarifa configurada
+    """PENDIENTE 94: nunca da 404; sin tarifa responde `source=not_found` y con la tabla por defecto, su cifra."""
+    params = {"role_label": "Senior Dev"}
+    res = client.get("/api/v1/rate-cards/effective", params=params, headers=auth(admin_token))
+    assert res.status_code == 200, res.text
+    assert res.json()["data"]["source"] == "not_found"
+    rc = client.post("/api/v1/rate-cards", json={"name": "RC", "applies_to": "role", "is_default": True},
+                     headers=auth(admin_token)).json()["data"]
+    client.post(f"/api/v1/rate-cards/{rc['id']}/entries", json={"label": "Senior Dev", "billing_rate": 120,
+                                                               "cost_rate": 65}, headers=auth(admin_token))
+    data = client.get("/api/v1/rate-cards/effective", params=params, headers=auth(admin_token)).json()["data"]
+    assert data["billing_rate"] == 120 and data["source"].startswith("table:")
 
 def test_duplicate_rate_card(client, admin_token, db):
     rc = client.post("/api/v1/rate-cards", json={"name":"RC","applies_to":"role","is_default":True}, headers=auth(admin_token)).json()["data"]

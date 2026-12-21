@@ -101,21 +101,21 @@ def bookings_heatmap(weeks: Optional[int] = Query(None, ge=1, le=52, description
 @router.post("")
 def create_booking(payload: BookingCreate, db: Session = Depends(get_db),
                    current_user: User = Depends(requiere_capacidad("reservas.gestionar"))):
-    return APIResponse.ok(data=svc.create_booking_record(payload, current_user.id, db))
+    return APIResponse.ok(data=svc.create_booking_record(payload, current_user, db))
 
 
 @router.patch("/{booking_id}")
 def update_booking(booking_id: str, payload: BookingUpdate,
                    db: Session = Depends(get_db),
                    current_user: User = Depends(requiere_capacidad("reservas.gestionar"))):
-    return APIResponse.ok(data=svc.update_booking_record(booking_id, payload, db))
+    return APIResponse.ok(data=svc.update_booking_record(booking_id, payload, db, current_user))
 
 
 @router.delete("/{booking_id}")
 def delete_booking(booking_id: str, db: Session = Depends(get_db),
                    current_user: User = Depends(requiere_capacidad("reservas.gestionar"))):
     enforce_abac(db, current_user, "resource_booking", booking_id, action="delete")
-    return APIResponse.ok(data=svc.delete_booking_record(booking_id, db))
+    return APIResponse.ok(data=svc.delete_booking_record(booking_id, db, current_user))
 
 
 # Los alias `/bookings/sla-schedules*` (D-04) se retiraron el 08-12-2026 (PENDIENTE 33): `/cmdb/sla-calendars`.

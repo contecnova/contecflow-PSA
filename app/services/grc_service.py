@@ -483,6 +483,25 @@ def validar_regla_sod(db: Session, fastapi_app, roles, organization_id: Optional
             raise error(404, "no_encontrado", detail="El flujo de mitigación no existe", que="flujo_de_mitigacion")
 
 
+def exigir_regla_sod_unica(db: Session, organization_id: Optional[str], datos: dict,
+                           rule_id: Optional[str] = None) -> None:
+    """409 `sod_regla_repetida` si la empresa ya tiene una regla viva con el mismo par de operaciones.
+
+    Revisión 21-12-2026 (PENDIENTE 94 D): se aceptaban duplicados, y cada uno contaba aparte en
+    `/sod-check` y en las infracciones. El par no tiene orden: A–B es la misma regla que B–A.
+    Solo mira si `datos` trae las cuatro operaciones (alta, o PATCH que cambia alguna).
+    """
+    if not all(datos.get(k) for k in ("module_a", "action_a", "module_b", "action_b")):
+        return
+    a, b = (datos["module_a"], datos["action_a"]), (datos["module_b"], datos["action_b"])
+    q = _sod_de(db, organization_id)
+    if rule_id:
+        q = q.filter(SodRule.id != rule_id)
+    for r in q.all():
+        if {(r.module_a, r.action_a), (r.module_b, r.action_b)} == {a, b}:
+            raise error(409, "sod_regla_repetida")
+
+
 def _de_la_empresa(db: Session, modelo, organization_id: Optional[str]):
     """Consulta de `modelo` acotada a la empresa nombrada explícitamente.
 

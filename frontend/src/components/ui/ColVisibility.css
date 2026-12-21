@@ -59,17 +59,6 @@
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.col-visibility-e1 {
-  border: var(--col-visibility-border);
-}
-.col-visibility-m2 {
-  background: var(--surface-4);
-  color: var(--text-1);
-}
-.col-visibility-m3 {
-  background: transparent;
-  color: var(--text-3);
-}
 .col-visibility-m4 {
   opacity: 0.45;
   cursor: not-allowed;
@@ -85,3 +74,9 @@
   cursor: pointer;
 }
 /* <<< estilos-en-linea */
+/* PENDIENTE 94 (21-12-2026): el estado (activo, error…) va en una clase modificadora; antes era una variable CSS con valor fijo puesta en línea. */
+.col-visibility-boton { border: 1px solid transparent; background: transparent; color: var(--text-3); }
+.col-visibility-boton--abierto { border-color: var(--surface-5); background: var(--surface-4); color: var(--text-1); }
+/* PENDIENTE 94 (E, 21-12-2026): el paso del ratón va en la hoja (antes, onMouseEnter/onMouseLeave tocaban el estilo). */
+.col-visibility-boton:not(.col-visibility-boton--abierto):hover { background: var(--surface-3); color: var(--text-2); }
+.uicolvisi-box-3:hover { color: var(--text-1); }

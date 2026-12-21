@@ -195,7 +195,8 @@ def comprobar_capacidad(db, user_id, inicio, fin, horas_dia, tipo, excluir=None)
         lunes += timedelta(days=7)
 
 
-def create_booking_record(payload, created_by_id, db) -> dict:
+def create_booking_record(payload, current_user, db) -> dict:
+    """Alta de una reserva de recurso. PENDIENTE 94 D (21-12-2026): deja su entrada en la cadena `audit_logs`."""
     # Only block exact duplicate: same user + same project already booked in overlapping dates
     if payload.project_id:
         duplicate = db.query(ResourceBooking).filter(
@@ -222,16 +223,22 @@ def create_booking_record(payload, created_by_id, db) -> dict:
         hours_per_day=payload.hours_per_day,
         total_hours=days * payload.hours_per_day,
         note=payload.note,
-        created_by=created_by_id,
+        created_by=current_user.id,
     )
-    db.add(booking); db.commit(); db.refresh(booking)
+    db.add(booking)
+    db.flush()
+    from app.services.audit import audit_log
+    datos = serialize_booking(booking)
+    audit_log(db, current_user, "CREATE", "resource_bookings", booking.id, datos.get("user_name"), new_values=datos)
+    db.commit()
     booking = db.query(ResourceBooking).options(
         joinedload(ResourceBooking.user), joinedload(ResourceBooking.project)
     ).filter(ResourceBooking.id == booking.id).first()
     return serialize_booking(booking)
 
 
-def update_booking_record(booking_id: str, payload, db) -> dict:
+def update_booking_record(booking_id: str, payload, db, current_user=None) -> dict:
+    """Edición de una reserva; con `current_user`, deja su entrada en `audit_logs` (PENDIENTE 94)."""
     b = db.query(ResourceBooking).filter(
         ResourceBooking.id == booking_id,
         ResourceBooking.is_active == True,
@@ -247,9 +254,11 @@ def update_booking_record(booking_id: str, payload, db) -> dict:
     comprobar_capacidad(db, updates.get("user_id", b.user_id), updates.get("start_date", b.start_date),
                         updates.get("end_date", b.end_date), updates.get("hours_per_day", b.hours_per_day),
                         updates.get("booking_type", b.booking_type), excluir=b)
+    antes = serialize_booking(b)
     for k, v in updates.items():
         setattr(b, k, v)
     b.total_hours = ((b.end_date - b.start_date).days + 1) * (b.hours_per_day or 0)
+    _auditar_reserva(db, current_user, "UPDATE", b, antes)
     db.commit()
     return serialize_booking(db.query(ResourceBooking).options(
         joinedload(ResourceBooking.user), joinedload(ResourceBooking.project)
@@ -259,12 +268,24 @@ def update_booking_record(booking_id: str, payload, db) -> dict:
     ).first())
 
 
-def delete_booking_record(booking_id: str, db) -> dict:
+def _auditar_reserva(db, current_user, accion: str, b, antes: dict) -> None:
+    if current_user is None:
+        return
+    from app.services.audit import audit_log
+    despues = serialize_booking(b)
+    audit_log(db, current_user, accion, "resource_bookings", b.id, despues.get("user_name"),
+              old_values=antes, new_values=despues)
+
+
+def delete_booking_record(booking_id: str, db, current_user=None) -> dict:
+    """Baja (lógica) de una reserva; con `current_user`, deja su entrada en `audit_logs` (PENDIENTE 94)."""
     b = db.query(ResourceBooking).filter(
         ResourceBooking.id == booking_id,
         ResourceBooking.is_active == True,
     ).first()
     if not b: raise ErrorDeDominio(404)
+    antes = serialize_booking(b)
     b.is_active = False
+    _auditar_reserva(db, current_user, "DELETE", b, antes)
     db.commit()
     return {"ok": True, "message": texto("ok.reserva_eliminada")}

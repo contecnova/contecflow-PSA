@@ -158,7 +158,9 @@ def test_ningun_extractor_se_traga_el_error(tipo, monkeypatch):
     cfg = {k: "x" for k, _ in c.campos}
     if tipo == "google_analytics":
         cfg["credentials_json"] = json.dumps({})
-    with pytest.raises(Exception):
+    # Lo que se comprueba es que el fallo sale (no un `[]`), sea cual sea su tipo: la caída simulada (RuntimeError) o
+    # el error de credenciales del conector que valida antes de llamar (google_analytics).
+    with pytest.raises(Exception):  # noqa: B017 — cualquier error vale; lo malo es tragárselo
         c.extract(c.connect(cfg), entity=c.entidades[0], filters={})
 
 
@@ -180,3 +182,26 @@ def test_sin_su_paquete_no_se_activa_y_lo_dice(client, admin_token):
     assert sf["falta"] == "pip install simple-salesforce"
     r = client.patch(f"{URL}/connectors/salesforce", headers=auth(admin_token), json={"enabled": True})
     assert r.status_code == 400 and "simple-salesforce" in r.json()["detail"]
+
+
+def test_la_entidad_de_soql_y_quickbooks_sale_del_catalogo(monkeypatch):
+    """PENDIENTE 94: Salesforce (SOQL) y QuickBooks meten la entidad en la consulta; una fuera del catálogo se
+    rechaza antes de llamar al proveedor, y cada entidad de Salesforce pide sus propios campos."""
+    consultas = []
+
+    class _Sf:
+        def query_all(self, soql):
+            consultas.append(soql)
+            return {"records": []}
+
+    sf, qb = etl._REGISTRY["salesforce"], etl._REGISTRY["quickbooks"]
+    monkeypatch.setattr(etl, "_http_get", lambda url, headers=None, timeout=None: consultas.append(url) or {})
+    for malo in ("Opportunity WHERE Name != ''", "Invoice; drop", "User"):
+        with pytest.raises(ValueError):
+            sf.extract(_Sf(), entity=malo)
+        with pytest.raises(ValueError):
+            qb.extract({"sandbox": True, "realm_id": "1", "access_token": "x"}, entity=malo)
+    assert consultas == []
+    for entidad in sf.entidades:
+        sf.extract(_Sf(), entity=entidad)
+    assert "Amount" in consultas[0] and all("Amount" not in c for c in consultas[1:]), consultas

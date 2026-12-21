@@ -298,7 +298,7 @@ export default function ChatRealtimeProvider({ children }: ChatRealtimeProviderP
     }
     // user.id is the only relevant input — the rest are stable refs/methods
     // and we want a single connection per session.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- una conexión por sesión (`user.id`, `marco`); el resto son refs y métodos estables
   }, [user?.id, marco])
 
   // When the user opens /chat, clear the badge: optimistically zero the

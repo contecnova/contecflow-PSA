@@ -298,7 +298,7 @@ function Ejecucion({ paquete, inicial, ops, enLinea, sincronizando, sincronizar 
     void tomarQr(leidoEnUrl)
     params.delete('qr')
     setParams(params, { replace: true })
-  }, [leidoEnUrl]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [leidoEnUrl]) // eslint-disable-line react-hooks/exhaustive-deps -- se toma el QR una vez por lectura; `tomarQr` y `params` cambian en cada render
 
   const firmarAuditor = async (png: Blob) => {
     const local = idLocal()

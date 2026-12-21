@@ -816,9 +816,6 @@
 .grc-page-e7 {
   border-left: var(--grc-page-border-left);
 }
-.grc-page-e10 {
-  border-left: var(--grc-page-border-left);
-}
 .grc-page-e11 {
   border-left: var(--grc-page-border-left);
 }
@@ -908,3 +905,6 @@
 .grc-girando { animation: grc-giro 0.9s linear infinite; vertical-align: middle; }
 @keyframes grc-giro { to { transform: rotate(360deg); } }
 .grc-mb { margin-bottom: var(--space-4); }
+/* PENDIENTE 94 (21-12-2026): el estado (activo, error…) va en una clase modificadora; antes era una variable CSS con valor fijo puesta en línea. */
+.grc-page-incompatibilidad { border-left: 3px solid var(--danger); }
+.grc-page-incompatibilidad--resuelta { border-left-color: var(--success); }

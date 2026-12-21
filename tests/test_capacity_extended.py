@@ -133,5 +133,5 @@ def test_plan_requires_manager(client, dev_token, db):
         "week_start": str(next_monday()),
         "planned_hours": 5,
     }, headers=auth(dev_token))
-    # Current policy allows employees to create their own planning rows.
-    assert res.status_code in (200, 201, 401, 403)
+    # Planificar exige `recursos.gestionar` (admin, PM, jefe de equipo, RRHH): el empleado no.
+    assert res.status_code == 403, res.text

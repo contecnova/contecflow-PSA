@@ -65,9 +65,9 @@ class ServiceDeskSettingsMixin:
     SD_PORTAL_ASSISTANT_MIN_MATCH: float = Field(default=0.2, env="SD_PORTAL_ASSISTANT_MIN_MATCH")
     SD_PASSWORD_RESET_SERVICE_ID: str = Field(default="", env="SD_PASSWORD_RESET_SERVICE_ID")
     # Canales en tiempo real (17-11-2026): el asistente del portal entiende con
-    # la IA (si no hay IA, reconocimiento por palabras) y su tope de tokens.
+    # la IA (si no hay IA, reconocimiento por palabras). PENDIENTE 94: su tope de
+    # tokens es `PORTAL_ASISTENTE_CUENTA_MAX_TOKENS` (asistente unico).
     SD_PORTAL_ASSISTANT_AI: bool = Field(default=True, env="SD_PORTAL_ASSISTANT_AI")
-    SD_PORTAL_ASSISTANT_MAX_TOKENS: int = Field(default=700, env="SD_PORTAL_ASSISTANT_MAX_TOKENS")
     # Slack: canal donde se publica la tarjeta de cada ticket nuevo (su hilo
     # queda atado) y canales de entrada (cada mensaje raiz abre un ticket), por
     # id de canal. Adjuntos de los canales: tope en MB.

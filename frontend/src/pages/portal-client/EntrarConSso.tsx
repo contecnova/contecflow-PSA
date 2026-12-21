@@ -58,7 +58,7 @@ export function BotonesSsoDelPortal({ email, t, entrar, onError, mensajeError }:
     window.history.replaceState({}, '', '/portal')
     setYendo(true)
     entrar(configId, code, state, vuelta()).catch(error).finally(() => setYendo(false))
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps -- el código SSO se canjea una sola vez al cargar la página
 
   // Proveedores del dominio del correo (o los de la empresa del host, sin correo).
   useEffect(() => {

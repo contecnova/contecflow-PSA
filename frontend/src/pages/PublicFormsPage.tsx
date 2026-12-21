@@ -252,8 +252,7 @@ export default function PublicFormsPage() {
       // Fallback for non-HTTPS contexts
       const ta = document.createElement('textarea')
       ta.value = url
-      ta.style.position = 'fixed'
-      ta.style.opacity = '0'
+      ta.className = 'public-forms-copia'
       document.body.appendChild(ta)
       ta.select()
       document.execCommand('copy')

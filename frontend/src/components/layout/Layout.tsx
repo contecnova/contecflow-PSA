@@ -257,7 +257,7 @@ function NavGroup({ group, collapsed, alertCount, approvalCount, t, panel, open,
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // Al navegar a una pantalla de este grupo, se abre (y se cierran los demás).
-  useEffect(() => { if (isAnyChildActive || enPanel) onActive() }, [isAnyChildActive, enPanel]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (isAnyChildActive || enPanel) onActive() }, [isAnyChildActive, enPanel]) // eslint-disable-line react-hooks/exhaustive-deps -- `onActive` es una función nueva en cada render del padre; solo cuenta entrar en el grupo
   useEffect(() => () => { if (hoverTimer.current) clearTimeout(hoverTimer.current) }, [])
 
   // Ya filtrados por permiso y por el menú de la persona en `Layout`.
@@ -370,8 +370,6 @@ function NavGroup({ group, collapsed, alertCount, approvalCount, t, panel, open,
     return (
       <div className="layo-sp-2">
         <IconButton ariaLabel={String(groupLabel)} title={String(groupLabel)} className={`layo-row-17 ${isAnyChildActive ? 'layout-m6' : 'layout-m4'}`} onClick={onToggle} aria-expanded={open} aria-controls={`nav-group-${group.id}`}
-          onMouseEnter={e => { e.currentTarget.style.color = 'var(--text-2)' }}
-          onMouseLeave={e => { e.currentTarget.style.color = isAnyChildActive ? 'var(--accent)' : 'var(--text-3)' }}
         >
           <span className="layo-row-4">{group.icon}</span>
           <span className="u-flex1">{groupLabel}</span>
@@ -573,12 +571,10 @@ function TopAppBar({ onSearchOpen, onAiToggle, aiOpen, onChatToggle, chatOpen, c
           title={traducir('layout.crear_nuevo')}
           ariaLabel={traducir('layout.crear_nuevo_2')}
           className="layo-row-7"
-          onMouseEnter={e => e.currentTarget.style.opacity = '0.85'}
-          onMouseLeave={e => e.currentTarget.style.opacity = '1'}
         >
           <Plus size={16} />
         </IconButton>
-        <Pulsable className={`layo-row-18 layout-sx3 layout-e13 ${aiOpen ? 'layout-m14' : 'layout-m15'}`} onClick={onAiToggle} title={text.ai_title} aria-label={text.open_ai} aria-pressed={aiOpen} style={{ '--layout-border': `1px solid ${aiOpen ? 'color-mix(in srgb, var(--accent) 35%, transparent)' : 'var(--surface-4)'}` } as CSSProperties}>
+        <Pulsable className={`layo-row-18 layout-sx3 layout-boton-ia${aiOpen ? ' layout-boton-ia--activo' : ''}`} onClick={onAiToggle} title={text.ai_title} aria-label={text.open_ai} aria-pressed={aiOpen}>
           <Brain size={14} />
           <span className="app-topbar-texto">{text.ai_short}</span>
         </Pulsable>
@@ -588,8 +584,6 @@ function TopAppBar({ onSearchOpen, onAiToggle, aiOpen, onChatToggle, chatOpen, c
           title={traducir('layout.comando_de_voz_imputar_crear_ticket_tarea')}
           ariaLabel={traducir('layout.abrir_comando_de_voz')}
           className="layo-row-8"
-          onMouseEnter={e => { e.currentTarget.style.color = 'var(--accent)' }}
-          onMouseLeave={e => { e.currentTarget.style.color = 'var(--text-2)' }}
         >
           <Mic size={14} />
         </IconButton>
@@ -830,10 +824,10 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
 
   useEffect(() => {
     if (!isOverlayNav) return undefined
-    const previousOverflow = document.body.style.overflow
-    document.body.style.overflow = mobileOpen ? 'hidden' : previousOverflow || ''
+    // PENDIENTE 94 (E): el bloqueo del desplazamiento con el menú móvil abierto es una clase en <body>, no un estilo desde JS.
+    document.body.classList.toggle('layout-sin-desplazamiento', mobileOpen)
     return () => {
-      document.body.style.overflow = previousOverflow
+      document.body.classList.remove('layout-sin-desplazamiento')
     }
   }, [isOverlayNav, mobileOpen])
 
@@ -887,8 +881,7 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
 
       <aside aria-label={text.main_navigation} role="navigation"
         id="mobile-primary-nav"
-        className={`${mobileOpen ? 'mobile-open' : ''} layout-sx6 layout-e19 ${collapsed && !isOverlayNav ? 'layout-m20' : 'layout-m21'} ${isOverlayNav ? 'layout-m22' : 'layout-m23'}`}
-        style={{ '--layout-transform': isOverlayNav ? (mobileOpen ? 'translateX(0)' : 'translateX(-100%)') : 'none' } as CSSProperties}
+        className={`${mobileOpen ? 'mobile-open' : ''} layout-sx6 ${collapsed && !isOverlayNav ? 'layout-m20' : 'layout-m21'} ${isOverlayNav ? 'layout-nav-superpuesta' : 'layout-nav-fija'}`}
       >
         {/* Logo row */}
         <div className={`layo-row-21 ${collapsed ? 'layout-m24' : 'layout-m25'}`}>
@@ -979,17 +972,13 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
           <IconButton onClick={() => setCollapsed(c => !c)}
             ariaLabel={collapsed ? text.expand_sidebar : text.collapse_sidebar}
             className="layout-e36"
-            onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--surface-5)'; e.currentTarget.style.color = 'var(--text-2)' }}
-            onMouseLeave={e => { e.currentTarget.style.borderColor = 'var(--surface-4)'; e.currentTarget.style.color = 'var(--text-3)' }}
           >
             {collapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
           </IconButton>
 
           {!collapsed && (
             <IconButton ariaLabel={`${text.keyboard_shortcuts} (?)`} onClick={() => setShortcutsOpen(true)} title={`${text.keyboard_shortcuts} (?)`}
-              className="layo-row-16"
-              onMouseEnter={e => e.currentTarget.style.color = 'var(--text-2)'}
-              onMouseLeave={e => e.currentTarget.style.color = 'var(--text-3)'}
+              className="layo-row-16 layout-boton-atajos"
             >
               <Keyboard size={12} />
               <span>{text.shortcuts}</span>

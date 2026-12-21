@@ -273,8 +273,9 @@ variables de entorno nuevas obligatorias. Los ajustes nuevos son en vivo
 **Canales en tiempo real (17-11-2026, migración 179).** Sin variables de
 entorno nuevas obligatorias. Ajustes en vivo nuevos (Configuración dinámica →
 Service Desk): `SD_SLACK_TICKET_CHANNEL`, `SD_SLACK_INTAKE_CHANNELS`,
-`SD_CHANNEL_MAX_ATTACHMENT_MB` (16), `SD_PORTAL_ASSISTANT_AI` (activado) y
-`SD_PORTAL_ASSISTANT_MAX_TOKENS` (700). Lo que hay que configurar fuera:
+`SD_CHANNEL_MAX_ATTACHMENT_MB` (16) y `SD_PORTAL_ASSISTANT_AI` (activado)
+(`SD_PORTAL_ASSISTANT_MAX_TOKENS` se retiró el 21-12-2026, PENDIENTE 94: el tope
+es ahora `PORTAL_ASISTENTE_CUENTA_MAX_TOKENS`). Lo que hay que configurar fuera:
 
 - **Slack: hilos ↔ ticket (Events API).** En api.slack.com → *Your Apps* → la
   app de la empresa:
@@ -311,9 +312,10 @@ Service Desk): `SD_SLACK_TICKET_CHANNEL`, `SD_SLACK_INTAKE_CHANNELS`,
   avisos del chat van por Redis, como los demás del WebSocket); el proxy tiene
   que dejar pasar WebSocket a `/api/v1/ws/` (ya lo necesitaba).
 - **Asistente del portal con IA**: necesita un proveedor de IA de la empresa;
-  opcionalmente, en *Hub de IA → Por función*, la ruta «Asistente del portal»
-  (`portal_assistant`). Sin proveedor, el asistente sigue con el
-  reconocimiento por palabras y avisa al cliente.
+  opcionalmente, en *Hub de IA → Por función*, la ruta «Portal de valor»
+  (`portal_valor`; la antigua `portal_assistant` se retiró el 21-12-2026,
+  PENDIENTE 94, y una ruta guardada con ese nombre se ignora). Sin proveedor,
+  el asistente sigue con el reconocimiento por palabras y avisa al cliente.
 - **Migración 179**: columnas que admiten nulos en `sd_channel_conversations`,
   `sd_channel_messages` y `sd_portal_assistant_actions`; rellena
   `last_inbound_at` de las conversaciones existentes con su último mensaje

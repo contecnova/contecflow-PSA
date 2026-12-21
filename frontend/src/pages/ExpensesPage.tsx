@@ -18,7 +18,7 @@ import { expensesApi, gastosApi } from '../services/api'
 import { useListaDeProyectos } from '../hooks/useListas'
 import { sanitizeUrl } from '../utils/security'
 import type { FiltrosDeGastos, GastoConPoliticas } from '../services/api/gastos'
-import { AvisoDeConfiguracion, Button, EstadoDeError, Modal, PieDeModal, Spinner, EmptyState, useSort, SortableTH, Buscador, FilterSelect, KpiCard, Tabs, IconButton, Pulsable, Select, Checkbox, useErroresDeCampo, Input, Textarea } from '../components/ui'
+import { AvisoDeConfiguracion, Button, EstadoDeError, Modal, PieDeModal, Spinner, EmptyState, useSort, SortableTH, Buscador, FilterSelect, KpiCard, Tabs, IconButton, Pulsable, Select, Checkbox, useErroresDeCampo, Input, Textarea, SelectorDeContexto } from '../components/ui'
 import Pagination from '../components/ui/Pagination'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
@@ -588,7 +588,7 @@ function TeamExpenses() {
 
   return (
     <div>
-      <div className="exp-filtros">
+      <SelectorDeContexto className="exp-contexto">
         <Select label={t('expenses.proyecto')} placeholder={false} id={`${idCampo}-proy`} value={projectFilter} onChange={e => { setProjectFilter(e.target.value); lista.setPage(1) }}>
           <option value="">{t('expenses.todos_los_proyectos')}</option>
           {projects.map(p => <option key={p.id} value={p.id}>{p.code} — {p.name}</option>)}
@@ -597,7 +597,7 @@ function TeamExpenses() {
           <option value="">{t('expenses.todos_los_estados')}</option>
           {Object.keys(STATUSES).map(v => <option key={v} value={v}>{estado(v)}</option>)}
         </Select>
-      </div>
+      </SelectorDeContexto>
 
       <div className="ds-grid-stats exp-kpis-equipo">
         <KpiCard icon={<Receipt />} label={t('expenses.total_gastos')} value={fmt(total)} />

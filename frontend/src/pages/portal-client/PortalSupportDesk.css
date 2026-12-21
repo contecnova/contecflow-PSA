@@ -299,9 +299,6 @@
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.portal-support-desk-e3 {
-  border: var(--portal-support-desk-border);
-}
 .portal-support-desk-e9 {
   color: var(--portal-support-desk-color);
 }
@@ -310,12 +307,6 @@
 }
 .portal-support-desk-m2 {
   background: linear-gradient(135deg, var(--success), var(--accent));
-}
-.portal-support-desk-m4 {
-  background: var(--surface-3);
-}
-.portal-support-desk-m5 {
-  background: var(--accent-muted);
 }
 .portal-support-desk-m7 {
   font-weight: 700;
@@ -350,3 +341,6 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* PENDIENTE 94 (21-12-2026): el estado (activo, error…) va en una clase modificadora; antes era una variable CSS con valor fijo puesta en línea. */
+.portal-support-desk-comentario { border: 1px solid var(--accent-border, color-mix(in srgb, var(--accent) 25%, transparent)); background: var(--accent-muted); }
+.portal-support-desk-comentario--equipo { border-color: var(--surface-4); background: var(--surface-3); }

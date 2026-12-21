@@ -39,15 +39,15 @@
   box-shadow: var(--shadow-md);
 }
 
-.prj-btn-base {
+.prj-opcion-estado {
   display: block;
   width: 100%;
   text-align: left;
-  background: var(--prj-btn-base-background);
+  background: transparent;
   border: none;
   border-radius: var(--radius-sm);
   padding: var(--space-2) var(--space-3);
-  color: var(--prj-btn-base-color);
+  color: var(--text-1);
   font-size: var(--text-base);
   cursor: pointer;
   font-family: inherit;
@@ -133,8 +133,8 @@
   font-family: inherit;
 }
 
-.prj-text-mono {
-  color: var(--prj-text-mono-color);
+.prj-presupuesto-tarjeta {
+  color: var(--text-2);
   font-variant-numeric: tabular-nums;
 }
 
@@ -157,12 +157,12 @@
   padding-bottom: var(--space-3);
 }
 
-.prj-btn-xs-2 {
+.prj-pestana {
   padding: var(--space-1-5) var(--space-4);
   border-radius: var(--radius-sm);
-  border: var(--prj-btn-xs-2-border);
-  background: var(--prj-btn-xs-2-background);
-  color: var(--prj-btn-xs-2-color);
+  border: 1px solid var(--surface-4);
+  background: transparent;
+  color: var(--text-2);
   font-size: var(--text-xs);
   cursor: pointer;
   font-family: inherit;
@@ -288,12 +288,6 @@
   color: var(--text-3);
 }
 
-.prj-card-5 {
-  background: var(--surface-1);
-  border: var(--prj-card-5-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-4) var(--space-4);
-}
 
 .prj-row-8 {
   display: flex;
@@ -534,10 +528,10 @@
   font-family: inherit;
 }
 
-.prj-text-sm-mono {
+.prj-presupuesto-fila {
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
-  color: var(--prj-text-sm-mono-color);
+  color: var(--text-2);
 }
 
 .prj-row-15 {
@@ -549,12 +543,12 @@
   padding-bottom: var(--space-3);
 }
 
-.prj-btn-xs-4 {
+.prj-modo-gantt {
   padding: var(--space-1-5) var(--space-4);
   border-radius: var(--radius-sm);
-  border: var(--prj-btn-xs-4-border);
-  background: var(--prj-btn-xs-4-background);
-  color: var(--prj-btn-xs-4-color);
+  border: 1px solid var(--surface-4);
+  background: transparent;
+  color: var(--text-2);
   font-size: var(--text-xs);
   cursor: pointer;
   font-family: inherit;
@@ -607,3 +601,12 @@
 .prj-icono-plantilla { color: var(--accent); flex-shrink: 0; }
 /* «Crear proyecto desde esta plantilla» (Button del kit): a todo el ancho, separado del contenido. */
 .prj-plantilla-crear { margin-top: var(--space-4); width: 100%; }
+/* PENDIENTE 94 (21-12-2026): el estado (activo, error…) va en una clase modificadora; antes era una variable CSS con valor fijo puesta en línea. */
+.prj-opcion-estado--actual { background: var(--accent-muted); color: var(--accent); }
+.prj-presupuesto-tarjeta--excedido { color: var(--danger); }
+.prj-pestana--activa { border-color: var(--accent); background: var(--accent-muted); color: var(--accent); }
+.ds-card.prj-solicitud--respondiendo { border-color: var(--accent); }
+.prj-presupuesto-fila--excedido { color: var(--danger); }
+.prj-modo-gantt--activo { border-color: var(--accent); background: var(--accent-muted); color: var(--accent); }
+/* PENDIENTE 94 (E, 21-12-2026): fila de la tabla de proyectos al pasar el puntero, en la hoja (antes, desde JS). */
+.prj-grid-6.prj-box-14:hover { background: var(--surface-3); }

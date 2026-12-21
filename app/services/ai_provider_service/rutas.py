@@ -30,7 +30,6 @@ MODULOS_DE_IA = {
     "conocimiento": "Documentos: preguntas con cita (lo confidencial solo con IA local)",
     "semantic_assign": "Asignación semántica (desempate)",
     "client_portal": "Chat del portal de cliente",
-    "portal_assistant": "Asistente del portal: entender y actuar (tickets, KB, catálogo)",
     "voice": "Comandos de voz",
     "v16": "Módulos de IA (RCA, KB, previsiones)",
     "lessons_learned": "Lecciones aprendidas: borrador desde los hechos",

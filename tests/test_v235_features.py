@@ -178,4 +178,5 @@ def test_create_booking_via_api(client, admin_token, db):
         "booking_type": "soft",
     }
     res = client.post("/api/v1/bookings", json=booking_payload, headers=auth(admin_token))
-    assert res.status_code in (200, 201, 422), f"Unexpected status: {res.status_code} {res.text}"
+    # PENDIENTE 94: datos válidos y reserva `soft` (no comprueba capacidad): siempre 200; antes aceptaba 422.
+    assert res.status_code == 200, f"Unexpected status: {res.status_code} {res.text}"

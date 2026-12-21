@@ -8,7 +8,7 @@ import { useToast } from '../../context/ToastContext'
 import { useInvalidate } from '../../hooks/useInvalidate'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { tasksApi, customFieldsApi, semanticApi, issueTypesApi, usersApi, type PersonaVisible } from '../../services/api'
-import { Button, Avatar, Tabs, Drawer, Select, Checkbox, IconButton, useErroresDeCampo, Input, Textarea, PieDeModal } from '../../components/ui'
+import { Button, Avatar, Tabs, Drawer, Select, IconButton, useErroresDeCampo, Input, Textarea, PieDeModal } from '../../components/ui'
 import { Ban, Brain, Building2, CalendarClock, CheckCircle2, Clock, Pencil, Save, Trash2, X } from 'lucide-react'
 import { fmtDate, fmtNumber, extractErr } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
@@ -34,10 +34,10 @@ import {
   type Task,
   type TaskBody,
   type TaskForm,
-  etiquetaDeCampo,
   formularioDe,
   useNombreDeEstado,
 } from './compartido'
+import { CamposPersonalizadosDeTarea, claveDeCampo, erroresDeObligatorios, valoresParaGuardar } from './CamposPersonalizados'
 import { HistorialDeMovimientos, useWorkflowStatusOptions } from './TarjetasKanban'
 import EnlaceAFicha from '../../components/fichas/EnlaceAFicha'
 import { CamposDePlan, ComentariosDeTarea, UbicacionDeTarea } from './ContextoDeTarea'
@@ -115,8 +115,7 @@ export function TaskDetailModal({ task, open, onClose }: { task: Task | null; op
     mutationFn: async ({ taskData, cfValues, cfFields, taskId, projectId }: { taskData: TaskBody; cfValues: CustomValues; cfFields: CustomField[]; taskId: string; projectId: string }) => {
       await tareas.update(taskId, taskData)
       if (cfFields.length > 0) {
-        const payload = cfFields.map(f => ({ field_id: f.id, value: cfValues[f.id] ?? null }))
-        await customFieldsApi.setValues(projectId, taskId, payload)
+        await customFieldsApi.setValues(projectId, taskId, valoresParaGuardar(cfFields, cfValues))
       }
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['tasks'] }); qc.invalidateQueries({ queryKey: ['dash-my-tasks'] }); qc.invalidateQueries({ queryKey: ['dash-overdue-tasks'] }); qc.invalidateQueries({ queryKey: ['cal-tasks'] }); qc.invalidateQueries({ queryKey: ['kanban-board'] }); setIsEditing(false); onClose() },
@@ -185,6 +184,13 @@ export function TaskDetailModal({ task, open, onClose }: { task: Task | null; op
     setForm(f => f && asignacionExclusiva(f, k, v))
   }
   if (!open || !task || !form) return null
+  // PENDIENTE 94 D: los obligatorios vacíos se marcan antes de guardar (antes la tarea se guardaba y los valores daban 422).
+  const guardar = () => {
+    const faltan = erroresDeObligatorios(customFields, customValues, t('tasks.campo_personalizado_obligatorio'))
+    if (Object.keys(faltan).length) { campos.fijar(faltan); return }
+    saveTask({ taskData: { ...form, issue_type: form.issue_type || null }, cfValues: customValues, cfFields: customFields,
+      taskId: task.id, projectId: task.project_id })
+  }
 
   return (
     <Drawer onClose={onClose} ariaLabel={task.title || task.code || t('tasks.tarea')} zIndex={200}>
@@ -430,32 +436,8 @@ export function TaskDetailModal({ task, open, onClose }: { task: Task | null; op
 
           {/* Campos personalizados */}
           {customFields.length > 0 && <div className="ui-rejilla-campos__ancho tsk-label">{t('tasks.custom_fields_label')}</div>}
-          {customFields.map(f => {
-            const ancho = (f.field_type === 'text' || f.field_type === 'url') ? 'ui-rejilla-campos__ancho' : undefined
-            // 24-11-2026 (campos al kit): la etiqueta es la prop `label` del control del kit.
-            if (f.field_type === 'select') return (
-              <Select key={f.id} label={etiquetaDeCampo(f)} placeholder={false} value={customValues[f.id] ?? ''} onChange={e => setCustomValues(v => ({ ...v, [f.id]: e.target.value }))}>
-                <option value="">{t('tasks.select_option')}</option>
-                {(f.options || []).map(o => <option key={o} value={o}>{o}</option>)}
-              </Select>
-            )
-            if (f.field_type === 'boolean') return (
-              <Checkbox key={f.id} label={etiquetaDeCampo(f)} checked={customValues[f.id] === 'true'} onChange={m => setCustomValues(v => ({ ...v, [f.id]: m ? 'true' : 'false' }))} />
-            )
-            if (f.field_type === 'date') return (
-              <DateInput key={f.id} label={etiquetaDeCampo(f)}
-                value={String(customValues[f.id] ?? '')}
-                onChange={e => setCustomValues(v => ({ ...v, [f.id]: e.target.value }))}
-              />
-            )
-            return (
-              <Input key={f.id} className={ancho} label={etiquetaDeCampo(f)}
-                type={f.field_type === 'number' ? 'number' : f.field_type === 'url' ? 'url' : 'text'}
-                value={customValues[f.id] ?? ''}
-                onChange={e => setCustomValues(v => ({ ...v, [f.id]: e.target.value }))}
-              />
-            )
-          })}
+          <CamposPersonalizadosDeTarea campos={customFields} valores={customValues} error={campos.de}
+            onChange={(id, valor) => { campos.limpiar(claveDeCampo(id)); setCustomValues(v => ({ ...v, [id]: valor })) }} />
 
         </div>
         {/* Info solo lectura */}
@@ -474,7 +456,7 @@ export function TaskDetailModal({ task, open, onClose }: { task: Task | null; op
           </Button>
           )}
           <Button variant="secondary" onClick={cancelEdit}>{t('common.cancel')}</Button>
-          <Button icon={<Save />} onClick={() => saveTask({ taskData: { ...form, issue_type: form.issue_type || null }, cfValues: customValues, cfFields: customFields, taskId: task.id, projectId: task.project_id })} disabled={!form.title} loading={saving}>
+          <Button icon={<Save />} onClick={guardar} disabled={!form.title} loading={saving}>
             {saving ? t('common.saving') : t('tasks.save_changes')}
           </Button>
         </PieDeModal>

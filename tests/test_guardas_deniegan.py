@@ -356,7 +356,10 @@ RUTAS = _rutas_guardadas()
 # PENDIENTE 85), PATCH /contracts-ai/{contract_id} (ia.gestionar, enlace del análisis con su contrato) y DELETE
 # /bookings/recurring/{rec_id} (facturacion.gestionar, pantalla de facturas recurrentes). Las rutas de facturas
 # recurrentes pasan de reservas.* a facturacion.gestionar sin cambiar el recuento. Antes 1702.
-RUTAS_ESPERADAS = 1705
+# 21-12-2026 (PENDIENTE 94): -1 = POST /automations/test-trigger (automatizacion.gestionar), falso endpoint «test
+# only» retirado. Antes 1705.
+RUTAS_ESPERADAS = 1704
+# Anterior: 1705
 # Anterior: 1702
 # Anterior: 1671
 # Anterior: 1646

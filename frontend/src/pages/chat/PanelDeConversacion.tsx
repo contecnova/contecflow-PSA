@@ -148,7 +148,7 @@ export function ConversationPane({ onBack, newConvAction, conv, currentUser, _bo
     }
     // We intentionally trigger only when the conversation or message count changes,
     // not for in-place updates to the messages array.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al cambiar de conversación o llegar mensajes, no por cambios dentro de la lista
   }, [conv?.id, messages.length])
 
   // Si el drag se cancela fuera del pane (Esc, salir de la ventana), aseguramos

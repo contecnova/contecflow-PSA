@@ -15,7 +15,6 @@ import { useNavigate } from 'react-router-dom'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { settingsApi } from '../../services/api'
 import './PuestaEnMarchaSection.css'
-import type { CSSProperties } from 'react'
 
 type Punto = { id: string; done: boolean; required: boolean; link: string | null; measured: Record<string, unknown> }
 type Lista = { items: Punto[]; required_done: number; required_total: number; recommended_done: number; recommended_total: number }
@@ -32,7 +31,7 @@ export default function PuestaEnMarchaSection() {
   if (isLoading || !data) return <Spinner />
   const fila = (p: Punto) => (
     <div key={p.id} className="puenmase-row-1">
-      <span className="puenmase-txt-2 puesta-en-marcha-section-e1" aria-hidden style={{ '--puesta-en-marcha-section-color': p.done ? 'var(--success)' : p.required ? 'var(--warning)' : 'var(--text-3)' } as CSSProperties}>{p.done ? <CheckCircle2 size={18} /> : <Circle size={18} />}</span>
+      <span className={`puenmase-txt-2 puesta-en-marcha-section-icono puesta-en-marcha-section-icono--${p.done ? 'hecho' : p.required ? 'obligatorio' : 'pendiente'}`} aria-hidden>{p.done ? <CheckCircle2 size={18} /> : <Circle size={18} />}</span>
       <div className="u-flex1">
         <div className="u-600">{t('puesta.' + p.id)}</div>
         <div className="u-text3-xs">{t('puesta.' + p.id + '_ayuda')}</div>

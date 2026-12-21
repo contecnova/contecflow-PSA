@@ -153,9 +153,12 @@ def test_la_accion_nace_como_tarea_y_la_sigue(client, db, admin_token, dev_token
     from app.models.project import Project
     from app.models.task import Task
     admin = _preparar(db)
-    proyecto = db.query(Project).filter(Project.organization_id == admin.organization_id).first()
-    if proyecto is None:
-        pytest.skip("sin proyecto en el escenario")
+    # PENDIENTE 94: antes se saltaba sin proyecto en el escenario; ahora se crea el que hace falta.
+    from app.models.project import ProjectStatus, ProjectType
+    proyecto = Project(code="AUD-ACC", name="Acciones de auditoría", organization_id=admin.organization_id,
+                       project_type=ProjectType.consulting, status=ProjectStatus.active, created_by=admin.id)
+    db.add(proyecto)
+    db.flush()
     db.add(AudConfiguracion(organization_id=admin.organization_id, proyecto_acciones_id=proyecto.id,
                             dias_verificacion_eficacia=30))
     db.commit()

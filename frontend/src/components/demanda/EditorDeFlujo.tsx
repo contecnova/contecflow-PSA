@@ -44,7 +44,7 @@ export default function EditorDeFlujo({ flujoId, onVolver }: { flujoId: string |
     setNombre(data.name); setActivo(data.is_active); setVersion(data.version)
     setDef({ ...definicionVacia(), ...(data.definition || {}) })
   }, [data])
-  useEffect(() => { if (seccion === 'json') { setJson(JSON.stringify(def, null, 2)); setErrorJson('') } }, [seccion]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (seccion === 'json') { setJson(JSON.stringify(def, null, 2)); setErrorJson('') } }, [seccion]) // eslint-disable-line react-hooks/exhaustive-deps -- el JSON se rellena al entrar en la sección; seguir `def` pisaría lo que se está escribiendo
 
   const onError = (e: unknown) => toast.error(extractErr(e, t('demanda.error')))
   const validar = useMutation({

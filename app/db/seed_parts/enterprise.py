@@ -35,7 +35,7 @@ def seed_enterprise():
         Webhook(
             name="Slack — Alertas de proyecto",
             url="https://hooks.slack.com/services/DEMO/WEBHOOK/contecflow",
-            events=json.dumps(["project.created","project.closed","risk.created","expense.approved"]),
+            events=json.dumps(["project.created","project.status_changed","risk.created","expense.approved"]),
             is_active=True,
             total_deliveries=47, failed_deliveries=2,
             created_by=admin.id if admin else None,

@@ -438,18 +438,6 @@
 .settings-advanced-sections-e18 {
   color: var(--settings-advanced-sections-color);
 }
-.settings-advanced-sections-m2 {
-  background: var(--accent-muted);
-  color: var(--accent);
-}
-.settings-advanced-sections-m3 {
-  background: transparent;
-  color: var(--text-2);
-}
-.settings-advanced-sections-m4 {
-  background: var(--surface-2);
-  color: var(--text-2);
-}
 .settings-advanced-sections-m5 {
   background: transparent;
 }
@@ -523,3 +511,8 @@ input.seadse-fs { width: 280px; max-width: 100%; }
   min-width: 0;
 }
 .seadse-con-icono svg { flex-shrink: 0; }
+/* PENDIENTE 94 (21-12-2026): el estado (activo, error…) va en una clase modificadora; antes era una variable CSS con valor fijo puesta en línea. */
+.settings-idioma-operador { border: 2px solid var(--surface-4); background: var(--surface-2); color: var(--text-2); }
+.settings-idioma-operador--activo { border-color: var(--accent); background: var(--accent-muted); color: var(--accent); }
+.settings-idioma { border: 1px solid var(--surface-4); background: transparent; color: var(--text-2); }
+.settings-idioma--activo { border-color: var(--accent); background: var(--accent-muted); color: var(--accent); }

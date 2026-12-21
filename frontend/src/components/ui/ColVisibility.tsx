@@ -1,4 +1,4 @@
-import { type CSSProperties, useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import './ColVisibility.css'
 import { useTextoUi } from './useTextoUi'
 
@@ -70,14 +70,11 @@ export function useColVisibility(allCols: ColumnDef[], storageKey: string): UseC
 
     return (
       <div ref={ref} className="uicolvisi-box-1">
-        <button className={`uicolvisi-row-2 colvisib-sx1 col-visibility-e1 ${open ? 'col-visibility-m2' : 'col-visibility-m3'}`}
+        <button className={`uicolvisi-row-2 colvisib-sx1 col-visibility-boton${open ? ' col-visibility-boton--abierto' : ''}`}
           onClick={() => setOpen((o) => !o)}
           type="button"
           title={t('uikit.mostrar_ocultar_columnas')}
           aria-expanded={open}
-          style={{ '--col-visibility-border': `1px solid ${open ? 'var(--surface-5)' : 'transparent'}` } as CSSProperties}
-          onMouseEnter={(e) => { if (!open) { e.currentTarget.style.background = 'var(--surface-3)'; e.currentTarget.style.color = 'var(--text-2)' } }}
-          onMouseLeave={(e) => { if (!open) { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--text-3)' } }}
         >
           <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
@@ -90,10 +87,7 @@ export function useColVisibility(allCols: ColumnDef[], storageKey: string): UseC
             >
             <div className="uicolvisi-row-1">
               <span className="uicolvisi-txt-1">{t('uikit.columnas')}</span>
-              <button type="button" onClick={reset} className="uicolvisi-box-3"
-                onMouseEnter={(e) => { e.currentTarget.style.color = 'var(--text-1)' }}
-                onMouseLeave={(e) => { e.currentTarget.style.color = 'var(--text-3)' }}
-              >
+              <button type="button" onClick={reset} className="uicolvisi-box-3">
                 {t('uikit.restablecer')}
               </button>
             </div>

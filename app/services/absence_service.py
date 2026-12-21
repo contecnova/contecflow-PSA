@@ -111,25 +111,6 @@ def get_vacation_balance(db: Session, user_id: str, year: int) -> dict:
     }
 
 
-def get_overlap(
-    db: Session,
-    user_id: str,
-    start_date: date,
-    end_date: date,
-    exclude_id: Optional[str] = None,
-) -> Optional[Absence]:
-    q = db.query(Absence).filter(
-        Absence.user_id == user_id,
-        Absence.is_active == True,
-        Absence.status.in_([AbsenceStatus.pending, AbsenceStatus.approved]),
-        Absence.start_date <= end_date,
-        Absence.end_date >= start_date,
-    )
-    if exclude_id:
-        q = q.filter(Absence.id != exclude_id)
-    return q.first()
-
-
 def get_holidays(db: Session) -> list[Holiday]:
     return db.query(Holiday).all()
 
@@ -219,29 +200,6 @@ def get_user_year_absences(
 
 
 # ── Mutations ──────────────────────────────────────────────────────────────────
-
-def create_absence(db: Session, *, user_id: str, type: str, start_date: date, end_date: date,
-                   reason: Optional[str], working_days: float = 0) -> Absence:
-    """Compatibilidad: pide la ausencia por el ciclo completo (políticas, cupos, aprobación)."""
-    from app.services.ausencias import solicitudes
-    usuario = db.query(User).filter(User.id == user_id).first()
-    return solicitudes.solicitar(db, usuario, {"type": str(getattr(type, "value", type)), "start_date": start_date,
-                                               "end_date": end_date, "reason": reason})
-
-
-def cancel_absence(db: Session, absence: Absence, usuario=None) -> None:
-    from app.services.ausencias import solicitudes
-    usuario = usuario or db.query(User).filter(User.id == absence.user_id).first()
-    solicitudes.cancelar(db, usuario, absence)
-
-
-def update_absence(db: Session, absence: Absence, *, type: str, start_date: date, end_date: date,
-                   reason: Optional[str], working_days: float = 0, usuario=None) -> Absence:
-    from app.services.ausencias import solicitudes
-    usuario = usuario or db.query(User).filter(User.id == absence.user_id).first()
-    return solicitudes.editar(db, usuario, absence, {"type": str(getattr(type, "value", type)),
-                                                     "start_date": start_date, "end_date": end_date, "reason": reason})
-
 
 def review_absence(db: Session, absence: Absence, *, approved: bool, approver_id: Optional[str],
                    rejection_reason: Optional[str]) -> Absence:

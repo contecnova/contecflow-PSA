@@ -89,7 +89,7 @@ function Acciones({ a }: { a: FichaAud }) {
     void tomarQr(leido)
     params.delete('qr')
     setParams(params, { replace: true })
-  }, [leido]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [leido]) // eslint-disable-line react-hooks/exhaustive-deps -- se toma el QR una vez por lectura; `tomarQr` y `params` cambian en cada render
   const conQr = (d: Record<string, unknown>) => (qr ? { ...d, ambito_qr: { codigo: qr.codigo, leido_en: qr.leido_en } } : d)
   const hecho = () => { qc.invalidateQueries({ queryKey: CLAVES_AUD.todo }); toast.success(t('aud.guardado')) }
   const paso = useMutation({ mutationFn: (f: () => Promise<unknown>) => f(), onSuccess: hecho, onError: e => toast.error(extractErr(e)) })

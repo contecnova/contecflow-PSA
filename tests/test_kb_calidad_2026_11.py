@@ -41,10 +41,9 @@ def ia(monkeypatch):
         vistos.append(system or "")
         return "respuesta"
     monkeypatch.setattr("app.api.v1.endpoints.ai_chat.call_ai", _falso)
-    # PENDIENTE 91: el portal pregunta al asistente único; su cuenta redacta con `_ia` (y sin IA de soporte).
+    # PENDIENTE 91: el portal pregunta al asistente único; su cuenta redacta con `_ia`.
     monkeypatch.setattr("app.services.portal_valor.asistente._ia",
                         lambda db, cliente, mensajes, sistema: _falso(db, mensajes, system=sistema))
-    monkeypatch.setattr("app.services.service_desk.asistente_del_portal_ia._llamar_ia", lambda *a, **k: None)
     return vistos
 
 

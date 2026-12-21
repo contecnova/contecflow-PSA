@@ -43,7 +43,7 @@ con la empresa elegida.
 
 | Guardián | Qué impide |
 |---|---|
-| `tests/test_multitenant_estructura_2026_11_29.py::test_el_sql_a_mano_solo_donde_hay_motivo_escrito` | SQL a mano (`sqlalchemy.text`, por AST) en un fichero que no está en `SQL_A_MANO_PERMITIDO` con su motivo |
+| `tests/test_multitenant_estructura_2026_11_29.py::test_el_sql_a_mano_solo_donde_hay_motivo_escrito` | SQL a mano (`sqlalchemy.text`, `exec_driver_sql`, `raw_connection` y `x.execute("…")`/`x.execute(f"…")` del controlador, DuckDB o sqlite3; por AST, ampliado el 21-12-2026, PENDIENTE 94) en un fichero que no está en `SQL_A_MANO_PERMITIDO` con su motivo |
 | `…::test_sin_filtro_de_tenant_no_crece_sin_motivo` | Un bloque más de `sin_filtro_de_tenant` (cuota por fichero, con motivo) |
 | `…::test_el_nombre_del_usuario_no_llega_en_bruto_a_la_clave_de_almacenamiento` | `file.filename` directo a `upload_file` |
 | `…::test_la_clave_de_documento_sale_de_un_solo_sitio_y_limpia` | Claves de 32 bits en carpetas comunes; sobrescribir un fichero |
@@ -204,8 +204,12 @@ configurables (§7.3).
   72 h). No hay pantalla que los cree (solo la API), así que no hay botón que cambiar.
 - **Filas antiguas** escritas como globales: desde el 04-12-2026 (PENDIENTE 11) `scripts/migrar.py` aplica el script
   de §6.6 tras cada migración (setup local y servicio `migrate` de Docker); el informe se guarda solo si había filas.
-- **`app/services/analitica/`** (motor analítico en construcción por otro encargo): diseñado con `app.tenant` y
-  vistas filtradas; revisar su aislamiento al cerrarlo (está en las listas del guardián como paquete).
+- **`app/services/analitica/`**: revisado fichero a fichero el 21-12-2026 (PENDIENTE 94); ya no está en las listas
+  del guardián como paquete. SQL a mano: `catalogo/vistas.py` (DDL de las vistas, que en Postgres filtran por
+  `app.tenant`), `sql/sesion.py` y `sql/coste.py` (SQL ya reescrito por `sql/politica.py` con
+  `organization_id = '<empresa>'` en cada referencia, más `app.tenant`, solo lectura y rol propio) y `motor/almacen.py`
+  (un fichero DuckDB por empresa; la carga lee con `WHERE organization_id = :org`). `sin_filtro_de_tenant`: 5 bloques
+  con su cuota (catálogo por empresa, RGPD de la persona y gasto de IA acotado por `organization_id`). Sin fugas.
 
 ## 6. Cierres del 29-11-2026 (migración `217_cierres_multitenant`)
 
@@ -549,8 +553,8 @@ Anotado sin arreglo (no cruza filas; el cambio del correo propio ya da 400 desde
 (`user_service`, `scim_service`, `subcontratas._sincronizar_usuario_enlazado`, `externos/ciclo.py`): un correo de otra
 empresa acaba en `IntegrityError` (500) en vez de 409; `olap/query_engine._pg_*` con `org_id=None` declararía sistema
 (ningún llamador lo pasa); `cost_service.get_active_profile` y `horas_extra/config.fila` dependen del filtro de sesión
-(siempre con empresa hoy). Código sin llamadores visto (para el punto 55): `absence_service.create_absence/cancel_absence/
-update_absence/get_overlap`, `advanced_config_service.list_rate_tables/create_rate_table/delete_rate_table`,
+(siempre con empresa hoy). Código sin llamadores visto (para el punto 55; los de `absence_service` se borraron el 21-12-2026, PENDIENTE 94, y
+`advanced_config_service.list_rate_tables/create_rate_table/delete_rate_table` sí tienen uso en `rate_cards`):
 `ai_modules.client_portal.client_portal_chat`, `turnos._paises_de_oficinas`, `recertificacion.pendientes_de`,
 `catalogos_de_clave.exigir_clave`, `get_margin_evolution`, `get_nps_responses_since`.
 

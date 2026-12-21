@@ -1,5 +1,5 @@
 // Secciones de hoja de ruta, documentos y wiki del portal de cliente. 23-11-2026: troceado de PortalAdvancedSections sin cambio de comportamiento.
-import { type CSSProperties, type ReactNode, useEffect, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Map, BookOpen, FileText, Search, ArrowLeft, FileSignature, Download, CheckCircle2, Package, Wallet, CalendarDays, Eye, ThumbsUp, Tag, MessageSquareText } from 'lucide-react'
 import { useToast } from '../../context/ToastContext'
@@ -76,7 +76,7 @@ export function PortalRoadmap() {
                   {milestones.map((m, i) => (
                     <div key={m.id} className="poadse-row-19">
                       <div className="poadse-stack-2">
-                        <div className={`poadse-row-31 portalad-sx6 portal-advanced-sections-e9 ${m.is_completed ? 'portal-advanced-sections-m10' : 'portal-advanced-sections-m11'}`} style={{ '--portal-advanced-sections-border': `2px solid ${m.is_completed ? 'var(--success)' : 'var(--surface-4)'}` } as CSSProperties}>
+                        <div className={`poadse-row-31 portalad-sx6 portal-advanced-sections-hito${m.is_completed ? ' portal-advanced-sections-hito--hecho' : ''}`}>
                           {m.is_completed ? <CheckCircle2 size={14} /> : i + 1}
                         </div>
                         {i < milestones.length - 1 && (

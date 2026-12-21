@@ -26,9 +26,8 @@ def test_forecast_availability(client, admin_token, db):
 
 def test_forecast_user_detail(client, admin_token, db):
     res = client.get("/api/v1/resource-forecast/users/admin-test-id", params={"weeks": 4}, headers=auth(admin_token))
-    assert res.status_code in (200, 404)
-    if res.status_code == 200:
-        assert "weeks" in res.json()["data"]
+    assert res.status_code == 200, res.text  # PENDIENTE 94: el usuario existe; un 404 aquí sería un fallo
+    assert "weeks" in res.json()["data"]
 
 def test_forecast_requires_manager(client, dev_token, db):
     res = client.get("/api/v1/resource-forecast/summary", headers=auth(dev_token))

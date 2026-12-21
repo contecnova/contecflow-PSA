@@ -272,7 +272,7 @@ function DevPlanModal({ planId, onClose }: { planId: string; onClose: () => void
         <div className="ds-row-wrap">
           {Object.entries(PLAN_STATUS_CFG).map(([k, v]) => (
             <Pulsable key={k} onClick={() => setStatus(k)}
-              className={`perf-btn-3 performa-sx4 ${plan.status === k ? 'performa-sx5' : 'performa-sx6'} performance-reviews-page-e3`} style={{ '--performance-reviews-page-border': `1px solid ${plan.status === k ? 'var(--accent)' : 'var(--surface-4)'}` } as CSSProperties}>
+              className={`perf-btn-3 performa-sx4 performance-reviews-page-opcion${plan.status === k ? ' performance-reviews-page-opcion--activa' : ''}`}>
               {t(v.label)}
             </Pulsable>
           ))}

@@ -30,14 +30,12 @@ def test_1_alta_de_ticket_no_pide_el_historial_sin_sd_administrar():
     assert "{administraSd && <Button" in src
 
 
-def test_1_el_403_por_capacidad_lleva_codigo_traducible(client, db):
-    from tests.conftest import _TEST_PASSWORD
-    r = client.post("/api/v1/auth/login", json={"username": "pm", "password": _TEST_PASSWORD})
-    if r.status_code != 200:
-        pytest.skip("sin usuario pm en la semilla de pruebas")
-    r = client.get("/api/v1/sd/dynamic-forms/history", headers=auth(r.cookies.get("access_token")))
-    if r.status_code == 403:
-        assert r.json().get("code") in ("capacidad_requerida", "roles_requeridos"), r.text
+def test_1_el_403_por_capacidad_lleva_codigo_traducible(client, db, pm_token):
+    # PENDIENTE 94: antes entraba como «pm» (en la semilla de pruebas es «pm_test»), se saltaba siempre y, aun
+    # entrando, solo comprobaba el código si daba 403. El PM no tiene `sd.administrar`: 403 con código.
+    r = client.get("/api/v1/sd/dynamic-forms/history", headers=auth(pm_token))
+    assert r.status_code == 403, r.text
+    assert r.json().get("code") == "capacidad_requerida", r.text
 
 
 # ── 3: valores crudos del alta, traducidos ───────────────────────────────────

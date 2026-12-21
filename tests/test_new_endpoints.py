@@ -1,13 +1,29 @@
 """Tests for new stub endpoints: ai_suggestions, resource_demand, health_composite, ui, templates, ai."""
+import pytest
+
+
+def _proyecto(client, headers) -> str:
+    r = client.post("/api/v1/projects", headers=headers, json={
+        "name": "Sugerencias", "code": "SUG-1", "status": "active", "billing_type": "time_material"})
+    assert r.status_code in (200, 201), r.text  # alta: la API devuelve 200 (201 en versiones antiguas)
+    return r.json()["data"]["id"]
+
+
+def _cliente(client, headers) -> str:
+    r = client.post("/api/v1/clients", headers=headers, json={"name": "Cliente de salud"})
+    assert r.status_code == 200, r.text
+    return r.json()["data"]["id"]
 
 
 def test_ai_suggestions_gantt(client, admin_token, db):
+    """PENDIENTE 94: antes pedía «proj-1» (no existe) y aceptaba 404: nunca probaba la respuesta."""
     headers = {"Authorization": f"Bearer {admin_token}"}
-    res = client.get("/api/v1/ai/suggestions/gantt/proj-1", headers=headers)
-    assert res.status_code in (200, 404)
-    if res.status_code == 200:
-        data = res.json()["data"]
-        assert isinstance(data["suggestions"], list)
+    pid = _proyecto(client, headers)
+    res = client.get(f"/api/v1/ai/suggestions/gantt/{pid}", headers=headers)
+    assert res.status_code == 200, res.text
+    data = res.json()["data"]
+    assert data["project_id"] == pid and isinstance(data["suggestions"], list)
+    assert client.get("/api/v1/ai/suggestions/gantt/no-existe", headers=headers).status_code == 404
 
 
 def test_ai_suggestions_timesheets(client, admin_token, db):
@@ -29,21 +45,45 @@ def test_resource_demand_pipeline(client, admin_token, db):
 
 
 def test_health_composite_client(client, admin_token, db):
+    """PENDIENTE 94: antes con «client-1» (no existe) y 404 aceptado; además esperaba `score`, que no existe."""
     headers = {"Authorization": f"Bearer {admin_token}"}
-    res = client.get("/api/v1/clients/client-1/health-composite", headers=headers)
-    assert res.status_code in (200, 404)
-    if res.status_code == 200:
-        data = res.json()["data"]
-        assert "score" in data
-        assert "category" in data
+    cid = _cliente(client, headers)
+    res = client.get(f"/api/v1/clients/{cid}/health-composite", headers=headers)
+    assert res.status_code == 200, res.text
+    data = res.json()["data"]
+    assert data["client_id"] == cid and "composite_score" in data and "category" in data
+    assert client.get("/api/v1/clients/no-existe/health-composite", headers=headers).status_code == 404
 
 
 def test_health_composite_customers(client, admin_token, db):
     headers = {"Authorization": f"Bearer {admin_token}"}
-    res = client.get("/api/v1/customers/c-1/health-composite", headers=headers)
-    assert res.status_code in (200, 404)
-    if res.status_code == 200:
-        assert res.json()["data"]["score"] >= 0
+    cid = _cliente(client, headers)
+    res = client.get(f"/api/v1/customers/{cid}/health-composite", headers=headers)
+    assert res.status_code == 200, res.text
+    assert 0 <= res.json()["data"]["composite_score"] <= 100
+
+
+def test_health_composite_exige_capacidad(client, admin_token, dev_token, db):
+    """PENDIENTE 94 D: antes bastaba la sesión; un empleado veía la salud de cualquier cliente."""
+    cid = _cliente(client, {"Authorization": f"Bearer {admin_token}"})
+    for ruta in ("clients", "customers"):
+        r = client.get(f"/api/v1/{ruta}/{cid}/health-composite", headers={"Authorization": f"Bearer {dev_token}"})
+        assert r.status_code == 403, r.text
+
+
+def test_health_composite_no_ve_clientes_de_otra_empresa(db):
+    """PENDIENTE 94 D: con la empresa de quien pregunta, un cliente ajeno es 404 aunque la sesión no filtre."""
+    import uuid
+    from app.core.errores import ErrorDeDominio
+    from app.models.clients import Client
+    from app.services.customer_health_service import compute_composite_health
+    from tests.conftest import organizaciones
+    organizaciones(db, "org-salud-ajena")
+    c = Client(id=str(uuid.uuid4()), name="Ajeno", organization_id="org-salud-ajena")
+    db.add(c)
+    db.commit()
+    with pytest.raises(ErrorDeDominio):
+        compute_composite_health(c.id, db, organization_id="org-otra")
 
 
 def test_ui_de_relleno_retirado(client, admin_token, db):

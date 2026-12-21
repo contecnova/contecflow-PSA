@@ -228,14 +228,12 @@ def test_asistente_propone_y_confirma_peticion(client, db, pm_token, monkeypatch
     """PENDIENTE 91: el asistente de la cuenta va por el asistente único del portal (`/portal/asistente`)."""
     import json as _json
     from app.services.portal_valor import asistente
-    from app.services.service_desk import asistente_del_portal_ia
     _c, p = _cuenta(db, "Asis", "ASI1")
     # PENDIENTE 93: una sola llamada a la IA (elige herramientas, propone la petición y escribe la frase).
     respuestas = iter([_json.dumps({"herramientas": [{"nombre": "cuenta_valor", "args": {}}],
                                     "peticion": {"titulo": "Informe por sede", "descripcion": "Desglose"},
                                     "respuesta": "Te propongo la petición y te enseño vuestros resultados."})])
     monkeypatch.setattr(asistente, "_ia", lambda *a, **k: next(respuestas))
-    monkeypatch.setattr(asistente_del_portal_ia, "_llamar_ia", lambda *a, **k: None)
     _portal(client, pm_token, p.id, "asis@cli.example", can_request_changes=True)
     d = client.post("/api/v1/portal/asistente", json={"mensaje": "Quiero un informe por sede"}).json()["data"]
     assert d["motor"] == "ia" and d["respuesta"] and d["propuesta"]["titulo"] == "Informe por sede"

@@ -394,26 +394,16 @@ class TestExpenseApproval:
         assert "detail" in body, f"Expected 'detail' in error body, got: {body}"
 
     def test_expense_amount_must_be_positive(self, client, dev_token, db):
-        """Documenta el comportamiento actual frente a importes negativos.
-
-        SMOKE TEST INTENCIONAL: ni el schema (ExpenseCreate.amount: float) ni el servicio
-        (create_expense_record) validan que amount > 0, así que la API actualmente acepta
-        importes negativos con 200/201. Idealmente debería rechazarlos con 400/422; mientras
-        tanto este test fija el contrato actual y verifica que el body es consistente.
-        TODO(backend): añadir `pydantic.Field(gt=0)` en `ExpenseCreate.amount` y migrar
-        este test a `assert r.status_code in (400, 422)`.
-        """
-        r = client.post("/api/v1/expenses", headers=auth(dev_token), json={
-            "description": "Gasto negativo", "amount": -50.0,
-            "category": "other", "expense_date": str(date.today()),
-        })
-        assert r.status_code in (200, 201, 400, 422), (
-            f"Unexpected status (must be accepted or validated, never 5xx): {r.status_code} {r.text}"
-        )
-        body = r.json()["data"]
-        if r.status_code in (200, 201):
-            # Si lo acepta, debe devolver un objeto con id y reflejar el amount negativo
-            assert "id" in body, f"Expected 'id' in created expense, got: {body}"
-            assert body.get("amount") == -50.0, f"Expected amount=-50.0 round-trip, got: {body}"
-        else:
-            assert "detail" in body, f"Expected validation 'detail' in body, got: {body}"
+        """PENDIENTE 94: un importe negativo o cero se rechaza (422, campo `amount`, tipo `mayor_que`);
+        cero solo vale con kilómetros (el importe lo calcula el servidor)."""
+        base = {"description": "Gasto", "category": "other", "expense_date": str(date.today())}
+        for importe in (-50.0, 0):
+            r = client.post("/api/v1/expenses", headers=auth(dev_token), json={**base, "amount": importe})
+            assert r.status_code == 422, f"amount={importe}: {r.status_code} {r.text}"
+            errores = r.json()["params"]["errores"]
+            assert any(e["campo"] == "amount" and e["tipo"] == "mayor_que" for e in errores), errores
+        r = client.post("/api/v1/expenses", headers=auth(dev_token), json={**base, "amount": 10.0})
+        assert r.status_code in (200, 201), r.text
+        eid = r.json()["data"]["id"]
+        r = client.patch(f"/api/v1/expenses/my/{eid}", headers=auth(dev_token), json={"amount": -1})
+        assert r.status_code == 422, f"La edición tampoco admite negativos: {r.status_code} {r.text}"

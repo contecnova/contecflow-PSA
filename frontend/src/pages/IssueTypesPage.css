@@ -151,9 +151,6 @@
 .issuetyp-sx4.issuetyp-sx4 {
   border-radius: var(--radius-sm);
 }
-.issuetyp-sx5.issuetyp-sx5 {
-  background: var(--accent-muted);
-}
 .issuetyp-sx6.issuetyp-sx6 {
   background: transparent;
 }
@@ -192,3 +189,6 @@
 }
 
 /* <<< estilos-en-linea */
+/* PENDIENTE 94 (21-12-2026): el estado (activo, error…) va en una clase modificadora; antes era una variable CSS con valor fijo puesta en línea. */
+.issue-types-page-campo { border: 1px solid var(--surface-4); background: transparent; }
+.issue-types-page-campo--elegido { border-color: var(--accent-glow); background: var(--accent-muted); }

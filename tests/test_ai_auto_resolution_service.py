@@ -110,22 +110,56 @@ def test_analyze_ticket_uses_persisted_thresholds(db: Session, monkeypatch):
 
 def test_run_auto_resolution_job(db: Session):
     """Test daily auto-resolution job."""
-    # Create a few test tickets with unique numbers
+    # PENDIENTE 94: los tickets recién creados no entran (solo los de más de 15 min), así que `processed` era
+    # siempre 0 y el `>= 0` no probaba nada. Se fechan una hora atrás y se exige que se procesen sin fallos.
+    from datetime import datetime, timedelta, timezone
     for i in range(3):
-        create_test_ticket(
+        t = create_test_ticket(
             db,
             title=f"Test incident {i}",
             description=f"Test description {i}",
             number=f"TESTJOB-{i}-{uuid.uuid4().hex[:4].upper()}",
         )
+        t.created_at = datetime.now(timezone.utc) - timedelta(hours=1)
+    db.commit()
 
     stats = run_daily_auto_resolution_job(db)
 
-    assert "processed" in stats
-    assert "auto_resolved" in stats
-    assert "suggested" in stats
-    assert "failed" in stats
-    assert stats["processed"] >= 0
+    assert set(stats) == {"processed", "auto_resolved", "suggested", "failed", "failed_tickets"}
+    assert stats["processed"] >= 3 and stats["failed"] == 0 and stats["failed_tickets"] == [], stats
+    assert stats["auto_resolved"] + stats["suggested"] <= stats["processed"]
+
+
+def test_job_cuenta_y_registra_el_fallo_de_cada_ticket(db: Session, monkeypatch, caplog):
+    """PENDIENTE 94 D: el fallo de un ticket queda con su traza en el registro y su número en `failed_tickets`."""
+    import logging
+    from datetime import datetime, timedelta, timezone
+    from app.services.service_desk import ai_auto_resolution_service as mod
+    t = create_test_ticket(db, title="Falla", description="x", number=f"TESTFALLO-{uuid.uuid4().hex[:4].upper()}")
+    t.created_at = datetime.now(timezone.utc) - timedelta(hours=1)
+    db.commit()
+    numero = t.number
+
+    def revienta(*_a, **_k):
+        raise RuntimeError("fallo del análisis")
+
+    monkeypatch.setattr(mod, "analyze_ticket_for_resolution", revienta)
+    with caplog.at_level(logging.ERROR, logger=mod._logger.name):
+        stats = run_daily_auto_resolution_job(db)
+    assert stats["failed"] >= 1 and numero in stats["failed_tickets"], stats
+    assert any(r.exc_info and numero in r.getMessage() for r in caplog.records), "sin traza en el registro"
+
+
+def test_job_no_tapa_un_fallo_general(db: Session, monkeypatch):
+    """PENDIENTE 94 D: antes un fallo de configuración o de consulta devolvía ceros; ahora sube a quien lanza la pasada."""
+    from app.services.service_desk import ai_auto_resolution_service as mod
+
+    def revienta(*_a, **_k):
+        raise RuntimeError("sin configuración")
+
+    monkeypatch.setattr(mod, "get_auto_resolution_config", revienta)
+    with pytest.raises(RuntimeError):
+        run_daily_auto_resolution_job(db)
 
 
 @pytest.mark.parametrize("confidence", [0.5, 0.75, 0.95])

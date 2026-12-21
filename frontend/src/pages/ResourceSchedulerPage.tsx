@@ -402,7 +402,7 @@ export default function ResourceSchedulerPage() {
 
       if (!ghost && Math.abs(dx) > 8) {
         ghost = document.createElement('div')
-        ghost.style.cssText = `position:fixed;z-index:var(--z-drag);pointer-events:none;background:var(--surface-2);border:1.5px solid var(--accent);border-radius:8px;padding:6px 12px;font-size:12px;font-weight:700;color:var(--accent);box-shadow:var(--shadow-lg);white-space:nowrap;`
+        ghost.className = 'rsch-fantasma-reserva'
         document.body.appendChild(ghost)
       }
       if (ghost) {
@@ -451,14 +451,9 @@ export default function ResourceSchedulerPage() {
 
         const ghost = document.createElement('div')
         ghost.textContent = user.user_name.split(' ')[0]
-        Object.assign(ghost.style, {
-          position: 'fixed', zIndex: 'var(--z-drag)', pointerEvents: 'none',
-          background: 'var(--accent-glow)', border: '1px solid var(--accent)',
-          borderRadius: '16px', padding: '4px 12px',
-          color: 'var(--accent)', fontSize: '11px', fontWeight: 700,
-          fontFamily: 'var(--font-sans)', boxShadow: 'var(--shadow-md)',
-          left: ev.clientX + 12 + 'px', top: ev.clientY + 8 + 'px',
-        })
+        ghost.className = 'rsch-fantasma-persona'
+        ghost.style.left = ev.clientX + 12 + 'px'
+        ghost.style.top  = ev.clientY + 8 + 'px'
         document.body.appendChild(ghost)
         assignGhostRef.current = ghost
       } else if (assignGhostRef.current) {
@@ -554,7 +549,7 @@ export default function ResourceSchedulerPage() {
         </div>
       ) : viewMode === 'assign' ? (
         /* ── Assign view: drag person chip → project row ───────────────────── */
-        <div className="rsch-row-5" style={{ '--rsch-row-5-flex-direction': narrow ? 'column' : 'row' } as CSSProperties}>
+        <div className={`rsch-asignar${narrow ? ' rsch-asignar--estrecho' : ''}`}>
           {/* People panel */}
           <div className={narrow ? 'ds-card ds-card--compacto rsch-personas rsch-personas--estrecho' : 'ds-card ds-card--compacto rsch-personas'}>
             <div className="rsch-text-muted-2xs-strong">
@@ -575,7 +570,7 @@ export default function ResourceSchedulerPage() {
                   <div className="rsch-box-6">
                     {u.user_name.split(' ')[0]}
                   </div>
-                  <div className="rsch-text-3xs" style={{ '--rsch-text-3xs-color': (u.avg_load_pct ?? 0) >= 100 ? 'var(--danger)' : 'var(--text-3)' } as CSSProperties}>
+                  <div className={`rsch-carga${(u.avg_load_pct ?? 0) >= 100 ? ' rsch-carga--sobrecarga' : ''}`}>
                     {u.avg_load_pct}%
                   </div>
                 </div>
@@ -601,7 +596,7 @@ export default function ResourceSchedulerPage() {
                           {w.toLocaleString(localeActivo(), { month: 'short' }).toUpperCase()}
                         </div>
                       ) : null}
-                      <div className="rsch-text-2xs-2" style={{ '--rsch-text-2xs-2-font-weight': isToday ? '700' : '400', '--rsch-text-2xs-2-color': isToday ? 'var(--accent)' : 'var(--text-3)' } as CSSProperties}>
+                      <div className={`rsch-semana${isToday ? ' rsch-semana--hoy' : ''}`}>
                         {weekLabel(w)}
                       </div>
                     </div>
@@ -673,7 +668,7 @@ export default function ResourceSchedulerPage() {
                         {w.toLocaleString(localeActivo(), { month: 'short' }).toUpperCase()}
                       </div>
                     ) : null}
-                    <div className="rsch-text-2xs-3" style={{ '--rsch-text-2xs-3-font-weight': isToday ? '700' : '400', '--rsch-text-2xs-3-color': isToday ? 'var(--accent)' : 'var(--text-3)' } as CSSProperties}>
+                    <div className={`rsch-semana${isToday ? ' rsch-semana--hoy' : ''}`}>
                       {weekLabel(w)}
                     </div>
                   </div>

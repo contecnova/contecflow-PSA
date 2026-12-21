@@ -186,3 +186,6 @@
   color: var(--text-1);
 }
 /* <<< estilos-en-linea */
+/* PENDIENTE 94 (E, 21-12-2026): resalte al pasar el ratón por una fila no seleccionada, en la hoja (antes, en JS
+   con onMouseOver/onMouseOut delegados en la lista). */
+.globsear-box-3 [data-nav-item]:not([data-sel]):hover { background: var(--surface-2); }

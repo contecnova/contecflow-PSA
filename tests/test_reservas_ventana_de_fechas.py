@@ -62,3 +62,34 @@ def test_fecha_mala_es_422_y_se_combina_con_otros_filtros(client, admin_token, d
     r = client.get(f"/api/v1/bookings?date_from={LUNES}&date_to={LUNES + timedelta(days=7)}&user_id=otro-usuario",
                    headers=auth(admin_token))
     assert mia not in _ids(r)
+
+
+def test_alta_de_reserva_deja_rastro_en_la_auditoria(client, admin_token, db):
+    """PENDIENTE 94 D: `create_booking_record` no escribía en la cadena `audit_logs`."""
+    from app.db.session import sin_filtro_de_tenant
+    from app.models.enterprise import AuditLog
+    r = client.post("/api/v1/bookings", headers=auth(admin_token), json={
+        "user_id": "dev-test-id", "start_date": str(LUNES + timedelta(days=100)),
+        "end_date": str(LUNES + timedelta(days=101)), "hours_per_day": 2, "booking_type": "soft"})
+    assert r.status_code == 200, r.text
+    bid = r.json()["data"]["id"]
+    with sin_filtro_de_tenant(db):
+        fila = db.query(AuditLog).filter(AuditLog.resource == "resource_bookings", AuditLog.resource_id == bid).one()
+    assert fila.action == "CREATE"
+
+
+def test_editar_y_borrar_reserva_dejan_rastro_en_la_auditoria(client, admin_token, db):
+    """PENDIENTE 94: la edición y la baja de una reserva tampoco escribían en la cadena `audit_logs`."""
+    from app.db.session import sin_filtro_de_tenant
+    from app.models.enterprise import AuditLog
+    r = client.post("/api/v1/bookings", headers=auth(admin_token), json={
+        "user_id": "dev-test-id", "start_date": str(LUNES + timedelta(days=120)),
+        "end_date": str(LUNES + timedelta(days=121)), "hours_per_day": 2, "booking_type": "soft"})
+    assert r.status_code == 200, r.text
+    bid = r.json()["data"]["id"]
+    assert client.patch(f"/api/v1/bookings/{bid}", headers=auth(admin_token), json={"hours_per_day": 3}).status_code == 200
+    assert client.delete(f"/api/v1/bookings/{bid}", headers=auth(admin_token)).status_code == 200
+    with sin_filtro_de_tenant(db):
+        acciones = {f.action for f in db.query(AuditLog).filter(
+            AuditLog.resource == "resource_bookings", AuditLog.resource_id == bid)}
+    assert {"CREATE", "UPDATE", "DELETE"} <= acciones

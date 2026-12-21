@@ -33,6 +33,8 @@
 //   margin en px → `--space-*`), colorSinToken (color a mano, también `white`/`black`, → token del tema),
 //   altoDeControlAMano (alto en px de un control → `--alto-control-*`) y estiloEnLineaNoVariable (`style={…}` con
 //   propiedades CSS o con valores fijos: en línea solo variables CSS calculadas). Mira todo src, kit incluido.
+//   PENDIENTE 94 (E, 21-12-2026): estiloCambiadoPorJs (`x.style.… = …`, `cssText`, `setProperty`, `Object.assign(x.style`,
+//   `setAttribute('style'` en .ts/.tsx; solo valen geometría calculada y variables CSS calculadas).
 //   Ver scripts/kit/comprobarValores.mjs y GUIA_DE_DISENO §2.6 y §5.
 //   (24-11-2026, paso 4) Sección `iconosYBotones`: tamanoDeIconoFueraDeEscala (icono lucide fuera de 12/14/16/18/20/28/40),
 //   tamanoDeIconoEnBoton (`size` en un icono que el kit ya dimensiona: Button/EnlaceBoton, IconButton caja, EmptyState,
@@ -246,7 +248,8 @@ function escribirPlan(lista) {
   L.push('')
   L.push('## Valores de diseño (vigilante `valores`)', '')
   L.push('Radios por `--radius-*`, gap/padding/margin por la escala `--space-*` (1px y negativos permitidos), colores por token del tema,')
-  L.push('altos de control por `--alto-control-*` y, en línea, solo variables CSS con valores calculados. Mira todo src (kit incluido).')
+  L.push('altos de control por `--alto-control-*` y, en línea, solo variables CSS con valores calculados; nada de estilo cambiado desde JS')
+  L.push('(hover/foco en la hoja; desde JS solo geometría medida y variables CSS calculadas). Mira todo src (kit incluido).')
   L.push('Cupo que solo puede bajar:', '')
   L.push('| Regla | Incumplimientos | Ficheros |', '|---|---:|---:|')
   for (const c of COMPROBACIONES_VALORES) {

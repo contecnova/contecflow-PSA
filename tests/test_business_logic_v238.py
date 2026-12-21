@@ -4,7 +4,7 @@ Business logic tests for v23.8.0 features:
   1. Multi-currency: exchange rate upsert, same-currency conversion, cross-currency conversion
   2. Pipeline: configurable stage CRUD, monthly forecast roll-up
   3. Capacity: double-booking conflict detection, gantt leveling info
-  4. Automations: trigger-types metadata, action-types metadata, test-trigger endpoint
+  4. Automations: trigger-types metadata, action-types metadata
   5. BI: adhoc query (hours), drilldown, cross-filter
   6. Stripe: payment-link without config returns 503
   7. CRDT collaborative docs: snapshot save/load/history
@@ -284,16 +284,7 @@ class TestAutomationsV238:
             assert "label" in a and a["label"]
             assert "type" in a and a["type"]
 
-    def test_test_trigger_invalid_entity(self, client, admin_token, db):
-        r = client.post("/api/v1/automations/test-trigger", json={
-            "trigger_type": "custom_field_changed",
-            "entity_type": "nonexistent_entity",
-            "entity_id": 9999,
-            "field_name": "description",
-            "field_key": "nonexistent_field_xyz",
-        }, headers=auth(admin_token))
-        # 400 if field_key ok but entity not found, or 200 with matched=False
-        assert r.status_code in (200, 400, 404, 422)
+    # PENDIENTE 94: `test_test_trigger_invalid_entity` se retiró con su falso endpoint /automations/test-trigger.
 
 
 # ─── 5. BI: adhoc, drilldown, cross-filter ─────────────────────────────────────
@@ -326,8 +317,9 @@ class TestBIV238:
             "metric": "invalid_metric_xyz",
             "dimensions": ["month"],
         }, headers=auth(admin_token))
-        # Returns 200 with empty results (graceful) or 400/422
-        assert r.status_code in (200, 400, 422)
+        # PENDIENTE 94: una métrica desconocida es 400 con código (`metrica_no_soportada`), no 200 vacío.
+        assert r.status_code == 400, r.text
+        assert r.json().get("code") == "metrica_no_soportada", r.text
 
     def test_drilldown_endpoint(self, client, admin_token, db):
         r = client.get("/api/v1/analytics/drilldown",
@@ -458,72 +450,59 @@ class TestCollabSnapshotV238:
 # ─── 8. SCIM 2.0: Bulk & enhanced filter ──────────────────────────────────────
 
 class TestSCIMV238:
+    """PENDIENTE 94: antes pedía `/scim/v2/organizations/<org>/...` (la ruta es `/scim/v2/{org_id}/...`) con una
+    empresa que no existía y aceptaba 404: los cuatro salían verdes sin llegar nunca al endpoint."""
 
-    BASE_SCIM = "/api/v1/scim/v2/organizations/test-org-scim238"
+    ORG = "test-org-scim238"
+
+    @pytest.fixture(autouse=True)
+    def _empresa(self, db):
+        from app.models.mfa import Organization
+        if not db.get(Organization, self.ORG):
+            db.add(Organization(id=self.ORG, name="SCIM 238", slug="scim-238"))
+            db.commit()
+
+    def _url(self, ruta):
+        return f"/api/v1/scim/v2/{self.ORG}/{ruta}"
 
     def _scim_headers(self):
-        import os
-        token = os.environ.get("SCIM_API_TOKEN", "test-scim-token")
-        return {"Authorization": f"Bearer {token}",
-                "Content-Type": "application/scim+json"}
+        from app.core.config import settings
+        return {"Authorization": f"Bearer {settings.SCIM_BEARER_TOKEN}", "Content-Type": "application/scim+json"}
 
     def test_resource_types_endpoint(self, client, db):
-        r = client.get(f"{self.BASE_SCIM}/ResourceTypes",
-                       headers=self._scim_headers())
-        # Org may not exist → 404 or 200 depending on org existence
-        assert r.status_code in (200, 404)
-        if r.status_code == 200:
-            rts = r.json()
-            assert isinstance(rts, list)
-            names = [rt["name"] for rt in rts]
-            assert "User" in names
+        r = client.get(self._url("ResourceTypes"), headers=self._scim_headers())
+        assert r.status_code == 200, r.text
+        assert {rt["name"] for rt in r.json()["Resources"]} == {"User", "Group"}
 
     def test_schemas_endpoint(self, client, db):
-        r = client.get(f"{self.BASE_SCIM}/Schemas",
-                       headers=self._scim_headers())
-        assert r.status_code in (200, 404)
-        if r.status_code == 200:
-            schemas = r.json()
-            assert isinstance(schemas, list)
+        r = client.get(self._url("Schemas"), headers=self._scim_headers())
+        assert r.status_code == 200, r.text
+        assert r.json()["totalResults"] == len(r.json()["Resources"]) == 2
 
-    def test_bulk_create_returns_operations(self, client, admin_token, db):
-        """
-        Use authenticated org from admin_token; bulk create returns responses.
-        We test the structure without requiring SCIM token auth bypass.
-        """
-        import os
-        org_id = "test-org"
-        os.environ.setdefault("SCIM_API_TOKEN", "test-scim-token-default")
+    def test_sin_token_es_401(self, client, db):
+        assert client.get(self._url("Schemas")).status_code == 401
+
+    def test_bulk_create_returns_operations(self, client, db):
         bulk_payload = {
             "schemas": ["urn:ietf:params:scim:api:messages:2.0:BulkRequest"],
-            "Operations": [
-                {
-                    "method": "POST",
-                    "path": "/Users",
-                    "bulkId": "bulkId1",
-                    "data": {
-                        "schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"],
-                        "userName": "scim.bulk.user1@test.com",
-                        "name": {"givenName": "Bulk", "familyName": "User1"},
-                        "emails": [{"value": "scim.bulk.user1@test.com", "primary": True}],
-                    }
-                }
-            ]
+            "Operations": [{
+                "method": "POST", "path": "/Users", "bulkId": "bulkId1",
+                "data": {
+                    "schemas": ["urn:ietf:params:scim:schemas:core:2.0:User"],
+                    "userName": "scim.bulk.user1@test.com",
+                    "name": {"givenName": "Bulk", "familyName": "User1"},
+                    "emails": [{"value": "scim.bulk.user1@test.com", "primary": True}],
+                },
+            }],
         }
-        r = client.post(f"/api/v1/scim/v2/organizations/{org_id}/Bulk",
-                        json=bulk_payload,
-                        headers={"Authorization": "Bearer test-scim-token-default"})
-        # 200 if org exists and token matches, 404 if org not found, 401 if token mismatch
-        assert r.status_code in (200, 401, 404)
-        if r.status_code == 200:
-            data = r.json()
-            assert "Operations" in data
+        r = client.post(self._url("Bulk"), json=bulk_payload, headers=self._scim_headers())
+        assert r.status_code == 200, r.text
+        ops = r.json()["Operations"]
+        assert [(o["bulkId"], o["status"]) for o in ops] == [("bulkId1", "201")], ops
 
     def test_service_provider_config_bulk_supported(self, client, db):
-        r = client.get(f"{self.BASE_SCIM}/ServiceProviderConfig",
-                       headers=self._scim_headers())
-        assert r.status_code in (200, 404)
-        if r.status_code == 200:
-            config = r.json()
-            assert config["bulk"]["supported"] is True
-            assert config["bulk"]["maxOperations"] >= 100
+        r = client.get(self._url("ServiceProviderConfig"), headers=self._scim_headers())
+        assert r.status_code == 200, r.text
+        config = r.json()
+        assert config["bulk"]["supported"] is True
+        assert config["bulk"]["maxOperations"] >= 100

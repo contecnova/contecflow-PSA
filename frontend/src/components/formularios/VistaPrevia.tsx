@@ -38,8 +38,8 @@ export default function VistaPrevia({ definicion, idiomas, idiomaInicial, catalo
   const [idioma, setIdioma] = useState(idiomas.includes(idiomaInicial) ? idiomaInicial : 'es')
   const [nivel, setNivel] = useState('')
   const [respuestas, setRespuestas] = useState<Respuestas>({})
-  const opciones = nivel ? { nivel_lpa: Number(nivel) } : {}
-  const r = useMemo(() => evaluar(definicion, respuestas, opciones), [definicion, respuestas, nivel])  // eslint-disable-line react-hooks/exhaustive-deps
+  const opciones = useMemo(() => (nivel ? { nivel_lpa: Number(nivel) } : {}), [nivel])
+  const r = useMemo(() => evaluar(definicion, respuestas, opciones), [definicion, respuestas, opciones])
   const responder = (clave: string, cambio: Partial<Respuesta>) =>
     setRespuestas(x => ({ ...x, [clave]: { ...((x[clave] as Respuesta) ?? {}), ...cambio } }))
   const servidor = useMutation({
