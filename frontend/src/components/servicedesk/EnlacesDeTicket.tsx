@@ -4,7 +4,7 @@
  */
 import { useEffect, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Button, Input, Pulsable } from '../ui'
+import { Button, EmptyState, Input, Pulsable } from '../ui'
 import EnlaceAFicha from '../fichas/EnlaceAFicha'
 import { ticketsApi } from '../../services/api'
 import { useAppT } from '../../i18n/AppLangContext'
@@ -50,7 +50,7 @@ export function BuscarTicket({ etiqueta, boton, excluir = [], ocupado, onElegir 
   return (
     <div className="u-stack-10">
       <Input label={etiqueta} value={texto} onChange={e => setTexto(e.target.value)} hint={t('soporte88.buscar_ticket_ayuda')} />
-      {busqueda.length >= 2 && !isFetching && encontrados.length === 0 && <p className="u-text2-sm">{t('soporte88.sin_resultados')}</p>}
+      {busqueda.length >= 2 && !isFetching && encontrados.length === 0 && <EmptyState compacto title={t('soporte88.sin_resultados')} />}
       <ListaDeTickets tickets={encontrados} accion={x => (
         <Button size="sm" variant="secondary" disabled={ocupado} onClick={() => onElegir(x)}>{boton}</Button>
       )} />

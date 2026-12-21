@@ -8497,6 +8497,7 @@ const zh = {
     acceso_intro: '选择人员及其要执行的操作：应用会按顺序检查权限，并说明由哪一项决定。',
     acceso_usuario: "用户…",
     acceso_ruta: "权限…",
+    acceso_proyecto: "项目",
     acceso_explicar: "解释",
     acceso_ayuda_ruta: "项目为可选项：选择项目可同时查看其在该项目中的权限。",
     acceso_veredicto_allow: "允许",

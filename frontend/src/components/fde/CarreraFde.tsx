@@ -43,7 +43,7 @@ export default function CarreraFde() {
       )}
       {!data.preparado && <Aviso tono="info">{gestiona ? t('fde.sin_preparar_gestion') : t('fde.sin_preparar')}</Aviso>}
       <Section title={t('fde.mis_competencias')} actions={<EnlaceBoton to={data.rutas.competencias} variant="secondary" icon={<Award />}>{t('fde.ir_a_competencias')}</EnlaceBoton>}>
-        <Tabla etiqueta={t('fde.mis_competencias')} filas={data.competencias} claveDeFila={c => c.nombre} vacio={{ icono: <Award size={28} />, titulo: t('fde.sin_competencias') }}
+        <Tabla etiqueta={t('fde.mis_competencias')} filas={data.competencias} claveDeFila={c => c.nombre} vacio={{ icono: <Award />, titulo: t('fde.sin_competencias') }}
           columnas={[
             { key: 'nombre', label: t('fde.competencia'), cabeceraDeFila: true },
             { key: 'descripcion', label: t('fde.descripcion'), render: (_, c) => c.descripcion ?? '—' },
@@ -51,7 +51,7 @@ export default function CarreraFde() {
           ]} />
       </Section>
       <Section title={t('fde.ruta_formativa')} actions={<EnlaceBoton to={data.rutas.formacion} variant="secondary" icon={<BookOpen />}>{t('fde.ir_a_formacion')}</EnlaceBoton>}>
-        <Tabla etiqueta={t('fde.ruta_formativa')} filas={data.cursos} claveDeFila={c => c.titulo} vacio={{ icono: <BookOpen size={28} />, titulo: t('fde.sin_cursos') }}
+        <Tabla etiqueta={t('fde.ruta_formativa')} filas={data.cursos} claveDeFila={c => c.titulo} vacio={{ icono: <BookOpen />, titulo: t('fde.sin_cursos') }}
           columnas={[
             { key: 'titulo', label: t('fde.curso'), cabeceraDeFila: true },
             { key: 'horas', label: t('fde.horas'), alinear: 'derecha', render: (_, c) => (c.horas == null ? '—' : fmtHours(c.horas)) },

@@ -170,7 +170,7 @@ export function AsignacionesFormacion() {
         <Select suelto aria-label={t('portalServicio.curso')} placeholder={t('portalServicio.todos_los_cursos')} value={curso} options={cursos} onChange={ev => setCurso(ev.target.value)} />
       </BarraDeFiltros>
       <Tabla<Asignacion> etiqueta={t('portalServicio.pestana_asignaciones')} filas={data} cargando={isLoading} claveDeFila={a => a.clave} ordenable
-        vacio={{ icono: <UserCheck size={28} />, titulo: t('portalServicio.sin_asignaciones') }}
+        vacio={{ icono: <UserCheck />, titulo: t('portalServicio.sin_asignaciones') }}
         columnas={[
           { key: 'curso', label: t('portalServicio.curso'), cabeceraDeFila: true, render: (_, a) => (a.curso ? <EnlaceARuta a={`/formacion-portal?curso=${encodeURIComponent(a.curso.codigo)}`}>{a.curso.codigo} · {a.curso.titulo}</EnlaceARuta> : '—'), valorOrden: a => a.curso?.codigo },
           { key: 'nivel', label: t('portalServicio.nivel_asignacion'), render: (_, a) => e('nivel_asig', a.nivel), valorOrden: a => a.nivel },
@@ -247,7 +247,7 @@ export function ReglasFormacion() {
         <p className="u-hint">{t('portalServicio.reglas_ayuda')}</p>
       </BarraDeFiltros>
       <Tabla<Regla> etiqueta={t('portalServicio.pestana_reglas')} filas={data} cargando={isLoading} claveDeFila={r => r.clave} ordenable
-        vacio={{ icono: <Zap size={28} />, titulo: t('portalServicio.sin_reglas') }}
+        vacio={{ icono: <Zap />, titulo: t('portalServicio.sin_reglas') }}
         columnas={[
           { key: 'evento', label: t('portalServicio.evento'), cabeceraDeFila: true, render: (_, r) => e('evento', r.evento), valorOrden: r => r.evento },
           { key: 'tipo_alerta', label: t('portalServicio.tipo_alerta'), render: (_, r) => (r.evento === 'alerta' ? (r.tipo_alerta ? e('tipo', r.tipo_alerta) : t('portalServicio.todos_los_tipos')) : '—') },

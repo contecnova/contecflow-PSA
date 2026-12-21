@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, MessageSquare, Reply } from 'lucide-react'
 import { wikiApi } from '../../services/api'
 import type { WikiComentario } from '../../services/api/tipos-alm'
-import { Button, Cargando, StatusBadge, Textarea } from '../ui'
+import { Button, Cargando, EmptyState, StatusBadge, Textarea } from '../ui'
 import EnlaceAFicha from '../fichas/EnlaceAFicha'
 import { useAuth } from '../../context/AuthContext'
 import { useToast } from '../../context/ToastContext'
@@ -56,7 +56,7 @@ export default function ComentariosDePagina({ paginaId }: { paginaId: string }) 
       <h3 className="wk-comentarios__titulo">{t('wiki.comentarios')}</h3>
       {isLoading && <Cargando compacto />}
       {error && <p role="alert" className="u-danger">{extractErr(error)}</p>}
-      {!isLoading && !error && comentarios.length === 0 && <p className="u-text2-sm">{t('wiki.sin_comentarios')}</p>}
+      {!isLoading && !error && comentarios.length === 0 && <EmptyState compacto title={t('wiki.sin_comentarios')} />}
       {comentarios.map(c => (
         <div key={c.id} className="wk-comentario">
           {cuerpo(c)}

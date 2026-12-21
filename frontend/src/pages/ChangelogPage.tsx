@@ -7,7 +7,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
 import { changelogApi } from '../services/api'
 import { useListaDeProyectos } from '../hooks/useListas'
-import { EmptyState, Button, Modal, Tabs, IconButton, Select, useErroresDeCampo, Input, Textarea, SelectorDeContexto, Cargando, Pulsable } from '../components/ui'
+import { EmptyState, Button, Modal, Tabs, IconButton, Select, useErroresDeCampo, Input, Textarea, SelectorDeContexto, Cargando, Pulsable, PieDeModal } from '../components/ui'
 import { DatosDeFicha } from '../components/ui/FichaLateral'
 import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
 import PageHeader from '../components/layout/PageHeader'
@@ -148,10 +148,10 @@ function FichaDeEntrada({ entry, onClose, onEditar, onBorrar }: { entry: Changel
         ]} />
         <div className="chl-card-desc">{entry.description || t('changelog.sin_descripcion')}</div>
         {(onEditar || onBorrar) && (
-          <div className="u-actions-10">
+          <PieDeModal>
             {onBorrar && <Button variant="ghost" icon={<Trash2 />} onClick={onBorrar}>{t('changelog.delete_entry')}</Button>}
             {onEditar && <Button icon={<Pencil />} onClick={onEditar}>{t('changelog.edit_entry')}</Button>}
-          </div>
+          </PieDeModal>
         )}
       </div>
     </Modal>

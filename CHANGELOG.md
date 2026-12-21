@@ -11,9 +11,12 @@ Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-ve
   Responde sobre la cuenta, los proyectos y la documentación, propone tickets o peticiones que el cliente confirma, se
   puede valorar cada respuesta y «Hablar con una persona» pasa al chat en vivo con el resumen de lo preguntado.
   Soporte se queda con Mis tickets, Base de conocimiento, Comunicados y Chat en vivo. Las conversaciones entran ya en
-  la copia y la supresión de datos personales (RGPD). Cada pregunta hace 72 consultas a la base, las mismas con
-  pocos o muchos datos: la empresa del cliente y las políticas de IA se leen una vez por petición y, sin proveedor
-  de IA, no se repiten las llamadas.
+  la copia y la supresión de datos personales (RGPD). Cada pregunta hace una sola llamada a la IA (elige qué
+  consultar; los datos los saca el servidor con los permisos del cliente) y 30 consultas a la base, las mismas con
+  pocos o muchos datos: la empresa, los proyectos del cliente y las políticas de IA se leen una vez por petición.
+- **Diseño igual en todas partes**: el vigilante del kit queda a cero. Iconos sin tamaño propio dentro de botones,
+  vacíos con el componente estándar, selectores de contexto y avisos de configuración del kit, y cinco fichas que se
+  abrían extragrandes (incidente, alerta, activos, despliegues y valor) pasan al ancho grande normal.
 - **Playbooks del agente autónomo** (Service Desk): cada playbook se abre en su detalle con las palabras y categorías
   que lo activan, la prioridad máxima y sus pasos. También los de serie y para quien no puede editarlos; antes los de
   serie no tenían forma de verse y los propios solo los abría un administrador para editarlos.

@@ -135,7 +135,7 @@ El FDE anuncia y cambia los mantenimientos desde `/fde?pestana=portal`.
 - **Riesgos en lenguaje de negocio**: solo los que el equipo marca visibles **con** texto para el cliente
   (`descripcion_cliente`), abiertos, con su nivel. Nunca el texto interno.
 
-## 8. Asistente único del portal (PENDIENTE 91)
+## 8. Asistente único del portal (PENDIENTE 91 y 93)
 
 Hasta el 21-12-2026 el portal tenía tres asistentes: «Pregunta a tu cuenta» (menú, `POST /portal/valor/asistente`),
 la pestaña «Asistente» de Soporte (`/sd/portal-assistant/*`) y la burbuja flotante (`/portal/ai-chat`). Ahora hay
@@ -144,17 +144,42 @@ lateral (`PortalAsistente.tsx`, `Drawer` del kit y piezas de `components/chat`).
 de conocimiento, Comunicados y Chat en vivo.
 
 **Servidor** — un único punto de entrada, `app/api/v1/endpoints/portal_asistente.py` (prefijo `/api/v1/portal/asistente`,
-sesión del portal `get_current_client`), y su orquestador `app/services/portal_valor/asistente_unico.py`, que reutiliza:
+sesión del portal `get_current_client`), y su orquestador `app/services/portal_valor/asistente_unico.py`.
 
-| Fuente | Servicio | Qué aporta |
+**Cómo responde (PENDIENTE 93, 21-12-2026): una sola llamada a la IA por pregunta.** Antes encadenaba hasta tres
+(intención de soporte, cuenta con su redacción y documentación con cita) y calculaba todas las tarjetas de la cuenta
+aunque la pregunta pidiera una. Ahora:
+
+1. **Con IA** (`SD_PORTAL_ASSISTANT_AI` encendido, proveedor de la empresa por `call_ai`, función `portal_valor` del Hub
+   de IA, tope `PORTAL_ASISTENTE_CUENTA_MAX_TOKENS`, `rgpd_tratamiento.bloqueado`): UN prompt con todas las
+   herramientas que el usuario puede usar y el catálogo de servicios visible. La IA devuelve JSON con las herramientas
+   (como mucho 4), la petición propuesta (`peticion`, solo con `can_request_changes`) y una frase (`respuesta`) que
+   presenta lo que se enseña. **La IA nunca ve los datos**: el servidor ejecuta lo pedido y lo enseña en tarjetas.
+2. **Sin IA** (apagada, sin proveedor, limitada por RGPD o respuesta ilegible; aviso `ia_no_disponible` si estaba
+   encendida): motor de reglas por palabras en los idiomas del portal (`PALABRAS_DE_CUENTA` y las de soporte de
+   siempre): contraseña → número de ticket → herramientas de la cuenta que nombra («¿cómo va mi proyecto?» =
+   `cuenta_proyectos`) → servicio del catálogo parecido → «mis tickets» → base de conocimiento. Si nada da resultado, el
+   resumen de sus proyectos. Solo se ejecuta lo que toca.
+3. **Cada herramienta calcula solo lo suyo**: `cuenta_valor` pide a la portada resultados e indicadores sin lo
+   pendiente (aprobaciones, facturas, semáforo, informe) ni el dinero (`portada.valor(con_pendiente=False,
+   con_dinero=False)`); la pantalla de la portada no cambia.
+4. **La pregunta sin respuesta** en la base de conocimiento se apunta UNA vez como hueco (`portal_chat`).
+
+| Herramienta | Servicio | Qué enseña |
 |---|---|---|
-| Intenciones de soporte | `service_desk/asistente_del_portal.interpretar` (reglas o IA, ruta `portal_assistant`) | estado de tickets, artículos, propuesta de ticket del catálogo o de restablecer la contraseña |
-| Cuenta y proyectos | `portal_valor/asistente.responder` (ruta `portal_valor`, herramientas MCP con política en `POLITICAS_DEL_PORTAL`, falla cerrado) | `cuenta_incidencias`, `cuenta_gasto`, `cuenta_decisiones`, `cuenta_aprobaciones`, `cuenta_facturas`, `cuenta_valor` y `cuenta_proyectos` (lo que antes daba la burbuja: avance y tareas abiertas de sus proyectos); propuesta de petición |
-| Base de conocimiento | `kb_calidad.contexto(origen="portal_chat")` y, si la documentación está activa, `conocimiento.preguntar_portal` | contexto para la IA, fuentes (`KB-…`) y citas de la documentación; los huecos se registran como siempre |
+| `soporte_tickets` | `service_desk/asistente_del_portal._estado` (política `portal_ticket_status`) | SUS tickets abiertos o el que cita (`tickets`) |
+| `buscar_conocimiento` | `kb_calidad.buscar_correccion` y `fuentes` (lo público) y `conocimiento.portal.citas_del_portal` (documentación publicada para el cliente, solo búsqueda, sin redactar) | la corrección validada como respuesta, artículos (`articulos`, en su idioma si hay versión) y `citas` |
+| `soporte_catalogo` | `_proponer` en `sd_portal_assistant_actions` | PROPUESTA de petición del catálogo visible de su empresa (otro id = `catalog_no_match`) |
+| `soporte_contrasena` | `_servicio_de_contrasenas` (`SD_PASSWORD_RESET_SERVICE_ID`) | PROPUESTA de restablecer la contraseña o `password_reset_unavailable` |
+| `cuenta_incidencias`, `cuenta_gasto`, `cuenta_decisiones`, `cuenta_aprobaciones`, `cuenta_facturas`, `cuenta_valor`, `cuenta_proyectos` | `portal_valor/asistente.ejecutar` (herramientas MCP con política en `POLITICAS_DEL_PORTAL`, falla cerrado) | tarjetas de datos (`datos` por herramienta) |
+
+Medido (`tests/test_rendimiento_punto_41.py`, caso `portal_asistente`, «¿Cómo va mi proyecto?» sin proveedor de IA):
+**72 → 34 consultas** (143/135 ms), iguales con 2 y con 8 proyectos; explicación en `RUTAS_DEL_PORTAL`. Aún por encima
+de la norma de 30.
 
 | Ruta | Qué hace |
 |---|---|
-| `POST /portal/asistente` | pregunta (`mensaje`, `sesion`, `idioma`); 20/min. Devuelve texto (si hay IA), tarjetas (`tickets`, `articulos`, `datos` por herramienta, `fuentes`, `citas`), `propuesta` (`accion`, `tipo` = `catalogo`/`contrasena`/`peticion`, `titulo`) y el id de la respuesta para valorarla |
+| `POST /portal/asistente` | pregunta (`mensaje`, `sesion`, `idioma`); 20/min. Devuelve texto (si hay IA), tarjetas (`tickets`, `articulos`, `datos` por herramienta, `citas`; `fuentes` queda vacío desde el 93), `propuesta` (`accion`, `tipo` = `catalogo`/`contrasena`/`peticion`, `titulo`) y el id de la respuesta para valorarla |
 | `POST /portal/asistente/acciones/{accion}/confirmar` | crea lo propuesto (ticket del catálogo, restablecimiento o petición `FR-`); 409 si ya no está pendiente |
 | `POST /portal/asistente/acciones/{accion}/cancelar` | descarta la propuesta |
 | `GET /portal/asistente/historial?sesion=` | mensajes de la conversación (para recuperarla al volver) |
@@ -162,9 +187,9 @@ sesión del portal `get_current_client`), y su orquestador `app/services/portal_
 
 Reglas:
 
-- Primero se interpretan las intenciones de soporte; si no es de soporte (o pide algo que no está en el catálogo, o
-  pregunta «cómo va» sin número de ticket), contesta la cuenta. Sin IA responde con reglas: solo tarjetas, sin texto
-  inventado, y avisa de que la IA no está disponible.
+- Una llamada a la IA por pregunta (arriba). Sin IA responde con reglas: solo tarjetas, sin texto inventado, y avisa
+  de que la IA no está disponible. La intención (`intencion`) es la de la primera herramienta de soporte usada, o
+  `none`.
 - **Nada se crea sin confirmar** (`sd_portal_assistant_actions`, con caducidad). Lo que el usuario no puede hacer no se
   le propone: sin `can_request_changes` no hay peticiones; sin `can_view_budget` no hay gasto ni facturas (ni se le
   ofrecen esas herramientas a la IA).
@@ -176,7 +201,7 @@ Reglas:
   (últimos 6 turnos, como primer mensaje del chat, que pide persona directamente).
 - En pantalla nunca hay ids: códigos (`INC-`, `KB-`, `FR-`, `REQ-`) y títulos.
 - Auditoría (`audit_log`, recurso `portal_asistente`): `ASK` por pregunta (motor, intención, herramientas, tipo de
-  propuesta y número de citas y fuentes; **sin el texto**) y `RATE` por valoración (útil o no y si hubo comentario);
+  propuesta y número de citas y artículos; **sin el texto**); cada propuesta de soporte, `PORTAL_ASSISTANT` con su motor y `RATE` por valoración (útil o no y si hubo comentario);
   las confirmaciones y descartes se auditan como siempre (`PORTAL_ASSISTANT` y `portal_asistente_cuenta`).
 - Errores con código: `mensaje_vacio` (422), `respuesta_no_encontrada` (404), los de las propuestas del asistente de
   soporte y `modulo_ia_desactivado`.

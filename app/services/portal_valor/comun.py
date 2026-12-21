@@ -62,6 +62,21 @@ def codigo_nuevo(db, entidad: str, org: str) -> str:
     return siguiente_codigo(db, entidad, prefijo=PREFIJOS[entidad], relleno=4, org_id=org)
 
 
+def ids_de_proyectos(db, cliente) -> list:
+    """Los proyectos del usuario del portal, una vez por petición (93, 21-12-2026).
+
+    Las confirmaciones intermedias (gasto de IA, mensajes) caducan al cliente y cada `get_project_ids()` volvía a
+    cargar sus proyectos y fases: 4 consultas de más en cada pregunta al asistente. Solo para lecturas."""
+    clave = ("_ids_de_proyectos", getattr(cliente, "id", None))
+    en_sesion = getattr(db, "info", None)
+    if isinstance(en_sesion, dict) and clave in en_sesion:
+        return list(en_sesion[clave])
+    ids = list(cliente.get_project_ids() or [])
+    if isinstance(en_sesion, dict):
+        en_sesion[clave] = ids
+    return list(ids)
+
+
 def cliente_de(db, cliente) -> str:
     """La empresa cliente del usuario del portal; 403 `portal_sin_cliente` si no tiene ninguna."""
     if getattr(cliente, "client_org_id", None):
@@ -73,7 +88,7 @@ def cliente_de(db, cliente) -> str:
         valor = en_sesion[clave]
     else:
         from app.models.project import Project
-        ids = cliente.get_project_ids()
+        ids = ids_de_proyectos(db, cliente)
         fila = db.query(Project.client_id).filter(
             Project.organization_id == cliente.organization_id, Project.id.in_(ids),
             Project.client_id.isnot(None)).first() if ids else None
@@ -94,7 +109,7 @@ def exigir(cliente, permiso: str) -> None:
 def proyectos_visibles(db, cliente) -> list:
     """Los proyectos del cliente que el usuario del portal puede ver (los suyos de siempre)."""
     from app.models.project import Project
-    ids = cliente.get_project_ids()
+    ids = ids_de_proyectos(db, cliente)
     if not ids:
         return []
     return (db.query(Project).filter(Project.organization_id == cliente.organization_id, Project.id.in_(ids))

@@ -11,7 +11,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarRange, ExternalLink, FileText, Inbox, MessageSquare } from 'lucide-react'
 import {
-  Aviso, BarraDeFiltros, Button, Cargando, Modal, PieDeModal, Section, Segmentado, Select, StatusBadge, Tabla, Textarea,
+  Aviso, BarraDeFiltros, Button, Cargando, Modal, PieDeModal, Section, Segmentado, Select, SelectorDeContexto, StatusBadge, Tabla, Textarea,
 } from '../ui'
 import { DatosDeFicha } from '../ui/FichaLateral'
 import { useAppT } from '../../i18n/AppLangContext'
@@ -84,7 +84,7 @@ export function PeticionesPortal({ abierta, onAbrir }: { abierta: string | null;
       </BarraDeFiltros>
       {abierta && !isLoading && !elegida && <Aviso tono="info">{t('portalServicio.peticion_no_esta', { codigo: abierta })}</Aviso>}
       <Tabla<Peticion> etiqueta={t('portalServicio.pestana_peticiones')} filas={data} cargando={isLoading} claveDeFila={p => p.codigo} ordenable
-        onFila={p => onAbrir(p.codigo)} vacio={{ icono: <Inbox size={28} />, titulo: t('portalServicio.sin_peticiones') }}
+        onFila={p => onAbrir(p.codigo)} vacio={{ icono: <Inbox />, titulo: t('portalServicio.sin_peticiones') }}
         columnas={[
           { key: 'codigo', label: t('portalServicio.codigo'), cabeceraDeFila: true },
           { key: 'tipo', label: t('portalServicio.tipo'), render: (_, p) => e('tipo_pet', p.tipo), valorOrden: p => e('tipo_pet', p.tipo) },
@@ -161,7 +161,7 @@ export function ReservasPortal() {
           opciones={[{ valor: 'mias', etiqueta: t('portalServicio.mis_reservas') }, { valor: 'todas', etiqueta: t('portalServicio.todas_las_reservas') }]} />
       </BarraDeFiltros>
       <Tabla<Reserva> etiqueta={t('portalServicio.pestana_agenda')} filas={data} cargando={isLoading} claveDeFila={r => r.clave} ordenable onFila={setDetalle}
-        vacio={{ icono: <CalendarRange size={28} />, titulo: t('portalServicio.sin_reservas') }}
+        vacio={{ icono: <CalendarRange />, titulo: t('portalServicio.sin_reservas') }}
         columnas={[
           { key: 'inicio', label: t('portalServicio.cuando'), cabeceraDeFila: true, render: (_, r) => fmtDateTime(r.inicio) },
           { key: 'motivo', label: t('portalServicio.motivo') },
@@ -217,7 +217,7 @@ export function ComentariosPortal() {
   return (
     <>
       <Tabla<Comentario> etiqueta={t('portalServicio.pestana_comentarios')} filas={data} cargando={isLoading} claveDeFila={c => c.clave} ordenable
-        vacio={{ icono: <MessageSquare size={28} />, titulo: t('portalServicio.sin_comentarios') }}
+        vacio={{ icono: <MessageSquare />, titulo: t('portalServicio.sin_comentarios') }}
         columnas={[
           { key: 'fecha', label: t('portalServicio.cuando'), render: (_, c) => fmtDateTime(c.fecha) },
           { key: 'documento', label: t('portalServicio.documento'), cabeceraDeFila: true, render: (_, c) => c.documento ?? '—' },
@@ -262,11 +262,11 @@ export function DemoPortal() {
         ? <Aviso tono="info">{t('portalServicio.demo_apagado')}</Aviso>
         : (
           <div className="u-stack-16">
-            <div className="ui-rejilla-campos">
+            <SelectorDeContexto>
               <Select label={t('portalServicio.cliente')} required placeholder={t('portalServicio.elige_cliente')} value={cliente}
                 options={data.clientes.map(c => ({ value: c.valor, label: c.codigo ? `${c.codigo} · ${c.nombre}` : c.nombre }))}
                 onChange={ev => setCliente(ev.target.value)} />
-            </div>
+            </SelectorDeContexto>
             <p className="u-hint">{t('portalServicio.demo_aviso')}</p>
             <div>
               <Button icon={<ExternalLink />} loading={entrar.isPending} disabled={!cliente} onClick={() => entrar.mutate()}>{t('portalServicio.entrar_como_cliente')}</Button>

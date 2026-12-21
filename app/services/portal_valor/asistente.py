@@ -3,7 +3,7 @@
 Preguntas como «¿cuántas incidencias críticas llevamos este trimestre?», «¿cuánto llevamos gastado en la fase 2?» o
 «¿qué decidimos en la última reunión?». PENDIENTE 91: ya no tiene ruta propia; lo usa el asistente único del portal
 (`app/services/portal_valor/asistente_unico.py`, `POST /portal/asistente`), que le pasa la pregunta cuando no es de
-soporte y guarda la conversación:
+soporte y guarda la conversación (PENDIENTE 93: con sus herramientas, en una sola llamada a la IA):
 
 - **Herramientas de solo lectura** acotadas a la empresa cliente del usuario (`comun.cliente_de`) y a sus permisos
   (`can_view_budget` para gasto y facturas): incidencias, valor, gasto por fase, decisiones de reuniones con el
@@ -11,9 +11,10 @@ soporte y guarda la conversación:
   cerrado) y valida sus argumentos con el mismo esquema que las herramientas MCP (`mcp_herramientas.validar`).
 - **Una escritura con confirmación**: abrir una petición (`feature_request`), propuesta como `PortalAssistantAction`
   (la misma tabla y caducidad del asistente del portal) y creada solo cuando el cliente la confirma.
-- **IA del catálogo** (función `portal_valor`, `call_ai`; nunca un proveedor fijo): elige las herramientas y redacta
-  la respuesta SOLO con sus datos. Sin IA (o con el tratamiento con IA limitado por RGPD) responde con las tarjetas de
-  datos de las herramientas básicas (incidencias, aprobaciones y valor), sin texto inventado.
+- **IA del catálogo** (función `portal_valor`, `call_ai`; nunca un proveedor fijo, `_ia`): PENDIENTE 93, la llama UNA
+  vez por pregunta el asistente único, que le ofrece estas herramientas junto a las de soporte y la base de
+  conocimiento; la IA elige y el servidor las ejecuta y enseña sus tarjetas (la IA nunca ve los datos). Sin IA, el
+  asistente único elige por palabras y ejecuta solo la herramienta que toca.
 - Rastro: cada propuesta y confirmación van a la cadena HMAC; la pregunta la audita el asistente único.
 - PENDIENTE 91: `cuenta_proyectos` (sus proyectos, avance y tareas abiertas; lo que contestaba el chat flotante)
   no necesita empresa cliente; las demás sí (`cliente_de`), y sin ella no se ofrecen.
@@ -32,14 +33,6 @@ from app.services.portal_valor import comun
 logger = logging.getLogger(__name__)
 
 TOPE_DE_FILAS = 20
-_SISTEMA_ELEGIR = (
-    "Eres el asistente del portal de un cliente. Elige qué herramientas de SOLO LECTURA hacen falta para responder "
-    "a su pregunta y, si pide abrir una petición o mejora, propónla. Responde SOLO con JSON: "
-    '{{"herramientas": [{{"nombre": "...", "args": {{...}}}}], "peticion": null | {{"titulo": "...", '
-    '"descripcion": "..."}}}}. Herramientas disponibles: {catalogo}')
-_SISTEMA_REDACTAR = (
-    "Responde a la pregunta del cliente en {idioma}, en 1-4 frases, usando SOLO estos datos (JSON). Si no están, di "
-    "que no lo sabes. Sin identificadores técnicos. Datos: {datos}")
 
 
 # ── Herramientas (solo lectura) ─────────────────────────────────────────────────────────────────────────────────────
@@ -107,7 +100,7 @@ def _facturas(db, cliente, client_id: str, args: dict) -> dict:
 
 def _valor(db, cliente, client_id: str, args: dict) -> dict:
     from app.services.portal_valor.portada import valor
-    datos = valor(db, cliente)
+    datos = valor(db, cliente, con_pendiente=False, con_dinero=False)   # PENDIENTE 93: solo lo que enseña su tarjeta
     return {"indicadores": datos["indicadores"],
             "resultados": [{k: r[k] for k in ("indicador", "unidad", "estado", "objetivo", "real", "progreso")}
                            for r in datos["resultados"]]}
@@ -145,8 +138,6 @@ def _herramientas() -> dict:
 
 #: Herramientas que no necesitan empresa cliente (el resto acota por ella).
 SIN_EMPRESA_CLIENTE = frozenset({"cuenta_proyectos"})
-#: Las que se enseñan sin IA (tarjetas de datos), en este orden.
-POR_DEFECTO = ("cuenta_incidencias", "cuenta_aprobaciones", "cuenta_valor", "cuenta_proyectos")
 
 
 def disponibles(cliente, con_empresa: bool = True) -> dict:
@@ -174,7 +165,7 @@ def ejecutar(db, cliente, nombre: str, args: Optional[dict]) -> dict:
     return h.manejador(db, cliente, comun.cliente_de(db, cliente) if h.extra["empresa"] else None, limpios)
 
 
-# ── Conversación ────────────────────────────────────────────────────────────────────────────────────────────────────
+# ── IA y propuesta (las usa el asistente único) ───────────────────────────────────────────────────────────────────────
 def _ia(db, cliente, mensajes: list, sistema: str) -> Optional[str]:
     from app.services import rgpd_tratamiento as rt
     from app.services.ai_provider_service import call_ai, es_aviso_de_ia
@@ -210,43 +201,6 @@ def _proponer_peticion(db, cliente, peticion: dict) -> Optional[dict]:
                           {"titulo": titulo})
     db.commit()
     return {"accion": propuesta["id"], "tipo": "peticion", "titulo": titulo, "caduca": propuesta["expires_at"]}
-
-
-def responder(db, cliente, mensaje: str, historial: list, idioma: str, *, con_empresa: bool = True,
-              contexto: str = "") -> dict:
-    """La parte de la cuenta del asistente único: herramientas, respuesta y propuesta de petición.
-
-    `respuesta` None = solo tarjetas de datos (sin IA). `contexto`: lo que se añade a la redacción (artículos públicos
-    de la base de conocimiento, `kb_calidad.contexto`). No audita ni guarda la conversación: lo hace quien llama.
-    """
-    utiles = disponibles(cliente, con_empresa)
-    catalogo = json.dumps([{"nombre": h.nombre, "descripcion": h.descripcion, "args": h.propiedades}
-                           for h in utiles.values()], ensure_ascii=False)
-    mensajes = [*historial, {"role": "user", "content": mensaje[:2000]}]
-    plan = _json(_ia(db, cliente, mensajes, _SISTEMA_ELEGIR.format(catalogo=catalogo)))
-    datos, usadas, motor = {}, [], "ia" if plan else "reglas"
-    pedidas = (plan or {}).get("herramientas") or []
-    if not plan:
-        pedidas = [{"nombre": n, "args": {}} for n in POR_DEFECTO]
-    for p in pedidas[:4]:
-        nombre = (p or {}).get("nombre") if isinstance(p, dict) else None
-        if nombre not in utiles:
-            continue
-        try:
-            datos[nombre] = ejecutar(db, cliente, nombre, p.get("args") if isinstance(p.get("args"), dict) else {})
-            usadas.append(nombre)
-        except Exception:
-            logger.info("asistente de la cuenta: %s no disponible", nombre, exc_info=True)
-    respuesta = None
-    if plan:
-        respuesta = _ia(db, cliente, [{"role": "user", "content": mensaje[:2000]}],
-                        _SISTEMA_REDACTAR.format(idioma=idioma,
-                                                 datos=json.dumps(datos, ensure_ascii=False, default=str)[:8000])
-                        + (contexto or ""))
-    propuesta = _proponer_peticion(db, cliente, plan["peticion"]) \
-        if plan and isinstance(plan.get("peticion"), dict) else None
-    return {"respuesta": respuesta.strip() if respuesta else None, "motor": motor, "datos": datos,
-            "herramientas": usadas, "propuesta": propuesta}
 
 
 def confirmar(db, cliente, accion_id: str) -> dict:

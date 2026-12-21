@@ -51,7 +51,7 @@ function FichaDeActivo({ activo, onClose }: { activo: Activo | null; onClose: ()
   // Validar u obsoleto es de gestión: sin ella solo se ve el estado actual (y borrador al proponer).
   const estados = gestiona ? ESTADOS_DE_ACTIVO : ESTADOS_DE_ACTIVO.filter(v => v === f.estado)
   return (
-    <Modal open onClose={onClose} size="xl" title={activo ? `${activo.codigo} · ${activo.nombre}` : t('fde.nuevo_activo')} subtitle={t('fde.activo_ayuda')}>
+    <Modal open onClose={onClose} size="lg" title={activo ? `${activo.codigo} · ${activo.nombre}` : t('fde.nuevo_activo')} subtitle={t('fde.activo_ayuda')}>
       <div className="u-stack-16">
         <div className="ui-rejilla-campos">
           <Input label={t('fde.nombre')} required maxLength={255} value={f.nombre} onChange={ev => setF(x => ({ ...x, nombre: ev.target.value }))} />
@@ -73,7 +73,7 @@ function FichaDeActivo({ activo, onClose }: { activo: Activo | null; onClose: ()
                 { key: 'version_usada', label: t('fde.version_usada'), render: (_, u) => u.version_usada ?? '—' },
                 { key: 'desde', label: t('fde.desde'), render: (_, u) => fmtDate(u.desde) },
                 { key: 'acciones', sortable: false, label: <span className="u-sr-only">{t('fde.acciones')}</span>, render: (_, u) => (
-                  <IconButton variante="caja" ariaLabel={t('fde.quitar_uso', { cliente: u.cliente ?? '' })} onClick={() => quitar.mutate(u)}><Trash2 size={14} /></IconButton>
+                  <IconButton variante="caja" ariaLabel={t('fde.quitar_uso', { cliente: u.cliente ?? '' })} onClick={() => quitar.mutate(u)}><Trash2 /></IconButton>
                 ) },
               ]} />
             <div className="ui-rejilla-campos">
@@ -117,7 +117,7 @@ export default function ActivosFde() {
           options={ESTADOS_DE_ACTIVO.map(v => ({ value: v, label: e('estado_activo', v) }))} onChange={ev => setEstado(ev.target.value)} />
       </BarraDeFiltros>
       <Tabla<Activo> etiqueta={t('fde.activos')} filas={filas} claveDeFila={a => a.codigo} cargando={isLoading} ordenable onFila={a => setAbierto(a.codigo)}
-        vacio={{ icono: <Package size={28} />, titulo: t('fde.sin_activos') }}
+        vacio={{ icono: <Package />, titulo: t('fde.sin_activos') }}
         columnas={[
           { key: 'codigo', label: t('fde.activo'), cabeceraDeFila: true, render: (_, a) => `${a.codigo} · ${a.nombre}`, valorOrden: a => a.codigo },
           { key: 'tipo', label: t('fde.tipo'), render: (_, a) => e('tipo_activo', a.tipo), valorOrden: a => a.tipo },

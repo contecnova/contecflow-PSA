@@ -107,7 +107,7 @@ export default function CatalogoFormacion({ abierto, onAbrir }: { abierto: strin
           options={op('contenido', TIPOS_DE_CONTENIDO)} onChange={ev => setTipo(ev.target.value)} />
       </BarraDeFiltros>
       <Tabla<CursoFila> etiqueta={t('portalServicio.pestana_catalogo')} filas={data} cargando={isLoading} claveDeFila={c => c.codigo} ordenable
-        onFila={c => onAbrir(c.codigo)} vacio={{ icono: <BookOpen size={28} />, titulo: t('portalServicio.sin_cursos') }}
+        onFila={c => onAbrir(c.codigo)} vacio={{ icono: <BookOpen />, titulo: t('portalServicio.sin_cursos') }}
         columnas={[
           { key: 'codigo', label: t('portalServicio.codigo'), cabeceraDeFila: true },
           { key: 'titulo', label: t('portalServicio.titulo') },

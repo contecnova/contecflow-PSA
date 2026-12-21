@@ -6,7 +6,9 @@
 //                      del operador es `PageShell` + `PageHeader` (icono en caja, título, subtítulo, acciones a la
 //                      derecha y «Exportar Excel» si aplica); dentro de Configuración o de una pestaña la cabecera se
 //                      adapta sola (`PaginaIncrustada`, components/layout/incrustacion.ts). Las secciones del portal
-//                      usan `PortalPageHeader` (también cuenta: su nombre contiene «PageHeader»).
+//                      usan `PortalPageHeader` (también cuenta: su nombre contiene «PageHeader»). También cuenta la
+//                      página que entrega su contenido entero a un componente que ya pinta `PageShell` + `PageHeader`
+//                      (CON_CABECERA_PROPIA): la cabecera está, en ese componente, y no se repite.
 //   h1AMano            un `<h1>` fuera del kit: el título de página lo pinta SOLO `PageHeader` (o `PortalPageHeader`
 //                      en el portal). No cuentan los bloques de contenido de un documento (`heading1` de la wiki,
 //                      del roadmap del portal…), que son texto del usuario, no cabeceras.
@@ -30,6 +32,9 @@ export const PANTALLAS_SUELTAS = [
   'src/pages/portal-client/RecuperarContrasena.tsx', // acceso al portal de clientes
 ]
 
+/** Componentes que pintan ellos mismos `PageShell` + `PageHeader`: la página que los usa ya tiene cabecera. */
+const CON_CABECERA_PROPIA = /<VisorDelManual[\s>/]/
+
 /** Donde vive la cabecera estándar (operador y portal). */
 const KIT = /^src\/(components\/ui\/|components\/layout\/PageHeader\.tsx$|pages\/portal-client\/PortalUI\.tsx$|__tests__\/)|\.test\.tsx?$/
 
@@ -47,7 +52,7 @@ export function recuentoCabeceras(raiz) {
     const rel = path.relative(raiz, f).split(path.sep).join('/')
     if (KIT.test(rel) || PANTALLAS_SUELTAS.includes(rel)) continue
     const texto = fs.readFileSync(f, 'utf8')
-    if (/Page\.tsx$/.test(rel) && !/PageHeader|<Page[\s>/]/.test(texto)) r.paginaSinCabecera[rel] = 1
+    if (/Page\.tsx$/.test(rel) && !/PageHeader|<Page[\s>/]/.test(texto) && !CON_CABECERA_PROPIA.test(texto)) r.paginaSinCabecera[rel] = 1
     for (const linea of texto.split('\n')) {
       // Bloques de contenido de un documento (`case 'heading1'`, `block.type === 'heading1'`): no son cabeceras.
       if (/<h1\b/.test(linea) && !/heading1/.test(linea)) r.h1AMano[rel] = (r.h1AMano[rel] || 0) + 1

@@ -1,9 +1,12 @@
-"""Asistente único del portal de clientes (PENDIENTE 91; docs/portal/PORTAL_DE_VALOR.md §8).
+"""Asistente único del portal de clientes (PENDIENTE 91 y 93; docs/portal/PORTAL_DE_VALOR.md §8).
 
 Un solo punto de entrada (`/api/v1/portal/asistente`) en lugar de los tres de antes (`/portal/valor/asistente`,
 `/sd/portal-assistant/*` y `/portal/ai-chat`). Lo que se mide:
 
-- pregunta de la cuenta (tarjetas sin IA; respuesta redactada con IA) y pregunta de proyecto (`cuenta_proyectos`);
+- pregunta de la cuenta (sin IA, solo la herramienta que toca por palabras; con IA, la frase de la IA y las tarjetas de
+  lo que eligió) y pregunta de proyecto (`cuenta_proyectos`);
+- PENDIENTE 93: con IA, UNA sola llamada por pregunta (soporte, base de conocimiento, cuenta y proyectos juntos) y la IA
+  nunca ve los datos;
 - propuesta de ticket del catálogo: nada sin confirmar; confirmada crea el ticket; descartada no crea nada;
 - otra empresa cliente no ve, no confirma ni valora lo de otra; su conversación no se lee;
 - sin permiso de presupuesto no ve las facturas (ni pidiéndolas la IA);
@@ -23,7 +26,7 @@ A = "/api/v1/portal/asistente"
 
 @pytest.fixture
 def ia(monkeypatch):
-    """IA de la cuenta controlada por el test (`respuestas`); la de soporte, apagada (cae a palabras)."""
+    """La única llamada a la IA del asistente, controlada por el test (`respuestas`; sin respuesta, sin IA)."""
     from app.services.portal_valor import asistente as cuenta
     from app.services.service_desk import asistente_del_portal_ia
     estado = {"respuestas": [], "sistemas": []}
@@ -60,32 +63,35 @@ def test_pregunta_de_la_cuenta_sin_ia_responde_con_tarjetas_y_queda_auditada(cli
     _portal(client, pm_token, p.id, "cuenta@cli.example")
     d = _preguntar(client, "¿Cuántas incidencias críticas tuvimos este trimestre?")
     assert d["motor"] == "reglas" and d["respuesta"] is None and d["intencion"] == "none"
-    assert {"cuenta_incidencias", "cuenta_aprobaciones", "cuenta_valor", "cuenta_proyectos"} <= set(d["herramientas"])
+    assert d["herramientas"] == ["cuenta_incidencias"]          # PENDIENTE 93: solo la que toca, no todas las tarjetas
     assert d["datos"]["cuenta_incidencias"]["total"] == 0 and d["sesion"] and d["mensaje"]
     fila = db.query(AuditLog).filter(AuditLog.action == "ASK", AuditLog.resource == "portal_asistente",
                                      AuditLog.resource_id == d["sesion"]).one()
     assert "incidencias críticas" not in json.dumps(fila.new_values or {}, ensure_ascii=False)
 
 
-def test_pregunta_de_la_cuenta_con_ia_redacta_solo_con_sus_datos(client, db, pm_token, ia):
+def test_pregunta_de_la_cuenta_con_ia_elige_y_el_servidor_ensena_los_datos(client, db, pm_token, ia):
     _c, p = _cuenta(db, "Cuenta IA", "CIA1")
     _portal(client, pm_token, p.id, "cuentaia@cli.example")
-    ia["respuestas"] = [json.dumps({"herramientas": [{"nombre": "cuenta_incidencias", "args": {"dias": 90}}]}),
-                        "No habéis tenido incidencias en 90 días."]
+    ia["respuestas"] = [json.dumps({"herramientas": [{"nombre": "cuenta_incidencias", "args": {"dias": 90}}],
+                                    "respuesta": "Estas son vuestras incidencias de los últimos 90 días."})]
     d = _preguntar(client, "¿Cuántas incidencias tuvimos?")
-    assert d["motor"] == "ia" and d["respuesta"] == "No habéis tenido incidencias en 90 días."
-    assert d["herramientas"] == ["cuenta_incidencias"] and '"total": 0' in ia["sistemas"][-1]
+    assert d["motor"] == "ia" and d["respuesta"] == "Estas son vuestras incidencias de los últimos 90 días."
+    assert d["herramientas"] == ["cuenta_incidencias"] and d["datos"]["cuenta_incidencias"]["total"] == 0
+    assert len(ia["sistemas"]) == 1 and "cuenta_incidencias" in ia["sistemas"][0]   # una llamada, con sus herramientas
 
 
 def test_pregunta_de_proyecto(client, db, pm_token, ia):
     _c, p = _cuenta(db, "Proyecto", "PRY1")
     _portal(client, pm_token, p.id, "proyecto@cli.example")
-    ia["respuestas"] = [json.dumps({"herramientas": [{"nombre": "cuenta_proyectos", "args": {}}]}),
-                        "El proyecto va según lo previsto."]
+    ia["respuestas"] = [json.dumps({"herramientas": [{"nombre": "cuenta_proyectos", "args": {}}]})]
     d = _preguntar(client, "¿Qué tal va la implantación?")
     assert d["herramientas"] == ["cuenta_proyectos"]
     assert [x["name"] for x in d["datos"]["cuenta_proyectos"]["projects"]] == ["Implantación Proyecto"]
-    assert "Implantación Proyecto" in ia["sistemas"][-1]
+    assert "Implantación Proyecto" not in ia["sistemas"][-1]          # la IA nunca ve los datos (PENDIENTE 93)
+    # Sin IA, «¿cómo va mi proyecto?» va solo a sus proyectos: ni margen, ni facturas, ni valor.
+    d = _preguntar(client, "¿Cómo va mi proyecto?")
+    assert d["motor"] == "reglas" and d["herramientas"] == ["cuenta_proyectos"]
 
 
 def test_propuesta_de_ticket_confirmada_y_descartada(client, db, pm_token, ia):
@@ -140,13 +146,14 @@ def test_sin_permiso_de_presupuesto_no_ve_facturas(client, db, pm_token, ia):
     plan = json.dumps({"herramientas": [{"nombre": "cuenta_facturas", "args": {}},
                                         {"nombre": "cuenta_valor", "args": {}}]})
     _portal(client, pm_token, p.id, "sinpresu@cli.example", can_view_budget=False)
-    ia["respuestas"] = [plan, "Resumen."]
+    ia["respuestas"] = [plan]
     d = _preguntar(client, "¿Cuánto tenemos pendiente de pagar?")
     assert "cuenta_facturas" not in d["datos"] and d["herramientas"] == ["cuenta_valor"]
     assert "cuenta_facturas" not in ia["sistemas"][0]          # ni siquiera se le ofrece a la IA
+    assert "cuenta_facturas" not in _preguntar(client, "¿Cuánto tenemos pendiente de pagar?")["datos"]   # sin IA, tampoco
 
     _portal(client, pm_token, p.id, "conpresu@cli.example", can_view_budget=True)
-    ia["respuestas"] = [plan, "Resumen."]
+    ia["respuestas"] = [plan]
     d = _preguntar(client, "¿Cuánto tenemos pendiente de pagar?")
     assert "cuenta_facturas" in d["datos"] and "cuenta_facturas" in d["herramientas"]
 
@@ -182,6 +189,36 @@ def test_rgpd_copia_y_supresion_de_sus_conversaciones(client, db, pm_token, ia):
     db.commit()
     assert db.query(AIClientChatSession).filter(AIClientChatSession.id == d["sesion"]).count() == 0
     assert db.query(AIClientChatMessage).filter(AIClientChatMessage.session_id == d["sesion"]).count() == 0
+
+
+def test_con_ia_una_sola_llamada_por_pregunta(client, db, pm_token, monkeypatch):
+    """PENDIENTE 93: tickets, base de conocimiento, cuenta, proyectos y petición en UNA llamada a la IA (antes, hasta
+    tres: intención de soporte, cuenta con redacción y documentación con cita). Se dobla `call_ai`."""
+    from app.services import ai_provider_service
+    _servicio_visible(db)
+    _c, p = _cuenta(db, "Una", "UNA1")
+    _portal(client, pm_token, p.id, "una@cli.example", can_request_changes=True)
+    plan = {"herramientas": [{"nombre": "soporte_tickets", "args": {}},
+                             {"nombre": "buscar_conocimiento", "args": {"consulta": "vpn oficina"}},
+                             {"nombre": "cuenta_incidencias", "args": {"dias": 30}},
+                             {"nombre": "cuenta_proyectos", "args": {}}],
+            "peticion": {"titulo": "Informe por sede", "descripcion": "Desglose por sede"},
+            "respuesta": "Esto es lo que he encontrado."}
+    llamadas: list = []
+
+    def _call_ai(db, messages, system=None, module="general", **k):
+        llamadas.append((module, system or ""))
+        return json.dumps(plan)
+    monkeypatch.setattr(ai_provider_service, "call_ai", _call_ai)
+    for n in (1, 2):
+        d = _preguntar(client, "¿Cómo van mis tickets, la VPN, las incidencias y el proyecto?")
+        # La traducción (si la empresa la tiene) es otra cosa: aquí se cuenta la del asistente.
+        assert [m for m, _s in llamadas if m != "translation"] == ["portal_valor"] * n
+    assert d["motor"] == "ia" and d["respuesta"] == "Esto es lo que he encontrado." and d["aviso"] is None
+    assert d["intencion"] == "ticket_status" and d["herramientas"] == ["cuenta_incidencias", "cuenta_proyectos"]
+    assert d["propuesta"]["tipo"] == "peticion" and d["propuesta"]["titulo"] == "Informe por sede"
+    sistema = llamadas[-1][1]
+    assert "Portátil" in sistema and "Implantación Una" not in sistema   # el catálogo sí; sus datos, nunca
 
 
 def test_las_rutas_de_los_tres_asistentes_antiguos_ya_no_existen(client, db, pm_token):

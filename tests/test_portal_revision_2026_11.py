@@ -121,7 +121,7 @@ def test_EL_HALLAZGO_el_chat_del_portal_solo_ve_los_proyectos_del_cliente(client
     assert otro.status_code in (200, 201), otro.text
     _portal(client, pm_token)
     vistos = []
-    respuestas = iter([json.dumps({"herramientas": [{"nombre": "cuenta_proyectos", "args": {}}]}), "ok"])
+    respuestas = iter([json.dumps({"herramientas": [{"nombre": "cuenta_proyectos", "args": {}}]})])
 
     def _ia(db, cliente, mensajes, sistema):
         vistos.append(sistema)
@@ -130,7 +130,9 @@ def test_EL_HALLAZGO_el_chat_del_portal_solo_ve_los_proyectos_del_cliente(client
     monkeypatch.setattr(asistente_del_portal_ia, "_llamar_ia", lambda *a, **k: None)
     r = client.post("/api/v1/portal/asistente", json={"mensaje": "¿Qué tal vamos?"})
     assert r.status_code == 200, r.text
-    assert "Revision" in vistos[-1] and "De otro cliente" not in vistos[-1]
+    # PENDIENTE 93: la IA (una sola llamada) no ve datos; la tarjeta de sus proyectos solo trae los suyos.
+    assert [x["name"] for x in r.json()["data"]["datos"]["cuenta_proyectos"]["projects"]] == ["Revision"]
+    assert "De otro cliente" not in vistos[-1] and "De otro cliente" not in r.text
 
 
 def test_EL_HALLAZGO_sin_IA_el_cliente_recibe_su_resumen_y_no_instrucciones_internas(client, pm_token, db, monkeypatch):

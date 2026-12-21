@@ -32,7 +32,8 @@ const RE_CLASE_DEL_KIT = /uiinde-estiloetiqueta|ds-field__label/
 const RE_CLASE_ETIQUETA = /(^|[\s_-])(label|lbl|etiqueta|ls)([\s_-]|$)|__label|\{\s*(ls|LS|labelStyle)\s*\}/i
 const RE_VALOR_DE_CONTEXTO = /^(selected)?(project|client|sprint|unit|unidad|proyecto|cliente)(id)?$/i
 // 24-11-2026: también un diálogo propio (`role="dialog"`, p. ej. la ficha flotante de una reserva): es un formulario.
-const CONTENEDORES_DE_FORMULARIO = new Set(['Modal', 'Drawer', 'FormField', 'SelectorDeContexto', 'form', 'dialog'])
+// `group`: un bloque `role="group"` de un formulario (filas que se añaden y quitan, como las asignaciones del SSO).
+const CONTENEDORES_DE_FORMULARIO = new Set(['Modal', 'Drawer', 'FormField', 'SelectorDeContexto', 'form', 'dialog', 'group'])
 const DEL_KIT_O_FUERA = /^src\/(components\/ui\/|__tests__\/)|\.test\.tsx$/
 
 const nombre = (n) => (n.openingElement || n).tagName.getText()
@@ -116,7 +117,7 @@ export function recuentoCampos(raiz) {
       }
       const nom = esElemento(n) || n.kind === K.JsxElement ? nombre(n) : null
       const rol = esElemento(n) ? atributo(n, 'role')?.initializer?.getText() : null
-      const sig = nom ? [...ancestros, nom, ...(rol === '"dialog"' ? ['dialog'] : [])] : ancestros
+      const sig = nom ? [...ancestros, nom, ...(rol === '"dialog"' || rol === '"group"' ? [rol.slice(1, -1)] : [])] : ancestros
       ts.forEachChild(n, (c) => visitar(c, sig))
     }
     visitar(sf, [])

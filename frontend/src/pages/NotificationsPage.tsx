@@ -121,7 +121,7 @@ function NotifItem({ notif, onElegir }: { notif: NotificationItem; onElegir: (n:
   )
   // Sin destino y ya leída no hay nada que hacer con ella: no parece pulsable.
   if (!sinLeer && !notif.destino) {
-    return <div className="notif-row-3 notifica-sx1 notifica-sx3 notifications-page-e1" style={{ '--notifications-page-border': '1px solid transparent' } as CSSProperties}>{contenido}</div>
+    return <div className="notif-row-3 notifica-sx1 notifica-sx3 notif-row-3--leida">{contenido}</div>
   }
   return (
     <Pulsable onClick={() => onElegir(notif)} className={`notif-btn notifica-sx1 notifications-page-e1${sinLeer ? ' notif-btn--sin-leer' : ''}`}

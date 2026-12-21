@@ -25,17 +25,15 @@
  * del directo) en un solo mapa por `n`.
  */
 import React, { useState, useRef, useCallback, useMemo } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import type { ReactNode } from 'react'
 import { extractErr, fmtDateTime } from '../utils/helpers'
 import { useToast } from '../context/ToastContext'
-import { useAuth } from '../context/AuthContext'
-import { puedeAbrir } from '../permisos/navegacion'
 import { useQuery, useMutation } from '@tanstack/react-query'
 import { confirmar } from '../context/ConfirmContext'
 import { aiProvidersApi, nexusAgentApi, apiStream } from '../services/api'
 import type { EjecucionDelAgente, EjecucionDelAgenteResumen, PasoDelAgente } from '../services/api/tipos-analitica'
-import { Button, Card, Checkbox, EmptyState, Pulsable, Section, Spinner, Textarea, Cargando } from '../components/ui'
+import { AvisoDeConfiguracion, usePuedeConfigurar, Button, Card, Checkbox, EmptyState, Pulsable, Section, Spinner, Textarea, Cargando } from '../components/ui'
 import StatusBadge from '../components/ui/StatusBadge'
 import type { StatusBadgeKind } from '../components/ui/StatusBadge'
 import MarkdownText from '../components/ui/MarkdownText'
@@ -238,7 +236,7 @@ function FilaDeHistorial({ ejecucion: e, seleccionada, onAbrir }: { ejecucion: E
 
 export default function ContecflowAgentPage() {
   const t = useAppT()
-  const { puede } = useAuth()
+  const puedeConfigurarIa = usePuedeConfigurar('ai-hub')
   const navegar = useNavigate()
   const isNarrow = useMediaQuery('(max-width: 900px)')
   const toast = useToast()
@@ -418,7 +416,7 @@ export default function ContecflowAgentPage() {
               {defaultProvider.default_model && <> — {defaultProvider.default_model}</>}
               {proveedorDelServidor && <> ({t('nexusagent.config_servidor')})</>}
             </span>
-            <span className="nexus-proveedor__pista">· {puedeAbrir('/ai-hub', puede) ? <Link to="/ai-hub" className="u-accent">{t('nexusagent.configura_proveedores')}</Link> : t('nexusagent.configura_proveedores')}</span>
+            <span className="nexus-proveedor__pista">· {puedeConfigurarIa ? <AvisoDeConfiguracion seccion="ai-hub" variante="enlace" className="u-accent" texto={t('nexusagent.configura_proveedores')} /> : t('nexusagent.configura_proveedores')}</span>
           </div>
         )}
 

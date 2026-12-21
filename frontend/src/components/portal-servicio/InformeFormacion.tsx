@@ -76,7 +76,7 @@ export default function InformeFormacion() {
   if (elegido) return <Detalle clave={elegido} onVolver={() => setElegido(null)} />
   return (
     <Tabla<ResumenCliente> etiqueta={t('portalServicio.pestana_informe')} filas={data} cargando={isLoading} claveDeFila={r => r.clave} ordenable
-      onFila={r => setElegido(r.clave)} vacio={{ icono: <BarChart2 size={28} />, titulo: t('portalServicio.sin_datos') }}
+      onFila={r => setElegido(r.clave)} vacio={{ icono: <BarChart2 />, titulo: t('portalServicio.sin_datos') }}
       columnas={[
         { key: 'cliente', label: t('portalServicio.cliente'), cabeceraDeFila: true, render: (_, r) => textoCliente(r.cliente), valorOrden: r => r.cliente?.nombre },
         { key: 'asignadas', label: t('portalServicio.asignadas'), alinear: 'derecha' },

@@ -8499,6 +8499,7 @@ const en = {
     acceso_intro: 'Choose a person and what they want to do: the application goes through the permissions in order and says which one decides.',
     acceso_usuario: "Person…",
     acceso_ruta: "Permission…",
+    acceso_proyecto: "Project",
     acceso_explicar: "Explain",
     acceso_ayuda_ruta: "The project is optional: choose one to also see what they can do in it.",
     acceso_veredicto_allow: "Allowed",

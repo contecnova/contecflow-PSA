@@ -87,7 +87,7 @@ export default function DivisasSection() {
           <Buscador value={q} retardo={300} onChange={v => { setQ(v); setPagina(1) }} placeholder={t('divisas.buscar')} aria-label={t('divisas.buscar')} />
         </BarraDeFiltros>
         {datos && datos.total === 0 && !tabla.isLoading
-          ? <EmptyState compacto icon={<Coins size={28} />} title={t(q ? 'divisas.sin_resultados' : 'divisas.sin_tipos')} />
+          ? <EmptyState compacto icon={<Coins />} title={t(q ? 'divisas.sin_resultados' : 'divisas.sin_tipos')} />
           : <Tabla etiqueta={t('divisas.tabla_titulo')} columnas={columnas} filas={datos?.items ?? []} claveDeFila={f => f.clave}
               cargando={tabla.isLoading} densidad="compacta" />}
         {datos && <Pagination page={datos.pagina} totalPages={Math.ceil(datos.total / POR_PAGINA)} onChange={setPagina}

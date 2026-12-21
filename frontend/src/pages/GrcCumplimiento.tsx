@@ -11,7 +11,7 @@ import type { AxiosResponse } from 'axios'
 import Pagination from '../components/ui/Pagination'
 import { SMALL_PAGE_SIZE } from '../constants/pagination'
 import { RefreshCw } from 'lucide-react'
-import { Button, Buscador, Spinner, KpiCard, Pulsable, Select, TablaSimple, Input, Cargando, EmptyState, ClientSelect, DocumentoSelect, ProjectSelect, TicketSelect, UserSelect } from '../components/ui'
+import { Button, Buscador, Spinner, KpiCard, Pulsable, Select, TablaSimple, Input, Cargando, EmptyState, ClientSelect, DocumentoSelect, ProjectSelect, TicketSelect, UserSelect, SelectorDeContexto } from '../components/ui'
 import { extractErr, downloadBlob, fmtDate, fmtDateTime } from '../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
 import EvidenciaDeControl from '../components/auditoria/EvidenciaDeControl'
@@ -424,7 +424,7 @@ export function ExplicarAccesoTab() {
         <Buscador value={texto} onChange={setTexto} placeholder={t('grc.acceso_buscar')} aria-label={t('grc.acceso_buscar')} />
         <Select suelto placeholder={t('grc.acceso_ruta')} aria-label={t('grc.acceso_ruta')} value={permiso} onChange={e => { setPermiso(e.target.value); setRes(null) }} className="grc-page-e17"
           options={visibles} />
-        <ProjectSelect value={proyecto} onChange={id => { setProyecto(id); setRes(null) }} />
+        <SelectorDeContexto><ProjectSelect label={t('grc.acceso_proyecto')} value={proyecto} onChange={id => { setProyecto(id); setRes(null) }} /></SelectorDeContexto>
         <Button onClick={explicar} disabled={!usuario || !permiso} loading={cargando}>{t('grc.acceso_explicar')}</Button>
       </div>
       <div className="grc-box-13">

@@ -5,7 +5,7 @@ import { cmdbApi } from '../../services/api'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useValorConRetardo } from '../../hooks/useValorConRetardo'
 import { SEARCH_DEBOUNCE_MS } from '../../constants/timings'
-import { Button, Input } from '../ui'
+import { Button, EmptyState, Input } from '../ui'
 
 export interface CiElegible { id: string; code?: string | null; name?: string | null }
 
@@ -24,7 +24,7 @@ export default function SelectorDeCi({ etiqueta, elegido, onElegir }: {
   return (
     <div className="u-stack-6">
       <Input label={etiqueta} value={texto} onChange={e => setTexto(e.target.value)} hint={t('cmdb88.selector_ayuda')} />
-      {busca && !isFetching && data.length === 0 && <p className="u-text2-sm">{t('cmdb88.sin_resultados')}</p>}
+      {busca && !isFetching && data.length === 0 && <EmptyState compacto title={t('cmdb88.sin_resultados')} />}
       {busca && (
         <div className="u-wrap-6">
           {data.map(c => (

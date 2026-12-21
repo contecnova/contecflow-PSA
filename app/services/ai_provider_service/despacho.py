@@ -345,6 +345,26 @@ def _llamar_con_respaldo(db: Session, p, messages: list, system, model, max_toke
     return None, vacio, SIN_PROVEEDOR
 
 
+def _en_la_peticion(db: Session) -> dict:
+    """Lo que dura lo que la petición (`db.info`); un dict suelto si la sesión no lo tiene (dobles de prueba)."""
+    info = getattr(db, "info", None)
+    return info if isinstance(info, dict) else {}
+
+
+def _proveedor_por_funcion(db: Session, module: str, model, is_superadmin: bool, organization_id):
+    """Proveedor y modelo elegidos para la función en el Hub de IA («Por función»); si el proveedor no está
+    disponible, ninguno (se usa el de siempre)."""
+    ruta = rutas_por_modulo(db, organization_id).get(module) or {}
+    provider_id = None
+    if ruta.get("provider_id"):
+        elegido = _seleccionar_proveedor(db, ruta["provider_id"], is_superadmin, organization_id)
+        if elegido is not None and elegido.is_active and (
+                elegido.status != "error" or db.query(AIProvider.id).filter(
+                    AIProvider.id == elegido.id, _disponible(db)).first()):
+            provider_id = elegido.id
+    return provider_id, model or ruta.get("model")
+
+
 def call_ai(
     db: Session,
     messages: list,
@@ -389,9 +409,8 @@ def call_ai(
     # 21-12-2026 (PENDIENTE 91): si en esta misma petición ya no hubo ningún proveedor para la empresa, no se repite
     # todo (gobierno, auditoría, gasto) para acabar igual: el asistente del portal llama hasta tres veces. No sale
     # nada hacia ninguna IA, así que no hay entrada que filtrar. Solo con «sin proveedor», nunca tras un error puntual.
-    en_sesion = getattr(db, "info", None)
     clave_sin_ia = ("_sin_proveedor_de_ia", organization_id or org_de_la_llamada)
-    if isinstance(en_sesion, dict) and en_sesion.get(clave_sin_ia):
+    if _en_la_peticion(db).get(clave_sin_ia):
         return aviso_sin_proveedor()
     # 23-11-2026 (C-SD2): sin usuario, las politicas de la empresa de la llamada.
     governance_user = _resolver_usuario_de_gobernanza(
@@ -422,14 +441,7 @@ def call_ai(
     # la llamada no pide uno concreto. Si el elegido no esta disponible, el
     # de siempre.
     if not provider_id:
-        ruta = rutas_por_modulo(db, organization_id).get(module) or {}
-        if ruta.get("provider_id"):
-            elegido = _seleccionar_proveedor(db, ruta["provider_id"], is_superadmin, organization_id)
-            if elegido is not None and elegido.is_active and (
-                    elegido.status != "error" or db.query(AIProvider.id).filter(
-                        AIProvider.id == elegido.id, _disponible(db)).first()):
-                provider_id = elegido.id
-        model = model or ruta.get("model")
+        provider_id, model = _proveedor_por_funcion(db, module, model, is_superadmin, organization_id)
     disponibles = _DisponiblesDeLaLlamada(db, organization_id)
     p = _seleccionar_proveedor(db, provider_id, is_superadmin, organization_id, disponibles)
 
@@ -453,8 +465,7 @@ def call_ai(
     # Si falló el provider, devolvemos un texto explícito de error que el
     # caller puede distinguir (#43): prefijo "⚠️". `es_aviso_de_ia()` lo detecta.
     if error_msg == SIN_PROVEEDOR:
-        if isinstance(en_sesion, dict):
-            en_sesion[clave_sin_ia] = True
+        _en_la_peticion(db)[clave_sin_ia] = True
         return aviso_sin_proveedor()
     if error_msg is not None:
         # M45 (auditoría 22-11-2026): al usuario solo el tipo de error (p. ej.

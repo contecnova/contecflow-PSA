@@ -14134,6 +14134,7 @@ const es = {
     acceso_intro: 'Elige una persona y lo que quiere hacer: la aplicación repasa los permisos en su orden y dice cuál decide.',
     acceso_usuario: "Persona…",
     acceso_ruta: "Permiso…",
+    acceso_proyecto: "Proyecto",
     acceso_explicar: "Explicar",
     acceso_ayuda_ruta: "El proyecto es opcional: elígelo para saber también qué puede en él.",
     acceso_veredicto_allow: "Puede",

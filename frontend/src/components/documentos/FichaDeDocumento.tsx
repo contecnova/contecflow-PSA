@@ -311,7 +311,7 @@ function VistaDeTabla({ documentoId, versionId, sinVista }: { documentoId: strin
         <Segmentado aria-label={t('documentos.hojas')} valor={String(hoja)} onChange={v => setHoja(Number(v))}
           opciones={hojas.map((h, i) => ({ valor: String(i), etiqueta: h.nombre || String(i + 1) }))} />
       )}
-      {!actual.filas.length ? <p className="doc-ayuda">{t('documentos.hoja_vacia')}</p> : (
+      {!actual.filas.length ? <EmptyState compacto title={t('documentos.hoja_vacia')} /> : (
         <TablaSimple etiqueta={actual.nombre || t('documentos.hojas')} densidad="compacta" cabeceraFija className="doc-tabla-previa">
           <thead><tr>{actual.filas[0].map((c, j) => <th key={j} scope="col">{c ?? ''}</th>)}</tr></thead>
           <tbody>

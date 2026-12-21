@@ -21,7 +21,7 @@ export default function TiempoDelTicket({ ticketId, onCambio }: { ticketId: stri
   const { puede } = useAuth()
   const trabaja = puede('sd.trabajar')
   const [cantidad, setCantidad] = useState('')
-  const [unidad, setUnidad] = useState('minutes')
+  const [unidadDeTiempo, setUnidadDeTiempo] = useState('minutes')
   const [descripcion, setDescripcion] = useState('')
   const [facturable, setFacturable] = useState(false)
   const { data: apuntes = [] } = useQuery({
@@ -29,7 +29,7 @@ export default function TiempoDelTicket({ ticketId, onCambio }: { ticketId: stri
   })
   const refrescar = () => { qc.invalidateQueries({ queryKey: ['sd-ticket-time', ticketId] }); onCambio() }
   const registrar = useMutation({
-    mutationFn: () => ticketsApi.timelog(ticketId, { minutes: Number(cantidad), unit: unidad, billable: facturable, description: descripcion.trim() || null }),
+    mutationFn: () => ticketsApi.timelog(ticketId, { minutes: Number(cantidad), unit: unidadDeTiempo, billable: facturable, description: descripcion.trim() || null }),
     onSuccess: res => {
       refrescar(); setCantidad(''); setDescripcion('')
       // Dice si el tiempo llegó a los partes o por qué no: sin eso, el agente
@@ -47,7 +47,7 @@ export default function TiempoDelTicket({ ticketId, onCambio }: { ticketId: stri
       <div className="tkd-section-title">{t('service_desk.detail_log_time')}</div>
       <div className="u-wrap-center-8">
         <Input type="number" min={1} aria-label={t('service_desk.detail_time_spent')} placeholder={t('service_desk.detail_time_spent')} value={cantidad} onChange={e => setCantidad(e.target.value)} className="tkd-input--flex1" />
-        <Select suelto placeholder={false} aria-label={t('ticketdetail.unidad')} value={unidad} onChange={e => setUnidad(e.target.value)} className="tkd-input--unit">
+        <Select suelto placeholder={false} aria-label={t('ticketdetail.unidad')} value={unidadDeTiempo} onChange={e => setUnidadDeTiempo(e.target.value)} className="tkd-input--unit">
           <option value="minutes">{t('ticketdetail.unidad_min')}</option>
           <option value="hours">{t('ticketdetail.unidad_h')}</option>
           <option value="days">{t('ticketdetail.unidad_d')}</option>

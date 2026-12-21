@@ -83,7 +83,7 @@ function FichaDeDespliegue({ codigo, clientId, onClose }: { codigo: string | nul
   }
   const titulo = codigo ? `${codigo} · ${ficha.data?.nombre ?? ''}` : t('fde.nuevo_despliegue')
   return (
-    <Modal open onClose={onClose} size="xl" title={titulo} subtitle={ficha.data?.cliente ?? undefined}>
+    <Modal open onClose={onClose} size="lg" title={titulo} subtitle={ficha.data?.cliente ?? undefined}>
       {!datos ? <Spinner /> : (
         <div className="u-stack-16">
           <div className="ui-rejilla-campos">
@@ -120,7 +120,7 @@ function FichaDeDespliegue({ codigo, clientId, onClose }: { codigo: string | nul
           {codigo && ficha.data && (
             <section className="u-stack-8" aria-label={t('fde.historial')}>
               <h3 className="ds-eyebrow">{t('fde.historial')}</h3>
-              {ficha.data.historial.length === 0 ? <p className="u-hint">{t('fde.sin_historial')}</p> : (
+              {ficha.data.historial.length === 0 ? <EmptyState compacto title={t('fde.sin_historial')} /> : (
                 <TablaSimple>
                   <caption className="u-sr-only">{t('fde.historial')}</caption>
                   <thead><tr><th scope="col">{t('fde.fecha')}</th><th scope="col">{t('fde.version')}</th><th scope="col">{t('fde.origen')}</th><th scope="col">{t('fde.detalle')}</th></tr></thead>
@@ -179,7 +179,7 @@ export default function DesplieguesFde() {
       </BarraDeFiltros>
       <Tabla<Despliegue> etiqueta={t('fde.despliegues')} filas={filas} claveDeFila={d => d.id} cargando={isLoading} ordenable
         onFila={d => cambiar('despliegue', d.id)} filaActiva={abierto?.id ?? null}
-        vacio={{ icono: <Server size={28} />, titulo: t('fde.sin_despliegues') }}
+        vacio={{ icono: <Server />, titulo: t('fde.sin_despliegues') }}
         columnas={[
           { key: 'codigo', label: t('fde.despliegue'), cabeceraDeFila: true, render: (_, d) => `${d.codigo} · ${d.nombre}`, valorOrden: d => d.codigo },
           { key: 'cliente', label: t('fde.cuenta') },

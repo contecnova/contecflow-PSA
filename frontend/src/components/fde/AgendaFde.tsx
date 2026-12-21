@@ -8,7 +8,7 @@ import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { MapPin, Plus, Trash2 } from 'lucide-react'
 import {
-  BarraDeFiltros, Button, CampoFecha, Input, Modal, NavegadorDeMes, PieDeModal, RejillaPersonaDia, Segmentado, Select, Spinner,
+  BarraDeFiltros, Button, CampoFecha, EmptyState, Input, Modal, NavegadorDeMes, PieDeModal, RejillaPersonaDia, Segmentado, Select, Spinner,
   Tabla, TablaSimple, Textarea, UserSelect, columnasDeDias, rangoDelMes,
 } from '../ui'
 import type { CeldaDeRejilla, EntradaDeLeyenda, FilaDeRejilla } from '../ui/RejillaPersonaDia'
@@ -73,7 +73,7 @@ function FichaDeEstancia({ estancia, inicial, onClose }: { estancia: Estancia | 
           <>
             <section className="u-stack-8" aria-label={t('fde.gastos')}>
               <h3 className="ds-eyebrow">{t('fde.gastos')}</h3>
-              {datos.gastos.length === 0 ? <p className="u-hint">{t('fde.sin_gastos')}</p> : (
+              {datos.gastos.length === 0 ? <EmptyState compacto title={t('fde.sin_gastos')} /> : (
                 <TablaSimple>
                   <caption className="u-sr-only">{t('fde.gastos')}</caption>
                   <thead><tr><th scope="col">{t('fde.gasto')}</th><th scope="col">{t('fde.fecha')}</th><th scope="col">{t('fde.importe')}</th><th scope="col">{t('fde.estado')}</th><th scope="col">{t('fde.por_viaje')}</th></tr></thead>
@@ -92,7 +92,7 @@ function FichaDeEstancia({ estancia, inicial, onClose }: { estancia: Estancia | 
             </section>
             <section className="u-stack-8" aria-label={t('fde.ausencias')}>
               <h3 className="ds-eyebrow">{t('fde.ausencias')}</h3>
-              {datos.ausencias.length === 0 ? <p className="u-hint">{t('fde.sin_ausencias')}</p> : (
+              {datos.ausencias.length === 0 ? <EmptyState compacto title={t('fde.sin_ausencias')} /> : (
                 <ul className="fde-lista">
                   {datos.ausencias.map((a, i) => <li key={`${a.desde}-${i}`}>{fmtDate(a.desde)} – {fmtDate(a.hasta)} · {t(`estado.${a.estado}`, a.estado)}</li>)}
                 </ul>
@@ -164,7 +164,7 @@ export default function AgendaFde() {
               }} />
           )}
           <Tabla<Estancia> etiqueta={t('fde.estancias')} filas={filas} claveDeFila={x => x.codigo} ordenable onFila={setAbierta}
-            vacio={{ icono: <MapPin size={28} />, titulo: t('fde.sin_estancias') }}
+            vacio={{ icono: <MapPin />, titulo: t('fde.sin_estancias') }}
             columnas={[
               { key: 'codigo', label: t('fde.estancia'), cabeceraDeFila: true },
               { key: 'usuario', label: t('fde.persona'), render: (_, x) => x.usuario ?? '—' },

@@ -68,7 +68,7 @@
     max-width: 100%;
     min-width: 0;
     /* El anillo de foco y el borde de la activa no se cortan contra el borde del desplazamiento. */
-    padding: 2px;
+    padding: var(--space-0-5);
     margin-inline: -2px;
   }
   :where(.uitabs)::-webkit-scrollbar { display: none; }

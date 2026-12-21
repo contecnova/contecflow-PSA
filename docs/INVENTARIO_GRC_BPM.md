@@ -1466,15 +1466,17 @@ escrituras y procesos de módulo.
   a las dos antiguas (no hay solicitante humano).
 - **Auditoría (cadena HMAC, `audit_log`):** `ASK` por pregunta y `RATE` por valoración, recurso `portal_asistente`,
   actor el usuario del portal. Se guarda el motor, la intención, las herramientas, el tipo de propuesta y cuántas citas
-  y fuentes hubo; **ni la pregunta ni el comentario**. Proponer, confirmar y descartar se auditan como antes
+  y artículos hubo (PENDIENTE 93: antes «fuentes»); **ni la pregunta ni el comentario**. Proponer, confirmar y descartar se auditan como antes
   (`PORTAL_ASSISTANT` y `portal_asistente_cuenta`). Las solicitudes y peticiones creadas siguen su proceso.
 - **RGPD:** la conversación (texto de preguntas y respuestas, fecha) está en `ai_client_chat_sessions` y
   `ai_client_chat_messages` (antes las usaba solo la burbuja y **no entraban** en la copia ni en la supresión del
   usuario del portal: hueco cerrado). Ahora `cab_service/gdpr.py` las incluye en la copia (`portal_assistant`) y las
   borra en la supresión, salvo las retenidas por bloqueo legal (tipo `ai_client_chats`). Las valoraciones van a
-  `ai_answer_feedback`; las preguntas a la documentación, a `conocimiento_preguntas`, como hasta ahora. La IA pasa por
-  `rgpd_tratamiento.bloqueado` y por el proveedor de la propia empresa (rutas `portal_assistant`, `portal_valor` y la de
-  la documentación).
+  `ai_answer_feedback`. PENDIENTE 93: el asistente hace UNA llamada a la IA por pregunta (ruta `portal_valor`, con
+  `rgpd_tratamiento.bloqueado` y el proveedor de la propia empresa) y la IA ya **no recibe datos** del cliente (ni de
+  su cuenta, ni tickets, ni artículos): solo la pregunta, los últimos turnos y el catálogo de servicios visible; los
+  datos los enseña el servidor. La documentación se consulta solo como búsqueda (sin IA), así que esas preguntas ya no
+  dejan fila en `conocimiento_preguntas` (la pantalla «Preguntas» del portal sigue igual).
 - **Retención:** la de «Retención de datos» de tipo `ai_client_chats` (bloqueo legal incluido); las propuestas caducan
   con `SD_PORTAL_ASSISTANT_ACTION_TTL_MINUTES`. En el navegador solo se guarda la conversación en curso
   (`sessionStorage`, se borra al cerrar la pestaña).

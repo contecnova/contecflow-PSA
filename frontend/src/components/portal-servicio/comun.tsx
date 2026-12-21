@@ -8,7 +8,7 @@
  * - `ListaDeEleccion`: elegir varios de una lista larga (clientes, productos, personas) con buscador y chips.
  */
 import { useCallback, useMemo, useState } from 'react'
-import { Buscador, Checkbox, Chip, StatusBadge } from '../ui'
+import { Buscador, Checkbox, Chip, EmptyState, StatusBadge } from '../ui'
 import type { StatusBadgeKind } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
@@ -104,13 +104,13 @@ export function ListaDeEleccion({ etiqueta, opciones, elegidos, onChange }: {
       )}
       <Buscador aria-label={t('portalServicio.buscar_en', { que: etiqueta })} placeholder={t('portalServicio.buscar')} value={q} onChange={setQ} />
       {opciones.length === 0
-        ? <p className="u-hint">{t('portalServicio.sin_opciones')}</p>
+        ? <EmptyState compacto title={t('portalServicio.sin_opciones')} />
         : (
           <div className="ds-card ds-card--inset ps-eleccion__lista">
             {filtradas.map(o => (
               <Checkbox key={o.valor} label={o.etiqueta} checked={elegidos.includes(o.valor)} onChange={m => alternar(o.valor, m)} />
             ))}
-            {filtradas.length === MAXIMO_A_LA_VISTA && <p className="u-hint">{t('portalServicio.afina_busqueda')}</p>}
+            {filtradas.length === MAXIMO_A_LA_VISTA && <EmptyState compacto title={t('portalServicio.afina_busqueda')} />}
           </div>
         )}
     </fieldset>

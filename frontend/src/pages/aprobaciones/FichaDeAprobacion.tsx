@@ -10,7 +10,7 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { Check, ExternalLink, X } from 'lucide-react'
 import { approvalsApi } from '../../services/api'
 import type { DatoDeSolicitud, FichaDeSolicitud, PasoDeLaFicha } from '../../services/api/tipos-rendimiento'
-import { Button, DatosDeFicha, EnlaceBoton, FichaLateral, LineaDeTiempo, SeccionDeFicha, StatusBadge, Textarea } from '../../components/ui'
+import { Button, DatosDeFicha, EmptyState, EnlaceBoton, FichaLateral, LineaDeTiempo, SeccionDeFicha, StatusBadge, Textarea } from '../../components/ui'
 import type { EstadoDePaso, PasoDeLinea, StatusBadgeKind } from '../../components/ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useAuth } from '../../context/AuthContext'
@@ -60,7 +60,7 @@ function DetalleDelPaso({ p, t }: { p: PasoDeLaFicha; t: T }) {
       ))}
       {(p.estado === 'en_curso' || p.estado === 'pendiente') && (
         p.pueden_decidir_total === 0
-          ? <div className="ds-muted">{t('approvals.ficha.nadie')}</div>
+          ? <EmptyState compacto title={t('approvals.ficha.nadie')} />
           : <div className="ds-muted">
               {t('approvals.ficha.pueden', { nombres: p.pueden_decidir.join(', ') })}
               {quedan > 0 && ` ${t('approvals.ficha.y_mas', { n: quedan })}`}
@@ -103,7 +103,7 @@ function Contenido({ f, onDecidido }: { f: FichaDeSolicitud; onDecidido: () => v
 
       <SeccionDeFicha titulo={t('approvals.ficha.que_se_aprueba')}>
         {f.datos.length === 0
-          ? <p className="ds-muted">{t('approvals.ficha.sin_datos')}</p>
+          ? <EmptyState compacto title={t('approvals.ficha.sin_datos')} />
           : <DatosDeFicha datos={f.datos.map(d => ({ clave: d.clave, etiqueta: t(`approvals.ficha.dato.${d.clave}`), valor: valorDe(d, t) }))} />}
         {f.pantalla && puedeAbrir(f.pantalla, puede) && (
           <EnlaceBoton to={f.pantalla} size="sm" variant="ghost" icon={<ExternalLink />}>{t('approvals.ficha.abrir')}</EnlaceBoton>

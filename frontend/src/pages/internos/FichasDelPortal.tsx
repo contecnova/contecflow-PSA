@@ -62,7 +62,7 @@ function Bloque({ titulo, children }: { titulo: string; children: ReactNode }) {
 
 function Texto({ valor }: { valor: string | null | undefined }) {
   const t = useT()
-  return valor?.trim() ? <p className="int-ficha__texto">{valor}</p> : <p className="int-nota">{t('internos.ficha_sin_descripcion')}</p>
+  return valor?.trim() ? <p className="int-ficha__texto">{valor}</p> : <EmptyState compacto title={t('internos.ficha_sin_descripcion')} />
 }
 
 function Carga({ cargando, error, children }: { cargando: boolean; error: unknown; children: () => ReactNode }) {
@@ -87,7 +87,7 @@ function FichaProyecto({ cid, id, onClose, onAbrir }: { cid: string; id: string;
           {p.progress != null && <Bloque titulo={t('internos.ficha_avance')}><LoadBar value={p.progress} label={`${fmtNumber(p.progress, 0)}%`} /></Bloque>}
           <Bloque titulo={t('internos.descripcion')}><Texto valor={p.description} /></Bloque>
           <Bloque titulo={t('internos.ficha_hitos')}>
-            {!p.milestones.length ? <p className="int-nota">{t('internos.ficha_sin_hitos')}</p> : (
+            {!p.milestones.length ? <EmptyState compacto title={t('internos.ficha_sin_hitos')} /> : (
               <ul className="int-ficha__lista">
                 {p.milestones.map(h => (
                   <li key={h.id} className="int-ficha__fila">
@@ -104,7 +104,7 @@ function FichaProyecto({ cid, id, onClose, onAbrir }: { cid: string; id: string;
             )}
           </Bloque>
           <Bloque titulo={t('internos.ficha_uat')}>
-            {!p.uat.length ? <p className="int-nota">{t('internos.ficha_sin_uat')}</p> : (
+            {!p.uat.length ? <EmptyState compacto title={t('internos.ficha_sin_uat')} /> : (
               <ul className="int-ficha__lista">
                 {p.uat.map(s => (
                   <li key={s.id}>
@@ -164,7 +164,7 @@ function FichaUat({ id, onClose }: { id: string; onClose: () => void }) {
             </Bloque>
           )}
           <Bloque titulo={t('internos.ficha_casos')}>
-            {!s.cases.length ? <p className="int-nota">{t('internos.ficha_sin_casos')}</p> : (
+            {!s.cases.length ? <EmptyState compacto title={t('internos.ficha_sin_casos')} /> : (
               <ul className="int-ficha__lista">
                 {s.cases.map(c => (
                   <li key={c.id} className="ds-card ds-card--compacto int-ficha__caso">
@@ -225,7 +225,7 @@ function FichaTicket({ cid, id, onClose }: { cid: string; id: string; onClose: (
         <>
           <Bloque titulo={t('internos.descripcion')}><Texto valor={k.description} /></Bloque>
           <Bloque titulo={t('internos.ficha_conversacion')}>
-            {!k.comments.length ? <p className="int-nota">{t('internos.ficha_sin_comentarios')}</p> : (
+            {!k.comments.length ? <EmptyState compacto title={t('internos.ficha_sin_comentarios')} /> : (
               <ul className="int-ficha__lista">
                 {k.comments.map(c => (
                   <li key={c.id} className="ds-card ds-card--compacto int-ficha__caso">

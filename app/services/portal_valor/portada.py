@@ -54,13 +54,16 @@ def _indicadores(db, org: str, client_id: str, filas: list, med: dict, ve_dinero
     return salida
 
 
-def valor(db, cliente) -> dict:
+def valor(db, cliente, *, con_pendiente: bool = True, con_dinero: bool = True) -> dict:
+    """La portada. PENDIENTE 93: la herramienta `cuenta_valor` del asistente pide solo resultados e indicadores
+    (`con_pendiente=False`: ni aprobaciones, ni facturas, ni semáforo, ni informe) y sin dinero (`con_dinero=False`:
+    ni ahorro ni ROI, que su tarjeta no enseña); la pantalla, todo como siempre."""
     from app.services.fde import valor as v
     org = cliente.organization_id
     client_id = comun.cliente_de(db, cliente)
     filas = _resultados(db, org, client_id)
     med = v._mediciones(db, org, [r.id for r in filas])
-    ve_dinero = bool(getattr(cliente, "can_view_budget", False))
+    ve_dinero = con_dinero and bool(getattr(cliente, "can_view_budget", False))
     resultados = []
     for r in filas:
         serie = med[r.id]
@@ -74,8 +77,10 @@ def valor(db, cliente) -> dict:
             "ahorro_anual": comun.num(r.ahorro_anual) if ve_dinero else None,
             "serie": [{"fecha": comun.iso(m.fecha), "valor": comun.num(m.valor)} for m in serie],
         })
-    return {"indicadores": _indicadores(db, org, client_id, filas, med, ve_dinero), "resultados": resultados,
-            "pendiente": _pendiente(db, cliente, client_id)}
+    salida = {"indicadores": _indicadores(db, org, client_id, filas, med, ve_dinero), "resultados": resultados}
+    if con_pendiente:
+        salida["pendiente"] = _pendiente(db, cliente, client_id)
+    return salida
 
 
 def _pendiente(db, cliente, client_id: str) -> dict:

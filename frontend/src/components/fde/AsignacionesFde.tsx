@@ -5,7 +5,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, UserCheck } from 'lucide-react'
-import { BarraDeFiltros, Button, CampoFecha, Checkbox, ClientSelect, Modal, PieDeModal, Select, StatusBadge, Tabla, UserSelect } from '../ui'
+import { BarraDeFiltros, Button, CampoFecha, Checkbox, ClientSelect, Modal, PieDeModal, Select, SelectorDeContexto, StatusBadge, Tabla, UserSelect } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { fmtDate } from '../../utils/helpers'
@@ -83,12 +83,14 @@ export default function AsignacionesFde() {
   })
   return (
     <div className="u-stack-16">
+      <SelectorDeContexto>
+        <ClientSelect label={t('fde.cuenta')} value={cliente} placeholder={t('fde.todas_las_cuentas')} onChange={id => setCliente(id)} />
+      </SelectorDeContexto>
       <BarraDeFiltros acciones={<Button icon={<Plus />} onClick={() => setNueva(true)}>{t('fde.nueva_asignacion')}</Button>}>
-        <ClientSelect ariaLabel={t('fde.cuenta')} value={cliente} placeholder={t('fde.todas_las_cuentas')} onChange={id => setCliente(id)} />
         <Checkbox label={t('fde.solo_vigentes')} checked={vigentes} onChange={setVigentes} />
       </BarraDeFiltros>
       <Tabla<Asignacion> etiqueta={t('fde.asignaciones')} filas={data} claveDeFila={a => a.id} cargando={isLoading} ordenable
-        vacio={{ icono: <UserCheck size={28} />, titulo: t('fde.sin_asignaciones') }}
+        vacio={{ icono: <UserCheck />, titulo: t('fde.sin_asignaciones') }}
         columnas={[
           { key: 'usuario', label: t('fde.persona'), cabeceraDeFila: true, render: (_, a) => a.usuario ?? '—' },
           { key: 'cliente', label: t('fde.cuenta'), render: (_, a) => a.cliente ?? '—' },

@@ -1,7 +1,6 @@
 /** Paquetes de control de la empresa: qué exige cada uno y si se aplica (PENDIENTE 88: había API y no pantalla). */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
-import { Card, Spinner, Switch } from '../ui'
+import { AvisoDeConfiguracion, Card, Spinner, Switch } from '../ui'
 import { useToast } from '../../context/ToastContext'
 import { useAppT } from '../../i18n/AppLangContext'
 import { governanceApi } from '../../services/api'
@@ -23,7 +22,7 @@ export default function PaquetesDePolitica() {
   if (isLoading) return <Spinner />
   return (
     <div className="u-stack-12">
-      <p className="u-text2-sm">{t('governance.paquetes_ayuda')} <Link to="/grc" className="u-accent">{t('governance.ver_evidencias')}</Link></p>
+      <p className="u-text2-sm">{t('governance.paquetes_ayuda')} <AvisoDeConfiguracion seccion="grc" variante="enlace" className="u-accent" texto={t('governance.ver_evidencias')} /></p>
       <div className="gov-grid-2">
         {(data ?? []).map(p => (
           <Card key={p.pack_key}>

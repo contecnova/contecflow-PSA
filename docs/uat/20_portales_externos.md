@@ -966,6 +966,8 @@ Alcance: todo lo que usan personas que no son operadores internos: portal de cli
   5. Ir a otra sección del portal y volver a abrir el asistente.
 - **Esperado:**
   - Las respuestas traen fichas con códigos y títulos (INC-…, KB-…, FR-…); ningún identificador interno.
+  - «¿Cómo va el proyecto?» enseña solo la ficha de sus proyectos (sin incidencias, valor ni facturas que no pidió);
+    con IA, encima una frase corta que presenta las fichas, sin cifras inventadas (PENDIENTE 93).
   - «No, gracias» no crea nada; «Crear petición» crea la petición y enseña su código.
   - El 👍 queda marcado. La conversación sigue al cambiar de sección.
 - **Resultado:** ☐ OK ☐ KO — notas:

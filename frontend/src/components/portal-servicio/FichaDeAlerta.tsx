@@ -162,7 +162,7 @@ export default function FichaDeAlerta({ codigo, onClose }: { codigo: string; onC
 
   if (isLoading || !a) {
     return (
-      <Modal open onClose={onClose} size="xl" title={codigo}>
+      <Modal open onClose={onClose} size="lg" title={codigo}>
         {error ? <Aviso tono="peligro">{t('portalServicio.error')}</Aviso> : <Cargando />}
       </Modal>
     )
@@ -189,7 +189,7 @@ export default function FichaDeAlerta({ codigo, onClose }: { codigo: string; onC
   )
 
   return (
-    <Modal open onClose={onClose} size="xl" title={`${a.codigo} · ${a.titulo}`}
+    <Modal open onClose={onClose} size="lg" title={`${a.codigo} · ${a.titulo}`}
       subtitle={`${e('tipo', a.tipo)} · ${e('gravedad', a.gravedad)}`}>
       <div className="u-stack-16">
         <div className="u-wrap-center-8">

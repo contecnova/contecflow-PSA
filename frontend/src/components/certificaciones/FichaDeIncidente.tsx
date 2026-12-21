@@ -175,7 +175,7 @@ export default function FichaDeIncidente({ id, onClose }: { id: string; onClose:
     </Modal>)
   if (leida) return <LeerComunicacion c={leida} codigo={inc.codigo} onClose={() => setLeida(null)} />
   return (
-    <Modal open title={`${inc.codigo} · ${inc.titulo}`} onClose={onClose} size="xl">
+    <Modal open title={`${inc.codigo} · ${inc.titulo}`} onClose={onClose} size="lg">
       {editando ? <FormularioDeIncidente incidente={inc} onHecho={() => setEditando(false)} onCancelar={() => setEditando(false)} /> : (
         <div className="u-stack-16">
           <div className="cert-rejilla">

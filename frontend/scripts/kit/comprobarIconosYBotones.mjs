@@ -28,7 +28,7 @@ export const ESCALA_DE_ICONOS = [12, 14, 16, 18, 20, 28, 40]
 const ESCALA = new Set(ESCALA_DE_ICONOS)
 const KIT = /^src\/(components\/ui\/|__tests__\/)|\.test\.tsx?$/
 /** Pantallas sueltas (acceso, públicas, errores): las únicas con botón `lg`. */
-const PANTALLAS_SUELTAS = /^src\/(main\.tsx|pages\/(LoginPage|ResetPasswordPage|AprobacionPorCorreoPage|PortalPublicViewPage|IntakeFormPage|ForbiddenPage|NotFoundPage|CallPage)\.tsx|pages\/portal-client\/(portalClientContext|PortalLogin\w*|PortalRecuper\w*)\.tsx)$/
+const PANTALLAS_SUELTAS = /^src\/(main\.tsx|pages\/(LoginPage|ResetPasswordPage|AprobacionPorCorreoPage|PortalPublicViewPage|IntakeFormPage|ForbiddenPage|NotFoundPage|CallPage)\.tsx|pages\/portal-client\/(portalClientContext|PortalLogin\w*|PortalRecuper\w*|EntrarConSso)\.tsx)$/
 
 function archivos(dir, salida = []) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {

@@ -350,7 +350,14 @@ RUTAS_DEL_PORTAL = [
     # políticas de IA 6 y, sin proveedor, cada una de las tres llamadas repetía gobierno, auditoría y gasto. Con las
     # dos cosas guardadas en la petición y sin repetir llamadas sin proveedor, 72, iguales con 2 y con 8 proyectos.
     # Unas 30 son las tarjetas de la cuenta (presupuesto, costes, hitos, aprobaciones), las mismas que antes.
-    ("portal_asistente", "post", "/api/v1/portal/asistente", {"mensaje": "¿Cómo va mi proyecto?"}, 72),
+    # PENDIENTE 93 (21-12-2026, MEDIDO): 72 → 34, iguales con 2 y con 8 proyectos (143/135 ms). Una sola llamada a la
+    # IA por pregunta (aquí sin proveedor: un intento) en vez de tres, y solo la herramienta que toca («¿cómo va mi
+    # proyecto?» = `cuenta_proyectos`; ni incidencias, ni aprobaciones, ni valor con su semáforo y facturas). Sigue por
+    # encima de la norma de 30 (34). Desglosado y bajado a 30 (MEDIDO): los proyectos del cliente se cargaban 3 veces
+    # con sus fases (las confirmaciones intermedias lo caducan; ahora `comun.ids_de_proyectos`, una vez por petición)
+    # y, tras confirmar, leer los ids volvía a cargar la sesión y el mensaje. Quedan: sesión e historial, guardar los
+    # dos mensajes, auditoría con su cadena HMAC, el intento de IA y la traducción de las reglas.
+    ("portal_asistente", "post", "/api/v1/portal/asistente", {"mensaje": "¿Cómo va mi proyecto?"}, 30),
 ]
 
 

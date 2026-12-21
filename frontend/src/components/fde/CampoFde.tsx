@@ -243,7 +243,7 @@ function Parches({ cuenta, onCuenta }: { cuenta: string; onCuenta: (v: string) =
               ) },
             ]} />
           <Tabla etiqueta={t('fde.prs_parche')} filas={data.prs} claveDeFila={x => x.id} densidad="compacta"
-            vacio={{ icono: <GitPullRequest size={28} />, titulo: t('fde.sin_prs_parche') }}
+            vacio={{ icono: <GitPullRequest />, titulo: t('fde.sin_prs_parche') }}
             columnas={[
               { key: 'numero', label: t('fde.pr'), cabeceraDeFila: true, render: (_, x) => (x.url
                 ? <a href={x.url} target="_blank" rel="noopener noreferrer">{x.repositorio} #{x.numero} · {x.titulo}</a>
@@ -289,7 +289,7 @@ export default function CampoFde({ cuenta, onCuenta }: { cuenta: string; onCuent
         </BarraDeFiltros>
         <Tabla<Peticion> etiqueta={t('fde.peticiones')} filas={peticiones} claveDeFila={p => p.codigo} cargando={isLoading} ordenable onFila={setAbierta}
           seleccion={gestiona ? sel : undefined} onSeleccion={gestiona ? (c => setSel(c.map(String))) : undefined}
-          vacio={{ icono: <Lightbulb size={28} />, titulo: t('fde.sin_peticiones') }}
+          vacio={{ icono: <Lightbulb />, titulo: t('fde.sin_peticiones') }}
           columnas={[
             { key: 'codigo', label: t('fde.peticion'), cabeceraDeFila: true, render: (_, p) => `${p.codigo} · ${p.titulo}`, valorOrden: p => p.codigo },
             { key: 'cliente', label: t('fde.cuenta'), render: (_, p) => <EnlaceAFicha tipo="cliente" id={p.client_id} nombre={p.cliente} /> },

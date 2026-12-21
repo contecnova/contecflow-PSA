@@ -28,7 +28,7 @@ export default function RiesgosDeProyecto({ projectId }: { projectId: string }) 
   return (
     <div className="u-stack-10">
       {riesgos.length === 0
-        ? <EmptyState icon={<ShieldCheck size={28} />} title={t('project_detail.no_risks')} action={nuevo || undefined} />
+        ? <EmptyState icon={<ShieldCheck />} title={t('project_detail.no_risks')} action={nuevo || undefined} />
         : (
           <>
             <div className="u-wrap-center-8">{nuevo}<EnlaceBoton to="/risks">{t('project_detail.view_risk_mgmt')}</EnlaceBoton></div>

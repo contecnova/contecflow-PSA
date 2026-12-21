@@ -32,7 +32,8 @@ def get_client_project_data(client_user, db: Session) -> dict:
     de la organizacion y el modelo recibia los de otros clientes. Ahora son los
     proyectos asignados al usuario del portal, como en el resto del portal.
     """
-    ids = client_user.get_project_ids() if hasattr(client_user, "get_project_ids") else []
+    from app.services.portal_valor.comun import ids_de_proyectos
+    ids = ids_de_proyectos(db, client_user) if hasattr(client_user, "get_project_ids") else []
     # Punto 41 (09-12-2026, casos 4 y 5 de RENDIMIENTO): los proyectos por sus columnas y las tareas contadas con un
     # `GROUP BY` (antes, las tareas enteras de cada proyecto, con sus imputaciones y comentarios: 3 consultas por
     # proyecto, y los proyectos otra vez con sus fases).

@@ -938,6 +938,13 @@ o un proveedor de IA reales.
 
 ### Asistente del portal con IA
 
+> **21-12-2026 (PENDIENTE 93):** el portal ya no usa este flujo por separado. El asistente único del portal
+> (`portal_valor/asistente_unico.py`, [portal/PORTAL_DE_VALOR.md §8](portal/PORTAL_DE_VALOR.md)) ofrece estas mismas
+> herramientas (tickets, base de conocimiento, catálogo y contraseña, con las mismas tablas, políticas y propuestas)
+> junto a las de la cuenta en **una sola llamada** a la IA (función `portal_valor`); `SD_PORTAL_ASSISTANT_AI` sigue
+> siendo el interruptor (apagado = palabras). `SD_PORTAL_ASSISTANT_MAX_TOKENS` y la función `portal_assistant` solo
+> los usa ya `asistente_del_portal_ia.entender`, que no tiene ruta. Lo de abajo es el diseño original.
+
 - **Entiende con la IA de la empresa** (módulo `portal_assistant`: su
   proveedor y modelo se eligen en *Hub de IA → Por función*; cuenta para el
   tope de gasto diario y pasa los guardarraíles de gobierno). Elige una

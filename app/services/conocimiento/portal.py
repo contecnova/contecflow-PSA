@@ -126,6 +126,31 @@ def preguntar_portal(db, cliente, pregunta: str, *, lang: Optional[str] = None, 
             "citas": [_para_el_cliente(c) for c in citas]}
 
 
+def citas_del_portal(db, cliente, pregunta: str, *, lang: Optional[str] = None) -> list[dict]:
+    """Solo la búsqueda, sin redactar ni registrar: lo publicado para `cliente` que encaja, con su cita.
+
+    PENDIENTE 93: lo usa el asistente único del portal (herramienta `buscar_conocimiento`), que hace UNA sola llamada
+    a la IA por pregunta; aquí no se llama a la IA (las citas son lo que el cliente ya ve publicado, como el modo
+    `extractos`). [] si la empresa no lo tiene activo, el módulo `conocimiento` está apagado o no hay nada relevante.
+    El hueco de la base de conocimiento lo apunta quien llama (una vez)."""
+    from app.core.modulos_ia import comprobar_modulo
+    from app.core.errores import ErrorDeDominio
+    org = getattr(cliente, "organization_id", None)
+    consulta = (pregunta or "").strip()[:2000]
+    if not consulta or not activo(db, org):
+        return []
+    try:
+        comprobar_modulo(db, org, ajustes.MODULO_IA, None)
+    except ErrorDeDominio:
+        return []
+    b = _buscar.buscar(db, None, consulta, org=org, fuentes_solo=FUENTES_DEL_PORTAL, alcance=alcance_de(cliente),
+                       idioma=_idioma(db, org, cliente, lang))
+    if b.abstencion or not b.resultados:
+        return []
+    extracto = ajustes.de_busqueda(db, org).extracto
+    return [_para_el_cliente(r.cita(n, extracto)) for n, r in enumerate(b.resultados, start=1)]
+
+
 def mis_preguntas(db, cliente, *, pagina: int = 1, tam: int = 25) -> dict:
     from app.models.conocimiento import ConocimientoPregunta as P
     q = db.query(P).filter(P.organization_id == cliente.organization_id, P.client_user_id == cliente.id,

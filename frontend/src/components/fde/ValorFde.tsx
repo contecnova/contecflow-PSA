@@ -76,7 +76,7 @@ function FormularioDeResultado({ clientId, resultado, onClose }: { clientId: str
   })
   const serie = (resultado?.mediciones ?? []).map(x => ({ fecha: fmtDate(x.fecha), valor: x.valor }))
   return (
-    <Modal open onClose={onClose} size="xl" title={resultado ? `${resultado.codigo} · ${resultado.indicador}` : t('fde.nuevo_resultado')} subtitle={t('fde.resultado_ayuda')}>
+    <Modal open onClose={onClose} size="lg" title={resultado ? `${resultado.codigo} · ${resultado.indicador}` : t('fde.nuevo_resultado')} subtitle={t('fde.resultado_ayuda')}>
       <div className="u-stack-16">
         <div className="ui-rejilla-campos">
           <Input className="ui-rejilla-campos__ancho" label={t('fde.indicador')} required maxLength={255} value={f.indicador} onChange={ev => poner({ indicador: ev.target.value })} />
@@ -173,7 +173,7 @@ export default function ValorFde({ cuenta, onCuenta }: { cuenta: string; onCuent
             </div>
           )}
           <Tabla<Resultado> etiqueta={t('fde.resultados')} filas={data.resultados} claveDeFila={r => r.codigo} ordenable
-            onFila={r => setAbierto(r.codigo)} vacio={{ icono: <Target size={28} />, titulo: t('fde.sin_resultados') }}
+            onFila={r => setAbierto(r.codigo)} vacio={{ icono: <Target />, titulo: t('fde.sin_resultados') }}
             columnas={[
               { key: 'codigo', label: t('fde.resultado'), cabeceraDeFila: true, render: (_, r) => `${r.codigo} · ${r.indicador}`, valorOrden: r => r.codigo },
               { key: 'proyecto', label: t('fde.proyecto'), render: (_, r) => (r.proyecto ? `${r.proyecto.codigo} · ${r.proyecto.nombre}` : '—') },

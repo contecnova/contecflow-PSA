@@ -93,9 +93,10 @@ def test_EL_HALLAZGO_la_pregunta_del_cliente_sin_articulo_queda_como_hueco(clien
 def test_el_portal_cita_solo_articulos_publicos(client, admin_token, db, ia):
     _articulo(db, is_public=False)
     _cliente_del_portal(client, admin_token)
-    assert _portal_chat(client, "Como configuro la VPN de la oficina")["fuentes"] == []
+    # PENDIENTE 93: los artículos llegan como tarjetas (`articulos`) de la herramienta `buscar_conocimiento`.
+    assert _portal_chat(client, "Como configuro la VPN de la oficina")["articulos"] == []
     _articulo(db, numero="KB-0902")
-    assert [s["numero"] for s in _portal_chat(client, "Como configuro la VPN de la oficina")["fuentes"]] == ["KB-0902"]
+    assert [s["numero"] for s in _portal_chat(client, "Como configuro la VPN de la oficina")["articulos"]] == ["KB-0902"]
 
 
 def test_EL_HALLAZGO_la_correccion_se_aplica_al_momento(client, admin_token, pm_token, db, ia):
@@ -111,8 +112,8 @@ def test_la_correccion_interna_no_llega_al_cliente(client, admin_token, db, ia):
     client.post("/api/v1/sd/kb/corrections", headers=auth(admin_token), json={
         "question": "¿Cuál es el horario del servicio de soporte?", "answer": "Interno: guardia 24h."})
     _cliente_del_portal(client, admin_token)
-    _portal_chat(client, "cual es el horario del servicio de soporte")
-    assert "guardia 24h" not in ia[-1]
+    d = _portal_chat(client, "cual es el horario del servicio de soporte")
+    assert all("guardia 24h" not in s for s in ia) and "guardia 24h" not in str(d)
 
 
 def test_responder_un_hueco_lo_cierra(client, admin_token, db):

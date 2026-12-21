@@ -27,7 +27,7 @@ function TablaDeAlertas({ filas, cargando, onAbrir, vacio }: {
   const e = useEtiquetaPS()
   return (
     <Tabla<AlertaFila> etiqueta={t('nav.portal_alertas')} filas={filas} cargando={cargando} claveDeFila={a => a.codigo} ordenable
-      onFila={a => onAbrir(a.codigo)} vacio={{ icono: <Bell size={28} />, titulo: vacio }}
+      onFila={a => onAbrir(a.codigo)} vacio={{ icono: <Bell />, titulo: vacio }}
       columnas={[
         { key: 'codigo', label: t('portalServicio.codigo'), cabeceraDeFila: true },
         { key: 'titulo', label: t('portalServicio.titulo'), render: (_, a) => (

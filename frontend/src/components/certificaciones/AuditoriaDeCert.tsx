@@ -5,7 +5,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarClock, Pencil } from 'lucide-react'
-import { Button, DateInput, Modal, PieDeModal, Pulsable, SelectRico, Textarea, UserSelect } from '../ui'
+import { Button, DateInput, EmptyState, Modal, PieDeModal, Pulsable, SelectRico, Textarea, UserSelect } from '../ui'
 import { DatosDeFicha, SeccionDeFicha } from '../ui/FichaLateral'
 import EnlaceAFicha from '../fichas/EnlaceAFicha'
 import { useAppT } from '../../i18n/AppLangContext'
@@ -103,7 +103,7 @@ export function FichaDeAuditoriaCert({ auditoria: a, hallazgos, editable, onPlan
             <SeccionDeFicha titulo={t('cert.plan_de_auditoria')}><p className="cert-texto">{a.plan || '—'}</p></SeccionDeFicha>
             <SeccionDeFicha titulo={t('cert.resultado')}><p className="cert-texto">{a.resultado || '—'}</p></SeccionDeFicha>
             <SeccionDeFicha titulo={t('aud.hallazgos_y_acciones')}>
-              {hallazgos.length === 0 && <p className="cert-apagado">{t('cert.sin_hallazgos')}</p>}
+              {hallazgos.length === 0 && <EmptyState compacto title={t('cert.sin_hallazgos')} />}
               <div className="u-stack-8">
                 {hallazgos.map(h => (
                   <div key={h.id} className="cert-acciones"><Estado valor={h.tipo} /><Estado valor={h.estado} />

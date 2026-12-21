@@ -244,3 +244,8 @@
 
 /* <<< estilos-en-linea */
 .notif-btn--sin-leer:hover { border-color: var(--notif-borde-hover); }
+
+/* Ya leída y sin destino: borde transparente (mismo hueco que las pulsables, sin parecer pulsable). */
+.notif-row-3--leida {
+  border: 1px solid transparent;
+}

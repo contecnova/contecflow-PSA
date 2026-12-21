@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query'
 import { cmdbApi } from '../../services/api'
 import { useAppT } from '../../i18n/AppLangContext'
 import { fmtDateTime } from '../../utils/helpers'
+import { EmptyState } from '../ui'
 import { DatosDeFicha, FichaLateral, SeccionDeFicha } from '../ui/FichaLateral'
 import EnlaceAFicha from '../fichas/EnlaceAFicha'
 import { ListaDeTickets } from '../servicedesk/EnlacesDeTicket'
@@ -22,7 +23,7 @@ export function AtributosDeCi({ ci }: { ci: CI }) {
     ['hostname', ci.hostname], ['ip_address', ci.ip_address], ['version', ci.version],
     ...Object.entries(ci.attributes || {}).filter(([, v]) => typeof v !== 'object'),
   ] as [string, unknown][]).filter(([, v]) => v !== null && v !== undefined && v !== '')
-  if (filas.length === 0) return <p className="u-text2-sm">{t('cmdb88.sin_atributos')}</p>
+  if (filas.length === 0) return <EmptyState compacto title={t('cmdb88.sin_atributos')} />
   return (
     <div className="cmdb-attrs">
       {filas.map(([k, valor]) => {
@@ -78,12 +79,12 @@ export default function FichaDeCi({ id, onClose, acciones }: { id: string; onClo
           {d.description && <SeccionDeFicha titulo={t('cmdb88.descripcion')}><p className="cmdb-drill__desc">{d.description}</p></SeccionDeFicha>}
           <SeccionDeFicha titulo={t('cmdb.attributes')}><AtributosDeCi ci={ci} /></SeccionDeFicha>
           <SeccionDeFicha titulo={t('cmdb.relationships')}>
-            {relaciones.length === 0 ? <p className="u-text2-sm">{t('cmdb.sin_relaciones_definidas')}</p>
+            {relaciones.length === 0 ? <EmptyState compacto title={t('cmdb.sin_relaciones_definidas')} />
               : relaciones.map(r => <div key={r.id} className="cmdb-drill__rel"><RelLinea r={r} ciId={id} /></div>)}
           </SeccionDeFicha>
           <CILinkedAssets ciId={id} />
           <SeccionDeFicha titulo={t('cmdb88.tickets', { n: d.tickets.length })}>
-            {d.tickets.length ? <ListaDeTickets tickets={d.tickets} /> : <p className="u-text2-sm">{t('cmdb88.sin_tickets')}</p>}
+            {d.tickets.length ? <ListaDeTickets tickets={d.tickets} /> : <EmptyState compacto title={t('cmdb88.sin_tickets')} />}
           </SeccionDeFicha>
         </>
       }}

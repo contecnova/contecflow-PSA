@@ -15,6 +15,6 @@
 .uilinea__paso--en_curso .uilinea__punto { border-color: var(--warning); color: var(--warning); }
 .uilinea__paso--hecho:not(:last-child)::before { background: var(--success); }
 .uilinea__paso--omitido .uilinea__titulo, .uilinea__paso--pendiente .uilinea__titulo { color: var(--text-3); }
-.uilinea__cuerpo { min-width: 0; flex: 1; padding-top: 2px; }
+.uilinea__cuerpo { min-width: 0; flex: 1; padding-top: var(--space-0-5); }
 .uilinea__titulo { font-weight: 600; color: var(--text-1); }
 .uilinea__detalle { margin-top: var(--space-1); font-size: var(--text-sm); color: var(--text-2); }

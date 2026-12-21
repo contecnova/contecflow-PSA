@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Pencil, RefreshCcw, Trash2 } from 'lucide-react'
-import { AccionesDeFila, Button, EstadoDeError, IconButton, Modal, Spinner, Table } from '../ui'
+import { AccionesDeFila, Button, EmptyState, EstadoDeError, IconButton, Modal, Spinner, Table } from '../ui'
 import { collabApi } from '../../services/collaborationApi'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
@@ -61,7 +61,7 @@ export default function PoliticasDeRetencion() {
           })}>{t('chat_admin.run_sweep')}</Button>
         </div>
         {q.isLoading ? <Spinner /> : q.isError ? <EstadoDeError error={q.error} onReintentar={() => { void q.refetch() }} />
-          : data.length === 0 ? <div className="cadm-empty">{t('chat_admin.no_policies_hint')}</div> : (
+          : data.length === 0 ? <EmptyState compacto title={t('chat_admin.no_policies_hint')} /> : (
           <Table
             data={data}
             onRowClick={setAbierta}

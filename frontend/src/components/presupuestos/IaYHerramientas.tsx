@@ -88,7 +88,7 @@ export default function IaYHerramientas({ p, datos, dinero }: { p: FichaPresupue
           <Resumen p={p} tipo={datos.tipo_ia} dinero={dinero} />
           <Grafico meses={datos.ia.meses} etiqueta={t('pres.ia_mes_a_mes')} dinero={dinero} />
           {datos.ia.por_agente.length === 0
-            ? <EmptyState compacto icon={<Bot size={28} />} title={t('pres.ia_sin_uso')} />
+            ? <EmptyState compacto icon={<Bot />} title={t('pres.ia_sin_uso')} />
             : <div className="iayh-dos">
                 <Tabla etiqueta={t('pres.ia_por_agente')} columnas={colAgentes} filas={datos.ia.por_agente}
                   claveDeFila={a => `${a.agente}·${a.modelo}`} densidad="compacta" />
@@ -102,7 +102,7 @@ export default function IaYHerramientas({ p, datos, dinero }: { p: FichaPresupue
           <Resumen p={p} tipo={datos.tipo_herramientas} dinero={dinero} />
           <Grafico meses={datos.herramientas.meses} etiqueta={t('pres.herr_mes_a_mes')} dinero={dinero} />
           {datos.herramientas.recursos.length === 0
-            ? <EmptyState compacto icon={<Wrench size={28} />} title={t('pres.herr_sin_recursos')} />
+            ? <EmptyState compacto icon={<Wrench />} title={t('pres.herr_sin_recursos')} />
             : <Tabla etiqueta={t('pres.herr_recursos')} columnas={colRecursos} filas={datos.herramientas.recursos}
                 claveDeFila={r => `${r.nombre}·${r.partida}`} densidad="compacta" />}
         </div>
