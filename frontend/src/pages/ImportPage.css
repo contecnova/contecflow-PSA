@@ -178,19 +178,19 @@
 }
 
 /* ── Estilos en linea extraidos de ImportPage.tsx (#17): estaticos, alternancias por className y valores por variable CSS ── */
-.importpa-sx1.importpa-sx1 {
+.import-page-archivo-valido.import-page-archivo-valido {
   color: var(--success);
 }
-.importpa-sx2.importpa-sx2 {
+.import-page-archivo-invalido.import-page-archivo-invalido {
   color: var(--danger);
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.import-page-e5 {
+.import-page-historial {
   overflow: hidden;
   align-self: start;
 }
-.import-page-e8 {
+.import-page-etiqueta-archivo {
   font-size: var(--text-xs);
   font-weight: 700;
   color: var(--text-2);

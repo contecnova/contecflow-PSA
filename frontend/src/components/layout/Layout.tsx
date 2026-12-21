@@ -330,7 +330,7 @@ function NavGroup({ group, collapsed, alertCount, approvalCount, t, panel, open,
             capa y lo tapaban columnas de las páginas (p. ej. la del chat). */}
         {hoverOpen && createPortal(
           <div ref={flyoutRef} id={idDesplegable} role="group" aria-label={groupLabel}
-            className="nav-hover-preview layo-box-23 layout-e5" style={{ '--layout-top': px(hoverTop - 4) } as CSSProperties}
+            className="nav-hover-preview layo-box-23 layout-posicion-superior" style={{ '--layout-top': px(hoverTop - 4) } as CSSProperties}
             onPointerEnter={abrir} onPointerLeave={cerrarLuego}
           >
             <div className="nav-hover-title">{groupLabel}</div>
@@ -353,7 +353,7 @@ function NavGroup({ group, collapsed, alertCount, approvalCount, t, panel, open,
   }
 
   const lista = (
-    <div className={`layo-grid-1 ${open ? 'layout-m9' : 'layout-m10'}`} id={`nav-group-${group.id}`}>
+    <div className={`layo-grid-1 ${open ? 'layout-grupo-desplegado' : 'layout-grupo-plegado'}`} id={`nav-group-${group.id}`}>
       <div className="layo-box-7">
         <div className="layo-stack-2">
           {visibleItems.map((item, idx) =>
@@ -369,14 +369,14 @@ function NavGroup({ group, collapsed, alertCount, approvalCount, t, panel, open,
   if (!panel) {
     return (
       <div className="layo-sp-2">
-        <IconButton ariaLabel={String(groupLabel)} title={String(groupLabel)} className={`layo-row-17 ${isAnyChildActive ? 'layout-m6' : 'layout-m4'}`} onClick={onToggle} aria-expanded={open} aria-controls={`nav-group-${group.id}`}
+        <IconButton ariaLabel={String(groupLabel)} title={String(groupLabel)} className={`layo-row-17 ${isAnyChildActive ? 'layout-icono-activo' : 'layout-icono-apagado'}`} onClick={onToggle} aria-expanded={open} aria-controls={`nav-group-${group.id}`}
         >
           <span className="layo-row-4">{group.icon}</span>
           <span className="u-flex1">{groupLabel}</span>
           {!open && realVisible.length > 0 && (
             <span className="layo-box-6">{realVisible.length}</span>
           )}
-          <ChevronRight size={12} className={`layout-sx2 ${open ? 'layout-m7' : 'layout-m8'}`} />
+          <ChevronRight size={12} className={`layout-chevron-grupo ${open ? 'layout-chevron-abierto' : 'layout-chevron-cerrado'}`} />
         </IconButton>
         {lista}
       </div>
@@ -398,7 +398,7 @@ function NavGroup({ group, collapsed, alertCount, approvalCount, t, panel, open,
         {!open && <span className="layo-box-6">{realVisible.length}</span>}
         <IconButton ariaLabel={traducir(open ? 'menu_personal.plegar' : 'menu_personal.desplegar', { nombre: groupLabel })}
           aria-expanded={open} aria-controls={`nav-group-${group.id}`} className="nav-cat__flecha" onClick={onToggle}>
-          <ChevronRight size={12} className={`layout-sx2 ${open ? 'layout-m7' : 'layout-m8'}`} />
+          <ChevronRight size={12} className={`layout-chevron-grupo ${open ? 'layout-chevron-abierto' : 'layout-chevron-cerrado'}`} />
         </IconButton>
       </div>
       {lista}
@@ -574,7 +574,7 @@ function TopAppBar({ onSearchOpen, onAiToggle, aiOpen, onChatToggle, chatOpen, c
         >
           <Plus size={16} />
         </IconButton>
-        <Pulsable className={`layo-row-18 layout-sx3 layout-boton-ia${aiOpen ? ' layout-boton-ia--activo' : ''}`} onClick={onAiToggle} title={text.ai_title} aria-label={text.open_ai} aria-pressed={aiOpen}>
+        <Pulsable className={`layo-row-18 layout-boton-redondeado layout-boton-ia${aiOpen ? ' layout-boton-ia--activo' : ''}`} onClick={onAiToggle} title={text.ai_title} aria-label={text.open_ai} aria-pressed={aiOpen}>
           <Brain size={14} />
           <span className="app-topbar-texto">{text.ai_short}</span>
         </Pulsable>
@@ -594,7 +594,7 @@ function TopAppBar({ onSearchOpen, onAiToggle, aiOpen, onChatToggle, chatOpen, c
         {/* PENDIENTE 82: el manual por la página de la pantalla actual; en otra pestaña, para seguir los pasos al lado. */}
         {user && (
           <NavLink to={`/ayuda/${paginaDeAyuda ?? ''}`} target="_blank" rel="noreferrer" title={traducir('ayuda.abrir_titulo')} aria-label={traducir('ayuda.abrir_titulo')}
-            className="layo-row-19 layout-sx3 layout-e13 layout-m15">
+            className="layo-row-19 layout-boton-redondeado layout-borde-dinamico layout-enlace-inactivo">
             <CircleHelp size={14} aria-hidden />
           </NavLink>
         )}
@@ -604,20 +604,20 @@ function TopAppBar({ onSearchOpen, onAiToggle, aiOpen, onChatToggle, chatOpen, c
             de la barra superior (como la campana), visibles desde cualquier pantalla. */}
         {user && puedeAbrir('/calendar', puede) && (
           <NavLink to="/calendar" title={traducir('layoutshell.abrir_calendario')} aria-label={traducir('layoutshell.abrir_calendario')}
-            className={({ isActive }) => `layo-row-19 layout-sx3 layout-e13 ${isActive ? 'layout-m14' : 'layout-m15'}`}>
+            className={({ isActive }) => `layo-row-19 layout-boton-redondeado layout-borde-dinamico ${isActive ? 'layout-enlace-activo' : 'layout-enlace-inactivo'}`}>
             <Calendar size={14} aria-hidden />
           </NavLink>
         )}
         {/* «Mi cuaderno» (migración 202): notas rápidas desde cualquier pantalla. */}
         {user && puede('cuaderno.usar') && (
-          <Pulsable /* eslint-disable-line contec/sin-boton-de-icono-propio -- excepción: conmutador del cuaderno en el cromo de la barra superior */ className={`layo-row-19 layout-sx3 layout-e13 ${notebookOpen ? 'layout-m14' : 'layout-m15'}`} onClick={onNotebookToggle}
+          <Pulsable /* eslint-disable-line contec/sin-boton-de-icono-propio -- excepción: conmutador del cuaderno en el cromo de la barra superior */ className={`layo-row-19 layout-boton-redondeado layout-borde-dinamico ${notebookOpen ? 'layout-enlace-activo' : 'layout-enlace-inactivo'}`} onClick={onNotebookToggle}
             title={traducir('layoutshell.abrir_cuaderno')} aria-label={traducir('layoutshell.abrir_cuaderno')} aria-pressed={notebookOpen}>
             <NotebookPen size={14} aria-hidden />
           </Pulsable>
         )}
         {activeTimer && !activeTimer.paused_at && (
           <NavLink to="/timer"
-            title={topbarTimerSubtitle ? traducir('layoutshell.cronometro_activo', { detalle: topbarTimerSubtitle }) : traducir('layoutshell.cronometro_activo_gestionar')} className="layout-sx4"
+            title={topbarTimerSubtitle ? traducir('layoutshell.cronometro_activo', { detalle: topbarTimerSubtitle }) : traducir('layoutshell.cronometro_activo_gestionar')} className="layout-enlace-menu"
           >
             <span className="layo-box-10" />
             <Timer size={12} />
@@ -881,10 +881,10 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
 
       <aside aria-label={text.main_navigation} role="navigation"
         id="mobile-primary-nav"
-        className={`${mobileOpen ? 'mobile-open' : ''} layout-sx6 ${collapsed && !isOverlayNav ? 'layout-m20' : 'layout-m21'} ${isOverlayNav ? 'layout-nav-superpuesta' : 'layout-nav-fija'}`}
+        className={`${mobileOpen ? 'mobile-open' : ''} layout-barra-lateral ${collapsed && !isOverlayNav ? 'layout-barra-lateral-estrecha' : 'layout-barra-lateral-ancha'} ${isOverlayNav ? 'layout-nav-superpuesta' : 'layout-nav-fija'}`}
       >
         {/* Logo row */}
-        <div className={`layo-row-21 ${collapsed ? 'layout-m24' : 'layout-m25'}`}>
+        <div className={`layo-row-21 ${collapsed ? 'layout-cabecera-estrecha' : 'layout-cabecera-ancha'}`}>
           <div className="layo-row-14">
             <svg viewBox="0 0 16 16" width="16" height="16" fill="none">
               <path d="M12 4C10.8 2.9 9.5 2.5 8 2.5C5 2.5 2.5 5 2.5 8C2.5 11 5 13.5 8 13.5C9.5 13.5 10.8 13.1 12 12"
@@ -900,7 +900,7 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
             <IconButton
               onClick={() => setMobileOpen(false)}
               ariaLabel={t('layout_texto.close_menu')}
-              className="layout-e35"
+              className="layout-accion-colapsar"
             >
               <X size={16} />
             </IconButton>
@@ -908,7 +908,7 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
         </div>
 
         {/* Nav */}
-        <nav className={`layo-stack-4 ${collapsed ? 'layout-m26' : 'layout-m27'}`} aria-label={text.side_menu}>
+        <nav className={`layo-stack-4 ${collapsed ? 'layout-nav-estrecha' : 'layout-nav-estrecha'}`} aria-label={text.side_menu}>
           {personalizando && !collapsed ? (
             <div className="nav-personalizar">
               <div className="nav-personalizar__cabecera">
@@ -943,7 +943,7 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
                     ['ai', text.workspace_ai],
                     ['settings', text.workspace_settings],
                   ].map(([key, label]) => (
-                    <Pulsable className={`layo-box-26 ${workspace === key ? 'layout-m28' : 'layout-m29'}`} key={key} onClick={() => setWorkspace(key)}>
+                    <Pulsable className={`layo-box-26 ${workspace === key ? 'layout-boton-pie-activo' : 'layout-boton-pie-inactivo'}`} key={key} onClick={() => setWorkspace(key)}>
                       {label}
                     </Pulsable>
                   ))}
@@ -968,10 +968,10 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
         </nav>
 
         {/* Footer */}
-        <div className={`layo-stack-5 ${collapsed ? 'layout-m32' : 'layout-m33'}`}>
+        <div className={`layo-stack-5 ${collapsed ? 'layout-pie-estrecho' : 'layout-pie-ancho'}`}>
           <IconButton onClick={() => setCollapsed(c => !c)}
             ariaLabel={collapsed ? text.expand_sidebar : text.collapse_sidebar}
-            className="layout-e36"
+            className="layout-accion-cabecera-grupo"
           >
             {collapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
           </IconButton>
@@ -997,11 +997,11 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
       </aside>
 
       {isOverlayNav && mobileOpen && (
-        <div role="presentation" onMouseDown={() => setMobileOpen(false)} className="mobile-overlay layout-sx7" />
+        <div role="presentation" onMouseDown={() => setMobileOpen(false)} className="mobile-overlay layout-velo-movil" />
       )}
 
       <main id="main-content" aria-label={text.main_content} role="main"
-        className="app-main-shell layout-sx8"
+        className="app-main-shell layout-contenido-principal"
         {...swipeHandlers}>
         <TopAppBar
           botonMenu={!mobileOpen && (

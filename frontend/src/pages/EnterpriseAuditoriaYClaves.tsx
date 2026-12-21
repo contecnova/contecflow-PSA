@@ -56,8 +56,8 @@ function CadenaDeAuditoria() {
         <BotonFichero variant="ghost" accept="application/json,.json" icon={<FileUp />} disabled={!!ocupado} onFichero={comparar}>{t('enterprise.cadena_comparar')}</BotonFichero>
       </div>
       {resultado && (
-        <div role="status" className="ent-box-13 enterpri-sx5 enterprise-page-e7" style={{ '--enterprise-page-border': `1px solid ${color}` } as CSSProperties}>
-          <div className="ent-box-14 enterprise-page-e3" style={{ '--enterprise-page-color': color } as CSSProperties}>
+        <div role="status" className="ent-box-13 enterprise-page-tarjeta-redondeada enterprise-page-borde-dinamico" style={{ '--enterprise-page-border': `1px solid ${color}` } as CSSProperties}>
+          <div className="ent-box-14 enterprise-page-valor-coloreado" style={{ '--enterprise-page-color': color } as CSSProperties}>
             {resultado.ok ? t('enterprise.cadena_ok') : resultado.breaks_total > 0 ? t('enterprise.cadena_rota', { n: resultado.breaks_total }) : t('enterprise.cadena_no_casa')}
           </div>
           <div className="ent-box-15">
@@ -65,7 +65,7 @@ function CadenaDeAuditoria() {
             {resultado.head.entry_hash && <> · {t('enterprise.cadena_cabeza')} #{resultado.head.seq} <code className="ds-codigo u-mono">{resultado.head.entry_hash.slice(0, 16)}…</code></>}
           </div>
           {resultado.expected_head && (
-            <div className={`ent-box-16 ${resultado.expected_head.found ? 'enterpri-sx3' : 'enterpri-sx4'}`}>
+            <div className={`ent-box-16 ${resultado.expected_head.found ? 'enterprise-page-texto-exito' : 'enterprise-page-texto-peligro'}`}>
               {t(resultado.expected_head.found ? 'enterprise.cadena_cabeza_sigue' : 'enterprise.cadena_cabeza_falta', { seq: resultado.expected_head.seq })}
             </div>
           )}
@@ -139,7 +139,7 @@ export function APIKeysTab({ showCreate, setShowCreate }: AltaProps) {
       )}
       {keys.length === 0 ? <EmptyState icon={<Key />} title={traducir('enterprise.sin_api_keys')} description={t('pagina_ent.genera_una_clave_para_integraciones_externas')}
         action={<Button icon={<Plus />} onClick={() => setShowCreate(true)}>{traducir('enterprise.nueva_api_key')}</Button>} /> : (
-        <div className="ds-card ds-card--plano enterprise-page-e2">
+        <div className="ds-card ds-card--plano enterprise-page-tabla-desplazable">
           {keys.map(k => (
             <div key={k.id} className="ent-grid-9">
               <div>

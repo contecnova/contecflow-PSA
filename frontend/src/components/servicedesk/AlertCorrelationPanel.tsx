@@ -82,7 +82,7 @@ function ClusterCard({ cluster, onMerge, merging, expanded, onToggle }: ClusterC
             onClick={() => onMerge(ticketIds, cluster.cluster_id)}
             loading={merging === cluster.cluster_id}
             variant="secondary"
-            size="sm" className="alertcor-sx2"
+            size="sm" className="alert-correlation-panel-boton-fijo"
             icon={<Link2 />}
           >
             {t('alertcorrelation.crear_problema')}
@@ -179,7 +179,7 @@ export default function AlertCorrelationPanel() {
 
   return (
     <div className="u-stack-16">
-      <Card className="alertcor-sx3">
+      <Card className="alert-correlation-panel-tarjeta">
         <div className="alcopa-row-5">
           <div className="alcopa-cabecera">
             <span className="alcopa-txt-4">
@@ -204,7 +204,7 @@ export default function AlertCorrelationPanel() {
         )}
       </Card>
 
-      <Card className="alertcor-sx3">
+      <Card className="alert-correlation-panel-tarjeta">
         <div className="alcopa-box-5">
           {t('alertcorrelation.clusters_de_alertas')}
         </div>

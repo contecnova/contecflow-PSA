@@ -120,27 +120,27 @@
 }
 
 /* ── Estilos en linea extraidos de FinanceDashboardPage.tsx (#17): estaticos, alternancias por className y valores por variable CSS ── */
-.financed-sx1.financed-sx1 {
+.finance-dashboard-page-cabecera-izquierda.finance-dashboard-page-cabecera-izquierda {
   text-align: left;
 }
-.financed-sx2.financed-sx2 {
+.finance-dashboard-page-cabecera-centrada.finance-dashboard-page-cabecera-centrada {
   text-align: center;
 }
-.financed-sx3.financed-sx3 {
+.finance-dashboard-page-fila-normal.finance-dashboard-page-fila-normal {
   background: transparent;
 }
-.financed-sx4.financed-sx4 {
+.finance-dashboard-page-fila-alterna.finance-dashboard-page-fila-alterna {
   background: color-mix(in srgb, var(--text-1) 2%, transparent);
 }
-.financed-sx5.financed-sx5 {
+.finance-dashboard-page-etiqueta-redondeada.finance-dashboard-page-etiqueta-redondeada {
   border-radius: var(--radius-sm);
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.finance-dashboard-page-e1 {
+.finance-dashboard-page-celda-coloreada {
   color: var(--finance-dashboard-page-color);
 }
-.finance-dashboard-page-e2 {
+.finance-dashboard-page-etiqueta-dinamica {
   color: var(--finance-dashboard-page-color);
   background: var(--finance-dashboard-page-background);
   border: var(--finance-dashboard-page-border);

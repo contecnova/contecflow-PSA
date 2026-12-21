@@ -384,7 +384,7 @@ function PortalMyProfile({ changeLang }: { changeLang: ChangeLangFn }) {
       />
 
       {/* Identity card */}
-      <PortalCard className="portalcl-sx4">
+      <PortalCard className="portal-cliente-page-tarjeta-separada">
         <div className="pcl-row">
           <div className="pcl-row-2">{client?.full_name?.charAt(0)?.toUpperCase() || '?'}</div>
           <div className="u-flex1-min0">

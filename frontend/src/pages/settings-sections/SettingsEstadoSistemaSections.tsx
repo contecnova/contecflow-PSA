@@ -76,7 +76,7 @@ export function LogLevelSection() {
           )}
           <div className="u-wrap-8">
             {LEVELS.map(l => (
-              <Pulsable className="seadse-box-33 settings-sx3 settings-advanced-sections-e13" key={l} onClick={() => handleSetBackend(l)} style={{ '--settings-advanced-sections-border': `1px solid ${backendLevel === l ? LEVEL_COLORS[l] : 'var(--surface-4)'}`, '--settings-advanced-sections-background': backendLevel === l ? (alpha(LEVEL_COLORS[l], '22')) : 'var(--surface-3)', '--settings-advanced-sections-color': backendLevel === l ? LEVEL_COLORS[l] : 'var(--text-2)' } as CSSProperties}>
+              <Pulsable className="seadse-box-33 settings-advanced-sections-opcion-redondeada settings-advanced-sections-opcion-dinamica" key={l} onClick={() => handleSetBackend(l)} style={{ '--settings-advanced-sections-border': `1px solid ${backendLevel === l ? LEVEL_COLORS[l] : 'var(--surface-4)'}`, '--settings-advanced-sections-background': backendLevel === l ? (alpha(LEVEL_COLORS[l], '22')) : 'var(--surface-3)', '--settings-advanced-sections-color': backendLevel === l ? LEVEL_COLORS[l] : 'var(--text-2)' } as CSSProperties}>
                 {l}
               </Pulsable>
             ))}
@@ -93,7 +93,7 @@ export function LogLevelSection() {
           </div>
           <div className="u-wrap-8">
             {['DEBUG', 'INFO', 'WARN', 'ERROR', 'SILENT'].map(l => (
-              <Pulsable className="seadse-box-33 settings-sx3 settings-advanced-sections-e13" key={l} onClick={() => handleSetFrontend(l.toLowerCase())} style={{ '--settings-advanced-sections-border': `1px solid ${frontendLevel.toUpperCase() === l ? (LEVEL_COLORS[l] || LEVEL_COLORS['ERROR']) : 'var(--surface-4)'}`, '--settings-advanced-sections-background': frontendLevel.toUpperCase() === l ? (alpha((LEVEL_COLORS[l] || LEVEL_COLORS['ERROR']), '22')) : 'var(--surface-3)', '--settings-advanced-sections-color': frontendLevel.toUpperCase() === l ? (LEVEL_COLORS[l] || LEVEL_COLORS['ERROR']) : 'var(--text-2)' } as CSSProperties}>
+              <Pulsable className="seadse-box-33 settings-advanced-sections-opcion-redondeada settings-advanced-sections-opcion-dinamica" key={l} onClick={() => handleSetFrontend(l.toLowerCase())} style={{ '--settings-advanced-sections-border': `1px solid ${frontendLevel.toUpperCase() === l ? (LEVEL_COLORS[l] || LEVEL_COLORS['ERROR']) : 'var(--surface-4)'}`, '--settings-advanced-sections-background': frontendLevel.toUpperCase() === l ? (alpha((LEVEL_COLORS[l] || LEVEL_COLORS['ERROR']), '22')) : 'var(--surface-3)', '--settings-advanced-sections-color': frontendLevel.toUpperCase() === l ? (LEVEL_COLORS[l] || LEVEL_COLORS['ERROR']) : 'var(--text-2)' } as CSSProperties}>
                 {l}
               </Pulsable>
             ))}
@@ -202,7 +202,7 @@ function SystemSettingItem({ setting }: { setting: FilaAjuste }) {
           {setting.description}
         </div>
       )}
-      <pre className={`ds-codigo ds-codigo--bloque ds-card ds-card--compacto settings-advanced-sections-e14 ${expanded ? 'settings-advanced-sections-m15' : 'settings-advanced-sections-m16'}`}>{expanded ? (formatted || '—') : preview}</pre>
+      <pre className={`ds-codigo ds-codigo--bloque ds-card ds-card--compacto settings-advanced-sections-json-vista ${expanded ? 'settings-advanced-sections-json-expandido' : 'settings-advanced-sections-json-recogido'}`}>{expanded ? (formatted || '—') : preview}</pre>
       <div className="seadse-box-23">
         {isJson ? t('settingsadvanced.n_lineas_json', { n: lineCount }) : t('settingsadvanced.n_caracteres', { n: (setting.value || '').length })}
       </div>
@@ -221,8 +221,8 @@ function AislamientoEnLaBase() {
   if (!data) return null
   const color = data.armed ? 'var(--success)' : 'var(--warning)'
   return (
-    <div className="seadse-box-34 settings-sx2 settings-advanced-sections-e17" role={data.armed ? undefined : 'alert'} style={{ '--settings-advanced-sections-background': `color-mix(in srgb, ${color} 8%, var(--surface-3))`, '--settings-advanced-sections-border': `1px solid color-mix(in srgb, ${color} 30%, var(--surface-4))` } as CSSProperties}>
-      <strong className="settings-advanced-sections-e18" style={{ '--settings-advanced-sections-color': color } as CSSProperties}>{data.armed ? <Lock size={14} aria-hidden /> : <ShieldAlert size={14} aria-hidden />} {data.armed ? t('settingsadvanced.rls_armado') : t('settingsadvanced.rls_desarmado')}</strong>
+    <div className="seadse-box-34 settings-advanced-sections-boton-redondeado settings-advanced-sections-resultado-dinamico" role={data.armed ? undefined : 'alert'} style={{ '--settings-advanced-sections-background': `color-mix(in srgb, ${color} 8%, var(--surface-3))`, '--settings-advanced-sections-border': `1px solid color-mix(in srgb, ${color} 30%, var(--surface-4))` } as CSSProperties}>
+      <strong className="settings-advanced-sections-valor-coloreado" style={{ '--settings-advanced-sections-color': color } as CSSProperties}>{data.armed ? <Lock size={14} aria-hidden /> : <ShieldAlert size={14} aria-hidden />} {data.armed ? t('settingsadvanced.rls_armado') : t('settingsadvanced.rls_desarmado')}</strong>
       <div className="seadse-box-24">
         {t('settingsadvanced.rls_detalle', { rol: data.role ?? '—', n: data.tables_with_rls ?? 0, total: data.tables_expected ?? 0 })}
         {data.reason ? ` · ${data.reason}` : ''}

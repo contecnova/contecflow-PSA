@@ -42,15 +42,15 @@
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.campanas-yplantillas-e1 {
+.campanas-yplantillas-tarjeta {
   border: 1px solid var(--surface-4);
   border-radius: var(--radius-md);
   padding: var(--space-3);
 }
-.campanas-yplantillas-m2 {
+.campanas-yplantillas-plazo-vencido {
   color: var(--danger);
 }
-.campanas-yplantillas-m3 {
+.campanas-yplantillas-plazo-vigente {
   color: var(--text-3);
 }
 /* <<< estilos-en-linea */

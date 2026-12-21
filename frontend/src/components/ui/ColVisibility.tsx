@@ -70,7 +70,7 @@ export function useColVisibility(allCols: ColumnDef[], storageKey: string): UseC
 
     return (
       <div ref={ref} className="uicolvisi-box-1">
-        <button className={`uicolvisi-row-2 colvisib-sx1 col-visibility-boton${open ? ' col-visibility-boton--abierto' : ''}`}
+        <button className={`uicolvisi-row-2 col-visibility-boton-columnas col-visibility-boton${open ? ' col-visibility-boton--abierto' : ''}`}
           onClick={() => setOpen((o) => !o)}
           type="button"
           title={t('uikit.mostrar_ocultar_columnas')}
@@ -95,8 +95,8 @@ export function useColVisibility(allCols: ColumnDef[], storageKey: string): UseC
               const isChecked = visible.includes(col.id)
               const isFirst = col.id === allCols[0].id
               return (
-                <label key={col.id} className={`col-toggle-item ${isFirst ? 'col-visibility-m4' : 'col-visibility-m5'}`}>
-                  <input className={`uicolvisi-box-5 ${isFirst ? 'col-visibility-m6' : 'col-visibility-m7'}`}
+                <label key={col.id} className={`col-toggle-item ${isFirst ? 'col-visibility-opcion-bloqueada' : 'col-visibility-opcion-libre'}`}>
+                  <input className={`uicolvisi-box-5 ${isFirst ? 'col-visibility-casilla-bloqueada' : 'col-visibility-casilla-libre'}`}
                     type="checkbox"
                     checked={isChecked}
                     aria-label={col.label}

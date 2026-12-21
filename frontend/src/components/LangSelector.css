@@ -10,12 +10,12 @@
 }
 
 /* ── Estilos estaticos extraidos de LangSelector.tsx (#17) ── */
-.langsele-sx1.langsele-sx1 {
+.lang-selector-boton-redondeado.lang-selector-boton-redondeado {
   border-radius: var(--radius-md);
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.lang-selector-e4 {
+.lang-selector-lista {
   display: flex;
   gap: var(--space-1-5);
   flex-wrap: wrap;

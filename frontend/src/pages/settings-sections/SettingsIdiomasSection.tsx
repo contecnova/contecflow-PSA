@@ -230,7 +230,7 @@ export function IdiomasSection() {
             <div className="u-wrap-10">
               {/* Operator-facing picker: only well-covered locales (pl/zh hidden). */}
               {AVAILABLE_LANGUAGES.map(l => (
-                <Pulsable className={`seadse-box-31 settings-sx2 settings-idioma-operador${operatorLang === l.code ? ' settings-idioma-operador--activo' : ''}`} key={l.code} onClick={() => setOperatorLang(l.code)}>
+                <Pulsable className={`seadse-box-31 settings-advanced-sections-boton-redondeado settings-idioma-operador${operatorLang === l.code ? ' settings-idioma-operador--activo' : ''}`} key={l.code} onClick={() => setOperatorLang(l.code)}>
                   {l.label}
                   {operatorLang === l.code && <span className="seadse-box-3"><Check size={14} aria-hidden /></span>}
                 </Pulsable>
@@ -250,7 +250,7 @@ export function IdiomasSection() {
               <div className="u-text2-xs-mb4">{t('settingsadvanced.idioma_a_editar')}</div>
               <div className="u-row-6">
                 {APP_LANGUAGES.filter(l => l.code !== 'es').map(l => (
-                  <Pulsable className={`seadse-box-30 settings-sx1 settings-idioma${appLang === l.code ? ' settings-idioma--activo' : ''}`} key={l.code} onClick={() => setAppLang(l.code)}>
+                  <Pulsable className={`seadse-box-30 settings-advanced-sections-boton-redondeado-sm settings-idioma${appLang === l.code ? ' settings-idioma--activo' : ''}`} key={l.code} onClick={() => setAppLang(l.code)}>
                     {l.label}
                   </Pulsable>
                 ))}
@@ -288,15 +288,15 @@ export function IdiomasSection() {
               const currentVal = getAppVal(appLang, item.module, item.key)
               const isModified = leerRuta(appEdits[item.module], item.key) !== undefined
               return (
-                <div className={`seadse-grid-7 ${idx % 2 === 0 ? 'settings-advanced-sections-m5' : 'settings-advanced-sections-m6'}`} key={item.full_key}>
+                <div className={`seadse-grid-7 ${idx % 2 === 0 ? 'settings-advanced-sections-fila-normal' : 'settings-advanced-sections-fila-resaltada'}`} key={item.full_key}>
                   <div>
                     <span className="seadse-box-9">{item.module}</span>
-                    <span className={`ds-codigo seadse-txt-3 ${isModified ? 'settings-advanced-sections-m7' : 'settings-advanced-sections-m8'}`}>{item.key}</span>
+                    <span className={`ds-codigo seadse-txt-3 ${isModified ? 'settings-advanced-sections-texto-aviso' : 'settings-advanced-sections-texto-secundario'}`}>{item.key}</span>
                   </div>
                   <div className="seadse-box-10">
                     {item.base_es}
                   </div>
-                  <Input aria-label={item.full_key} value={currentVal} onChange={e => setAppVal(appLang, item.module, item.key, e.target.value)} placeholder={item.base_es} inputClassName={isModified ? 'settings-advanced-sections-m9' : 'settings-advanced-sections-m10'} />
+                  <Input aria-label={item.full_key} value={currentVal} onChange={e => setAppVal(appLang, item.module, item.key, e.target.value)} placeholder={item.base_es} inputClassName={isModified ? 'settings-advanced-sections-campo-aviso' : 'settings-advanced-sections-campo-normal'} />
                 </div>
               )
             })}
@@ -327,7 +327,7 @@ export function IdiomasSection() {
               <div className="u-text2-xs-mb4">{t('settingsadvanced.idioma_a_editar')}</div>
               <div className="u-row-6">
                 {PORTAL_LANGUAGES.filter(l => l.code !== 'es').map(l => (
-                  <Pulsable className={`seadse-box-30 settings-sx1 settings-idioma${portalLang === l.code ? ' settings-idioma--activo' : ''}`} key={l.code} onClick={() => setPortalLang(l.code)}>
+                  <Pulsable className={`seadse-box-30 settings-advanced-sections-boton-redondeado-sm settings-idioma${portalLang === l.code ? ' settings-idioma--activo' : ''}`} key={l.code} onClick={() => setPortalLang(l.code)}>
                     <span className="u-text3-xs">{l.code.toUpperCase()}</span> {l.label}
                   </Pulsable>
                 ))}
@@ -365,13 +365,13 @@ export function IdiomasSection() {
                   ?? TEXTOS_PORTAL[portalLang]?.[key] ?? ''
                 const isModified = portalEdits[key]?.[portalLang] !== undefined
                 return (
-                  <div className={`seadse-grid-8 ${idx % 2 === 0 ? 'settings-advanced-sections-m5' : 'settings-advanced-sections-m6'}`} key={key}>
-                    <span className={`ds-codigo seadse-txt-3 ${isModified ? 'settings-advanced-sections-m7' : 'settings-advanced-sections-m8'}`}>{key}</span>
+                  <div className={`seadse-grid-8 ${idx % 2 === 0 ? 'settings-advanced-sections-fila-normal' : 'settings-advanced-sections-fila-resaltada'}`} key={key}>
+                    <span className={`ds-codigo seadse-txt-3 ${isModified ? 'settings-advanced-sections-texto-aviso' : 'settings-advanced-sections-texto-secundario'}`}>{key}</span>
                     <span className="seadse-box-10">{base_es}</span>
                     <Input aria-label={key} value={currentVal} onChange={e => {
                         setPortalEdits(prev => ({ ...prev, [key]: { ...(prev[key] || {}), [portalLang]: e.target.value } }))
                         setHasUnsaved(true)
-                      }} placeholder={base_es} inputClassName={isModified ? 'settings-advanced-sections-m9' : 'settings-advanced-sections-m10'} />
+                      }} placeholder={base_es} inputClassName={isModified ? 'settings-advanced-sections-campo-aviso' : 'settings-advanced-sections-campo-normal'} />
                   </div>
                 )
               })}

@@ -70,7 +70,7 @@
   transition: all 0.15s;
 }
 
-/* PENDIENTE 55 [A4]: cabecera de columna sin orden, con la letra de `.table-controls-e3`. */
+/* PENDIENTE 55 [A4]: cabecera de columna sin orden, con la letra de `.table-controls-boton-cabecera`. */
 .table-controls-cabecera {
   display: flex;
   align-items: center;
@@ -82,7 +82,7 @@
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.table-controls-e3 {
+.table-controls-boton-cabecera {
   display: flex;
   align-items: center;
   gap: var(--space-1);
@@ -98,7 +98,7 @@
   padding: 0;
   font-family: inherit;
 }
-.table-controls-e8 {
+.table-controls-selector-filtro {
   /* 23-11-2026: mismo alto, radio y letra que Select/Input del kit (antes 33 px
      junto a un buscador de 35-38 px). */
   box-sizing: border-box;
@@ -111,36 +111,36 @@
   font-family: inherit;
   cursor: pointer;
 }
-.table-controls-m1 {
+.table-controls-opcion-activa {
   background: var(--accent-muted);
   color: var(--accent);
 }
-.table-controls-m2 {
+.table-controls-opcion-inactiva {
   background: transparent;
   color: var(--text-2);
 }
-.table-controls-m4 {
+.table-controls-alineado-derecha {
   justify-content: flex-end;
 }
-.table-controls-m5 {
+.table-controls-alineado-izquierda {
   justify-content: flex-start;
 }
-.table-controls-m6 {
+.table-controls-orden-activo {
   color: var(--accent);
 }
-.table-controls-m7 {
+.table-controls-orden-inactivo {
   color: var(--text-2);
 }
-.table-controls-m9 {
+.table-controls-filtro-activo {
   background: var(--accent-muted);
   color: var(--accent);
   font-weight: 600;
 }
-.table-controls-m10 {
+.table-controls-filtro-inactivo {
   background: var(--surface-3);
   color: var(--text-1);
   font-weight: 400;
 }
 /* <<< estilos-en-linea */
 /* PENDIENTE 94 (E, 21-12-2026): paso del ratón por una cabecera que no ordena, en la hoja (antes, desde JS). */
-.table-controls-e3.table-controls-m7:hover { color: var(--text-1); }
+.table-controls-boton-cabecera.table-controls-orden-inactivo:hover { color: var(--text-1); }

@@ -186,10 +186,10 @@ export function LoadBar({ value, max = 100, height = 5, label, modo = 'carga' }:
   const pct   = Math.min((value / max) * 100, 100)
   const color = modo === 'avance' ? 'var(--accent)' : value > max ? 'var(--danger)' : value / max > 0.85 ? 'var(--warning)' : 'var(--success)'
   return (
-    <div className="uiinde-box-14 ui-index-e2" role="progressbar" aria-valuenow={Math.round(value)} aria-valuemin={0} aria-valuemax={max}
+    <div className="uiinde-box-14 ui-alto-dinamico" role="progressbar" aria-valuenow={Math.round(value)} aria-valuemin={0} aria-valuemax={max}
       aria-label={label || `${Math.round(pct)}%`}
       style={{ '--ui-index-height': px(height) } as CSSProperties}>
-      <div className="uiinde-box-15 ui-index-e3" style={{ '--ui-index-width': `${pct}%`, '--ui-index-background': color } as CSSProperties} />
+      <div className="uiinde-box-15 ui-barra-dinamica" style={{ '--ui-index-width': `${pct}%`, '--ui-index-background': color } as CSSProperties} />
     </div>
   )
 }
@@ -211,9 +211,9 @@ export function Avatar({ name = '', size = 34, url }: AvatarProps) {
   ]
   const [from, to] = palettes[name.charCodeAt(0) % palettes.length]
   return url ? (
-    <img className="uiinde-box-16 ui-index-e4" src={url} alt={name} loading="lazy" decoding="async" style={{ '--ui-index-width': px(size), '--ui-index-height': px(size) } as CSSProperties} />
+    <img className="uiinde-box-16 ui-imagen-dinamica" src={url} alt={name} loading="lazy" decoding="async" style={{ '--ui-index-width': px(size), '--ui-index-height': px(size) } as CSSProperties} />
   ) : (
-    <div className="uiinde-row-6 ui-index-e5"
+    <div className="uiinde-row-6 ui-avatar-dinamico"
       role="img"
       aria-label={name || 'Usuario'}
       style={{ '--ui-index-width': px(size), '--ui-index-height': px(size), '--ui-index-font-size': px(Math.round(size * 0.36)), '--ui-index-background': `linear-gradient(145deg, ${from}, ${to})` } as CSSProperties}>
@@ -313,13 +313,13 @@ export function KpiCard({ icon, label, value, sub, accent, danger, warning, tren
   return (
     <Raiz className={`ds-card ui-kpi${onClick ? ' ui-kpi--boton' : ''}`} {...(onClick ? { type: 'button' as const, onClick, 'aria-label': ariaLabel } : {})}>
       <div className="ui-kpi__fila">
-        <div className="ui-kpi__valor ui-index-e6" style={{ '--ui-index-color': valueColor } as CSSProperties}>
+        <div className="ui-kpi__valor ui-tendencia-coloreada" style={{ '--ui-index-color': valueColor } as CSSProperties}>
           {value}
         </div>
         {(icono || trend !== undefined) && (
           <div className="ui-kpi__extra">
             {trend !== undefined && (
-              <span className="uiinde-txt-6 ui-index-e6" style={{ '--ui-index-color': trendColor } as CSSProperties}>
+              <span className="uiinde-txt-6 ui-tendencia-coloreada" style={{ '--ui-index-color': trendColor } as CSSProperties}>
                 {trend > 0 ? '↑' : trend < 0 ? '↓' : '—'} {Math.abs(trend)}%
               </span>
             )}
@@ -502,7 +502,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(function Inp
   }
   const adornos = Boolean(icono || iconoFinal || onLimpiar)
   const conValor = value != null && String(value) !== ''
-  const clases = ['uiinde-box-18 index-sx3 ui-campo-borde', error ? 'ui-campo-borde--error' : '', icono ? 'ui-input--icono-ini' : '', (iconoFinal || onLimpiar) ? 'ui-input--icono-fin' : '', inputClassName ?? ''].filter(Boolean).join(' ')
+  const clases = ['uiinde-box-18 ui-redondeado-md ui-campo-borde', error ? 'ui-campo-borde--error' : '', icono ? 'ui-input--icono-ini' : '', (iconoFinal || onLimpiar) ? 'ui-input--icono-fin' : '', inputClassName ?? ''].filter(Boolean).join(' ')
   const campo = (
     <input className={clases}
       ref={unirRef}
@@ -618,7 +618,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(fun
           {label}{required && <span className="u-danger" aria-hidden="true"> *</span>}
         </label>
       )}
-      <textarea className={`uiinde-box-18 index-sx3 ui-campo-borde${error ? ' ui-campo-borde--error' : ''} ui-textarea${inputClassName ? ` ${inputClassName}` : ''}`}
+      <textarea className={`uiinde-box-18 ui-redondeado-md ui-campo-borde${error ? ' ui-campo-borde--error' : ''} ui-textarea${inputClassName ? ` ${inputClassName}` : ''}`}
         ref={ref}
         rows={rows}
         {...resto}
@@ -687,7 +687,7 @@ export function Select({ label, value, onChange, options = [], children, classNa
   const conVaciaPropia = options.some(o => o.value === '') || React.Children.toArray(children).some(c =>
     React.isValidElement<{ value?: unknown }>(c) && c.type === 'option' && c.props.value === '')
   const control = (
-    <select className={`uiinde-box-19 index-sx3 ui-campo-borde${error || ariaInvalid ? ' ui-campo-borde--error' : ''} ${vacio ? 'ui-index-m9' : 'ui-index-m8'}${tamano === 'sm' ? ' ui-select--sm' : ''}${suelto ? ' ui-select--suelto' : ''}${suelto && className ? ` ${className}` : ''}`}
+    <select className={`uiinde-box-19 ui-redondeado-md ui-campo-borde${error || ariaInvalid ? ' ui-campo-borde--error' : ''} ${vacio ? 'ui-select-vacio' : 'ui-select-con-valor'}${tamano === 'sm' ? ' ui-select--sm' : ''}${suelto ? ' ui-select--suelto' : ''}${suelto && className ? ` ${className}` : ''}`}
       {...resto}
       id={suelto ? id : base}
       value={value} onChange={onChange}
@@ -727,7 +727,7 @@ interface SpinnerProps {
 export function Spinner({ size = 22, color = 'var(--accent)', label }: SpinnerProps) {
   const t = useTextoUi()
   return (
-    <div className="uiinde-box-20 ui-index-e10" role="status" aria-label={label ?? t('uikit.cargando')} style={{ '--ui-index-width': px(size), '--ui-index-height': px(size), '--ui-index-border-top-color': color } as CSSProperties} />
+    <div className="uiinde-box-20 ui-spinner-dinamico" role="status" aria-label={label ?? t('uikit.cargando')} style={{ '--ui-index-width': px(size), '--ui-index-height': px(size), '--ui-index-border-top-color': color } as CSSProperties} />
   )
 }
 
@@ -879,9 +879,9 @@ export function Modal({ open, onClose, title, children, width, size, subtitle, f
   return (
     <div
       onMouseDown={e => { if (e.target === e.currentTarget) e.preventDefault(); pedirCierre() }}
-      role="presentation" className="index-sx4"
+      role="presentation" className="ui-fondo-modal"
     >
-      <div className="uiinde-box-21 index-sx5 ui-index-e11"
+      <div className="uiinde-box-21 ui-sombra-dialogo ui-ancho-maximo-dinamico"
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
@@ -960,9 +960,9 @@ export function DataTable<T>({ columns, data = [], loading, emptyIcon = 'inbox',
       {pages > 1 && (
         <div className="uiinde-row-5">
           <span className="u-text3-xs">{t('uikit.n_registros', { n: sorted.length })}</span>
-          <button type="button" aria-label={t('pagination.anterior')} className={`uiinde-btnbase ${page === 0 ? 'ui-index-m16' : 'ui-index-m17'}`} onClick={() => setPage(p => Math.max(0, p-1))} disabled={page === 0}>‹</button>
+          <button type="button" aria-label={t('pagination.anterior')} className={`uiinde-btnbase ${page === 0 ? 'ui-boton-inactivo' : 'ui-boton-activo'}`} onClick={() => setPage(p => Math.max(0, p-1))} disabled={page === 0}>‹</button>
           <span className="uiinde-box-10">{page+1} / {pages}</span>
-          <button type="button" aria-label={t('pagination.siguiente')} className={`uiinde-btnbase ${page === pages-1 ? 'ui-index-m16' : 'ui-index-m17'}`} onClick={() => setPage(p => Math.min(pages-1, p+1))} disabled={page === pages-1}>›</button>
+          <button type="button" aria-label={t('pagination.siguiente')} className={`uiinde-btnbase ${page === pages-1 ? 'ui-boton-inactivo' : 'ui-boton-activo'}`} onClick={() => setPage(p => Math.min(pages-1, p+1))} disabled={page === pages-1}>›</button>
         </div>
       )}
     </div>

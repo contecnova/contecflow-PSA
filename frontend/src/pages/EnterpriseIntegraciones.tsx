@@ -134,7 +134,7 @@ export function IntegrationsTab() {
                   <span className="ent-label-6" aria-hidden><Icono size={20} /></span>
                   <div>
                     <div className="u-base-700">{integ.name || cat.label}</div>
-                    <div className={`u-xs ${integ.is_active ? 'enterpri-sx3' : 'enterpri-sx4'}`}>
+                    <div className={`u-xs ${integ.is_active ? 'enterprise-page-texto-exito' : 'enterprise-page-texto-peligro'}`}>
                       {integ.is_active ? t('pagina_ent.activa') : t('pagina_ent.inactiva')}
                       {integ.last_sync_at && t('pagina_ent.ultimo_sync', { v1: fmtDate(integ.last_sync_at) })}
                     </div>
@@ -158,7 +158,7 @@ export function IntegrationsTab() {
 
           {/* Test result */}
           {testResult && (
-            <div className={`ent-row-8 enterpri-sx5 enterprise-page-resultado${testResult.ok ? '' : ' enterprise-page-resultado--error'}`}>
+            <div className={`ent-row-8 enterprise-page-tarjeta-redondeada enterprise-page-resultado${testResult.ok ? '' : ' enterprise-page-resultado--error'}`}>
               <span className="ent-resultado">{testResult.ok ? <CheckCircle2 size={14} aria-hidden /> : <XCircle size={14} aria-hidden />} {testResult.message}</span>
               <IconButton ariaLabel={t('pagina_ent.cerrar')} onClick={() => setTestResult(null)}><X size={14} aria-hidden /></IconButton>
             </div>
@@ -174,7 +174,7 @@ export function IntegrationsTab() {
         {CATALOG.map((cat) => { const Icono = iconoIntegracion(cat.type); return (
           <Pulsable key={cat.type} aria-pressed={configuring?.type === cat.type} onClick={() => configurar(cat, integrations.find(i => i.integration_type === cat.type))}
             type="button"
-            className="ent-btn-8 enterpri-sx8 ent-catalogo"
+            className="ent-btn-8 enterprise-page-boton-redondeado ent-catalogo"
           >
             <div className="ent-box-9" aria-hidden><Icono size={22} /></div>
             <div className="ent-box-10">{cat.label}</div>
@@ -200,14 +200,14 @@ export function IntegrationsTab() {
                     modo={field.type === 'time' ? 'hora' : field.type === 'date' ? 'fecha' : 'fechaHora'}
                     value={String(form.config?.[field.key] || '')}
                     onChange={v => setForm(f => ({ ...f, config: { ...f.config, [field.key]: v } }))}
-                    className="enterprise-page-e19"
+                    className="enterprise-page-campo-fecha"
                   />
                 ) : (
                   <Input id={`${idCampo}-${field.key}`} aria-labelledby={`${idCampo}-et-${field.key}`}
                     type={field.type || 'text'}
                     value={form.config?.[field.key] || ''}
                     onChange={e => setForm(f => ({ ...f, config: { ...f.config, [field.key]: e.target.value } }))}
-                    inputClassName="enterprise-page-e19"
+                    inputClassName="enterprise-page-campo-fecha"
                     placeholder={field.placeholder ? t(`pagina_ent.int_ph_${configuring.type}_${field.key}`, field.placeholder) : ''}
                   />
                 )}

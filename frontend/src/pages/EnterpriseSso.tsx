@@ -10,7 +10,6 @@ import { authApi, enterpriseApi } from '../services/api'
 import type { ConfigSso } from '../services/api/tipos'
 import { Button, EmptyState, IconButton, StatusBadge, Select, Checkbox, Input, Textarea } from '../components/ui'
 import { CheckCircle2, KeyRound, Pencil, Plus, Trash2, XCircle } from 'lucide-react'
-import useMediaQuery from '../hooks/useMediaQuery'
 import { useRolesReales } from '../hooks/useRolesReales'
 import { type AltaProps } from './EnterpriseComun'
 import { CamposEntraId, ENTRA_VACIO, MapeoDeRoles, asignacionesA, asignacionesDesde, useGruposDeEntra, type FilaDeRol } from './EnterpriseSsoEntra'  // PENDIENTE 63
@@ -21,7 +20,6 @@ export function SSOTab({ showCreate, setShowCreate }: AltaProps) {
   const roles = useRolesReales()
   const idCampo = useId()
   const traducir = useAppT()
-  const isNarrow = useMediaQuery('(max-width: 900px)')
   const toast = useToast()
   const qc = useQueryClient()
   const [testResult, setTestResult] = useState<{valid?:boolean; issues?:string[]}|null>(null)
@@ -145,7 +143,7 @@ export function SSOTab({ showCreate, setShowCreate }: AltaProps) {
       </div>
 
       {/* Información de integración */}
-      <div className="enterprise-page-e10">
+      <div className="enterprise-page-bloque-tarjeta">
         <div className="ent-box-23">{traducir('enterprise.como_integrar_sso')}</div>
         <div className="ent-box-24">
           {traducir('enterprise.1_registra_contecflow_como_aplicacion_en_tu')}<br/>
@@ -158,9 +156,9 @@ export function SSOTab({ showCreate, setShowCreate }: AltaProps) {
 
       {/* Formulario de creación */}
       {showCreate && (
-        <div className="ds-card ds-card--compacto enterprise-page-e11">
+        <div className="ds-card ds-card--compacto enterprise-page-bloque-destacado">
           <div className="ent-box-25">{editId ? traducir('enterprise.sso_editar') : traducir('enterprise.nuevo_proveedor_sso')}</div>
-          <div className={`ent-grid-10 ${isNarrow ? 'enterpri-sx10' : 'enterpri-sx11'}`}>
+          <div className="ent-grid-10 ui-rejilla-campos">
             <Select label={t('pagina_ent.proveedor')} placeholder={false} id={`${idCampo}-1`} value={form.provider} disabled={!!editId} onChange={e => {
                 const info: { label?: string; discovery?: string } = PROVIDER_INFO[e.target.value] || {}
                 setForm(f => ({ ...f, provider: e.target.value, oidc_discovery_url: info.discovery || '' }))
@@ -231,7 +229,7 @@ export function SSOTab({ showCreate, setShowCreate }: AltaProps) {
         configs.map(c => {
           const info = PROVIDER_INFO[c.provider] || { label: c.provider }
           return (
-            <div key={c.id} className="ds-card ds-card--compacto enterprise-page-e13">
+            <div key={c.id} className="ds-card ds-card--compacto enterprise-page-bloque-aire">
               <div className="ent-row-11">
                 <div className="ent-row-7">
                   <span className="ent-label-10" aria-hidden><KeyRound size={20} /></span>
@@ -266,8 +264,8 @@ export function SSOTab({ showCreate, setShowCreate }: AltaProps) {
 
       {/* Resultado del test */}
       {testResult && (
-        <div className={`ds-card ds-card--compacto enterprise-page-e13 ${testResult.valid ? 'enterprise-page-m14' : 'enterprise-page-m15'}`}>
-          <div className={`ent-box-31 ent-resultado ${testResult.valid ? 'enterpri-sx3' : 'enterpri-sx4'}`}>
+        <div className={`ds-card ds-card--compacto enterprise-page-bloque-aire ${testResult.valid ? 'enterprise-page-resultado-correcto' : 'enterprise-page-resultado-fallido'}`}>
+          <div className={`ent-box-31 ent-resultado ${testResult.valid ? 'enterprise-page-texto-exito' : 'enterprise-page-texto-peligro'}`}>
             {testResult.valid ? <CheckCircle2 size={14} aria-hidden /> : <XCircle size={14} aria-hidden />}
             {testResult.valid ? t('pagina_ent.configuracion_valida') : t('pagina_ent.configuracion_incompleta')}
           </div>

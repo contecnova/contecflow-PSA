@@ -164,28 +164,20 @@
 }
 
 /* ── Estilos estaticos extraidos de JiraIntegrationPage.tsx (#17) ── */
-.jirainte-sx1 {
+.jira-integration-page-boton-expandido {
   flex: 1;
 }
 
 /* ── Estilos en linea extraidos de JiraIntegrationPage.tsx (#17): estaticos, alternancias por className y valores por variable CSS ── */
-.jirainte-sx2.jirainte-sx2 {
+.jira-integration-page-rejilla-simple.jira-integration-page-rejilla-simple {
   grid-template-columns: minmax(0, 1fr);
 }
-.jirainte-sx3.jirainte-sx3 {
+.jira-integration-page-rejilla-doble.jira-integration-page-rejilla-doble {
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
-}
-.jirainte-sx4.jirainte-sx4 {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-.jirainte-sx5.jirainte-sx5 {
-  cursor: pointer;
-  opacity: 1;
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.jira-integration-page-e1 {
+.jira-integration-page-campo-token {
   width: 100%;
   background: var(--surface-3);
   border: 1px solid var(--surface-4);
@@ -198,16 +190,16 @@
   box-sizing: border-box;
   padding-right: var(--space-10);
 }
-.jira-integration-page-e3 {
+.jira-integration-page-etiqueta-dinamica {
   background: var(--jira-integration-page-background);
 }
-.jira-integration-page-e4 {
+.jira-integration-page-fila-copiar {
   display: flex;
   gap: var(--space-2);
   align-items: center;
   margin-top: var(--space-1-5);
 }
-.jira-integration-page-e5 {
+.jira-integration-page-valor-copiable {
   flex: 1;
   min-width: 0;
   overflow-x: auto;

@@ -28,12 +28,12 @@ export default function Breadcrumbs({ items = [] }: Props) {
               </span>
             ) : (
               <NavLink
-                to={item.to} className="breadcru-sx1"
+                to={item.to} className="breadcrumbs-enlace"
               >
                 {item.label}
               </NavLink>
             )}
-            {!isLast && <ChevronRight size={12} className="breadcru-sx2" />}
+            {!isLast && <ChevronRight size={12} className="breadcrumbs-separador" />}
           </span>
         )
       })}

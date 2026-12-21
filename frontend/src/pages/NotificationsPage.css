@@ -186,59 +186,44 @@
 }
 
 /* ── Estilos en linea extraidos de NotificationsPage.tsx (#17): estaticos, alternancias por className y valores por variable CSS ── */
-.notifica-sx1.notifica-sx1 {
+.notifications-page-fila-redondeada.notifications-page-fila-redondeada {
   border-radius: var(--radius-md);
 }
-.notifica-sx2.notifica-sx2 {
-  background: var(--surface-2);
-  cursor: pointer;
-}
-.notifica-sx3.notifica-sx3 {
+.notifications-page-fila-inerte.notifications-page-fila-inerte {
   background: transparent;
   cursor: default;
 }
-.notifica-sx4.notifica-sx4 {
+.notifications-page-titulo-no-leido.notifications-page-titulo-no-leido {
   font-weight: 700;
 }
-.notifica-sx5.notifica-sx5 {
+.notifications-page-titulo-leido.notifications-page-titulo-leido {
   font-weight: 400;
 }
-.notifica-sx6.notifica-sx6 {
+.notifications-page-tiempo-real-activo.notifications-page-tiempo-real-activo {
   color: var(--success);
 }
-.notifica-sx7.notifica-sx7 {
+.notifications-page-tiempo-real-inactivo.notifications-page-tiempo-real-inactivo {
   color: var(--text-3);
 }
-.notifica-sx8.notifica-sx8 {
+.notifications-page-punto-conectado.notifications-page-punto-conectado {
   background: var(--success);
 }
-.notifica-sx9.notifica-sx9 {
+.notifications-page-punto-desconectado.notifications-page-punto-desconectado {
   background: var(--text-3);
-}
-.notifica-sx10.notifica-sx10 {
-  border-radius: var(--radius-md);
-}
-.notifica-sx11.notifica-sx11 {
-  background: var(--accent-muted);
-  color: var(--accent);
-}
-.notifica-sx12.notifica-sx12 {
-  background: transparent;
-  color: var(--text-2);
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.notifications-page-e1 {
+.notifications-page-fila-borde-dinamico {
   border: var(--notifications-page-border);
 }
-.notifications-page-e2 {
+.notifications-page-insignia-dinamica {
   background: var(--notifications-page-background);
 }
-.notifications-page-e3 {
+.notifications-page-tarjeta-dinamica {
   background: var(--notifications-page-background);
   border: var(--notifications-page-border);
 }
-.notifications-page-e4 {
+.notifications-page-texto-dinamico {
   color: var(--notifications-page-color);
 }
 

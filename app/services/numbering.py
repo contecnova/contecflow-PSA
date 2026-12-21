@@ -140,7 +140,12 @@ CODIGO_DE_ENTIDAD: dict[str, tuple[str, str, str]] = {
     "portal_peticion": ("app.models.portal_autoservicio", "PeticionDelPortal", "codigo"),
     "portal_curso": ("app.models.training", "Course", "codigo"),
     "portal_certificado": ("app.models.training", "Certification", "cert_id"),
+    # PENDIENTE 95a (migración 379): reglas de segregación de funciones «SOD-001».
+    "sod_rule": ("app.models.billing_reports", "SodRule", "code"),
 }
+
+#: Serie de las reglas SoD (solo al crear la secuencia de la empresa; la configurada manda).
+PREFIJO_REGLA_SOD = "SOD-"
 
 
 def _columna_de_codigo(entity: str):

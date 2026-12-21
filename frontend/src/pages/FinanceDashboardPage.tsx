@@ -314,7 +314,7 @@ export default function FinanceDashboardPage(): JSX.Element {
               <thead>
                 <tr className="findash-row">
                   {[t('pagina_findash.proyecto'), t('pagina_findash.ingresos'), t('pagina_findash.costes'), t('pagina_findash.margen'), '%'].map((col, i) => (
-                    <th key={col} className={`findash-th ${i === 0 ? 'financed-sx1' : 'financed-sx2'}`}>{col}</th>
+                    <th key={col} className={`findash-th ${i === 0 ? 'finance-dashboard-page-cabecera-izquierda' : 'finance-dashboard-page-cabecera-centrada'}`}>{col}</th>
                   ))}
                 </tr>
               </thead>
@@ -326,7 +326,7 @@ export default function FinanceDashboardPage(): JSX.Element {
                   const pct  = rev > 0 ? Math.round((mgn / rev) * 100) : 0
                   const mColor = pct >= 30 ? COLOR.success : pct >= 15 ? COLOR.warning : COLOR.danger
                   return (
-                    <tr key={p.project_id} className={`u-border-b ${idx % 2 === 0 ? 'financed-sx3' : 'financed-sx4'}`}>
+                    <tr key={p.project_id} className={`u-border-b ${idx % 2 === 0 ? 'finance-dashboard-page-fila-normal' : 'finance-dashboard-page-fila-alterna'}`}>
                       <td className="findash-td">
                         <div className="findash-box">
                           <EnlaceAFicha tipo="proyecto" id={p.project_id} codigo={p.project_code} nombre={p.project_name} />
@@ -343,11 +343,11 @@ export default function FinanceDashboardPage(): JSX.Element {
                           {fmtMoneda(cost, { decimales: 0 })}
                         </span>
                       </td>
-                      <td className="findash-td-4 finance-dashboard-page-e1" style={{ '--finance-dashboard-page-color': mColor } as CSSProperties}>
+                      <td className="findash-td-4 finance-dashboard-page-celda-coloreada" style={{ '--finance-dashboard-page-color': mColor } as CSSProperties}>
                         {fmtMoneda(mgn, { decimales: 0 })}
                       </td>
                       <td className="findash-td-3">
-                        <span className="findash-label financed-sx5 finance-dashboard-page-e2" style={{ '--finance-dashboard-page-color': mColor, '--finance-dashboard-page-background': alpha(mColor, '18'), '--finance-dashboard-page-border': `1px solid ${alpha(mColor, '30')}` } as CSSProperties}>{pct}%</span>
+                        <span className="findash-label finance-dashboard-page-etiqueta-redondeada finance-dashboard-page-etiqueta-dinamica" style={{ '--finance-dashboard-page-color': mColor, '--finance-dashboard-page-background': alpha(mColor, '18'), '--finance-dashboard-page-border': `1px solid ${alpha(mColor, '30')}` } as CSSProperties}>{pct}%</span>
                       </td>
                     </tr>
                   )

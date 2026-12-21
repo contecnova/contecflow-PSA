@@ -47,7 +47,7 @@ export function CampanasDePresupuesto() {
   }
   return (
     <div className="campypla-stack-1">
-      <div className="campanas-yplantillas-e1">
+      <div className="campanas-yplantillas-tarjeta">
         <div className="ui-rejilla-campos">
         <Input label={t('pres.campana_nombre')} aria-label={t('pres.campana_nombre')} value={f.nombre} onChange={e => setF(v => ({ ...v, nombre: e.target.value }))} />
         <Input label={t('pres.ejercicio')} aria-label={t('pres.ejercicio')} type="number" value={f.year} onChange={e => setF(v => ({ ...v, year: e.target.value }))} />
@@ -64,7 +64,7 @@ export function CampanasDePresupuesto() {
           <div key={c.id} className="campypla-caja">
             <div className="campypla-box-1">
               <strong>{c.nombre}</strong> · {c.year}
-              <div className={`campypla-txt-1 ${c.abierta && c.dias_restantes < 0 ? 'campanas-yplantillas-m2' : 'campanas-yplantillas-m3'}`}>
+              <div className={`campypla-txt-1 ${c.abierta && c.dias_restantes < 0 ? 'campanas-yplantillas-plazo-vencido' : 'campanas-yplantillas-plazo-vigente'}`}>
                 {t('pres.fecha_limite')}: {fmtDate(c.fecha_limite)}{c.abierta ? ` · ${c.dias_restantes >= 0 ? t('pres.quedan_dias', { n: c.dias_restantes }) : t('pres.vencida')}` : ` · ${t('pres.cerrada')}`}
               </div>
               {c.instrucciones && <div className="campypla-box-2 u-prewrap">{c.instrucciones}</div>}
@@ -105,7 +105,7 @@ export function PlantillasDePresupuesto() {
   }
   return (
     <div className="campypla-stack-1">
-      <div className="campanas-yplantillas-e1">
+      <div className="campanas-yplantillas-tarjeta">
         <div className="ui-rejilla-campos">
         <Input label={t('pres.plantilla_nombre')} aria-label={t('pres.plantilla_nombre')} value={nombre} onChange={e => setNombre(e.target.value)} />
         <Select label={t('pres.desde_presupuesto')} aria-label={t('pres.desde_presupuesto')} value={desde} onChange={e => setDesde(e.target.value)} placeholder={t('pres.elige_presupuesto')}>

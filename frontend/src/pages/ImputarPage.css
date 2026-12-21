@@ -385,53 +385,34 @@
 }
 
 /* ── Estilos estaticos extraidos de ImputarPage.tsx (#17) ── */
-.imputarp-sx1 {
+.imputar-page-tarjeta-separada {
   margin-top: var(--space-5);
 }
 
 /* ── Estilos en linea extraidos de ImputarPage.tsx (#17): estaticos, alternancias por className y valores por variable CSS ── */
-.imputarp-sx2.imputarp-sx2 {
+.imputar-page-texto-principal.imputar-page-texto-principal {
   color: var(--text-1);
 }
-.imputarp-sx3.imputarp-sx3 {
+.imputar-page-facturable-no.imputar-page-facturable-no {
   color: var(--text-2);
 }
-.imputarp-sx6.imputarp-sx6 {
-  border-radius: var(--radius-md);
-}
-.imputarp-sx7.imputarp-sx7 {
-  background: var(--accent-glow);
-  color: var(--accent);
-}
-.imputarp-sx8.imputarp-sx8 {
-  background: var(--surface-3);
-  color: var(--text-2);
-}
-.imputarp-sx9.imputarp-sx9 {
+.imputar-page-texto-aviso.imputar-page-texto-aviso {
   color: var(--warning);
 }
-.imputarp-sx10.imputarp-sx10 {
+.imputar-page-interruptor-activo.imputar-page-interruptor-activo {
   background: var(--accent);
 }
-.imputarp-sx11.imputarp-sx11 {
+.imputar-page-interruptor-inactivo.imputar-page-interruptor-inactivo {
   background: var(--surface-4);
 }
-.imputarp-sx12.imputarp-sx12 {
+.imputar-page-interruptor-pomo-derecha.imputar-page-interruptor-pomo-derecha {
   left: 21px;
 }
-.imputarp-sx13.imputarp-sx13 {
+.imputar-page-interruptor-pomo-izquierda.imputar-page-interruptor-pomo-izquierda {
   left: 3px;
 }
-.imputarp-sx14.imputarp-sx14 {
+.imputar-page-facturable-si.imputar-page-facturable-si {
   color: var(--accent);
-}
-.imputarp-sx15.imputarp-sx15 {
-  color: var(--surface-0);
-  cursor: pointer;
-}
-.imputarp-sx16.imputarp-sx16 {
-  color: var(--text-2);
-  cursor: not-allowed;
 }
 
 /* Celda de un dia del calendario de imputacion. */
@@ -464,10 +445,10 @@
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.imputar-page-e1 {
+.imputar-page-carga-coloreada {
   color: var(--imputar-page-color);
 }
-.imputar-page-e2 {
+.imputar-page-cajon {
   max-width: 92vw;
   box-shadow: none;
   padding: var(--space-5) var(--space-6);

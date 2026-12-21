@@ -25,7 +25,7 @@ export default function LlamadasDelWebhook({ id }: { id: string }) {
       {llamadas.map(l => (
         <details key={l.id}>
           <summary className="ent-row-3">
-            <span className={l.status === 'ok' || l.status === 'pendiente' ? 'enterpri-sx1' : 'enterpri-sx2'}>{t(ETIQUETA[l.status] ?? 'pagina_ent.llamada_error')}</span>
+            <span className={l.status === 'ok' || l.status === 'pendiente' ? 'enterprise-page-estado-ok' : 'enterprise-page-estado-error'}>{t(ETIQUETA[l.status] ?? 'pagina_ent.llamada_error')}</span>
             <span className="u-text2">{fmtDateTime(l.received_at)}</span>
             <span className="ent-label-2">{l.error ? t(`err_srv.${l.error}`, l.error) : l.payload_preview}</span>
           </summary>

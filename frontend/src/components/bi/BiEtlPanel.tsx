@@ -199,10 +199,10 @@ export default function BiEtlPanel() {
   const orden = [...conectores].sort((a, b) => Number(b.enabled) - Number(a.enabled) || Number(b.personalizado) - Number(a.personalizado) || Number(!b.falta) - Number(!a.falta))
 
   return (
-    <Card className="bietlpan-sx1">
+    <Card className="bi-etl-panel-tarjeta">
       <div className="bietpa-row-5">
         <div className="u-row-center-8">
-          <Database size={18} className="bietlpan-sx2" />
+          <Database size={18} className="bi-etl-panel-icono-titulo" />
           <h2 className="bietpa-box-3">{t('etl.titulo')}</h2>
         </div>
         <div className="bietpa-row-6">

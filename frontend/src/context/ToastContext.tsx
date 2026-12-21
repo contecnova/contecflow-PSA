@@ -114,16 +114,16 @@ export function ToastProvider({ children }: ToastProviderProps) {
       {children}
       {/* Toast container: región viva para que el lector de pantalla los lea;
           los errores, con role="alert", interrumpen */}
-      <div role="status" aria-live="polite" className="toast-context-e5">
+      <div role="status" aria-live="polite" className="toast-context-contenedor">
         {toasts.map(item => {
           const c = COLORS[item.type]
           return (
-            <div key={item.id} role={item.type === 'error' ? 'alert' : undefined} className="toast-context-e1" style={{ '--toast-context-border': `1px solid ${c.border}`, '--toast-context-border-left': `4px solid ${c.fg}` } as CSSProperties}>
-              <div className="toast-context-e2" style={{ '--toast-context-background': c.bg, '--toast-context-border': `1px solid ${c.border}`, '--toast-context-color': c.fg } as CSSProperties} aria-hidden="true">{ICONS[item.type]}</div>
-              <div className="toast-context-e3">
+            <div key={item.id} role={item.type === 'error' ? 'alert' : undefined} className="toast-context-aviso" style={{ '--toast-context-border': `1px solid ${c.border}`, '--toast-context-border-left': `4px solid ${c.fg}` } as CSSProperties}>
+              <div className="toast-context-icono" style={{ '--toast-context-background': c.bg, '--toast-context-border': `1px solid ${c.border}`, '--toast-context-color': c.fg } as CSSProperties} aria-hidden="true">{ICONS[item.type]}</div>
+              <div className="toast-context-mensaje">
                 {item.message}
               </div>
-              <IconButton onClick={() => dismiss(item.id)} ariaLabel={t('toast.close')} className="toast-context-e4"><X size={14} aria-hidden /></IconButton>
+              <IconButton onClick={() => dismiss(item.id)} ariaLabel={t('toast.close')} className="toast-context-boton-cerrar"><X size={14} aria-hidden /></IconButton>
             </div>
           )
         })}

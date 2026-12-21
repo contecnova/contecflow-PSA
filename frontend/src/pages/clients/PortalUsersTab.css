@@ -241,35 +241,29 @@
 }
 
 /* ── Estilos estaticos extraidos de PortalUsersTab.tsx (#17) ── */
-.portalus-sx1.portalus-sx1 {
+.portal-users-tab-etiqueta-redondeada.portal-users-tab-etiqueta-redondeada {
   border-radius: var(--radius-md);
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.portal-users-tab-m1 {
+.portal-users-tab-usuario-activo {
   opacity: 1;
 }
-.portal-users-tab-m2 {
+.portal-users-tab-usuario-inactivo {
   opacity: 0.5;
 }
-.portal-users-tab-m3 {
+.portal-users-tab-rol-activo {
   background: var(--accent-muted);
   color: var(--accent);
 }
-.portal-users-tab-m4 {
+.portal-users-tab-rol-inactivo {
   background: var(--surface-4);
   color: var(--text-2);
 }
-.portal-users-tab-m5 {
-  color: var(--danger);
-}
-.portal-users-tab-m6 {
-  color: var(--success);
-}
-.portal-users-tab-m11 {
+.portal-users-tab-texto-principal {
   color: var(--text-1);
 }
-.portal-users-tab-m12 {
+.portal-users-tab-texto-secundario {
   color: var(--text-2);
 }
 /* <<< estilos-en-linea */

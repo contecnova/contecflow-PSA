@@ -85,7 +85,7 @@ function IssueTypeForm({ projectId, type, customFields, onClose }: { projectId: 
             <div className="ityp-row">
               {COLORS.map(c => (
                 <Pulsable key={c} aria-label={`${t('issue_types.color')} ${c}`} aria-pressed={form.color===c} onClick={() => set('color')(c)}
-                  className={`ityp-btn issuetyp-sx1 ${form.color===c ? 'issuetyp-sx2' : 'issuetyp-sx3'} issue-types-page-e3`} style={{ '--issue-types-page-background': c } as CSSProperties}><span aria-hidden="true" /></Pulsable>
+                  className={`ityp-btn issue-types-page-muestra-circular ${form.color===c ? 'issue-types-page-muestra-elegida' : 'issue-types-page-muestra-libre'} issue-types-page-muestra-dinamica`} style={{ '--issue-types-page-background': c } as CSSProperties}><span aria-hidden="true" /></Pulsable>
               ))}
               <input type="color" aria-label={t('issue_types.color')} value={/^#[0-9a-fA-F]{6}$/.test(form.color) ? form.color : COLOR_DATO_POR_DEFECTO} onChange={e => set('color')(e.target.value)}
                 className="ityp-input" />
@@ -101,10 +101,10 @@ function IssueTypeForm({ projectId, type, customFields, onClose }: { projectId: 
         </label>
         {customFields.length > 0 && (
           <div>
-            <label className="issue-types-page-e9">{t('issue_types.required_fields_label')}</label>
+            <label className="issue-types-page-etiqueta-campo">{t('issue_types.required_fields_label')}</label>
             <div className="u-wrap-8">
               {customFields.map(f => (
-                <label key={f.field_key} className={`ityp-label issuetyp-sx4 issue-types-page-campo${form.field_keys.includes(f.field_key) ? ' issue-types-page-campo--elegido' : ''}`}>
+                <label key={f.field_key} className={`ityp-label issue-types-page-etiqueta-redondeada issue-types-page-campo${form.field_keys.includes(f.field_key) ? ' issue-types-page-campo--elegido' : ''}`}>
                   <Checkbox aria-label={f.name} checked={form.field_keys.includes(f.field_key)}
                     onChange={() => toggleField(f.field_key)} className="ityp-input-2" />
                   {f.name}
@@ -205,15 +205,15 @@ export default function IssueTypesPage(): JSX.Element {
           {/* Resumen visual */}
           <div className="ityp-row-4">
             {types.map(typeItem => (
-              <div key={typeItem.id} className="ityp-box-3 issuetyp-sx7 issue-types-page-e4" style={{ '--issue-types-page-border': `1px solid ${alpha(typeItem.color, '40')}` } as CSSProperties}>
+              <div key={typeItem.id} className="ityp-box-3 issue-types-page-bloque-redondeado issue-types-page-borde-dinamico" style={{ '--issue-types-page-border': `1px solid ${alpha(typeItem.color, '40')}` } as CSSProperties}>
                 <div className="ityp-box-4">{typeItem.icon || <Tag size={18} aria-hidden />}</div>
-                <div className="u-base-600 issue-types-page-e8" style={{ '--issue-types-page-color': typeItem.color } as CSSProperties}>{typeItem.name}</div>
+                <div className="u-base-600 issue-types-page-valor-coloreado" style={{ '--issue-types-page-color': typeItem.color } as CSSProperties}>{typeItem.name}</div>
                 {typeItem.is_subtask && <div className="ityp-box-5">{t('issue_types.subtask')}</div>}
               </div>
             ))}
           </div>
           {/* Tabla detallada */}
-          <div className="ds-card issue-types-page-e11">
+          <div className="ds-card issue-types-page-bloque">
             <div className="u-row-between-mb16">
               <div className="u-md-600">{t('issue_types.types_count').replace('{n}', String(types.length))}</div>
             </div>
@@ -227,20 +227,20 @@ export default function IssueTypesPage(): JSX.Element {
               </thead>
               <tbody>
                 {types.map((typeItem, i) => (
-                  <tr key={typeItem.id} className={`ityp-row-5 ${i%2===0 ? 'issuetyp-sx6' : 'issuetyp-sx8'}`}>
+                  <tr key={typeItem.id} className={`ityp-row-5 ${i%2===0 ? 'issue-types-page-fila-normal' : 'issue-types-page-fila-alterna'}`}>
                     <td className="u-pad-10-12" aria-labelledby={`${idCampo}-${typeItem.id}-n`}>
                       <div className="u-row-center-10">
-                        <div className="ityp-row-6 issue-types-page-e3" style={{ '--issue-types-page-background': alpha(typeItem.color, '20') } as CSSProperties}>
+                        <div className="ityp-row-6 issue-types-page-muestra-dinamica" style={{ '--issue-types-page-background': alpha(typeItem.color, '20') } as CSSProperties}>
                           {typeItem.icon || <Tag size={14} aria-hidden />}
                         </div>
-                        <span id={`${idCampo}-${typeItem.id}-n`} className="u-600 issue-types-page-e8" style={{ '--issue-types-page-color': typeItem.color } as CSSProperties}>{typeItem.name}</span>
+                        <span id={`${idCampo}-${typeItem.id}-n`} className="u-600 issue-types-page-valor-coloreado" style={{ '--issue-types-page-color': typeItem.color } as CSSProperties}>{typeItem.name}</span>
                       </div>
                     </td>
                     <td className="ityp-td-2">
                       {typeItem.description || '—'}
                     </td>
                     <td className="u-pad-10-12">
-                      <span className={`ityp-label-2 ${typeItem.is_subtask ? 'issuetyp-sx9' : 'issuetyp-sx10'}`}>
+                      <span className={`ityp-label-2 ${typeItem.is_subtask ? 'issue-types-page-estado-activo' : 'issue-types-page-estado-inactivo'}`}>
                         {typeItem.is_subtask ? '✓' : '—'}
                       </span>
                     </td>

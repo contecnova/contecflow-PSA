@@ -94,7 +94,7 @@ export default function AlertsDrawer({ onClose }: Props) {
               { label: t('alerts.info_count'),     count: info.length,     color: 'var(--accent)' },
             ].map(({ label, count, color }) => count > 0 && (
               <div key={label} className="alerdraw-box-2">
-                <div className="alerdraw-txt-7 alerts-drawer-e1" style={{ '--alerts-drawer-color': color } as CSSProperties}>{count}</div>
+                <div className="alerdraw-txt-7 alerts-drawer-texto-coloreado" style={{ '--alerts-drawer-color': color } as CSSProperties}>{count}</div>
                 <div className="alerdraw-txt-2">{label}</div>
               </div>
             ))}
@@ -117,12 +117,12 @@ export default function AlertsDrawer({ onClose }: Props) {
             alerts.slice(0, 20).map(alert => {
               const cfg = SEVERITY_CFG[alert.severity] || SEVERITY_CFG.info
               return (
-                <div className="alerdraw-sp-1 alertsdr-sx1 alerts-drawer-e2"
+                <div className="alerdraw-sp-1 alerts-drawer-tarjeta-redondeada alerts-drawer-tarjeta-severidad"
                   key={alert.id}
                   style={{ '--alerts-drawer-background': alert.is_read ? 'var(--surface-2)' : cfg.bg, '--alerts-drawer-border': `1px solid ${alert.is_read ? 'var(--surface-4)' : cfg.border}` } as CSSProperties}
                 >
                   <div className="alerdraw-row-5">
-                    <div className="alerdraw-box-12 alerts-drawer-e3" style={{ '--alerts-drawer-background': cfg.dot } as CSSProperties} />
+                    <div className="alerdraw-box-12 alerts-drawer-insignia-dinamica" style={{ '--alerts-drawer-background': cfg.dot } as CSSProperties} />
                     <div className="u-flex1-min0">
                       <div className="alerdraw-row-6">
                         <span className="alerdraw-txt-4">{(alert.alert_type && TYPE_ICONS[alert.alert_type]) || '🔔'}</span>

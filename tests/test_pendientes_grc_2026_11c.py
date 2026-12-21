@@ -147,8 +147,8 @@ def test_infracciones_reglas_y_auditoria_grc_por_empresa(db):
     from app.models.mfa import Organization
     db.add(Organization(id="org-grc-b", name="B", slug="org-grc-b"))
     db.flush()
-    propia = SodRule(module_a="x", action_a="crear", module_b="x", action_b="aprobar", risk="high", organization_id="1")
-    ajena = SodRule(module_a="x", action_a="crear", module_b="x", action_b="aprobar", risk="high",
+    propia = SodRule(code="SOD-901", name="Propia", module_a="x", action_a="crear", module_b="x", action_b="aprobar", risk="high", organization_id="1")
+    ajena = SodRule(code="SOD-901", name="Ajena", module_a="x", action_a="crear", module_b="x", action_b="aprobar", risk="high",
                     organization_id="org-grc-b")
     db.add_all([propia, ajena])
     db.flush()
@@ -177,7 +177,7 @@ def test_una_empresa_con_reglas_antiguas_recibe_las_nuevas_una_vez(db):
     org = "org-reglas-antiguas"
     from tests.conftest import organizaciones
     organizaciones(db, org)
-    db.add(SodRule(id=str(_uuid.uuid4()), organization_id=org, module_a="x", action_a="crear",
+    db.add(SodRule(id=str(_uuid.uuid4()), organization_id=org, code="SOD-901", name="Antigua", module_a="x", action_a="crear",
                    module_b="x", action_b="aprobar", risk="low", description="antigua", roles_conflict="[]"))
     db.commit()
     ensure_sod_seeded(db, DEFAULT_SOD_RULES, org)

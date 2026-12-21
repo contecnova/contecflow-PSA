@@ -76,15 +76,15 @@ export function PortalRoadmap() {
                   {milestones.map((m, i) => (
                     <div key={m.id} className="poadse-row-19">
                       <div className="poadse-stack-2">
-                        <div className={`poadse-row-31 portalad-sx6 portal-advanced-sections-hito${m.is_completed ? ' portal-advanced-sections-hito--hecho' : ''}`}>
+                        <div className={`poadse-row-31 portal-advanced-sections-punto-circular portal-advanced-sections-hito${m.is_completed ? ' portal-advanced-sections-hito--hecho' : ''}`}>
                           {m.is_completed ? <CheckCircle2 size={14} /> : i + 1}
                         </div>
                         {i < milestones.length - 1 && (
-                          <div className={`poadse-box-30 ${m.is_completed ? 'portal-advanced-sections-m12' : 'portal-advanced-sections-m13'}`} />
+                          <div className={`poadse-box-30 ${m.is_completed ? 'portal-advanced-sections-barra-completa' : 'portal-advanced-sections-barra-pendiente'}`} />
                         )}
                       </div>
                       <div className="poadse-box-17">
-                        <Pulsable className={`ficha-enlace poadse-txt-8 ${m.is_completed ? 'portal-advanced-sections-m14' : 'portal-advanced-sections-m15'}`} onClick={() => setAbierto({ ...m, is_completed: !!m.is_completed })}>{m.name}</Pulsable>
+                        <Pulsable className={`ficha-enlace poadse-txt-8 ${m.is_completed ? 'portal-advanced-sections-tarea-hecha' : 'portal-advanced-sections-tarea-abierta'}`} onClick={() => setAbierto({ ...m, is_completed: !!m.is_completed })}>{m.name}</Pulsable>
                         <div className="poadse-row-20">
                           {m.due_date && <span className="poadse-con-icono"><CalendarDays size={12} aria-hidden="true" />{fmtDate(m.due_date)}</span>}
                           {m.billing_pct && <span className="u-warning poadse-con-icono"><Wallet size={12} aria-hidden="true" />{m.billing_pct}%</span>}
@@ -105,7 +105,7 @@ export function PortalRoadmap() {
                 <div className="u-stack-8">
                   {deliverables.map(d => (
                     <div key={d.id} className="ds-card ds-card--inset poadse-row-21">
-                      <Package size={16} className="portalad-sx7" />
+                      <Package size={16} className="portal-advanced-sections-icono-paquete" />
                       <div className="u-flex1-min0">
                         <Pulsable className="ficha-enlace poadse-box-18" onClick={() => setAbierto(d)}>{d.name}</Pulsable>
                         <div className="u-text3-xs">

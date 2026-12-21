@@ -99,17 +99,17 @@ function DepForm({ projectId, tasks, dep, onClose }: { projectId: string; tasks:
         </div>
 
         <div>
-          <label className="dependencies-page-e7">{t('dependencies.tipo_de_dependencia')}</label>
+          <label className="dependencies-page-etiqueta-campo">{t('dependencies.tipo_de_dependencia')}</label>
           <div className="u-stack-6">
             {DEP_TYPES.map(dt => (
               <Pulsable type="button" key={dt.value} aria-pressed={form.dependency_type===dt.value} onClick={() => set('dependency_type')(dt.value)}
-                className="deps-btn dependen-sx1 dependencies-page-e1" style={{ '--dependencies-page-border': `1px solid ${form.dependency_type===dt.value ? alpha(dt.color, '50') : 'var(--surface-4)'}`, '--dependencies-page-background': form.dependency_type===dt.value ? alpha(dt.color, '15') : 'transparent' } as CSSProperties}>
-                <div className="deps-box dependencies-page-e2" style={{ '--dependencies-page-background': dt.color } as CSSProperties} />
+                className="deps-btn dependencies-page-boton-redondeado dependencies-page-boton-dinamico" style={{ '--dependencies-page-border': `1px solid ${form.dependency_type===dt.value ? alpha(dt.color, '50') : 'var(--surface-4)'}`, '--dependencies-page-background': form.dependency_type===dt.value ? alpha(dt.color, '15') : 'transparent' } as CSSProperties}>
+                <div className="deps-box dependencies-page-fondo-dinamico" style={{ '--dependencies-page-background': dt.color } as CSSProperties} />
                 <div className="u-flex1">
-                  <div className={`deps-box-2 ${form.dependency_type===dt.value ? 'dependen-sx2' : 'dependen-sx3'} dependencies-page-e3`} style={{ '--dependencies-page-color': form.dependency_type===dt.value?dt.color:'var(--text-1)' } as CSSProperties}>{t(dt.label)}</div>
+                  <div className={`deps-box-2 ${form.dependency_type===dt.value ? 'dependencies-page-texto-fuerte' : 'dependencies-page-texto-normal'} dependencies-page-valor-coloreado`} style={{ '--dependencies-page-color': form.dependency_type===dt.value?dt.color:'var(--text-1)' } as CSSProperties}>{t(dt.label)}</div>
                   <div className="u-text2-xs">{t(dt.desc)}</div>
                 </div>
-                {form.dependency_type===dt.value && <span className="dependen-sx5" style={{ '--dependen-v4': dt.color } as CSSProperties}><Check size={16} aria-hidden /></span>}
+                {form.dependency_type===dt.value && <span className="dependencies-page-icono-coloreado" style={{ '--dependen-v4': dt.color } as CSSProperties}><Check size={16} aria-hidden /></span>}
               </Pulsable>
             ))}
           </div>
@@ -121,7 +121,7 @@ function DepForm({ projectId, tasks, dep, onClose }: { projectId: string; tasks:
 
         {form.predecessor_id && form.successor_id && (
           <div className="ds-card ds-card--compacto deps-card">
-            <span className="u-600 dependencies-page-e3" style={{ '--dependencies-page-color': selType?.color } as CSSProperties}>
+            <span className="u-600 dependencies-page-valor-coloreado" style={{ '--dependencies-page-color': selType?.color } as CSSProperties}>
               &quot;{nombre(tasks.find(task=>String(task.id)===form.predecessor_id))}&quot;
             </span>
             <span className="u-text2"> {selType && t(selType.label).toLowerCase()} </span>
@@ -168,12 +168,12 @@ function GanttDepsView({ nodes, edges }: { nodes: TaskItem[]; edges: EdgeItem[] 
           const isBlocked  = inEdges.filter(e => DE_ORDEN.has(String(e.dep_type))).length > 0
           const sc = STATUS_COLOR[node.status ?? ''] || 'var(--text-2)'
           return (
-            <div key={node.id} className={`deps-grid-2 ${isBlocked ? 'dependen-sx6' : 'dependen-sx7'}`}>
+            <div key={node.id} className={`deps-grid-2 ${isBlocked ? 'dependencies-page-fila-bloqueada' : 'dependencies-page-fila-normal'}`}>
               <div className="deps-box-5">
                 <EnlaceAFicha tipo="tarea" id={String(node.id)} codigo={node.code} nombre={node.title} />
               </div>
               <div>
-                <span className="deps-label-2 dependencies-page-e4" style={{ '--dependencies-page-background': alpha(sc, '20'), '--dependencies-page-color': sc } as CSSProperties}>{etiquetaCodigo(t, 'estado', node.status)}</span>
+                <span className="deps-label-2 dependencies-page-etiqueta-dinamica" style={{ '--dependencies-page-background': alpha(sc, '20'), '--dependencies-page-color': sc } as CSSProperties}>{etiquetaCodigo(t, 'estado', node.status)}</span>
               </div>
               <div className="deps-stack">
                 {outEdges.map(e => {
@@ -181,7 +181,7 @@ function GanttDepsView({ nodes, edges }: { nodes: TaskItem[]; edges: EdgeItem[] 
                   const target = nodeMap[String(e.to_task_id)]
                   return (
                     <div key={e.id} className="deps-row-2">
-                      <span className="u-600 dependencies-page-e3 deps-flecha" style={{ '--dependencies-page-color': dt?.color || 'var(--text-2)' } as CSSProperties}><ArrowRight size={12} aria-hidden /></span>
+                      <span className="u-600 dependencies-page-valor-coloreado deps-flecha" style={{ '--dependencies-page-color': dt?.color || 'var(--text-2)' } as CSSProperties}><ArrowRight size={12} aria-hidden /></span>
                       <span className="deps-label-3">
                         <EnlaceAFicha tipo="tarea" id={e.successor_id} codigo={target?.code} nombre={target?.title ?? t('legible.tarea_no_disponible')} />
                       </span>
@@ -194,7 +194,7 @@ function GanttDepsView({ nodes, edges }: { nodes: TaskItem[]; edges: EdgeItem[] 
                   const source = nodeMap[String(e.from_task_id)]
                   return (
                     <div key={e.id} className="deps-row-3">
-                      <span className="dependen-sx9 deps-flecha" style={{ '--dependen-v8': dt?.color || 'var(--text-2)' } as CSSProperties}><ArrowLeft size={12} aria-hidden /></span>
+                      <span className="dependencies-page-texto-coloreado deps-flecha" style={{ '--dependen-v8': dt?.color || 'var(--text-2)' } as CSSProperties}><ArrowLeft size={12} aria-hidden /></span>
                       <span className="deps-label-4">
                         <EnlaceAFicha tipo="tarea" id={e.predecessor_id} codigo={source?.code} nombre={source?.title ?? t('legible.tarea_no_disponible')} />
                       </span>
@@ -317,7 +317,7 @@ export default function DependenciesPage(): JSX.Element {
             </div>
           )}
 
-          {view === 'visual' && <div className="ds-card dependencies-page-e9"><GanttDepsView nodes={nodes} edges={edges} /></div>}
+          {view === 'visual' && <div className="ds-card dependencies-page-bloque"><GanttDepsView nodes={nodes} edges={edges} /></div>}
 
           {view === 'list' && edges.length === 0 && (
             <EmptyState icon={<GitMerge />} title={t('dependencies.sin_dependencias_2')}
@@ -325,7 +325,7 @@ export default function DependenciesPage(): JSX.Element {
               action={dirige ? <Button icon={<Plus />} onClick={() => setShowForm(true)}>{t('dependencies.nueva_dependencia')}</Button> : undefined} />
           )}
           {view === 'list' && edges.length > 0 && (
-            <div className="ds-card dependencies-page-e9">
+            <div className="ds-card dependencies-page-bloque">
               {(
                 <TablaSimple claseTabla="deps-table">
                   <thead>
@@ -339,17 +339,17 @@ export default function DependenciesPage(): JSX.Element {
                     {edges.map((e, i) => {
                       const dt = DEP_TYPES.find(d => d.value === e.dep_type)
                       return (
-                        <tr key={e.id} className={`u-border-b ${i%2===0 ? 'dependen-sx7' : 'dependen-sx12'}`}>
+                        <tr key={e.id} className={`u-border-b ${i%2===0 ? 'dependencies-page-fila-normal' : 'dependencies-page-fila-alterna'}`}>
                           <td className="deps-td">
                             <div className="deps-box-10">
                               <EnlaceAFicha tipo="tarea" id={e.predecessor_id} codigo={taskMap[e.predecessor_id]?.code} nombre={String(e.from_task_title)} />
                             </div>
-                            <div className="u-xs dependencies-page-e3" style={{ '--dependencies-page-color': STATUS_COLOR[e.from_task_status ?? '']||'var(--text-2)' } as CSSProperties}>
+                            <div className="u-xs dependencies-page-valor-coloreado" style={{ '--dependencies-page-color': STATUS_COLOR[e.from_task_status ?? '']||'var(--text-2)' } as CSSProperties}>
                               {etiquetaCodigo(t, 'estado', e.from_task_status)}
                             </div>
                           </td>
                           <td className="u-pad-10-12">
-                            <span className="deps-label-6 dependencies-page-e4" style={{ '--dependencies-page-background': alpha((dt?.color||'var(--text-2)'), '20'), '--dependencies-page-color': dt?.color||'var(--text-2)' } as CSSProperties}>
+                            <span className="deps-label-6 dependencies-page-etiqueta-dinamica" style={{ '--dependencies-page-background': alpha((dt?.color||'var(--text-2)'), '20'), '--dependencies-page-color': dt?.color||'var(--text-2)' } as CSSProperties}>
                               {dt && t(dt.label)}
                             </span>
                           </td>
@@ -357,7 +357,7 @@ export default function DependenciesPage(): JSX.Element {
                             <div className="deps-box-10">
                               <EnlaceAFicha tipo="tarea" id={e.successor_id} codigo={taskMap[e.successor_id]?.code} nombre={String(e.to_task_title)} />
                             </div>
-                            <div className="u-xs dependencies-page-e3" style={{ '--dependencies-page-color': STATUS_COLOR[e.to_task_status ?? '']||'var(--text-2)' } as CSSProperties}>
+                            <div className="u-xs dependencies-page-valor-coloreado" style={{ '--dependencies-page-color': STATUS_COLOR[e.to_task_status ?? '']||'var(--text-2)' } as CSSProperties}>
                               {etiquetaCodigo(t, 'estado', e.to_task_status)}
                             </div>
                           </td>

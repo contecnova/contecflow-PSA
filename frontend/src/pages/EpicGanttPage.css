@@ -128,32 +128,32 @@
 }
 
 /* ── Estilos en linea extraidos de EpicGanttPage.tsx (#17): estaticos, alternancias por className y valores por variable CSS ── */
-.epicgant-sx5.epicgant-sx5 {
+.epic-gantt-page-boton-redondeado.epic-gantt-page-boton-redondeado {
   border-radius: var(--radius-md);
 }
-.epicgant-sx6.epicgant-sx6 {
+.epic-gantt-page-texto-fuerte.epic-gantt-page-texto-fuerte {
   font-weight: 600;
 }
-.epicgant-sx7.epicgant-sx7 {
+.epic-gantt-page-texto-normal.epic-gantt-page-texto-normal {
   font-weight: 400;
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.epic-gantt-page-e5 {
+.epic-gantt-page-boton-dinamico {
   border: var(--epic-gantt-page-border);
   background: var(--epic-gantt-page-background);
 }
-.epic-gantt-page-e6 {
+.epic-gantt-page-etiqueta-dinamica {
   background: var(--epic-gantt-page-background);
   color: var(--epic-gantt-page-color);
 }
-.epic-gantt-page-e7 {
+.epic-gantt-page-valor-coloreado {
   color: var(--epic-gantt-page-color);
 }
-.epic-gantt-page-e12 {
+.epic-gantt-page-bloque-separado {
   margin-top: var(--space-4);
 }
-.epic-gantt-page-e13 {
+.epic-gantt-page-etiqueta-campo {
   font-size: var(--text-xs);
   font-weight: 600;
   color: var(--text-2);
@@ -161,7 +161,7 @@
   display: block;
   margin-bottom: var(--space-1-5);
 }
-.epic-gantt-page-e15 {
+.epic-gantt-page-bloque {
   display: block;
 }
 

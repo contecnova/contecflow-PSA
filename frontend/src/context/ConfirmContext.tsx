@@ -225,18 +225,18 @@ function DialogoConfirmacion({ peticion, onResultado }: {
         onSubmit={e => { e.preventDefault(); aceptar() }}
         aria-describedby={idMensaje}
       >
-        <div id={idMensaje} className={`confirm-context-e1 ${necesitaCampo ? 'confirm-context-m2' : 'confirm-context-m3'}`}>
+        <div id={idMensaje} className={`confirm-context-mensaje ${necesitaCampo ? 'confirm-context-mensaje-con-motivo' : 'confirm-context-mensaje-sin-motivo'}`}>
           {opts.message}
         </div>
         {necesitaCampo && (
-          <div className="confirm-context-e4">
+          <div className="confirm-context-bloque-motivo">
             {etiquetaCampo && (
               <label htmlFor={idCampo} id={`${idCampo}-etiqueta`} className="uiinde-estiloetiqueta">
                 {etiquetaCampo}
               </label>
             )}
             {peticion.tipo === 'prompt' && peticion.opts.multiline ? (
-              <Textarea id={idCampo} aria-labelledby={etiquetaCampo ? `${idCampo}-etiqueta` : undefined} autoFocus rows={3} value={texto} placeholder={peticion.opts.placeholder} aria-label={etiquetaCampo ? undefined : (typeof opts.message === 'string' ? opts.message : titulo)} aria-required={peticion.opts.required || undefined} onChange={e => setTexto(e.target.value)} inputClassName="confirm-context-e6" />
+              <Textarea id={idCampo} aria-labelledby={etiquetaCampo ? `${idCampo}-etiqueta` : undefined} autoFocus rows={3} value={texto} placeholder={peticion.opts.placeholder} aria-label={etiquetaCampo ? undefined : (typeof opts.message === 'string' ? opts.message : titulo)} aria-required={peticion.opts.required || undefined} onChange={e => setTexto(e.target.value)} inputClassName="confirm-context-campo-motivo" />
             ) : (
               <Input
                 id={idCampo}

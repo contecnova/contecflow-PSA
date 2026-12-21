@@ -90,22 +90,22 @@ class ErrorBoundary extends React.Component<RootErrorBoundaryProps, RootErrorBou
         || err?.message?.includes('Importing a module')
 
       return (
-        <div className="main-e1">
-          <div className="main-e2">⚠</div>
-          <h2 className="main-e3">
+        <div className="main-pantalla-error">
+          <div className="main-error-icono">⚠</div>
+          <h2 className="main-error-titulo">
             {isChunkError ? this.props.t('app_errors.app_load_outdated') : this.props.t('app_errors.app_load_failed')}
           </h2>
           {isChunkError ? (
-            <p className="main-e4">
+            <p className="main-error-descripcion">
               {this.props.t('app_errors.app_outdated_desc')}
             </p>
           ) : (
             import.meta.env.DEV ? (
-              <pre className="ds-card main-e5">
+              <pre className="ds-card main-error-detalle">
                 {err?.message}{'\n\n'}{err?.stack?.split('\n').slice(0, 6).join('\n')}
               </pre>
             ) : (
-              <p className="main-e4">
+              <p className="main-error-descripcion">
                 {this.props.t('app_errors.app_unexpected_desc')}
               </p>
             )

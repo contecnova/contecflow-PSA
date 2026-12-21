@@ -14,7 +14,7 @@
   padding: var(--space-5) var(--page-pad-x, var(--space-6)) 0;
   flex-shrink: 0;
 }
-.chat-page__head .pagehead-sx1.pagehead-sx1 {
+.chat-page__head .pagehead-cabecera.pagehead-cabecera {
   margin-bottom: 0;
   padding-bottom: var(--space-4);
 }

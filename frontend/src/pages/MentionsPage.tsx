@@ -47,7 +47,7 @@ function MentionCard({ mention, onRead, onVerHilo }: { mention: MentionItem; onR
     return t('mentions.time_minutes', { count: m })
   }
   return (
-    <div className={`ment-box mentions-sx1 mentions-page-mencion${mention.is_read ? '' : ' mentions-page-mencion--sin-leer'}`}>
+    <div className={`ment-box mentions-page-tarjeta-redondeada mentions-page-mencion${mention.is_read ? '' : ' mentions-page-mencion--sin-leer'}`}>
       <div className="ment-row">
         <div className="ment-box-2"><Icono size={18} aria-hidden /></div>
         <div className="u-flex1">
@@ -112,8 +112,8 @@ function ThreadedCommentSection({ entityType, entityId, title }: { entityType: s
   })
 
   const CommentNode = ({ comment, depth=0 }: { comment: CommentItem; depth?: number }) => (
-    <div className="ment-box-3 mentions-page-e2" style={{ '--mentions-page-margin-left': px(depth*20) } as CSSProperties}>
-      <div className={`ment-box-4 mentions-sx1 mentions-page-comentario${comment.is_resolved ? ' mentions-page-comentario--resuelto' : ''}`}>
+    <div className="ment-box-3 mentions-page-sangria-dinamica" style={{ '--mentions-page-margin-left': px(depth*20) } as CSSProperties}>
+      <div className={`ment-box-4 mentions-page-tarjeta-redondeada mentions-page-comentario${comment.is_resolved ? ' mentions-page-comentario--resuelto' : ''}`}>
         <div className="ment-row-3">
           <div className="u-row-center-8">
             <span className="ment-label">{comment.created_by_email || comment.created_by_name || t('pagina_ment.usuario')}</span>
@@ -130,7 +130,7 @@ function ThreadedCommentSection({ entityType, entityId, title }: { entityType: s
           <div className="ment-box-6">
             <Textarea aria-label={t('mentions.reply_placeholder')} value={replyContent} onChange={e=>setReplyContent(e.target.value)}
               placeholder={t('mentions.reply_placeholder')}
-              rows={2} inputClassName="mentions-page-e3"/>
+              rows={2} inputClassName="mentions-page-campo-comentario"/>
             <div className="u-row-6">
               <Button onClick={()=>addComment({content:replyContent,parent_id:comment.id})} disabled={adding||!replyContent.trim()}>
                 {adding?t('mentions.sending') : t('mentions.reply_btn')}
@@ -156,7 +156,7 @@ function ThreadedCommentSection({ entityType, entityId, title }: { entityType: s
       <div className="ment-box-9">
         <Textarea aria-label={t('mentions.comment_placeholder')} value={newContent} onChange={e=>setNewContent(e.target.value)}
           placeholder={t('mentions.comment_placeholder')}
-          rows={2} inputClassName="mentions-page-e3"/>
+          rows={2} inputClassName="mentions-page-campo-comentario"/>
         <Button onClick={()=>addComment({content:newContent,parent_id:null})} disabled={adding||!newContent.trim()}>
           {adding?t('mentions.sending'):t('mentions.add_comment_btn')}
         </Button>
@@ -236,7 +236,7 @@ export default function MentionsPage() {
           ['comments', t('mentions.tab_comments')],
         ] as const).map(([tabKey, label])=>(
           <Pulsable key={tabKey} onClick={()=>setTab(tabKey)}
-            className={`ment-btn-5 ${tab===tabKey ? 'mentions-sx6' : 'mentions-sx7'}`}>
+            className={`ment-btn-5 ${tab===tabKey ? 'mentions-page-pestana-activa' : 'mentions-page-pestana-inactiva'}`}>
             {label}
           </Pulsable>
         ))}
@@ -265,7 +265,7 @@ export default function MentionsPage() {
       {/* TAB: Comentarios threaded */}
       {tab==='comments'&&(
         <div>
-          <div className="ds-card mentions-page-e4">
+          <div className="ds-card mentions-page-bloque-info">
             <div className="ment-box-10">
               {t('mentions.threaded_comments_info')}
             </div>
@@ -280,16 +280,16 @@ export default function MentionsPage() {
           </div>
 
           {hasEntityInput && hasValidEntityId?(
-            <div className="ds-card mentions-page-e11">
+            <div className="ds-card mentions-page-bloque">
               <ThreadedCommentSection entityType={demoType} entityId={normalizedEntityId} title={`${etiquetaDeTipo(t, demoType)} ${normalizedEntityId}`}/>
             </div>
           ):hasEntityInput?null:(
-            <div className="ds-card mentions-page-e7">
+            <div className="ds-card mentions-page-texto-centrado">
               <EmptyState compacto icon={<MessageSquare />} title={t('mentions.enter_entity_id')} />
             </div>
           )}
 
-          <div className="ds-card ds-card--compacto mentions-page-e8">
+          <div className="ds-card ds-card--compacto mentions-page-bloque-ayuda">
             <div className="ment-box-12">{t('mentions.how_to_use_title')}</div>
             <div className="ment-box-13">
               {t('mentions.how_to_use_desc')}

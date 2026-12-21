@@ -1,5 +1,5 @@
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.auth-context-e1 {
+.auth-context-fondo-modal {
   position: fixed;
   inset: 0;
   z-index: var(--z-drag);
@@ -8,7 +8,7 @@
   align-items: center;
   justify-content: center;
 }
-.auth-context-e2 {
+.auth-context-tarjeta {
   background: var(--surface-1);
   border: 1px solid var(--surface-4);
   border-radius: var(--radius-xl);
@@ -18,50 +18,31 @@
   box-shadow: var(--shadow-sheet);
   text-align: center;
 }
-.auth-context-e3 {
+.auth-context-icono-grande {
   font-size: var(--text-5xl);
   margin-bottom: var(--space-3);
 }
-.auth-context-e4 {
+.auth-context-titulo {
   margin: 0 0 var(--space-2);
   color: var(--text-1);
   font-size: var(--text-lg);
   font-weight: 700;
 }
-.auth-context-e5 {
+.auth-context-mensaje {
   color: var(--text-2);
   margin: 0 0 var(--space-6);
   font-size: var(--text-sm);
   line-height: 1.5;
 }
-.auth-context-e8 {
+.auth-context-acciones {
   display: flex;
   gap: var(--space-3);
   justify-content: center;
 }
-.auth-context-e9 {
-  background: var(--accent);
-  color: var(--surface-0);
-  border: none;
-  border-radius: var(--radius-md);
-  padding: var(--space-3) var(--space-6);
-  font-weight: 700;
-  cursor: pointer;
-  font-size: var(--text-sm);
-}
-.auth-context-e10 {
-  background: transparent;
-  color: var(--text-3);
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-md);
-  padding: var(--space-3) var(--space-5);
-  cursor: pointer;
-  font-size: var(--text-sm);
-}
-.auth-context-m6 {
+.auth-context-cuenta-atras-urgente {
   color: var(--danger);
 }
-.auth-context-m7 {
+.auth-context-cuenta-atras-normal {
   color: var(--accent);
 }
 /* <<< estilos-en-linea */

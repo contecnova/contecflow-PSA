@@ -6,7 +6,7 @@ import { useAppLang, useAppT } from '../../i18n/AppLangContext'
 import { type CSSProperties, useState, useMemo, useId } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { performanceApi } from '../../services/api'
-import { Button, IconButton, KpiCard, Modal, Pulsable, Select, Spinner, useErroresDeCampo, Input } from '../../components/ui'
+import { Button, IconButton, KpiCard, Modal, Pulsable, Select, Spinner, useErroresDeCampo, Input, PieDeModal } from '../../components/ui'
 import { Pencil, Plus, ChevronRight, ChevronDown, Clock, CheckCircle2, UserPlus, Lock, History, Activity, Bell, AlertTriangle } from 'lucide-react'
 import EnlaceAFicha from '../../components/fichas/EnlaceAFicha'
 import { useAuth } from '../../context/AuthContext'
@@ -55,7 +55,7 @@ export function CycleCard({ cycle, isManager, abierto = false, onEditar, onVerEv
           <ChevronIcon size={16} />
         </Pulsable>
         <div className="u-flex1-min0">
-          <div className="performance-reviews-page-e17">{cycle.name}</div>
+          <div className="performance-reviews-page-cifra-grande">{cycle.name}</div>
           <div className="ds-row-wrap perf-box-4">
             <span className={`ds-pill ds-pill--${statusCfg.kind === 'neutral' ? '' : statusCfg.kind}`}>
               {t(statusCfg.label)}
@@ -128,15 +128,15 @@ export function CycleCard({ cycle, isManager, abierto = false, onEditar, onVerEv
                   return (
                     <Pulsable key={r.id} type="button" className="ds-card--inset perf-box-14 perf-evaluacion" onClick={() => onVerEvaluacion(r, !rellenable)}>
                       <div className="ds-row-between perf-box-26">
-                        <div className="performance-reviews-page-e8">
-                          <div className="performance-reviews-page-e16">
+                        <div className="performance-reviews-page-columna-flexible">
+                          <div className="performance-reviews-page-valor-fuerte">
                             {r.reviewee_name}
                           </div>
                           <div className="ds-muted perf-row-13">
                             <TypeIcon size={11} /> {t(tipo.label)}
                           </div>
                         </div>
-                        <span className={`perf-row-14 ${submitted ? 'performa-sx7' : 'performa-sx8'}`}>
+                        <span className={`perf-row-14 ${submitted ? 'performance-reviews-page-estado-enviado' : 'performance-reviews-page-estado-pendiente'}`}>
                           {submitted
                             ? <><CheckCircle2 size={12} /> {t('pagina_perf.enviado')}</>
                             : <><Clock size={12} /> {t('pagina_perf.pendiente')}</>}
@@ -228,7 +228,7 @@ export function NewCycleModal({ existingCycles, cycle, onClose }: { existingCycl
                 <Pulsable key={opt.id}
                   disabled={opt.disabled}
                   onClick={() => setForm(f => ({ ...f, template_mode: opt.id }))}
-                  className={`perf-btn-5 performa-sx4 ${opt.disabled ? 'performa-sx9' : 'performa-sx10'} performance-reviews-page-opcion${active ? ' performance-reviews-page-opcion--activa' : ''}`}>
+                  className={`perf-btn-5 performance-reviews-page-boton-redondeado ${opt.disabled ? 'performance-reviews-page-boton-bloqueado' : 'performance-reviews-page-boton-libre'} performance-reviews-page-opcion${active ? ' performance-reviews-page-opcion--activa' : ''}`}>
                   {opt.label}
                 </Pulsable>
               )
@@ -244,12 +244,12 @@ export function NewCycleModal({ existingCycles, cycle, onClose }: { existingCycl
             </div>
           )}
         </div>}
-        <div className="performance-reviews-page-e12">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('pagina_perf.cancelar')}</Button>
           <Button onClick={() => mutate()} disabled={isPending || !canCreate} loading={isPending}>
             {cycle ? t('common.save') : <><Plus />{' '}{t('pagina_perf.crear_ciclo')}</>}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -283,7 +283,7 @@ export function KPIDashboardTab({ cycles, onVerCiclos, onVerCiclo }: { cycles: C
   return (
     <div className="ds-stack perf-box-2">
       <div className="ds-row-between">
-        <div className="ds-eyebrow performance-reviews-page-e13">
+        <div className="ds-eyebrow performance-reviews-page-grupo-en-linea">
           <Activity size={12} />{' '}{t('pagina_perf.panel_operativo')}
         </div>
         <Button size="sm" variant="secondary" icon={<Bell />} onClick={() => runReminders()} loading={running}>
@@ -316,8 +316,8 @@ export function KPIDashboardTab({ cycles, onVerCiclos, onVerCiclo }: { cycles: C
           <div className="ds-stack-sm">
             {kpis.stalled_cycles.map(s => (
               <Pulsable key={s.cycle_id} type="button" onClick={() => onVerCiclo(s.cycle_id)} className="ds-row-between ds-card ds-card--inset perf-evaluacion">
-                <div className="performance-reviews-page-e8">
-                  <div className="performance-reviews-page-e16">
+                <div className="performance-reviews-page-columna-flexible">
+                  <div className="performance-reviews-page-valor-fuerte">
                     {s.cycle_name}
                   </div>
                   <div className="ds-muted u-xs">
@@ -360,8 +360,8 @@ function CycleKpiRow({ cycle, onVer }: { cycle: Cycle; onVer: () => void }) {
 
   return (
     <div className="ds-row-between ds-card ds-card--inset">
-      <div className="performance-reviews-page-e8">
-        <div className="performance-reviews-page-e16">
+      <div className="performance-reviews-page-columna-flexible">
+        <div className="performance-reviews-page-valor-fuerte">
           <Pulsable type="button" className="ficha-enlace" onClick={onVer}>{k.cycle_name}</Pulsable>
         </div>
         <div className="ds-muted u-xs">
@@ -381,7 +381,7 @@ function CycleKpiRow({ cycle, onVer }: { cycle: Cycle; onVer: () => void }) {
       </div>
       <div className="perf-box-32">
         <ScoreBar value={rate / 20} max={5} />
-        <div className="perf-box-33 performance-reviews-page-e2" style={{ '--performance-reviews-page-color': color } as CSSProperties}>
+        <div className="perf-box-33 performance-reviews-page-valor-coloreado" style={{ '--performance-reviews-page-color': color } as CSSProperties}>
           {rate}%
         </div>
       </div>

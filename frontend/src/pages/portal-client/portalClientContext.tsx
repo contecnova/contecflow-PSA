@@ -387,15 +387,15 @@ export function ClientAuthProvider({ children }: { children?: React.ReactNode })
     <ClientAuthContext.Provider value={{ client, login, entrarConSso, logout, contrasenaCambiada, isReady }}>
       {children}
       {showWarning && (
-        <div role="presentation" className="portalcl-sx1">
-          <div ref={avisoRef} role="alertdialog" aria-modal="true" aria-labelledby="aviso-portal-titulo" aria-describedby="aviso-portal-texto" tabIndex={-1} className="portalcl-sx2">
+        <div role="presentation" className="portal-client-context-fondo-modal">
+          <div ref={avisoRef} role="alertdialog" aria-modal="true" aria-labelledby="aviso-portal-titulo" aria-describedby="aviso-portal-texto" tabIndex={-1} className="portal-client-context-tarjeta">
             <div aria-hidden="true" className="poclco-box-1"><Timer size={28} /></div>
             <h3 id="aviso-portal-titulo" className="poclco-box-2">
               {traducir('portalclientcontext.sesion_a_punto_de_expirar')}
             </h3>
             <p id="aviso-portal-texto" className="poclco-box-3">
               {traducir('portalclientcontext.tu_sesion_del_portal_se_cerrara_por')}{' '}
-              <strong className={`${secondsLeft <= 15 ? 'portal-client-context-m1' : 'portal-client-context-m2'}`}>
+              <strong className={`${secondsLeft <= 15 ? 'portal-client-context-cuenta-atras-urgente' : 'portal-client-context-cuenta-atras-normal'}`}>
                 {secondsLeft}s
               </strong>.
             </p>
@@ -458,7 +458,7 @@ export function LangSelector({ onChange, current, dark = false }: LangSelectorPr
   return (
     <div className="u-row-6">
       {LANGUAGES.map(l => (
-        <Pulsable className={`poclco-box-12 portalcl-sx3 portal-client-context-idioma${current === l.code ? ' portal-client-context-idioma--activo' : ''}${dark ? ' portal-client-context-idioma--oscuro' : ''}`} key={l.code} onClick={() => onChange(l.code)}
+        <Pulsable className={`poclco-box-12 portal-client-context-boton-redondeado portal-client-context-idioma${current === l.code ? ' portal-client-context-idioma--activo' : ''}${dark ? ' portal-client-context-idioma--oscuro' : ''}`} key={l.code} onClick={() => onChange(l.code)}
           title={l.label}>
           {l.code.toUpperCase()}
         </Pulsable>

@@ -350,6 +350,7 @@ def create_sod_rule(
     grc_svc.exigir_regla_sod_unica(db, _org(current_user), payload.model_dump())
     rule = grc_svc.create_sod_rule_db(
         db,
+        name=payload.name,
         module_a=payload.module_a, action_a=payload.action_a,
         module_b=payload.module_b, action_b=payload.action_b,
         risk=payload.risk, description=payload.description,
@@ -359,7 +360,7 @@ def create_sod_rule(
         organization_id=_org(current_user),
     )
     _log_grc(db, current_user.id, "sod_rule_created", "sod_rule", rule.id,
-             payload.model_dump(), ip=ip_del_cliente(request),
+             {"code": rule.code, **payload.model_dump()}, ip=ip_del_cliente(request),
              severity="warning")
     grc_svc.commit_db(db)
     db.refresh(rule)
@@ -390,7 +391,7 @@ def update_sod_rule(
     grc_svc.validar_regla_sod(db, request.app, DEFAULT_MATRIX, _org(current_user), a_validar)
     grc_svc.exigir_regla_sod_unica(db, _org(current_user), a_validar, rule_id=rule.id)
     # Revisión GRC 2026-11b: editar o borrar una regla SoD no dejaba rastro.
-    _log_grc(db, current_user.id, "sod_rule_updated", "sod_rule", rule.id, cambios,
+    _log_grc(db, current_user.id, "sod_rule_updated", "sod_rule", rule.id, {"code": rule.code, **cambios},
              ip=ip_del_cliente(request), severity="warning")
     grc_svc.update_sod_rule_db(db, rule, cambios)
     return APIResponse.ok(data=_rule_out(rule))
@@ -405,7 +406,7 @@ def delete_sod_rule(
     enforce_abac(db, current_user, "grc_sod_rule", rule_id, action="delete")
     rule = grc_svc.get_sod_rule_or_404(db, rule_id, _org(current_user))
     _log_grc(db, current_user.id, "sod_rule_deleted", "sod_rule", rule.id,
-             {"module_a": rule.module_a, "action_a": rule.action_a, "module_b": rule.module_b,
+             {"code": rule.code, "module_a": rule.module_a, "action_a": rule.action_a, "module_b": rule.module_b,
               "action_b": rule.action_b}, severity="critical")
     grc_svc.delete_sod_rule_db(db, rule, current_user.id)
     return APIResponse.ok(data={"ok": True})
@@ -450,6 +451,8 @@ def sod_check(
             if por_matriz or role in declarados:
                 violations.append({
                     "rule_id": rule.id,
+                    # PENDIENTE 95a: la pantalla dice «SOD-001 · Nombre», nunca el id.
+                    "rule_code": rule.code, "rule_name": grc_svc.nombre_de_regla_sod(rule),
                     "rule_description": grc_svc.serialize_sod_rule(rule)["description"],
                     "module_a": rule.module_a, "action_a": rule.action_a,
                     "module_b": rule.module_b, "action_b": rule.action_b,

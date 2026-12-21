@@ -4,6 +4,24 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 21-12-2026 — Reglas SoD con código y nombre (migración 379)
+
+- **GRC › Separación de funciones:** cada regla tiene código (SOD-001…, con su serie en Configuración › Numeración),
+  nombre y descripción. La lista y los conflictos detectados muestran «SOD-001 · Nombre»; las reglas de serie salen con
+  su nombre en el idioma de quien mira. El nombre es obligatorio; la descripción pasa a ser opcional.
+- **Diseño:** 656 nombres de clase CSS sin significado (`layout-m14`…) pasan a nombres que dicen qué son, y se borran
+  139 reglas CSS que no usaba nada. Con nombres reales el vigilante del kit vio cuatro pies de modal hechos a mano en
+  Evaluaciones, que ahora usan el pie estándar.
+- **Pruebas extremo a extremo más rápidas:** el recorrido de pantallas por rol y el de las capturas del manual navegan
+  como el menú, sin recargar la aplicación en cada pantalla, y esperan a que la pantalla quede quieta, no un silencio
+  fijo de red.
+
+### Avisos al actualizar
+
+- La migración 379 numera y nombra las reglas SoD existentes por empresa, en orden de alta.
+- `POST /grc/sod-rules` exige `name` (422 si falta o va vacío); `code` lo asigna el sistema y no se puede cambiar.
+  `GET /grc/sod-rules` sale ordenado por código. `/grc/sod-check` y las infracciones traen `rule_code` y `rule_name`.
+
 ## 21-12-2026 — Un solo asistente en el portal, detalle de los playbooks y Gantt al bajar
 
 - **Portal de clientes: un solo asistente.** Había tres («Pregunta a tu cuenta» en el menú, la pestaña «Asistente» de

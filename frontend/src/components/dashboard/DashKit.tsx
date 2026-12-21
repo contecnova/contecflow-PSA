@@ -157,16 +157,16 @@ interface GaugeCardProps {
 
 export function GaugeCard({ label, value, color, suffix = '%', sub }: GaugeCardProps) {
   return (
-    <div className="ds-card dash-kit-e4">
+    <div className="ds-card dash-kit-cabecera-fila">
       <div className="dashkit-box-2">
         <RingGauge value={typeof value === 'number' ? value : 0} color={color} />
-        <div className="dashkit-row-3 dash-kit-e3" style={{ '--dash-kit-color': color } as CSSProperties}>
+        <div className="dashkit-row-3 dash-kit-valor-coloreado" style={{ '--dash-kit-color': color } as CSSProperties}>
           {value != null ? `${value}` : '—'}
         </div>
       </div>
       <div>
         <div className="dashkit-box-3">{label}</div>
-        <div className="dashkit-txt-5 dash-kit-e3" style={{ '--dash-kit-color': color } as CSSProperties}>{value != null ? `${value}${suffix}` : '—'}</div>
+        <div className="dashkit-txt-5 dash-kit-valor-coloreado" style={{ '--dash-kit-color': color } as CSSProperties}>{value != null ? `${value}${suffix}` : '—'}</div>
         {sub && (
           <div className="u-hint">{sub}</div>
         )}
@@ -219,7 +219,7 @@ export function BarRow({ label, count, total, color, displayValue }: BarRowProps
         </div>
       </div>
       <div className="dashkit-box-6">
-        <div className="dashkit-box-16 dash-kit-e5" style={{ '--dash-kit-width': `${pct}%`, '--dash-kit-background': color } as CSSProperties} />
+        <div className="dashkit-box-16 dash-kit-barra-dinamica" style={{ '--dash-kit-width': `${pct}%`, '--dash-kit-background': color } as CSSProperties} />
       </div>
     </div>
   )
@@ -228,14 +228,14 @@ export function BarRow({ label, count, total, color, displayValue }: BarRowProps
 /* ── Section card wrapper ──────────────────────────────────────────────────── */
 export function SectionCard({ title, children, badge }: { title: string; children?: React.ReactNode; badge?: React.ReactNode }) {
   return (
-    <div className="ds-card ds-card--plano dash-kit-e6">
+    <div className="ds-card ds-card--plano dash-kit-contenedor-recortado">
       <div className="dashkit-cardpad2">
-        <span className="dash-kit-e7">{title}</span>
+        <span className="dash-kit-etiqueta-seccion">{title}</span>
         {badge != null && (
           <span className="dashkit-box-7">{badge}</span>
         )}
       </div>
-      <div className="dash-kit-e8">{children}</div>
+      <div className="dash-kit-relleno-cuerpo">{children}</div>
     </div>
   )
 }
@@ -266,7 +266,7 @@ export function KpiCardSkeleton() {
 
 export function GaugeCardSkeleton() {
   return (
-    <div className="ds-card dash-kit-e4">
+    <div className="ds-card dash-kit-cabecera-fila">
       <div className="dashkit-sk u-shrink0" style={medidasDeEsqueleto(68, 68, '50%')} />
       <div className="u-stack-8">
         <div className="dashkit-sk" style={medidasDeEsqueleto(80, 10, 4)} />

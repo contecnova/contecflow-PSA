@@ -86,11 +86,11 @@ export default function FichaDePresupuesto({ id, onClose, onAbrir }: { id: strin
       {q.isLoading ? <Spinner /> : q.isError ? <div role="alert" className="u-danger">{extractErr(q.error, GENERIC_ERROR_FALLBACK)}</div> : p && (
         <div className="fidepr-stack-1">
           <div className="fidepr-row-1">
-            <span className="fidepr-box-13 ficha-de-presupuesto-e1" style={{ '--ficha-de-presupuesto-color': colorDeEstado(p.estado) } as CSSProperties}>{t(`pres.estado_${p.estado}`)}</span>
+            <span className="fidepr-box-13 ficha-de-presupuesto-valor-coloreado" style={{ '--ficha-de-presupuesto-color': colorDeEstado(p.estado) } as CSSProperties}>{t(`pres.estado_${p.estado}`)}</span>
             <span className="u-sm">{t('pres.gasto')}: <strong>{dinero(p.total_plan)}</strong></span>
             {p.total_ingreso > 0 && <>
               <span className="u-sm">{t('pres.ingreso')}: <strong>{dinero(p.total_ingreso)}</strong></span>
-              <span className={`fidepr-txt-4 ${p.informe.margen_plan < 0 ? 'ficha-de-presupuesto-m2' : 'ficha-de-presupuesto-m3'}`}>{t('pres.margen')}: <strong>{dinero(p.informe.margen_plan)}</strong></span>
+              <span className={`fidepr-txt-4 ${p.informe.margen_plan < 0 ? 'ficha-de-presupuesto-negativo' : 'ficha-de-presupuesto-positivo'}`}>{t('pres.margen')}: <strong>{dinero(p.informe.margen_plan)}</strong></span>
             </>}
             <span className="u-sm">{t('pres.real')}: <strong>{dinero(p.informe.total_real)}</strong></span>
             <span className="u-sm">{t('pres.prevision')}: <strong>{dinero(p.informe.prevision_cierre)}</strong></span>
@@ -121,7 +121,7 @@ export default function FichaDePresupuesto({ id, onClose, onAbrir }: { id: strin
           {p.aviso_techo_del_padre && <div role="alert" className="fidepr-txt-1"><AlertTriangle size={14} aria-hidden="true" /> {p.aviso_techo_del_padre}</div>}
           {p.motivo_rechazo && <div role="alert" className="fidepr-txt-2">{t('pres.rechazado_por')}: {p.motivo_rechazo}</div>}
           {p.puedo_aprobar && (
-            <div className="ficha-de-presupuesto-e4">
+            <div className="ficha-de-presupuesto-bloque-motivo">
               <Input aria-label={t('pres.motivo')} placeholder={t('pres.motivo_ayuda')} value={motivo} onChange={e => setMotivo(e.target.value)} className="fodepa-campo--flex1" />
               <Button size="sm" variant="danger" disabled={!motivo.trim()} loading={ocupado === 'rechazar'} onClick={() => accion('rechazar', () => presupuestosApi.decidir(p.id, false, motivo))}>{t('pres.rechazar')}</Button>
               <Button size="sm" loading={ocupado === 'aprobar'} onClick={() => accion('aprobar', () => presupuestosApi.decidir(p.id, true))}>{t('pres.aprobar')}</Button>
@@ -203,7 +203,7 @@ function Partidas({ p, dinero, onCambio }: { p: FichaPresupuesto; dinero: Dinero
         <div key={g.titulo}>
           <div className="fidepr-box-1">{g.titulo}</div>
           <TablaSimple claseTabla="cabe fidepr-box-2">
-            <colgroup><col /><col className="fidepr-box-3" /><col className={`${p.puedo_editar ? 'ficha-de-presupuesto-m5' : 'ficha-de-presupuesto-m6'}`} /></colgroup>
+            <colgroup><col /><col className="fidepr-box-3" /><col className={`${p.puedo_editar ? 'ficha-de-presupuesto-columna-estrecha' : 'ficha-de-presupuesto-columna-oculta'}`} /></colgroup>
             <thead><tr>
               <th className="fidepr-th">{t('pres.descripcion')}</th><th className="fidepr-th2">{t('pres.importe')}</th><th className="fidepr-th" aria-label={t('pres.acciones')} />
             </tr></thead>
@@ -217,7 +217,7 @@ function Partidas({ p, dinero, onCambio }: { p: FichaPresupuesto; dinero: Dinero
                   </div>
                   {l.justificacion && <div className="u-text2-xs u-prewrap">{l.justificacion}</div>}
                 </td>
-                <td className="ficha-de-presupuesto-e8">{dinero(l.importe)}</td>
+                <td className="ficha-de-presupuesto-celda-dato">{dinero(l.importe)}</td>
                 <td className="fidepr-td3">{p.puedo_editar && <>
                   <Button size="sm" variant="ghost" title={t('pres.editar_partida')} icon={<Pencil />} onClick={() => setEditando(l)}>{''}</Button>
                   <Button size="sm" variant="ghost" title={t('pres.quitar')} icon={<Trash2 />} onClick={() => quitar(l.id)}>{''}</Button>
@@ -271,10 +271,10 @@ function Seguimiento({ p, dinero }: { p: FichaPresupuesto; dinero: Dinero }) {
             <tbody>{inf.meses.map(m => (
               <tr key={m.mes}>
                 <td data-label={t('pres.mes')} className="fidepr-td4">{m.mes}{m.en_curso ? ` · ${t('pres.en_curso')}` : ''}</td>
-                <td data-label={t('pres.plan')} className="ficha-de-presupuesto-e8">{dinero(m.plan)}</td><td data-label={t('pres.real')} className="ficha-de-presupuesto-e8">{dinero(m.real)}</td>
-                <td data-label={t('pres.desviacion')} className="ficha-de-presupuesto-e7" style={{ '--ficha-de-presupuesto-color': m.desviacion > 0 ? 'var(--danger)' : m.desviacion < 0 ? 'var(--success)' : undefined } as CSSProperties}>{m.cerrado || m.en_curso ? dinero(m.desviacion) : '—'}</td>
-                {inf.amortizacion_total > 0 && <td data-label={t('pres.amortizacion')} className="ficha-de-presupuesto-e8">{dinero(m.amortizacion)}</td>}
-                {conIngresos && <td data-label={t('pres.ingreso')} className="ficha-de-presupuesto-e8">{dinero(m.ingreso_real || m.ingreso_plan)}</td>}
+                <td data-label={t('pres.plan')} className="ficha-de-presupuesto-celda-dato">{dinero(m.plan)}</td><td data-label={t('pres.real')} className="ficha-de-presupuesto-celda-dato">{dinero(m.real)}</td>
+                <td data-label={t('pres.desviacion')} className="ficha-de-presupuesto-celda-desviacion" style={{ '--ficha-de-presupuesto-color': m.desviacion > 0 ? 'var(--danger)' : m.desviacion < 0 ? 'var(--success)' : undefined } as CSSProperties}>{m.cerrado || m.en_curso ? dinero(m.desviacion) : '—'}</td>
+                {inf.amortizacion_total > 0 && <td data-label={t('pres.amortizacion')} className="ficha-de-presupuesto-celda-dato">{dinero(m.amortizacion)}</td>}
+                {conIngresos && <td data-label={t('pres.ingreso')} className="ficha-de-presupuesto-celda-dato">{dinero(m.ingreso_real || m.ingreso_plan)}</td>}
               </tr>))}</tbody>
           </TablaSimple>
         </div>
@@ -285,8 +285,8 @@ function Seguimiento({ p, dinero }: { p: FichaPresupuesto; dinero: Dinero }) {
               <tr key={x.tipo}>
                 <td className="fidepr-td">{t(`pres.tipo_${x.tipo}`, x.tipo)}
                   {x.prevision != null && <div className="u-text3-xs">{t('pres.prevision')}: {dinero(x.prevision)}</div>}</td>
-                <td className="ficha-de-presupuesto-e8">{dinero(x.plan)}</td><td className="ficha-de-presupuesto-e8">{dinero(x.real)}</td>
-                <td className="ficha-de-presupuesto-e8">{x.semaforo
+                <td className="ficha-de-presupuesto-celda-dato">{dinero(x.plan)}</td><td className="ficha-de-presupuesto-celda-dato">{dinero(x.real)}</td>
+                <td className="ficha-de-presupuesto-celda-dato">{x.semaforo
                   ? <StatusBadge kind={x.semaforo} dot caps={false}>{x.consumo_pct == null ? t('pres.sin_plan') : `${x.consumo_pct.toLocaleString(localeActivo())} %`}</StatusBadge>
                   : '—'}</td>
               </tr>))}</tbody>
@@ -316,10 +316,10 @@ function Estructura({ p, dinero, onAbrir }: { p: FichaPresupuesto; dinero: Diner
           <div className="fidepr-row-5">
             <span>{t('pres.techo')}: <strong>{dinero(te.techo)}</strong></span>
             <span>{t('pres.consumido_por_hijos')}: <strong>{dinero(te.consumido_por_hijos)}</strong></span>
-            <span className={`${te.excedido ? 'ficha-de-presupuesto-m2' : 'ficha-de-presupuesto-m3'}`}>{t('pres.disponible')}: <strong>{dinero(te.disponible)}</strong></span>
+            <span className={`${te.excedido ? 'ficha-de-presupuesto-negativo' : 'ficha-de-presupuesto-positivo'}`}>{t('pres.disponible')}: <strong>{dinero(te.disponible)}</strong></span>
           </div>
           <div role="progressbar" aria-valuenow={uso} aria-valuemin={0} aria-valuemax={100} aria-label={t('pres.techo')} className="fidepr-box-8">
-            <div className="fidepr-box-14 ficha-de-presupuesto-e9" style={{ '--ficha-de-presupuesto-width': `${uso}%`, '--ficha-de-presupuesto-background': te.excedido ? 'var(--danger)' : `var(--${tono('presupuesto', uso) ?? 'success'})` } as CSSProperties} />
+            <div className="fidepr-box-14 ficha-de-presupuesto-barra-dinamica" style={{ '--ficha-de-presupuesto-width': `${uso}%`, '--ficha-de-presupuesto-background': te.excedido ? 'var(--danger)' : `var(--${tono('presupuesto', uso) ?? 'success'})` } as CSSProperties} />
           </div>
         </div>
       )}
@@ -331,10 +331,10 @@ function Estructura({ p, dinero, onAbrir }: { p: FichaPresupuesto; dinero: Diner
           <tbody>{p.hijos.map(h => (
             <tr key={h.id}>
               <td className="fidepr-td"><Pulsable className="ficha-enlace" onClick={() => onAbrir(h.id)}>{h.name} · v{h.version}</Pulsable>
-                <div className="u-text3-xs">{t(`pres.ambito_${h.ambito}`)} · <span className="ficha-de-presupuesto-e1" style={{ '--ficha-de-presupuesto-color': colorDeEstado(h.estado) } as CSSProperties}>{t(`pres.estado_${h.estado}`)}</span></div></td>
-              <td className="ficha-de-presupuesto-e8">{dinero(h.total_plan)}</td>
+                <div className="u-text3-xs">{t(`pres.ambito_${h.ambito}`)} · <span className="ficha-de-presupuesto-valor-coloreado" style={{ '--ficha-de-presupuesto-color': colorDeEstado(h.estado) } as CSSProperties}>{t(`pres.estado_${h.estado}`)}</span></div></td>
+              <td className="ficha-de-presupuesto-celda-dato">{dinero(h.total_plan)}</td>
             </tr>))}</tbody>
-          {p.consolidado_plan != null && <tfoot><tr><td className="fidepr-td5">{t('pres.consolidado')}</td><td className="ficha-de-presupuesto-e10">{dinero(p.consolidado_plan)}</td></tr></tfoot>}
+          {p.consolidado_plan != null && <tfoot><tr><td className="fidepr-td5">{t('pres.consolidado')}</td><td className="ficha-de-presupuesto-celda-texto">{dinero(p.consolidado_plan)}</td></tr></tfoot>}
         </TablaSimple>
       ) : <div className="u-text3-sm">{t('pres.sin_hijos')}</div>}
       <div className="u-text3-xs">{t('pres.estructura_ayuda')}</div>
@@ -365,8 +365,8 @@ function Escenarios({ p, dinero, onAbrir, accion, ocupado }: {
         <TablaSimple claseTabla="cabe u-table">
           <thead><tr><th className="fidepr-th">{t('pres.version')}</th><th className="fidepr-th">{t('pres.estado')}</th><th className="fidepr-th2">{t('pres.gasto')}</th></tr></thead>
           <tbody>{p.versiones.map(v => (
-            <tr key={v.id} className={v.id === p.id ? 'ficha-de-presupuesto-m13' : undefined}>
-              <td className="fidepr-td">{v.id === p.id ? `v${v.version}` : <Pulsable className="ficha-enlace" onClick={() => onAbrir(v.id)}>v{v.version}</Pulsable>}</td><td className="fidepr-td6 ficha-de-presupuesto-e1" style={{ '--ficha-de-presupuesto-color': colorDeEstado(v.estado) } as CSSProperties}>{t(`pres.estado_${v.estado}`)}</td><td className="ficha-de-presupuesto-e8">{dinero(v.total_plan)}</td>
+            <tr key={v.id} className={v.id === p.id ? 'ficha-de-presupuesto-fila-resaltada' : undefined}>
+              <td className="fidepr-td">{v.id === p.id ? `v${v.version}` : <Pulsable className="ficha-enlace" onClick={() => onAbrir(v.id)}>v{v.version}</Pulsable>}</td><td className="fidepr-td6 ficha-de-presupuesto-valor-coloreado" style={{ '--ficha-de-presupuesto-color': colorDeEstado(v.estado) } as CSSProperties}>{t(`pres.estado_${v.estado}`)}</td><td className="ficha-de-presupuesto-celda-dato">{dinero(v.total_plan)}</td>
             </tr>))}</tbody>
         </TablaSimple>
       </div>
@@ -386,8 +386,8 @@ function Escenarios({ p, dinero, onAbrir, accion, ocupado }: {
           <TablaSimple claseTabla="cabe u-table">
             <thead><tr><th className="fidepr-th"><span className="u-sr-only">{t('pres.tipo')}</span></th>{cmp.presupuestos.map(x => <th key={x.id} className="fidepr-th2">{x.escenario} · v{x.version}</th>)}</tr></thead>
             <tbody>
-              {tipos.map(tp => <tr key={tp}><td className="fidepr-td">{t(`pres.tipo_${tp}`, tp)}</td>{cmp.presupuestos.map(x => <td key={x.id} className="ficha-de-presupuesto-e8">{dinero(x.por_tipo[tp] ?? 0)}</td>)}</tr>)}
-              {(['gasto', 'ingreso', 'margen'] as const).map(k => <tr key={k}><td className="fidepr-td5">{t(`pres.${k}`)}</td>{cmp.presupuestos.map(x => <td key={x.id} className="ficha-de-presupuesto-e10">{dinero(x[k])}</td>)}</tr>)}
+              {tipos.map(tp => <tr key={tp}><td className="fidepr-td">{t(`pres.tipo_${tp}`, tp)}</td>{cmp.presupuestos.map(x => <td key={x.id} className="ficha-de-presupuesto-celda-dato">{dinero(x.por_tipo[tp] ?? 0)}</td>)}</tr>)}
+              {(['gasto', 'ingreso', 'margen'] as const).map(k => <tr key={k}><td className="fidepr-td5">{t(`pres.${k}`)}</td>{cmp.presupuestos.map(x => <td key={x.id} className="ficha-de-presupuesto-celda-texto">{dinero(x[k])}</td>)}</tr>)}
             </tbody>
           </TablaSimple>
         </div>

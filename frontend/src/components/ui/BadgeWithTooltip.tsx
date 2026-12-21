@@ -34,7 +34,7 @@ export function BadgeWithTooltip({
       >
         {icon && <span className="u-sm">{icon}</span>}
         {label}
-        <span className="uibawito-box-1 badge-with-tooltip-e1" style={{ '--badge-with-tooltip-color': color } as CSSProperties}>ⓘ</span>
+        <span className="uibawito-box-1 badge-with-tooltip-color-dinamico" style={{ '--badge-with-tooltip-color': color } as CSSProperties}>ⓘ</span>
       </button>
     )
   }
@@ -43,7 +43,7 @@ export function BadgeWithTooltip({
     <span title={tooltip} className="badge-with-tooltip" style={vars}>
       {icon && <span className="u-sm">{icon}</span>}
       {label}
-      <span className="uibawito-box-1 badge-with-tooltip-e1" style={{ '--badge-with-tooltip-color': color } as CSSProperties}>ⓘ</span>
+      <span className="uibawito-box-1 badge-with-tooltip-color-dinamico" style={{ '--badge-with-tooltip-color': color } as CSSProperties}>ⓘ</span>
     </span>
   )
 }

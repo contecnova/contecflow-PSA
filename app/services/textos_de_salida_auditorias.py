@@ -136,13 +136,29 @@ _SOD = {
         "提出审核方案的人不得批准该方案"),
 }
 
+#: Nombre de esas reglas (PENDIENTE 95a, migración 379: `grc_sod_rules.nombre_clave`).
+_SOD_NOMBRES = {
+    "sod_nombre.auditorias_ser_auditado__auditorias_auditar": (
+        "Independencia del auditor", "Auditor independence", "审核员独立性"),
+    "sod_nombre.auditorias_ejecutar__auditorias_cerrar": (
+        "Ejecución y cierre de auditorías", "Audit execution and closure", "审核执行与关闭"),
+    "sod_nombre.auditorias_corregir__auditorias_cerrar_hallazgo": (
+        "Corrección y cierre de hallazgos", "Finding correction and closure", "发现项纠正与关闭"),
+    "sod_nombre.auditorias_hacer_accion__auditorias_verificar": (
+        "Acción y verificación de eficacia", "Action and effectiveness check", "措施执行与有效性验证"),
+    "sod_nombre.auditorias_disenar__auditorias_publicar": (
+        "Diseño y publicación de formularios", "Form design and publishing", "表单设计与发布"),
+    "sod_nombre.auditorias_proponer_programa__auditorias_aprobar_programa": (
+        "Propuesta y aprobación del programa de auditorías", "Audit programme proposal and approval", "审核方案的提出与批准"),
+}
+
 TEXTOS_AUDITORIAS: dict[str, dict[str, str]] = {}
 for _clave, ((_t_es, _t_en, _t_zh), (_c_es, _c_en, _c_zh)) in _AVISOS.items():
     TEXTOS_AUDITORIAS[f"aud.aviso.{_clave}"] = {"es": _t_es, "en": _t_en, "zh": _t_zh}
     TEXTOS_AUDITORIAS[f"aud.aviso.{_clave}_cuerpo"] = {"es": _c_es, "en": _c_en, "zh": _c_zh}
 for _clave, (_es, _en, _zh) in _PDF.items():
     TEXTOS_AUDITORIAS[f"aud.pdf.{_clave}"] = {"es": _es, "en": _en, "zh": _zh}
-for _clave, (_es, _en, _zh) in _SOD.items():
+for _clave, (_es, _en, _zh) in (_SOD | _SOD_NOMBRES).items():
     TEXTOS_AUDITORIAS[_clave] = {"es": _es, "en": _en, "zh": _zh}
 
 # ── F5 (docs/AUDITORIAS.md §14): externos que ejecutan y autoevaluaciones por los portales ──

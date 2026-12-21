@@ -243,20 +243,20 @@
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.skeletons-e1 {
+.skeletons-rejilla-dinamica {
   grid-template-columns: var(--skeletons-grid-template-columns);
 }
-.skeletons-e2 {
+.skeletons-bloque-ancho {
   width: var(--skeletons-width);
 }
-.skeletons-e3 {
+.skeletons-bloque-ancho-retardo {
   width: var(--skeletons-width);
   animation-delay: var(--skeletons-animation-delay);
 }
-.skeletons-e4 {
+.skeletons-bloque-retardo {
   animation-delay: var(--skeletons-animation-delay);
 }
-.skeletons-e5 {
+.skeletons-bloque-ancho-retardo-margen {
   margin-left: var(--skeletons-margin-left);
   width: var(--skeletons-width);
   animation-delay: var(--skeletons-animation-delay);

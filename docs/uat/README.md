@@ -73,6 +73,12 @@ resultado). No son pruebas unitarias: cada flujo recorre la aplicación como lo 
 - **Flujos nuevos**: un fichero `e2e/test_NN_<flujo>.py` por flujo de negocio, con `como("employee")` para abrir el
   navegador ya dentro con una persona y `api("pm")` para preparar o comprobar datos por la API. Cada flujo crea sus
   propios datos (nombres con un sufijo único) y no depende del orden ni de otros flujos.
+- **Recorridos de muchas pantallas** (PENDIENTE 95c, 21-12-2026): `ir(page, ruta)` de `e2e/conftest.py` va de pantalla
+  en pantalla con el enrutador, como el menú, sin recargar la aplicación (con Vite, recargar baja otra vez todo el
+  código y era casi todo el tiempo de `test_01` y `test_21`), y `esperar_quietud(page)` espera a que no haya peticiones
+  en vuelo durante 300 ms (tope 8 s) en lugar de `networkidle`. `ir(..., recargar=True)` entra con recarga completa
+  (rutas con consulta, o tras pasos o un error que dejan la pantalla tocada). La cobertura no cambia: cada rol sigue
+  abriendo todas las pantallas sin parámetros de la matriz.
 
 Flujos que hay hoy (15-12-2026):
 

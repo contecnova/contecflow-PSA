@@ -79,7 +79,7 @@ export function PortalUAT() {
         />
 
         {(selected.test_environment || selected.test_credentials) && (
-          <PortalCard className="portalad-sx1">
+          <PortalCard className="portal-advanced-sections-tarjeta-separada">
             <PortalSection title={traducir('portaladvanced.entorno_de_pruebas')}>
               <div className="poadse-row-1">
                 {/* 23-11-2026 (A3 del 04b): enlace solo si es http(s); si no, texto. */}
@@ -145,7 +145,7 @@ export function PortalUAT() {
           </div>
         )}
 
-        <PortalCard className="portalad-sx1">
+        <PortalCard className="portal-advanced-sections-tarjeta-separada">
           <PortalField label={traducir('portaladvanced.notas_para_el_equipo')}>
             <PortalTextarea rows={3} value={globalNotes} onChange={e => setGlobalNotes(e.target.value)} placeholder={traducir('portaladvanced.comentarios_generales_de_la_sesion')} />
           </PortalField>
@@ -234,12 +234,12 @@ export function PortalUAT() {
               <div className="poadse-row-5">
                 <div className="u-flex1-min0">
                   <div className="poadse-row-6">
-                    <FlaskConical size={16} className="portalad-sx3" />
+                    <FlaskConical size={16} className="portal-advanced-sections-icono-experimento" />
                     <div className="poadse-txt-2">{s.title}</div>
                   </div>
                   <div className="poadse-box-6">
                     {s.deadline && (
-                      <span className={`poadse-row-30 ${s.overdue ? 'portal-advanced-sections-m2' : 'portal-advanced-sections-m3'}`}>
+                      <span className={`poadse-row-30 ${s.overdue ? 'portal-advanced-sections-plazo-vencido' : 'portal-advanced-sections-plazo-vigente'}`}>
                         <Clock size={12} /> {s.overdue ? t('pas_overdue_label') : t('pas_deadline_label')} {fmtDate(s.deadline)}
                       </span>
                     )}

@@ -139,44 +139,44 @@
 }
 
 /* ── Estilos en linea extraidos de IssueTypesPage.tsx (#17): estaticos, alternancias por className y valores por variable CSS ── */
-.issuetyp-sx1.issuetyp-sx1 {
+.issue-types-page-muestra-circular.issue-types-page-muestra-circular {
   border-radius: 50%;
 }
-.issuetyp-sx2.issuetyp-sx2 {
+.issue-types-page-muestra-elegida.issue-types-page-muestra-elegida {
   border: 3px solid var(--on-accent-light);
 }
-.issuetyp-sx3.issuetyp-sx3 {
+.issue-types-page-muestra-libre.issue-types-page-muestra-libre {
   border: 2px solid transparent;
 }
-.issuetyp-sx4.issuetyp-sx4 {
+.issue-types-page-etiqueta-redondeada.issue-types-page-etiqueta-redondeada {
   border-radius: var(--radius-sm);
 }
-.issuetyp-sx6.issuetyp-sx6 {
+.issue-types-page-fila-normal.issue-types-page-fila-normal {
   background: transparent;
 }
-.issuetyp-sx7.issuetyp-sx7 {
+.issue-types-page-bloque-redondeado.issue-types-page-bloque-redondeado {
   border-radius: var(--radius-md);
 }
-.issuetyp-sx8.issuetyp-sx8 {
+.issue-types-page-fila-alterna.issue-types-page-fila-alterna {
   background: color-mix(in srgb, var(--text-1) 2%, transparent);
 }
-.issuetyp-sx9.issuetyp-sx9 {
+.issue-types-page-estado-activo.issue-types-page-estado-activo {
   color: var(--success);
 }
-.issuetyp-sx10.issuetyp-sx10 {
+.issue-types-page-estado-inactivo.issue-types-page-estado-inactivo {
   color: var(--text-3);
 }
 
-.issue-types-page-e3 {
+.issue-types-page-muestra-dinamica {
   background: var(--issue-types-page-background);
 }
-.issue-types-page-e4 {
+.issue-types-page-borde-dinamico {
   border: var(--issue-types-page-border);
 }
-.issue-types-page-e8 {
+.issue-types-page-valor-coloreado {
   color: var(--issue-types-page-color);
 }
-.issue-types-page-e9 {
+.issue-types-page-etiqueta-campo {
   font-size: var(--text-xs);
   font-weight: 600;
   color: var(--text-2);
@@ -184,7 +184,7 @@
   display: block;
   margin-bottom: var(--space-1-5);
 }
-.issue-types-page-e11 {
+.issue-types-page-bloque {
   display: block;
 }
 

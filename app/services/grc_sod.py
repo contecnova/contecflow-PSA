@@ -20,14 +20,15 @@ def _log_sod_violation_event(
     context_id: Optional[str],
     organization_id: Optional[str] = None,
     riesgo: Optional[str] = None,
+    codigo: Optional[str] = None,
 ) -> None:
-    """El evento en la auditoria comun encadenada (D-15; antes `grc_audit_log`)."""
+    """El evento en la auditoria comun encadenada (D-15; antes `grc_audit_log`), con el código de la regla (95a)."""
     from app.services.grc_service import anotar_evento_grc
 
     anotar_evento_grc(
         db, organization_id=organization_id, user_id=user_id,
         action_type="sod_violation_detected", resource_type="sod_violation", resource_id=context_id,
-        detail={"rule_id": rule_id, "context": context_type, "context_id": context_id},
+        detail={"rule_id": rule_id, "rule_code": codigo, "context": context_type, "context_id": context_id},
         severity=GRAVEDAD_POR_RIESGO.get((riesgo or "").lower(), "warning"),
     )
 
@@ -63,7 +64,7 @@ def record_sod_violation(
     )
     db.add(violation)
     _log_sod_violation_event(db, user_id, rule_id, context_type, context_id, organization_id,
-                             riesgo=getattr(regla, "risk", None))
+                             riesgo=getattr(regla, "risk", None), codigo=getattr(regla, "code", None))
 
 
 # Revisión GRC 2026-11b. Las solicitudes y las rutas de aprobación directa

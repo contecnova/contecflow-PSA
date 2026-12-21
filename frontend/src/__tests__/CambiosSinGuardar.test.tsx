@@ -222,7 +222,7 @@ describe('Drawer: cambios sin guardar', () => {
     render(<ConfirmProvider><PantallaDrawer onClose={onClose} /></ConfirmProvider>)
     fireEvent.click(screen.getByRole('button', { name: 'Cerrar ficha' }))
     expect(onClose).toHaveBeenCalledTimes(1)
-    fireEvent.mouseDown(document.querySelector('.drawer-e1') as HTMLElement)
+    fireEvent.mouseDown(document.querySelector('.drawer-capa-dinamica') as HTMLElement)
     expect(onClose).toHaveBeenCalledTimes(2)
   })
 
@@ -236,7 +236,7 @@ describe('Drawer: cambios sin guardar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Seguir editando' }))
     await waitFor(() => expect(screen.queryByText('Tienes cambios sin guardar. ¿Descartarlos?')).toBeNull())
 
-    fireEvent.mouseDown(document.querySelector('.drawer-e1') as HTMLElement)
+    fireEvent.mouseDown(document.querySelector('.drawer-capa-dinamica') as HTMLElement)
     fireEvent.click(await screen.findByRole('button', { name: 'Descartar' }))
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1))
   })

@@ -60,10 +60,13 @@ Está en [{{ajustes.s_grc}}](app:/settings/grc).
 ### Que nadie apruebe lo suyo
 
 1. Abre {{pagina_grc.segregacion_sod}} y pulsa {{grc.new_sod_rule}}.
-2. Elige las dos acciones que no debe hacer la misma persona, por ejemplo crear un gasto y aprobarlo.
-3. Elige el {{grc.risk_level}} y pulsa {{grc.create_rule}}.
+2. Escribe el {{grc.sod_nombre}}. Es obligatorio.
+3. Elige las dos acciones que no debe hacer la misma persona, por ejemplo crear un gasto y aprobarlo.
+4. Elige el {{grc.risk_level}} y pulsa {{grc.create_rule}}.
 
-Si alguien intenta las dos, sale en {{pagina_grc.violaciones}}. Revísalo, pulsa {{pagina_grc.resolver_2}} y deja una nota.
+Cada regla recibe un código, por ejemplo SOD-017, que no cambia. La lista sale por código, con el nombre al lado.
+
+Si alguien intenta las dos, sale en {{pagina_grc.violaciones}} con el código y el nombre de la regla. Revísalo, pulsa {{pagina_grc.resolver_2}} y deja una nota.
 
 ### Decidir cuánto se guarda cada cosa
 

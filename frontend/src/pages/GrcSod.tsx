@@ -42,9 +42,10 @@ function SodRuleModal({ rule, workflows, onClose, roles }: { rule: SodRule | nul
   const rolesDeLaMatriz: Role[] = (permisos?.roles || roles.map(r => r.id)).map(id =>
     roles.find(r => r.id === id) || rolesDeReserva(t).find(r => r.id === id) || { id, label: id, color: 'var(--text-2)' })
   const [form, setForm] = useState<{
-    module_a: string; action_a: string; module_b: string; action_b: string;
+    name: string; module_a: string; action_a: string; module_b: string; action_b: string;
     risk: string; description: string; roles_conflict: string[]; mitigated_by_workflow_id: string | null;
   }>({
+    name: rule?.name || '',
     module_a: rule?.module_a || 'invoices',
     action_a: rule?.action_a || 'crear',
     module_b: rule?.module_b || 'invoices',
@@ -70,11 +71,13 @@ function SodRuleModal({ rule, workflows, onClose, roles }: { rule: SodRule | nul
   }))
 
   return (
-    <Modal open title={isEdit ? t('grc.edit_sod_rule') : t('grc.new_sod_rule')} onClose={onClose}>
+    <Modal open title={isEdit ? `${t('grc.edit_sod_rule')} · ${rule!.code}` : t('grc.new_sod_rule')} onClose={onClose}>
       <div className="u-stack-14">
         <div className="grc-card">
           {t('grc.sod_rule_desc1')} <strong className="u-text1">{t('grc.sod_rule_desc2')}</strong>. {t('grc.sod_rule_desc3')}
         </div>
+
+        <Input required error={camposB.de('name')} label={t('grc.sod_nombre')} id={`${idCampo}-nombre`} maxLength={200} value={form.name} onChange={e => { camposB.limpiar('name'); setForm(f => ({ ...f, name: e.target.value })) }} placeholder={t('grc.sod_nombre_ejemplo')} />
 
         <div className="ui-rejilla-campos grc-grid">
           <Select error={camposB.de('module_a')} label={t('grc.module_a')} placeholder={false} id={`${idCampo}-1`} value={form.module_a} onChange={e => { camposB.limpiar('module_a'); setForm(f => ({ ...f, module_a: e.target.value })) }}>
@@ -109,7 +112,7 @@ function SodRuleModal({ rule, workflows, onClose, roles }: { rule: SodRule | nul
         </div>
 
         <div>
-          <label className="grc-page-e18">{t('grc.conflicting_roles')}</label>
+          <label className="grc-page-etiqueta-roles">{t('grc.conflicting_roles')}</label>
           <div className="grc-row-6">
             {rolesDeLaMatriz.map(r => (
               <Button key={r.id} size="sm" variant={form.roles_conflict.includes(r.id) ? 'primary' : 'secondary'}
@@ -122,7 +125,7 @@ function SodRuleModal({ rule, workflows, onClose, roles }: { rule: SodRule | nul
 
         <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('grc.cancel')}</Button>
-          <Button onClick={() => mutate({ ...form, mitigated_by_workflow_id: form.mitigated_by_workflow_id || null })} loading={isPending} disabled={isPending || !form.description}>
+          <Button onClick={() => mutate({ ...form, mitigated_by_workflow_id: form.mitigated_by_workflow_id || null })} loading={isPending} disabled={isPending || !form.name.trim()}>
             {isPending ? t('grc.saving') : isEdit ? t('grc.save_changes') : t('grc.create_rule')}
           </Button>
         </PieDeModal>
@@ -186,7 +189,8 @@ export function SodTab({ roles }: { roles: Role[] }) {
           <div className="u-stack-6">
             {violations.filter(v => !soloCriticos || v.risk === 'critical').map((v: SodViolation, i: number) => (
               <div key={i} className="grc-row-7">
-                <span className="grc-label-5 grc-page-e6" style={{ '--grc-page-background': alpha(RISK_COLOR[v.risk || ''], '20'), '--grc-page-color': RISK_COLOR[v.risk || ''] } as CSSProperties}>{t(`grc.riesgo_${v.risk}`)}</span>
+                <span className="grc-label-5 grc-page-etiqueta-permiso" style={{ '--grc-page-background': alpha(RISK_COLOR[v.risk || ''], '20'), '--grc-page-color': RISK_COLOR[v.risk || ''] } as CSSProperties}>{t(`grc.riesgo_${v.risk}`)}</span>
+                {v.rule_code && <span className="u-text1-base-600">{v.rule_code} · {v.rule_name}</span>}
                 <span className="u-text1"><strong>{roles.find(r => r.id === v.conflicting_role)?.label || v.conflicting_role}</strong> {t('grc.can')} {accionDe(t)(v.action_a)} <em>{moduleInfo(t)(v.module_a).label}</em> {t('grc.and')} {accionDe(t)(v.action_b)} <em>{moduleInfo(t)(v.module_b).label}</em></span>
                 {v.source === 'declared' && <StatusBadge kind="neutral" caps={false}>{t('grc.conflicto_declarado')}</StatusBadge>}
                 {v.mitigated && <StatusBadge kind="success" caps={false}>{t('grc.mitigated')}</StatusBadge>}
@@ -215,10 +219,11 @@ export function SodTab({ roles }: { roles: Role[] }) {
             const modA = moduleInfo(t)(rule.module_a)
             const modB = moduleInfo(t)(rule.module_b)
             return (
-              <div key={rule.id} className={`ds-card ds-card--compacto grc-page-e7 ${rule.is_active ? 'grc-page-m8' : 'grc-page-m9'}`} style={{ '--grc-page-border-left': `4px solid ${rc}` } as CSSProperties}>
+              <div key={rule.id} className={`ds-card ds-card--compacto grc-page-bloque-borde-dinamico ${rule.is_active ? 'grc-page-bloque-opaco' : 'grc-page-bloque-atenuado'}`} style={{ '--grc-page-border-left': `4px solid ${rc}` } as CSSProperties}>
+                <div className="u-text1-base-600">{rule.code} · {rule.name}</div>
                 <div className="grc-row-9">
                   <div className="u-wrap-center-8">
-                    <span className="grc-label-6 grc-page-e6" style={{ '--grc-page-background': alpha(rc, '20'), '--grc-page-color': rc } as CSSProperties}>{t(`grc.riesgo_${rule.risk}`)}</span>
+                    <span className="grc-label-6 grc-page-etiqueta-permiso" style={{ '--grc-page-background': alpha(rc, '20'), '--grc-page-color': rc } as CSSProperties}>{t(`grc.riesgo_${rule.risk}`)}</span>
                     <span className="u-text1-base-600">{modA?.label} · {accionDe(t)(rule.action_a)}</span>
                     <span className="u-text3-sm">{traducir('grc.conflicto_con')}</span>
                     <span className="u-text1-base-600">{modB?.label} · {accionDe(t)(rule.action_b)}</span>
@@ -240,13 +245,13 @@ export function SodTab({ roles }: { roles: Role[] }) {
                     </IconButton>
                   </div>
                 </div>
-                <div className={`u-text2-sm ${(rule.roles_conflict?.length ?? 0) > 0 ? 'grcpage-sx8' : 'grcpage-sx9'}`}>{rule.description}</div>
+                <div className={`u-text2-sm ${(rule.roles_conflict?.length ?? 0) > 0 ? 'grc-page-bloque-aire' : 'grc-page-bloque-sin-aire'}`}>{rule.description}</div>
                 {(rule.roles_conflict?.length ?? 0) > 0 && (
                   <div className="grc-row-10">
                     <span className="u-text3-xs">{traducir('grc.roles_con_conflicto')}</span>
                     {rule.roles_conflict?.map((r: string) => {
                       const role = roles.find((x: Role) => x.id === r)
-                      return role ? <span key={r} className="grc-label-7 grc-page-e6" style={{ '--grc-page-background': alpha(role.color, '20'), '--grc-page-color': role.color } as CSSProperties}>{role.label}</span> : <span key={r} className="grc-card-6">{r}</span>
+                      return role ? <span key={r} className="grc-label-7 grc-page-etiqueta-permiso" style={{ '--grc-page-background': alpha(role.color, '20'), '--grc-page-color': role.color } as CSSProperties}>{role.label}</span> : <span key={r} className="grc-card-6">{r}</span>
                     })}
                   </div>
                 )}
@@ -276,9 +281,10 @@ export function ViolationsTab({ roles }: { roles: Role[] }) {
   /** La regla que se incumplió: qué dos acciones chocan y por qué. */
   const reglaDe = (v: ViolationRecord) => {
     const r = reglas.find(x => x.id === v.rule_id)
-    if (!r) return null
+    const nombre = v.rule_code ? `${v.rule_code} · ${v.rule_name}` : null
+    if (!r) return nombre
     const parte = (modulo: string, accion: string) => `${moduleInfo(traducir)(modulo).label} · ${accionDe(traducir)(accion)}`
-    return `${parte(r.module_a, r.action_a)} / ${parte(r.module_b, r.action_b)}${r.description ? ` — ${r.description}` : ''}`
+    return `${nombre ? `${nombre}: ` : ''}${parte(r.module_a, r.action_a)} / ${parte(r.module_b, r.action_b)}${r.description ? ` — ${r.description}` : ''}`
   }
 
   const { data: violations = [], isLoading, refetch } = useQuery<ViolationRecord[]>({
@@ -317,7 +323,7 @@ export function ViolationsTab({ roles }: { roles: Role[] }) {
               <div className="grc-row-12">
                 <div>
                   <div className="grc-row-13">
-                    <span className={`u-sm-700 ${v.resolved ? 'grcpage-sx10' : 'grcpage-sx11'}`}>{v.resolved ? t('pagina_grc.resuelta') : t('pagina_grc.pendiente')}</span>
+                    <span className={`u-sm-700 ${v.resolved ? 'grc-page-estado-correcto' : 'grc-page-estado-pendiente'}`}>{v.resolved ? t('pagina_grc.resuelta') : t('pagina_grc.pendiente')}</span>
                     {v.role && <span className="grc-card-8">{roles.find(r => r.id === v.role)?.label || v.role}</span>}
                   </div>
                   <div className="grc-box-6">

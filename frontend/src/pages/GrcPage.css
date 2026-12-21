@@ -728,73 +728,51 @@
 }
 
 /* ── Estilos en linea extraidos de GrcPage.tsx (#17): estaticos, alternancias por className y valores por variable CSS ── */
-.grcpage-sx1.grcpage-sx1 {
-  border-radius: var(--radius-sm);
-}
-.grcpage-sx2.grcpage-sx2 {
-  background: var(--accent-muted);
-  color: var(--accent);
-}
-.grcpage-sx3.grcpage-sx3 {
-  background: transparent;
-  color: var(--text-2);
-}
-.grcpage-sx4.grcpage-sx4 {
+.grc-page-fila-alterna-oscura.grc-page-fila-alterna-oscura {
   background: var(--surface-2);
 }
-.grcpage-sx5.grcpage-sx5 {
+.grc-page-fila-alterna-clara.grc-page-fila-alterna-clara {
   background: var(--surface-1);
 }
-.grcpage-sx6.grcpage-sx6 {
+.grc-page-permiso-denegado.grc-page-permiso-denegado {
   opacity: 0.4;
 }
-.grcpage-sx7.grcpage-sx7 {
+.grc-page-fila-opaca.grc-page-fila-opaca {
   opacity: 1;
 }
-.grcpage-sx8.grcpage-sx8 {
+.grc-page-bloque-aire.grc-page-bloque-aire {
   margin-bottom: var(--space-2);
 }
-.grcpage-sx9.grcpage-sx9 {
+.grc-page-bloque-sin-aire.grc-page-bloque-sin-aire {
   margin-bottom: 0;
 }
-.grcpage-sx10.grcpage-sx10 {
+.grc-page-estado-correcto.grc-page-estado-correcto {
   color: var(--success);
 }
-.grcpage-sx11.grcpage-sx11 {
+.grc-page-estado-pendiente.grc-page-estado-pendiente {
   color: var(--danger);
 }
-.grcpage-sx12.grcpage-sx12 {
+.grc-page-estado-inactivo.grc-page-estado-inactivo {
   color: var(--text-4);
 }
-.grcpage-sx13.grcpage-sx13 {
+.grc-page-celda-secundaria.grc-page-celda-secundaria {
   color: var(--text-3);
 }
-.grcpage-sx14.grcpage-sx14 {
+.grc-page-fila-atenuada.grc-page-fila-atenuada {
   opacity: 0.6;
 }
-.grcpage-sx15.grcpage-sx15 {
+.grc-page-celda-aviso.grc-page-celda-aviso {
   color: var(--warning);
 }
-.grcpage-sx16.grcpage-sx16 {
+.grc-page-bloque-redondeado.grc-page-bloque-redondeado {
   border-radius: var(--radius-md);
 }
-.grcpage-sx17.grcpage-sx17 {
-  border-radius: var(--radius-md);
-}
-.grcpage-sx18.grcpage-sx18 {
+.grc-page-item-atenuado.grc-page-item-atenuado {
   opacity: 0.7;
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.grc-page-e1 {
-  border: var(--grc-page-border);
-}
-.grc-page-e2 {
-  border: var(--grc-page-border);
-  background: var(--grc-page-background);
-  color: var(--grc-page-color);
-}
-.grc-page-e3 {
+.grc-page-buscador-refrescar {
   background: var(--surface-3);
   border: 1px solid var(--surface-4);
   border-radius: var(--radius-md);
@@ -806,28 +784,28 @@
   width: 180px;
   padding: var(--space-1-5) var(--space-3);
 }
-.grc-page-e4 {
+.grc-page-valor-coloreado {
   color: var(--grc-page-color);
 }
-.grc-page-e6 {
+.grc-page-etiqueta-permiso {
   background: var(--grc-page-background);
   color: var(--grc-page-color);
 }
-.grc-page-e7 {
+.grc-page-bloque-borde-dinamico {
   border-left: var(--grc-page-border-left);
 }
-.grc-page-e11 {
+.grc-page-fila-borde-dinamico {
   border-left: var(--grc-page-border-left);
 }
-.grc-page-e12 {
+.grc-page-etiqueta-dinamica {
   color: var(--grc-page-color);
   background: var(--grc-page-background);
 }
-.grc-page-e13 {
+.grc-page-bloque-dinamico {
   border: var(--grc-page-border);
   background: var(--grc-page-background);
 }
-.grc-page-e14 {
+.grc-page-entrada-formulario {
   background: var(--surface-1);
   border: 1px solid var(--surface-4);
   border-radius: var(--radius-md);
@@ -837,7 +815,7 @@
   font-size: var(--text-sm);
   width: 90px;
 }
-.grc-page-e15 {
+.grc-page-entrada-evidencia {
   background: var(--surface-1);
   border: 1px solid var(--surface-4);
   border-radius: var(--radius-md);
@@ -847,7 +825,7 @@
   min-width: 260px;
   font-variant-numeric: tabular-nums;
 }
-.grc-page-e16 {
+.grc-page-selector-usuario {
   background: var(--surface-1);
   border: 1px solid var(--surface-4);
   border-radius: var(--radius-md);
@@ -857,7 +835,7 @@
   font-size: var(--text-sm);
   min-width: 220px;
 }
-.grc-page-e17 {
+.grc-page-selector-proyecto {
   background: var(--surface-1);
   border: 1px solid var(--surface-4);
   border-radius: var(--radius-md);
@@ -868,7 +846,7 @@
   min-width: 280px;
   font-variant-numeric: tabular-nums;
 }
-.grc-page-e18 {
+.grc-page-etiqueta-roles {
   font-size: var(--text-xs);
   font-weight: 700;
   color: var(--text-2);
@@ -876,13 +854,13 @@
   display: block;
   margin-bottom: var(--space-1-5);
 }
-.grc-page-e20 {
+.grc-page-cabecera-retencion {
   text-align: left;
   padding: var(--space-1-5) var(--space-2);
   font-size: var(--text-xs);
   color: var(--text-3);
 }
-.grc-page-e21 {
+.grc-page-entrada-filtro {
   background: var(--surface-1);
   border: 1px solid var(--surface-4);
   border-radius: var(--radius-md);
@@ -891,10 +869,10 @@
   font-family: inherit;
   font-size: var(--text-sm);
 }
-.grc-page-m8 {
+.grc-page-bloque-opaco {
   opacity: 1;
 }
-.grc-page-m9 {
+.grc-page-bloque-atenuado {
   opacity: 0.55;
 }
 /* <<< estilos-en-linea */

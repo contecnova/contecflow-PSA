@@ -180,7 +180,7 @@ export default function UserProfilePanel({ onClose }: Props) {
           foco ni Esc -> Drawer del kit, anclado abajo a la izquierda como antes. */}
       <Drawer onClose={onClose} ariaLabel={traducir('perfilpanel.tab_perfil')}
         backdrop="var(--overlay-scrim)"
-        className="user-profile-panel-e1">
+        className="user-profile-panel-cajon">
 
         {/* Header del panel */}
         <div className="usprpa-row-1">
@@ -197,9 +197,9 @@ export default function UserProfilePanel({ onClose }: Props) {
         </div>
 
         {/* Tabs */}
-        <div className="usprpa-grid-4 user-profile-panel-e2" role="tablist" ref={teclasTabs.listRef} onKeyDown={teclasTabs.onKeyDown} aria-label={traducir('perfilpanel.tab_perfil')} style={{ '--user-profile-panel-grid-template-columns': `repeat(${TABS.length}, minmax(0, 1fr))` } as CSSProperties}>
+        <div className="usprpa-grid-4 user-profile-panel-rejilla-dinamica" role="tablist" ref={teclasTabs.listRef} onKeyDown={teclasTabs.onKeyDown} aria-label={traducir('perfilpanel.tab_perfil')} style={{ '--user-profile-panel-grid-template-columns': `repeat(${TABS.length}, minmax(0, 1fr))` } as CSSProperties}>
           {TABS.map(({ id, label, Icono }) => (
-            <IconButton ariaLabel={label} className={`usprpa-stack-1 userprof-sx1 user-profile-panel-pestana${tab === id ? ' user-profile-panel-pestana--activa' : ''}`} key={id} role="tab" data-tab-id={id} aria-selected={tab === id} tabIndex={teclasTabs.focusId === id ? 0 : -1} onClick={() => setTab(id)} title={label}>
+            <IconButton ariaLabel={label} className={`usprpa-stack-1 user-profile-panel-redondeado user-profile-panel-pestana${tab === id ? ' user-profile-panel-pestana--activa' : ''}`} key={id} role="tab" data-tab-id={id} aria-selected={tab === id} tabIndex={teclasTabs.focusId === id ? 0 : -1} onClick={() => setTab(id)} title={label}>
               <Icono size={16} aria-hidden />
               <span className="usprpa-box-4">{label}</span>
             </IconButton>
@@ -249,7 +249,7 @@ export default function UserProfilePanel({ onClose }: Props) {
                 )}
               </div>
 
-              <Pulsable className={`usprpa-box-25 ${savingProfile ? 'user-profile-panel-m6' : 'user-profile-panel-m7'}`} onClick={() => saveProfile(profileForm)} disabled={savingProfile}>
+              <Pulsable className={`usprpa-box-25 ${savingProfile ? 'user-profile-panel-boton-ocupado' : 'user-profile-panel-boton-libre'}`} onClick={() => saveProfile(profileForm)} disabled={savingProfile}>
                 {savingProfile ? traducir('userprofilepanel.guardando') : `✓ ${traducir('userprofilepanel.guardar_perfil')}`}
               </Pulsable>
             </div>
@@ -268,10 +268,10 @@ export default function UserProfilePanel({ onClose }: Props) {
                 </div>
                 <div className="u-stack-6">
                   {THEMES.map(t => (
-                    <Pulsable aria-pressed={localTheme === t.id} className={`usprpa-row-4 userprof-sx2 user-profile-panel-opcion${localTheme === t.id ? ' user-profile-panel-opcion--activa' : ''}`} key={t.id} onClick={() => applyTheme(t.id)}>
+                    <Pulsable aria-pressed={localTheme === t.id} className={`usprpa-row-4 user-profile-panel-redondeado user-profile-panel-opcion${localTheme === t.id ? ' user-profile-panel-opcion--activa' : ''}`} key={t.id} onClick={() => applyTheme(t.id)}>
                       <span className="usprpa-box-10">{t.icon}</span>
                       <div className="u-flex1-min0">
-                        <div className={`usprpa-txt-9 ${localTheme === t.id ? 'user-profile-panel-m10' : 'user-profile-panel-m11'}`}>
+                        <div className={`usprpa-txt-9 ${localTheme === t.id ? 'user-profile-panel-valor-acento' : 'user-profile-panel-valor-normal'}`}>
                           {traducir(`userprofilepanel.tema_${t.clave}`)}
                         </div>
                         <div className="usprpa-box-11">
@@ -291,12 +291,12 @@ export default function UserProfilePanel({ onClose }: Props) {
                 <div className="usprpa-box-9">
                   {traducir('userprofile.color_de_acento')}
                 </div>
-                <Pulsable className={`usprpa-box-26 ${localAccent === null ? 'user-profile-panel-m4' : 'user-profile-panel-m12'}`} onClick={() => applyAccent(null)} aria-pressed={localAccent === null}>
+                <Pulsable className={`usprpa-box-26 ${localAccent === null ? 'user-profile-panel-pestana-activa' : 'user-profile-panel-opcion-seleccionada'}`} onClick={() => applyAccent(null)} aria-pressed={localAccent === null}>
                   {localAccent === null ? '✓ ' : ''}{traducir('userprofile.acento_del_tema')}
                 </Pulsable>
                 <div className="usprpa-grid-1">
                   {ACCENT_PRESETS.map(p => (
-                    <Pulsable aria-pressed={localAccent === p.hex} className={`usprpa-box-27 user-profile-panel-e13 ${localAccent === p.hex ? 'user-profile-panel-m14' : 'user-profile-panel-m15'}`} aria-label={traducir(`userprofilepanel.acento_${p.clave}`)} key={p.hex} onClick={() => applyAccent(p.hex)}
+                    <Pulsable aria-pressed={localAccent === p.hex} className={`usprpa-box-27 user-profile-panel-avatar-seleccionado ${localAccent === p.hex ? 'user-profile-panel-muestra-ampliada' : 'user-profile-panel-muestra-normal'}`} aria-label={traducir(`userprofilepanel.acento_${p.clave}`)} key={p.hex} onClick={() => applyAccent(p.hex)}
                       title={traducir(`userprofilepanel.acento_${p.clave}`)}
                       style={{ '--user-profile-panel-background': p.hex, '--user-profile-panel-outline': localAccent === p.hex ? `3px solid ${p.hex}` : 'none' } as CSSProperties}>{null}</Pulsable>
                   ))}
@@ -330,7 +330,7 @@ export default function UserProfilePanel({ onClose }: Props) {
                     ['normal',      '▥ Normal'],
                     ['comfortable', '▦ Confortable'],
                   ] as Array<[string, string]>).map(([val, label]) => (
-                    <Pulsable className={`usprpa-box-28 userprof-sx1 user-profile-panel-densidad${localDensity === val ? ' user-profile-panel-densidad--activa' : ''}`} key={val} onClick={() => setLocalDensity(val)}>
+                    <Pulsable className={`usprpa-box-28 user-profile-panel-redondeado user-profile-panel-densidad${localDensity === val ? ' user-profile-panel-densidad--activa' : ''}`} key={val} onClick={() => setLocalDensity(val)}>
                       {label}
                     </Pulsable>
                   ))}
@@ -366,16 +366,16 @@ export default function UserProfilePanel({ onClose }: Props) {
               {LANGUAGES.map(lang => {
                 const isPending = pendingLang === lang.code
                 return (
-                  <Pulsable aria-pressed={isPending} className={`usprpa-row-5 userprof-sx3 user-profile-panel-opcion${isPending ? ' user-profile-panel-opcion--activa' : ''}`} key={lang.code} onClick={() => setPendingLang(lang.code)}>
+                  <Pulsable aria-pressed={isPending} className={`usprpa-row-5 user-profile-panel-redondeado user-profile-panel-opcion${isPending ? ' user-profile-panel-opcion--activa' : ''}`} key={lang.code} onClick={() => setPendingLang(lang.code)}>
                     <span className="usprpa-txt-4">{lang.code.toUpperCase()}</span>
-                    <span className={`usprpa-box-29 ${isPending ? 'user-profile-panel-m10' : 'user-profile-panel-m11'}`}>
+                    <span className={`usprpa-box-29 ${isPending ? 'user-profile-panel-valor-acento' : 'user-profile-panel-valor-normal'}`}>
                       {lang.label}
                     </span>
                     {isPending && <span className="usprpa-txt-5">✓</span>}
                   </Pulsable>
                 )
               })}
-              <Pulsable className={`usprpa-box-30 ${pendingLang === activeLang ? 'user-profile-panel-m17' : 'user-profile-panel-m7'}`} onClick={() => {
+              <Pulsable className={`usprpa-box-30 ${pendingLang === activeLang ? 'user-profile-panel-boton-inerte' : 'user-profile-panel-boton-libre'}`} onClick={() => {
                   setLang(pendingLang)  // lo guarda en el servidor (Layout)
                   const label = LANGUAGES.find(l => l.code === pendingLang)?.label
                   toast.success(traducir('userprofilepanel.idioma_cambiado', { idioma: label ?? pendingLang }))
@@ -443,7 +443,7 @@ export default function UserProfilePanel({ onClose }: Props) {
                     ? traducir('userprofilepanel.mfa_activado')
                     : traducir('userprofilepanel.mfa_desactivado')}
                 </div>
-                <Pulsable className={`usprpa-box-31 ${user?.mfa_enabled ? 'user-profile-panel-m18' : 'user-profile-panel-m19'}`} onClick={() => { navigate(rutaDeConfiguracion('mfa')); onClose() }}>
+                <Pulsable className={`usprpa-box-31 ${user?.mfa_enabled ? 'user-profile-panel-boton-secundario' : 'user-profile-panel-boton-primario'}`} onClick={() => { navigate(rutaDeConfiguracion('mfa')); onClose() }}>
                   {user?.mfa_enabled ? traducir('userprofilepanel.gestionar_mfa') : `🛡 ${traducir('userprofilepanel.activar_mfa')}`}
                 </Pulsable>
               </div>
@@ -458,7 +458,7 @@ export default function UserProfilePanel({ onClose }: Props) {
 
               {!user?.sso_provider && (
                 <Pulsable className={`usprpa-box-25 ${changingPw || !pwForm.current || !pwForm.new ||
-                      pwForm.new !== pwForm.confirm || pwForm.new.length < 8 ? 'user-profile-panel-m17' : 'user-profile-panel-m7'}`} disabled={changingPw || !pwForm.current || !pwForm.new ||
+                      pwForm.new !== pwForm.confirm || pwForm.new.length < 8 ? 'user-profile-panel-boton-inerte' : 'user-profile-panel-boton-libre'}`} disabled={changingPw || !pwForm.current || !pwForm.new ||
                     pwForm.new !== pwForm.confirm || pwForm.new.length < 8} onClick={() => changePassword({
                     current_password: pwForm.current,
                     new_password: pwForm.new,
@@ -519,7 +519,7 @@ function PreferenciasDeAviso() {
       ))}
       <Checkbox className="usprpa-row-3" label={traducir('userprofile.resumen_diario')} checked={resumenActual} onChange={m => setResumen(m)} />
       <div className="usprpa-sp-2">
-        <Pulsable className={`usprpa-box-32 ${prefs === null && resumen === null ? 'user-profile-panel-m20' : 'user-profile-panel-m21'}`} disabled={isPending || (prefs === null && resumen === null)} onClick={() => guardar()}>
+        <Pulsable className={`usprpa-box-32 ${prefs === null && resumen === null ? 'user-profile-panel-boton-atenuado' : 'user-profile-panel-boton-opaco'}`} disabled={isPending || (prefs === null && resumen === null)} onClick={() => guardar()}>
           {isPending ? traducir('userprofilepanel.guardando') : traducir('common.save')}
         </Pulsable>
       </div>

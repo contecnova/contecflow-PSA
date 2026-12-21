@@ -24,7 +24,7 @@
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.badge-with-tooltip-e1 {
+.badge-with-tooltip-color-dinamico {
   color: var(--badge-with-tooltip-color);
 }
 

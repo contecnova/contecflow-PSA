@@ -1388,7 +1388,7 @@ Total: 158 casos.
   2. Mirar las reglas por defecto y la violación de UAT-SEG-098.
   3. Entrar como `luis.vega` e intentar abrir `/settings/grc`.
 - **Esperado:**
-  - Las reglas SoD por empresa están sembradas; la violación aparece con los nombres de las personas y la acción (nunca ids).
+  - Las reglas SoD por empresa están sembradas; cada una sale con su código y nombre («SOD-001 · Creación y aprobación de facturas»), ordenadas por código; la violación aparece con el código y nombre de la regla, los nombres de las personas y la acción (nunca ids).
   - Luis no tiene acceso a la pantalla (403/`/403`).
   - Cualquier cambio de reglas queda en la auditoría.
 - **Resultado:** ☐ OK ☐ KO — notas:
@@ -2226,4 +2226,22 @@ Total: 158 casos.
   3. Abrir Auditoría y verificar la cadena.
 - **Esperado:**
   - Cada paso tiene su entrada (`resource_bookings`, `politica_tablas`, `politicas`: CREATE, UPDATE, PUBLISH, RETIRE, DELETE) con antes y después, y la cadena HMAC se verifica bien.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+## Revisión PENDIENTE 95a (21-12-2026)
+
+### UAT-SEG-162 · Código y nombre de una regla SoD
+- **Ruta:** `/settings/grc` (Segregación SoD) · **Rol:** admin (usuario `admin`, superadmin) · **Tipo:** funcional
+- **Precondición:** Superadmin con la empresa de la demo elegida.
+- **Pasos:**
+  1. Pulsar «Nueva regla SoD», elegir dos acciones que no sean ya una regla y dejar «Nombre de la regla» vacío (o solo espacios).
+  2. Escribir un nombre y pulsar «Crear regla».
+  3. Editar la regla: el título dice su código; cambiar el nombre y guardar.
+  4. Cambiar el idioma de la persona a inglés y luego a chino y volver a la pestaña.
+- **Esperado:**
+  - Sin nombre no se puede guardar (botón desactivado; la API responde 422).
+  - La regla nueva recibe el siguiente código de la serie («SOD-017» si había 16) y sale como «SOD-017 · Nombre»; el código no se puede cambiar.
+  - El nombre cambiado se guarda y queda en la auditoría GRC con el código.
+  - Las reglas de serie salen con su nombre en inglés y en chino; la nueva conserva el nombre escrito.
+  - En Configuración › Numeración aparece la serie «Regla SoD».
 - **Resultado:** ☐ OK ☐ KO — notas:

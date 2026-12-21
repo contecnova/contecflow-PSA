@@ -7,7 +7,7 @@ v12 models:
   - ReportDefinition / ScheduledReport: saved + scheduled reports
   - ResourceMatch : SmartMatch recommendations cache
 """
-from sqlalchemy import JSON, Index
+from sqlalchemy import JSON, Index, UniqueConstraint
 from sqlalchemy import (
     Column, String, Float, DateTime, ForeignKey, Text,
     Boolean, Integer, Enum, Date
@@ -587,9 +587,15 @@ class SodRule(Base):
     Define un par de (módulo/acción) que no debe recaer en la misma persona/rol.
     """
     __tablename__ = "grc_sod_rules"
+    __table_args__ = (UniqueConstraint("organization_id", "code", name="uq_grc_sod_rules_org_code"),)
 
     id          = Column(String(36), primary_key=True, default=lambda: str(uuid.uuid4()))
     organization_id = Column(String(36), ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)  # audit #7
+    # Migración 379 (PENDIENTE 95a): código «SOD-001» (serie común `sod_rule`, único por empresa) y nombre.
+    # Las de serie guardan su nombre por clave (`nombre_clave`, `sod_nombre.*`) y se pinta al leer.
+    code        = Column(String(20),  nullable=False)
+    name        = Column(String(200), nullable=False)
+    nombre_clave = Column(String(120), nullable=True)
     module_a    = Column(String(80),  nullable=False)
     action_a    = Column(String(30),  nullable=False)
     module_b    = Column(String(80),  nullable=False)
@@ -598,7 +604,7 @@ class SodRule(Base):
     description = Column(Text,        nullable=True)
     # Migracion 200: texto de serie por clave de `textos_de_salida` y sus datos;
     # se pinta al leer en el idioma de quien mira (`textos_guardados`).
-    # Una regla SoD no tiene nombre: un solo par, el de la descripcion.
+    # El nombre de serie va aparte (`nombre_clave`, migración 379).
     texto_clave  = Column(String(120), nullable=True)
     texto_params = Column(JSON, nullable=True)
     is_active   = Column(Boolean,     default=True)

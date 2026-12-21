@@ -197,7 +197,7 @@ export default function SmartScheduleModal({ open, onClose, projectId, projectNa
         {/* Body */}
         <div className="smscmo-box-4">
           {error && (
-            <div className="smartsch-sx3"><AlertTriangle size={14} aria-hidden /> {error}</div>
+            <div className="smart-schedule-modal-aviso-error"><AlertTriangle size={14} aria-hidden /> {error}</div>
           )}
           {isLoading ? (
             <div className="smscmo-box-5">
@@ -242,13 +242,13 @@ export default function SmartScheduleModal({ open, onClose, projectId, projectNa
                     value={s.suggested_start || ''}
                     onChange={e => _updateDate(idx, 'suggested_start', e.target.value)}
                     disabled={isApplying}
-                    className="smart-schedule-modal-e3"
+                    className="smart-schedule-modal-campo-fecha"
                   />
                   <DateInput
                     value={s.suggested_due || ''}
                     onChange={e => _updateDate(idx, 'suggested_due', e.target.value)}
                     disabled={isApplying}
-                    className="smart-schedule-modal-e3"
+                    className="smart-schedule-modal-campo-fecha"
                   />
                 </div>
               ))}

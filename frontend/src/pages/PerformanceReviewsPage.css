@@ -493,35 +493,24 @@
 }
 
 /* ── Estilos en linea extraidos de PerformanceReviewsPage.tsx (#17): estaticos, alternancias por className y valores por variable CSS ── */
-.performa-sx1.performa-sx1 {
-  border-radius: var(--radius-sm);
-}
-.performa-sx2.performa-sx2 {
-  background: var(--accent);
-  color: var(--on-accent);
-}
-.performa-sx3.performa-sx3 {
-  background: var(--surface-4);
-  color: var(--text-3);
-}
-.performa-sx4.performa-sx4 {
+.performance-reviews-page-boton-redondeado.performance-reviews-page-boton-redondeado {
   border-radius: var(--radius-md);
 }
-.performa-sx7.performa-sx7 {
+.performance-reviews-page-estado-enviado.performance-reviews-page-estado-enviado {
   color: var(--success);
 }
-.performa-sx8.performa-sx8 {
+.performance-reviews-page-estado-pendiente.performance-reviews-page-estado-pendiente {
   color: var(--warning);
 }
-.performa-sx9.performa-sx9 {
+.performance-reviews-page-boton-bloqueado.performance-reviews-page-boton-bloqueado {
   cursor: not-allowed;
   opacity: 0.55;
 }
-.performa-sx10.performa-sx10 {
+.performance-reviews-page-boton-libre.performance-reviews-page-boton-libre {
   cursor: pointer;
   opacity: 1;
 }
-.performa-sx11.performa-sx11 {
+.performance-reviews-page-texto-secundario.performance-reviews-page-texto-secundario {
   color: var(--text-2);
 }
 
@@ -553,14 +542,14 @@
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.performance-reviews-page-e1 {
+.performance-reviews-page-barra-dinamica {
   width: var(--performance-reviews-page-width);
   background: var(--performance-reviews-page-background);
 }
-.performance-reviews-page-e2 {
+.performance-reviews-page-valor-coloreado {
   color: var(--performance-reviews-page-color);
 }
-.performance-reviews-page-e4 {
+.performance-reviews-page-aviso-pendiente {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1-5);
@@ -568,52 +557,44 @@
   font-size: var(--text-xs);
   margin-top: var(--space-1);
 }
-.performance-reviews-page-e5 {
+.performance-reviews-page-rejilla-dinamica {
   grid-template-columns: var(--performance-reviews-page-grid-template-columns);
 }
-.performance-reviews-page-e6 {
+.performance-reviews-page-campana-clicable {
   cursor: pointer;
 }
-.performance-reviews-page-e7 {
+.performance-reviews-page-etiqueta-en-linea {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
 }
-.performance-reviews-page-e8 {
+.performance-reviews-page-columna-flexible {
   min-width: 0;
   flex: 1;
 }
-.performance-reviews-page-e9 {
+.performance-reviews-page-valor-medio {
   font-size: var(--text-sm);
   font-weight: 600;
   color: var(--text-1);
 }
-.performance-reviews-page-e10 {
-  color: var(--danger);
-}
-.performance-reviews-page-e11 {
+.performance-reviews-page-aviso-faltan {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1-5);
   color: var(--warning);
   font-size: var(--text-xs);
 }
-.performance-reviews-page-e12 {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
-}
-.performance-reviews-page-e13 {
+.performance-reviews-page-grupo-en-linea {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1-5);
 }
-.performance-reviews-page-e16 {
+.performance-reviews-page-valor-fuerte {
   font-size: var(--text-sm);
   font-weight: 700;
   color: var(--text-1);
 }
-.performance-reviews-page-e17 {
+.performance-reviews-page-cifra-grande {
   font-size: var(--text-md-em);
   font-weight: 700;
   color: var(--text-1);

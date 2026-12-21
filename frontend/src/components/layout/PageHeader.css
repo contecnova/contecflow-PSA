@@ -93,32 +93,32 @@
 /* ── Estilos estaticos extraidos de PageHeader.tsx (#17) ── */
 /* 24-11-2026 (paso 1): separación estándar cabecera → contenido, por token (antes 28/20 a mano).
    La misma la usa la cabecera del portal (PortalPageHeader). */
-.pagehead-sx1.pagehead-sx1 {
+.pagehead-cabecera.pagehead-cabecera {
   margin-bottom: var(--space-6);
   padding-bottom: var(--space-5);
   border-bottom: 1px solid var(--surface-4);
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.page-header-e7 {
+.page-header-icono-coloreado {
   color: var(--page-header-color);
 }
-.page-header-m1 {
+.page-header-con-aire-superior {
   padding-top: var(--space-4);
 }
-.page-header-m2 {
+.page-header-sin-aire-superior {
   padding-top: 0;
 }
-.page-header-m3 {
+.page-header-miga-inactiva {
   color: var(--text-2);
 }
-.page-header-m4 {
+.page-header-miga-activa {
   color: var(--accent);
 }
-.page-header-m5 {
+.page-header-descripcion-con-sangria {
   padding-left: var(--space-12);
 }
-.page-header-m6 {
+.page-header-descripcion-sin-sangria {
   padding-left: 0;
 }
 /* <<< estilos-en-linea */
@@ -126,7 +126,7 @@
 /* 18-11-2026 / 24-11-2026: cabecera de una pantalla incrustada en Configuración (incrustacion.ts):
    cabecera de sección con el mismo aspecto que el título de SeccionDeAjustes (tamaño de sección,
    icono de acento sin caja, descripción pegada), sin raya y con la separación de sección. */
-.pagehead--incrustada.pagehead-sx1.pagehead-sx1 {
+.pagehead--incrustada.pagehead-cabecera.pagehead-cabecera {
   margin-bottom: var(--space-4);
   padding-bottom: 0;
   border-bottom: none;
@@ -140,7 +140,7 @@
   background: none;
   border: none;
 }
-.pagehead--incrustada .page-header-m5 {
+.pagehead--incrustada .page-header-descripcion-con-sangria {
   padding-left: 0;
 }
 .pagehead--incrustada .pagehead-box-5 {

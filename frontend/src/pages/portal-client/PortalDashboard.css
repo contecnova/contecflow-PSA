@@ -249,47 +249,47 @@
 }
 
 /* ── Estilos estaticos extraidos de PortalDashboard.tsx (#17) ── */
-.portalda-sx1 {
+.portal-dashboard-tarjeta-cargando {
   height: 116px;
   opacity: 0.5;
 }
-.portalda-sx2 {
+.portal-dashboard-flecha {
   color: var(--text-3);
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.portal-dashboard-e1 {
+.portal-dashboard-tarjeta-margen-dinamico {
   margin-bottom: var(--portal-dashboard-margin-bottom);
 }
-.portal-dashboard-e11 {
+.portal-dashboard-valor-coloreado {
   color: var(--portal-dashboard-color);
 }
-.portal-dashboard-m2 {
+.portal-dashboard-insignia-aviso {
   background: var(--warning-bg-strong);
   color: var(--warning);
 }
-.portal-dashboard-m3 {
+.portal-dashboard-insignia-acento {
   background: var(--accent-muted);
   color: var(--accent);
 }
-.portal-dashboard-m4 {
+.portal-dashboard-texto-aviso {
   color: var(--warning);
 }
-.portal-dashboard-m5 {
+.portal-dashboard-texto-acento {
   color: var(--accent);
 }
-.portal-dashboard-m7 {
+.portal-dashboard-insignia-exito {
   background: var(--success-bg-strong);
   color: var(--success);
 }
-.portal-dashboard-m8 {
+.portal-dashboard-insignia-neutra {
   background: var(--surface-3);
   color: var(--text-2);
 }
-.portal-dashboard-m9 {
+.portal-dashboard-fila-con-separador {
   border-bottom: 1px solid var(--surface-4);
 }
-.portal-dashboard-m10 {
+.portal-dashboard-fila-sin-separador {
   border-bottom: none;
 }
 /* <<< estilos-en-linea */

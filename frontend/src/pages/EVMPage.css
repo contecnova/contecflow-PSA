@@ -183,24 +183,24 @@
 }
 
 /* ── Estilos en linea extraidos de EVMPage.tsx (#17): estaticos, alternancias por className y valores por variable CSS ── */
-.evmpage-sx1.evmpage-sx1 {
+.evm-page-cabecera-centrada.evm-page-cabecera-centrada {
   text-align: center;
 }
-.evmpage-sx2.evmpage-sx2 {
+.evm-page-cabecera-izquierda.evm-page-cabecera-izquierda {
   text-align: left;
 }
-.evmpage-sx3.evmpage-sx3 {
+.evm-page-fila-con-borde.evm-page-fila-con-borde {
   border-top: 1px solid var(--surface-3);
 }
-.evmpage-sx4.evmpage-sx4 {
+.evm-page-fila-sin-borde.evm-page-fila-sin-borde {
   border-top: none;
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.evmpage-e1 {
+.evm-page-valor-coloreado {
   color: var(--evmpage-color);
 }
-.evmpage-e2 {
+.evm-page-barra-dinamica {
   width: var(--evmpage-width);
   background: var(--evmpage-background);
 }

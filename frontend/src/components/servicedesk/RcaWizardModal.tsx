@@ -52,10 +52,10 @@ function TemplateSelector({ onStart, isPending }: { onStart: (template: string) 
         {activas.map(p => {
           const nombre = p.is_system ? etiquetaCodigo(t, 'sd_mercado.rca_tipo', p.template_type, p.name) : p.name
           return (
-            <label htmlFor={`tpl-${p.id}`} className={`rcwimo-row-4 rcawizar-sx1 rca-wizard-modal-plantilla${elegida === p.id ? ' rca-wizard-modal-plantilla--elegida' : ''}`} key={p.id}>
+            <label htmlFor={`tpl-${p.id}`} className={`rcwimo-row-4 rca-wizard-modal-etiqueta-redondeada rca-wizard-modal-plantilla${elegida === p.id ? ' rca-wizard-modal-plantilla--elegida' : ''}`} key={p.id}>
               <Radio id={`tpl-${p.id}`} name="tpl" value={p.id} aria-label={nombre} checked={elegida === p.id} onChange={() => setTpl(p.id)} className="rcwimo-box-1" />
               <div>
-                <div className={`rcwimo-txt-2 ${elegida === p.id ? 'rca-wizard-modal-m4' : 'rca-wizard-modal-m5'}`}>{nombre}</div>
+                <div className={`rcwimo-txt-2 ${elegida === p.id ? 'rca-wizard-modal-paso-activo' : 'rca-wizard-modal-paso-inactivo'}`}>{nombre}</div>
                 <div className="rcwimo-box-2">{p.is_system ? t(`sd_mercado.rca_tipo_desc.${p.template_type}`, p.description || '') : (p.description || '')} · {t('sd_mercado.n_pasos', { n: p.total_steps })}</div>
               </div>
             </label>
@@ -140,7 +140,7 @@ function WizardStep({ problemId, state, onRefresh, onComplete }: WizardStepProps
           <span>{progress}{traducir('pagina_perf.completado')}</span>
         </div>
         <div className="rcwimo-box-3">
-          <div className="rcwimo-box-11 rca-wizard-modal-e6" style={{ '--rca-wizard-modal-width': `${progress}%` } as CSSProperties} />
+          <div className="rcwimo-box-11 rca-wizard-modal-barra-dinamica" style={{ '--rca-wizard-modal-width': `${progress}%` } as CSSProperties} />
         </div>
       </div>
 

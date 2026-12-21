@@ -80,12 +80,12 @@ function AppModal({ app, onClose }: { app?: AplicacionOAuth | null; onClose: () 
             <AlertTriangle size={14} aria-hidden /> {t('developer.secret_warning')}
           </p>
           <div className="u-mb-10">
-            <label className="developer-portal-page-e1">{t('developer.client_id')}</label>
-            <code className="ds-codigo ds-card ds-card--inset developer-portal-page-e6">{newSecret.client_id}</code>
+            <label className="developer-portal-page-etiqueta-credencial">{t('developer.client_id')}</label>
+            <code className="ds-codigo ds-card ds-card--inset developer-portal-page-valor-secreto">{newSecret.client_id}</code>
           </div>
           <div>
-            <label className="developer-portal-page-e1">{t('developer.client_secret')}</label>
-            <code className="ds-codigo ds-card ds-card--inset developer-portal-page-e6">{newSecret.client_secret}</code>
+            <label className="developer-portal-page-etiqueta-credencial">{t('developer.client_secret')}</label>
+            <code className="ds-codigo ds-card ds-card--inset developer-portal-page-valor-secreto">{newSecret.client_secret}</code>
           </div>
         </div>
         <Button onClick={onClose}>{t('developer.got_it')}</Button>
@@ -109,10 +109,10 @@ function AppModal({ app, onClose }: { app?: AplicacionOAuth | null; onClose: () 
           <Textarea label={t('developer.app_redirect_label')} id={`${idCampo}-4`} value={f.redirect_uris} onChange={set('redirect_uris')} rows={3} placeholder={t('developer.app_redirect_placeholder')} inputClassName="ds-codigo" />{msg('redirect_uris')}
         </div>
         <div>
-          <label className="developer-portal-page-e7">{t('developer.app_scopes_label')}</label>
+          <label className="developer-portal-page-etiqueta-campo">{t('developer.app_scopes_label')}</label>
           <div className="u-wrap-8">
             {AVAILABLE_SCOPES.map(s => (
-              <Pulsable type="button" key={s} aria-pressed={f.scopes.includes(s)} onClick={() => toggleScope(s)} className={`devp-btn develope-sx3 developer-portal-page-ambito${f.scopes.includes(s) ? ' developer-portal-page-ambito--activo' : ''}`}>{t(`developer.scope_${s}`)}</Pulsable>
+              <Pulsable type="button" key={s} aria-pressed={f.scopes.includes(s)} onClick={() => toggleScope(s)} className={`devp-btn developer-portal-page-boton-redondeado developer-portal-page-ambito${f.scopes.includes(s) ? ' developer-portal-page-ambito--activo' : ''}`}>{t(`developer.scope_${s}`)}</Pulsable>
             ))}
           </div>
         </div>
@@ -149,14 +149,14 @@ function AppDetail({ app, onClose, onRotated }: { app: AplicacionOAuth; onClose:
     <Modal open title={t('developer.credentials_modal_title', { name: app.name })} onClose={onClose}>
       <div className="u-stack-16">
         <div>
-          <label className="developer-portal-page-e7">{t('developer.client_id')}</label>
+          <label className="developer-portal-page-etiqueta-campo">{t('developer.client_id')}</label>
           <div className="u-row-center-8">
-            <code className="ds-codigo ds-card ds-card--inset developer-portal-page-e5">{app.client_id}</code>
-            <Button variant="secondary" icon={<Copy />} onClick={() => copy(app.client_id)} className="develope-sx1">{t('developer.copy_btn')}</Button>
+            <code className="ds-codigo ds-card ds-card--inset developer-portal-page-valor-clave">{app.client_id}</code>
+            <Button variant="secondary" icon={<Copy />} onClick={() => copy(app.client_id)} className="developer-portal-page-icono-copiar">{t('developer.copy_btn')}</Button>
           </div>
         </div>
         <div>
-          <label className="developer-portal-page-e7">{t('developer.client_secret')}</label>
+          <label className="developer-portal-page-etiqueta-campo">{t('developer.client_secret')}</label>
           <p className="devp-text-2">{t('developer.secret_not_shown')}</p>
           <Button variant="secondary" icon={<RotateCw />} onClick={() => openConfirmGlobal({
             title: t('developer.rotate_confirm_title'),
@@ -167,12 +167,12 @@ function AppDetail({ app, onClose, onRotated }: { app: AplicacionOAuth; onClose:
           </Button>
         </div>
         <div>
-          <label className="developer-portal-page-e7">{t('developer.token_endpoint')}</label>
-          <code className="ds-codigo ds-card ds-card--inset developer-portal-page-e6">{apiUrlAbsoluta('/developer/token')}</code>
+          <label className="developer-portal-page-etiqueta-campo">{t('developer.token_endpoint')}</label>
+          <code className="ds-codigo ds-card ds-card--inset developer-portal-page-valor-secreto">{apiUrlAbsoluta('/developer/token')}</code>
         </div>
         <div>
-          <label className="developer-portal-page-e7">{t('developer.userinfo_endpoint')}</label>
-          <code className="ds-codigo ds-card ds-card--inset developer-portal-page-e6">{apiUrlAbsoluta('/developer/userinfo')}</code>
+          <label className="developer-portal-page-etiqueta-campo">{t('developer.userinfo_endpoint')}</label>
+          <code className="ds-codigo ds-card ds-card--inset developer-portal-page-valor-secreto">{apiUrlAbsoluta('/developer/userinfo')}</code>
         </div>
         <div className="devp-card-2">
           <strong>{t('developer.client_credentials_example')}</strong>
@@ -249,9 +249,9 @@ export default function DeveloperPortalPage(): JSX.Element {
                 ))}
               </div>
               <div className="u-wrap-8">
-                <Button variant="secondary" size="sm" onClick={() => setViewCreds(app)} className="develope-sx2">{t('developer.credentials_btn')}</Button>
-                <Button variant="secondary" size="sm" onClick={() => setEditing(app)} className="develope-sx2">{t('developer.edit_btn')}</Button>
-                <Button variant="danger" size="sm" className="develope-sx2" onClick={() =>
+                <Button variant="secondary" size="sm" onClick={() => setViewCreds(app)} className="developer-portal-page-boton-texto">{t('developer.credentials_btn')}</Button>
+                <Button variant="secondary" size="sm" onClick={() => setEditing(app)} className="developer-portal-page-boton-texto">{t('developer.edit_btn')}</Button>
+                <Button variant="danger" size="sm" className="developer-portal-page-boton-texto" onClick={() =>
                   openConfirmGlobal({ title: t('developer.delete_app_title'), message: t('developer.delete_app_confirm', { name: app.name }), onConfirm: () => deleteApp(app.id) })
                 }>{t('developer.delete_btn')}</Button>
               </div>
@@ -272,8 +272,8 @@ export default function DeveloperPortalPage(): JSX.Element {
               <p className="devp-text-4">
                 <AlertTriangle size={14} aria-hidden /> {t('developer.save_new_secret')}
               </p>
-              <label className="developer-portal-page-e1">{t('developer.client_secret')}</label>
-              <code className="ds-codigo ds-card ds-card--inset developer-portal-page-e6">{rotatedSecret.client_secret}</code>
+              <label className="developer-portal-page-etiqueta-credencial">{t('developer.client_secret')}</label>
+              <code className="ds-codigo ds-card ds-card--inset developer-portal-page-valor-secreto">{rotatedSecret.client_secret}</code>
             </div>
             <Button onClick={() => { setRotatedSecret(null); setViewCreds(null) }}>{t('developer.understood_btn')}</Button>
           </div>

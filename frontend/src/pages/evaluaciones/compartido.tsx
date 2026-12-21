@@ -93,9 +93,9 @@ export function ScoreBar({ value, max = 5 }: { value: number | null | undefined;
   return (
     <div className="u-row-center-8">
       <div className="perf-card">
-        <div className="perf-box performance-reviews-page-e1" style={{ '--performance-reviews-page-width': `${pct}%`, '--performance-reviews-page-background': color } as CSSProperties} />
+        <div className="perf-box performance-reviews-page-barra-dinamica" style={{ '--performance-reviews-page-width': `${pct}%`, '--performance-reviews-page-background': color } as CSSProperties} />
       </div>
-      <span className="perf-label performance-reviews-page-e2" style={{ '--performance-reviews-page-color': color } as CSSProperties}>{value ? Number(value).toFixed(1) : '—'}</span>
+      <span className="perf-label performance-reviews-page-valor-coloreado" style={{ '--performance-reviews-page-color': color } as CSSProperties}>{value ? Number(value).toFixed(1) : '—'}</span>
     </div>
   )
 }

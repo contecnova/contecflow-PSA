@@ -386,6 +386,17 @@ TEXTOS_SERVICIOS_A_L: dict[str, dict[str, str]] = {
     "sod.grc_editar__approvals_aprobar": {"es": "Quien modifica la matriz GRC no debe poder auto-aprobar sus propias solicitudes", "en": "Whoever edits the GRC matrix must not be able to self-approve their own requests", "zh": "修改 GRC 矩阵的人不得自行审批自己的请求"},
     "sod.budgets_crear__budgets_aprobar": {"es": "Quien crea un presupuesto no debe aprobarlo", "en": "Whoever creates a budget must not approve it", "zh": "创建预算的人不得审批预算"},
     "sod.sd_crear__sd_aprobar": {"es": "Quien pide un servicio o crea un plan de cambio no debe aprobarlo", "en": "Whoever requests a service or creates a change plan must not approve it", "zh": "申请服务或创建变更计划的人不得审批"},
+    # Nombre de las reglas de serie (PENDIENTE 95a, migración 379: `grc_sod_rules.nombre_clave`).
+    "sod_nombre.invoices_crear__invoices_aprobar": {"es": "Creación y aprobación de facturas", "en": "Invoice creation and approval", "zh": "发票创建与审批"},
+    "sod_nombre.expenses_crear__expenses_aprobar": {"es": "Registro y aprobación de gastos", "en": "Expense recording and approval", "zh": "费用登记与审批"},
+    "sod_nombre.contracts_crear__contracts_aprobar": {"es": "Creación y aprobación de contratos", "en": "Contract creation and approval", "zh": "合同创建与审批"},
+    "sod_nombre.resources_editar__timesheets_aprobar": {"es": "Gestión de recursos y aprobación de horas", "en": "Resource management and timesheet approval", "zh": "资源管理与工时审批"},
+    "sod_nombre.absences_editar__absences_aprobar": {"es": "Gestión y aprobación de ausencias", "en": "Absence management and approval", "zh": "缺勤管理与审批"},
+    "sod_nombre.settings_editar__approvals_aprobar": {"es": "Configuración del sistema y aprobaciones críticas", "en": "System configuration and critical approvals", "zh": "系统配置与关键审批"},
+    "sod_nombre.timesheets_crear__timesheets_aprobar": {"es": "Registro y aprobación de horas", "en": "Timesheet entry and approval", "zh": "工时填报与审批"},
+    "sod_nombre.grc_editar__approvals_aprobar": {"es": "Matriz GRC y autoaprobación", "en": "GRC matrix and self-approval", "zh": "GRC 矩阵与自我审批"},
+    "sod_nombre.budgets_crear__budgets_aprobar": {"es": "Creación y aprobación de presupuestos", "en": "Budget creation and approval", "zh": "预算创建与审批"},
+    "sod_nombre.sd_crear__sd_aprobar": {"es": "Petición y aprobación de servicios y cambios", "en": "Service and change request approval", "zh": "服务与变更的申请和审批"},
     # ── plantilla_correo ──
     "plantilla_correo.tpl_task_overdue.nombre": {"es": "Tarea vencida", "en": "Overdue task", "zh": "任务逾期"},
     "plantilla_correo.tpl_task_overdue.asunto": {"es": "Tarea vencida: {{task_title}}", "en": "Overdue task: {{task_title}}", "zh": "任务逾期：{{task_title}}"},

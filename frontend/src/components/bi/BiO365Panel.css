@@ -126,45 +126,8 @@
 }
 
 /* ── Estilos estaticos extraidos de BiO365Panel.tsx (#17) ── */
-.bio365pa-sx1.bio365pa-sx1 {
-  border-radius: var(--radius-xl);
-}
-.bio365pa-sx2 {
+.bi-o365-panel-icono-config {
   color: var(--text-3);
-}
-
-.bi-o365-panel-m1 {
-  opacity: 0.5;
-}
-.bi-o365-panel-m2 {
-  opacity: 1;
-}
-.bi-o365-panel-m3 {
-  animation: spin 1s linear infinite;
-}
-.bi-o365-panel-m4 {
-  animation: none;
-}
-.bi-o365-panel-m6 {
-  font-weight: 700;
-  color: var(--accent);
-}
-.bi-o365-panel-m7 {
-  font-weight: 400;
-  color: var(--text-2);
-}
-.bi-o365-panel-m9 {
-  font-weight: 700;
-  background: var(--accent-muted);
-  color: var(--accent);
-}
-.bi-o365-panel-m10 {
-  font-weight: 400;
-  background: transparent;
-  color: var(--text-2);
-}
-.bi-o365-panel-m11 {
-  opacity: 0.7;
 }
 /* <<< estilos-en-linea */
 

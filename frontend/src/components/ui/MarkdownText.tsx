@@ -62,9 +62,9 @@ export default function MarkdownText({ text, className, style, citas }: {
   return (
     <div className={className} style={style}>
       {text.split(/\n\n+/).map((parrafo, pi) => (
-        <p key={pi} className={`${pi > 0 ? 'markdown-text-m1' : 'markdown-text-m2'}`}>
+        <p key={pi} className={`${pi > 0 ? 'markdown-text-parrafo-titulo' : 'markdown-text-parrafo-normal'}`}>
           {parrafo.split(/\n/).map((linea, li) => TITULO.test(linea) ? (
-            <strong className={`uimarktext-box-1 ${li ? 'markdown-text-m3' : 'markdown-text-m4'}`} key={li} role="heading" aria-level={Math.min(6, (linea.match(TITULO)?.[1].length ?? 1) + 2)}>
+            <strong className={`uimarktext-box-1 ${li ? 'markdown-text-negrita-con-aire' : 'markdown-text-negrita-compacta'}`} key={li} role="heading" aria-level={Math.min(6, (linea.match(TITULO)?.[1].length ?? 1) + 2)}>
               {enLinea(linea.replace(TITULO, ''), c)}
             </strong>
           ) : (

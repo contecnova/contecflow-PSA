@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from playwright.sync_api import Error, expect
 
-from conftest import URL, datos
+from conftest import URL, datos, ir
 from recorrido import CONTENIDO
 
 AREAS = sorted((Path(__file__).parent / "capturas").glob("*.json"))
@@ -55,6 +55,7 @@ def _dar_pasos(r, pagina, pasos: list[dict]) -> None:
 @pytest.mark.parametrize("area", AREAS, ids=lambda a: a.stem)
 def test_las_pantallas_del_manual(area, como, pagina_del_cliente, recorrido):
     r, personas, fallos = recorrido, {}, []
+    tocada: set[str] = set()   # personas cuya pantalla quedó cambiada por pasos (diálogos, pestañas) o por un fallo
     for c in json.loads(area.read_text(encoding="utf-8")):
         rol = c["rol"]
         if rol not in personas:
@@ -62,13 +63,20 @@ def test_las_pantallas_del_manual(area, como, pagina_del_cliente, recorrido):
             personas[rol].set_default_timeout(15_000)
         pagina = personas[rol]
         try:
-            pagina.goto(f"{URL}{c['ruta']}")
+            # PENDIENTE 95c: de pantalla en pantalla con el enrutador (sin recargar la aplicación); se recarga si la
+            # ruta lleva consulta (el portal y algunas pantallas la leen solo al montarse) o si la pantalla anterior
+            # quedó tocada por sus pasos. `ir` espera a que no haya peticiones en vuelo (sustituye a `networkidle`).
+            recargar = "?" in c["ruta"] or "#" in c["ruta"] or rol in tocada
+            tocada.discard(rol)
+            if c.get("pasos"):
+                tocada.add(rol)
+            ir(pagina, c["ruta"], recargar=recargar)
             expect(pagina.locator(CONTENIDO).first).to_be_visible()
-            pagina.wait_for_load_state("networkidle")
             _dar_pasos(r, pagina, c.get("pasos", []))
             ventana = pagina.get_by_role("dialog").last
             r.captura(pagina, c["nombre"], ventana if c.get("pasos") and ventana.count() and ventana.is_visible() else None)
         except (Error, AssertionError, KeyError) as e:   # se apuntan todos: una pasada los enseña de una vez
+            tocada.add(rol)
             fallos.append(f"{c['nombre']} ({c['ruta']}): {str(e).splitlines()[0][:200]}")
     r.guardar_capturas()
     assert not fallos, "\n".join(fallos)

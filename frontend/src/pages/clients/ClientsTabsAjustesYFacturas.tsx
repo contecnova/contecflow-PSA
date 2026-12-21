@@ -67,7 +67,7 @@ export function PortalSettingsTab({ cid }: { cid: string }) {
             <label key={m.id} className="clpata-row-12">
               <Checkbox checked={modules.includes(m.id)} onChange={() => toggleModule(m.id)} className="clpata-box-24" />
               <span className="clpata-txt-4" aria-hidden="true"><m.Icon size={15} /></span>
-              <span className={`clpata-txt-6 ${modules.includes(m.id) ? 'clients-page-tabs-m8' : 'clients-page-tabs-m9'}`}>{traducir(`clientstabs.mod_${m.id}`)}</span>
+              <span className={`clpata-txt-6 ${modules.includes(m.id) ? 'clients-page-tabs-valor-activo' : 'clients-page-tabs-valor-inactivo'}`}>{traducir(`clientstabs.mod_${m.id}`)}</span>
             </label>
           ))}
         </div>
@@ -101,7 +101,7 @@ export function PortalSettingsTab({ cid }: { cid: string }) {
               <option value="gold">{traducir('clientstabs.sla_gold')}</option>
               <option value="enterprise">{traducir('clientstabs.sla_enterprise')}</option>
             </Select>
-            {slaTier && <div className="clpata-box-34 clients-page-tabs-e1" style={{ '--clients-page-tabs-background': alpha((SLA_COLOR[slaTier] || 'var(--text-2)'), '15'), '--clients-page-tabs-color': SLA_COLOR[slaTier] || 'var(--text-2)' } as CSSProperties}>
+            {slaTier && <div className="clpata-box-34 clients-page-tabs-etiqueta-dinamica" style={{ '--clients-page-tabs-background': alpha((SLA_COLOR[slaTier] || 'var(--text-2)'), '15'), '--clients-page-tabs-color': SLA_COLOR[slaTier] || 'var(--text-2)' } as CSSProperties}>
               {traducir('clientstabs.tier_activo')} <strong>{traducir(`clientstabs.sla_${slaTier}`).split(' — ')[0]}</strong>
             </div>}
           </div>
@@ -114,10 +114,10 @@ export function PortalSettingsTab({ cid }: { cid: string }) {
             { key: 'allowEdit', val: allowEdit, set: setAllowEdit, label: traducir('clientstabs.puede_editar_perfil'), desc: traducir('clientstabs.puede_editar_perfil_desc') },
             { key: 'allowPwd', val: allowPwd, set: setAllowPwd, label: traducir('clientstabs.puede_cambiar_pwd'), desc: traducir('clientstabs.puede_cambiar_pwd_desc') },
           ].map(opt => (
-            <label className={`clpata-row-15 clientsp-sx1 clients-page-tabs-opcion${opt.val ? ' clients-page-tabs-opcion--activa' : ''}`} key={opt.key}>
+            <label className={`clpata-row-15 clients-page-tabs-etiqueta-redondeada clients-page-tabs-opcion${opt.val ? ' clients-page-tabs-opcion--activa' : ''}`} key={opt.key}>
               <Checkbox checked={opt.val} onChange={(_, e) => opt.set(e.target.checked)} className="clpata-box-27" />
               <div>
-                <div className={`clpata-txt-7 ${opt.val ? 'clients-page-tabs-m12' : 'clients-page-tabs-m13'}`}>{opt.label}</div>
+                <div className={`clpata-txt-7 ${opt.val ? 'clients-page-tabs-nombre-principal' : 'clients-page-tabs-nombre-secundario'}`}>{opt.label}</div>
                 <div className="u-text3-xs">{opt.desc}</div>
               </div>
             </label>
@@ -127,7 +127,7 @@ export function PortalSettingsTab({ cid }: { cid: string }) {
           </div>
         </div>
 
-        <Button onClick={() => save({ enabled_modules: modules, sd_without_project: sdWithout, sla_tier: slaTier || null, max_portal_users: maxUsers, default_language: defaultLang, allow_profile_edit: allowEdit, allow_pwd_change: allowPwd })} className="clientsp-sx2" loading={saving}>
+        <Button onClick={() => save({ enabled_modules: modules, sd_without_project: sdWithout, sla_tier: slaTier || null, max_portal_users: maxUsers, default_language: defaultLang, allow_profile_edit: allowEdit, allow_pwd_change: allowPwd })} className="clients-page-tabs-boton-ancho" loading={saving}>
           {traducir('clients.guardar_configuracion_del_portal')}
         </Button>
       </div>

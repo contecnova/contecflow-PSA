@@ -79,11 +79,11 @@
 }
 
 /* ── Estilos estaticos extraidos de OfflineIndicator.tsx (#17) ── */
-.offlinei-sx1.offlinei-sx1 {
+.offline-indicator-banner.offline-indicator-banner {
   border-radius: var(--radius-xl);
   box-shadow: var(--shadow-toast);
 }
-.offlinei-sx2 {
+.offline-indicator-detalle {
   display: block;
   border-color: var(--surface-5);
   font-size: var(--text-xs);
@@ -95,10 +95,10 @@
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.offline-indicator-m7 {
+.offline-indicator-estado-conectado {
   color: var(--success);
 }
-.offline-indicator-m8 {
+.offline-indicator-estado-desconectado {
   color: var(--danger);
 }
 /* <<< estilos-en-linea */

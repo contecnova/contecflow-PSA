@@ -60,10 +60,13 @@ Ana 多次输错了密码。
 ### 不让任何人审批自己的事项
 
 1. 打开 {{pagina_grc.segregacion_sod}} 并点击 {{grc.new_sod_rule}}。
-2. 选择同一个人不能同时执行的两个操作，例如创建费用和批准费用。
-3. 选择 {{grc.risk_level}} 并点击 {{grc.create_rule}}。
+2. 填写 {{grc.sod_nombre}}，此项必填。
+3. 选择同一个人不能同时执行的两个操作，例如创建费用和批准费用。
+4. 选择 {{grc.risk_level}} 并点击 {{grc.create_rule}}。
 
-如果有人同时尝试这两个操作，会出现在 {{pagina_grc.violaciones}} 中。请查看，点击 {{pagina_grc.resolver_2}} 并留下备注。
+每条规则都会获得一个编号，例如 SOD-017，编号不会改变。列表按编号排序，名称显示在旁边。
+
+如果有人同时尝试这两个操作，会出现在 {{pagina_grc.violaciones}} 中，并显示规则的编号和名称。请查看，点击 {{pagina_grc.resolver_2}} 并留下备注。
 
 ### 决定每类内容保存多久
 

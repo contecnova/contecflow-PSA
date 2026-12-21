@@ -98,7 +98,7 @@ function ProveedorGit({ title, icon, webhook, clave, events, steps }: { title: s
       </div>
       <div className="u-mb-12">
         <div className="ds-eyebrow gitp-box-5">{t('git_integration.secreto_label')}</div>
-        <div className={`gitp-box-4 ${webhook?.secreto ? 'gitpage-sx5' : 'gitpage-sx6'}`}>
+        <div className={`gitp-box-4 ${webhook?.secreto ? 'git-page-estado-exito' : 'git-page-estado-aviso'}`}>
           {t(webhook?.secreto ? 'git_integration.secreto_puesto' : 'git_integration.secreto_falta', { clave })}
         </div>
       </div>

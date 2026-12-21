@@ -174,17 +174,17 @@ function CreateEnvelopeModal({ onClose, onCreated }: { onClose: () => void; onCr
 
         <div>
           <div className="esign-row">
-            <label className="esign-page-e10">{t('esign.signers')}</label>
+            <label className="esign-page-etiqueta-firmantes">{t('esign.signers')}</label>
             <Button size="sm" variant="ghost" icon={<Plus />} onClick={addSigner}>{t('esign.add_signer')}</Button>
           </div>
           {signers.map((s, i: number) => (
             <div key={i} className="esign-row-2">
               <Input aria-label={t('esign.signer_name_ph')} value={s.name} onChange={e => setSigner(i, 'name', e.target.value)}
-                placeholder={t('esign.signer_name_ph')} className="esign-page-e3" />
+                placeholder={t('esign.signer_name_ph')} className="esign-page-campo-firmante" />
               <Input aria-label={t('esign.signer_email_ph')} value={s.email} onChange={e => setSigner(i, 'email', e.target.value)}
-                placeholder={t('esign.signer_email_ph')} type="email" className="esign-page-e3" />
+                placeholder={t('esign.signer_email_ph')} type="email" className="esign-page-campo-firmante" />
               <Input aria-label={t('esign.signer_order_ph')} value={s.routing_order} onChange={e => setSigner(i, 'routing_order', Number(e.target.value))}
-                type="number" min={1} className="esign-page-e4" title={t('esign.signer_order_ph')} />
+                type="number" min={1} className="esign-page-campo-orden" title={t('esign.signer_order_ph')} />
               {signers.length > 1 && (
                 <IconButton className="esign-quitar" ariaLabel={t('esign.cancel')} onClick={() => removeSigner(i)}><X size={14} aria-hidden /></IconButton>
               )}
@@ -289,36 +289,36 @@ export default function ESignPage(): JSX.Element {
             <thead>
               <tr>
                 {[t('pagina_esign.asunto'), t('pagina_esign.proveedor'), t('pagina_esign.firmantes'), t('pagina_esign.estado'), t('pagina_esign.enviado'), t('pagina_esign.vence'), ''].map((h, i) => (
-                  <th key={i} className="esign-page-e12">{h}</th>
+                  <th key={i} className="esign-page-cabecera-columna">{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
               {envelopes.map(env => (
                 <tr key={env.id} className="esign-fila">
-                  <td className="esign-page-e13">
+                  <td className="esign-page-celda-texto">
                     <Pulsable onClick={() => setDetail(env)}
                       className="esign-btn-3">
                       {env.subject || t('pagina_esign.sin_asunto')}
                     </Pulsable>
                     {env.document_title && <div className="u-text2-sm"><EnlaceAFicha tipo="documento" id={env.document_id} nombre={env.document_title} /></div>}
                   </td>
-                  <td className="esign-page-e13">
+                  <td className="esign-page-celda-texto">
                     <span className="u-text2-sm">
                       {env.provider === 'docusign' ? t('pagina_esign.docusign') : env.provider === 'adobe_sign' ? t('pagina_esign.adobe') : t('pagina_esign.manual')}
                     </span>
                   </td>
-                  <td className="esign-page-e13">
+                  <td className="esign-page-celda-texto">
                     <span className="u-sm">
                       {t('pagina_esign.firmados_de', { firmados: env.signers?.filter((s: Signer) => s.signed).length || 0, total: env.signers?.length || 0 })}
                     </span>
                   </td>
-                  <td className="esign-page-e13"><StatusPill status={env.status} /></td>
-                  <td className="esign-page-e6">{fmtDate(env.sent_at)}</td>
-                  <td className={`esign-page-e7 ${env.expires_at && new Date(env.expires_at) < new Date() ? 'esign-page-m8' : 'esign-page-m9'}`}>
+                  <td className="esign-page-celda-texto"><StatusPill status={env.status} /></td>
+                  <td className="esign-page-celda-secundaria">{fmtDate(env.sent_at)}</td>
+                  <td className={`esign-page-celda-asunto ${env.expires_at && new Date(env.expires_at) < new Date() ? 'esign-page-anular-activo' : 'esign-page-anular-inactivo'}`}>
                     {fmtDate(env.expires_at)}
                   </td>
-                  <td className="esign-page-e13">
+                  <td className="esign-page-celda-texto">
                     {administra && ['draft','sent','delivered'].includes(env.status) && (
                       <Button size="sm" variant="danger"
                         onClick={() => { openConfirmGlobal({ message: t('pagina_esign.anular_esta_solicitud'), onConfirm: () => voidEnv(env.id), danger: true }) }}>
@@ -366,7 +366,7 @@ export default function ESignPage(): JSX.Element {
               <div className="esign-box-5">{t('pagina_esign.firmantes_2')}</div>
               {(detail.signers || []).map(s => (
                 <div key={s.id} className="esign-row-4">
-                  <span className={`esign-label-2 ${s.signed ? 'esignpag-sx2' : 'esignpag-sx3'}`} />
+                  <span className={`esign-label-2 ${s.signed ? 'esign-page-punto-firmado' : 'esign-page-punto-pendiente'}`} />
                   <div className="u-flex1">
                     <div className="esign-box-6">{s.name}</div>
                     <div className="u-text2-xs">{s.email}{' '}{t('pagina_esign.orden')}{' '}{s.routing_order}</div>

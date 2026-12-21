@@ -53,7 +53,7 @@ function ReportsDashboard({ saved, onRemove, onOpen }: { saved: SavedReport[]; o
   return (
     <div className="rep-grid-3">
       {saved.map(r => (
-        <Card key={r.id} className="reportsp-sx1">
+        <Card key={r.id} className="reports-page-tarjeta-resumen">
           <div className="rep-row-12">
             <div className="u-md-700">{r.name}</div>
             <div className="u-row-6">
@@ -250,7 +250,7 @@ export default function ReportsPage() {
 
       {/* Explorer */}
       {mode === 'explorer' && (
-        <Card className="reportsp-sx2">
+        <Card className="reports-page-tarjeta-detalle">
           <ReportPanel
             key={editingReport ? editingReport.id ?? `${editingReport.metric}-${editingReport.chartType || 'bar'}` : 'new'}
             inicial={editingReport}

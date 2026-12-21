@@ -96,14 +96,14 @@ function EpicDepForm({ projectId, epics, dep, onClose }: { projectId: string; ep
         </div>
 
         <div>
-          <label className="epic-gantt-page-e13">{t('epicgantt.tipo_de_dependencia')}</label>
+          <label className="epic-gantt-page-etiqueta-campo">{t('epicgantt.tipo_de_dependencia')}</label>
           <div className="u-stack-6">
             {DEP_TYPES.map(dt => (
               <Pulsable type="button" key={dt.value} aria-pressed={form.dep_type===dt.value} onClick={() => set('dep_type')(dt.value)}
-                className="egantt-btn epicgant-sx5 epic-gantt-page-e5" style={{ '--epic-gantt-page-border': `1px solid ${form.dep_type===dt.value ? alpha(dt.color, '50') : 'var(--surface-4)'}`, '--epic-gantt-page-background': form.dep_type===dt.value ? alpha(dt.color, '15') : 'transparent' } as CSSProperties}>
-                <span className="egantt-label-2 epic-gantt-page-e6" style={{ '--epic-gantt-page-background': alpha(dt.color, '30'), '--epic-gantt-page-color': dt.color } as CSSProperties}>{dt.symbol}</span>
+                className="egantt-btn epic-gantt-page-boton-redondeado epic-gantt-page-boton-dinamico" style={{ '--epic-gantt-page-border': `1px solid ${form.dep_type===dt.value ? alpha(dt.color, '50') : 'var(--surface-4)'}`, '--epic-gantt-page-background': form.dep_type===dt.value ? alpha(dt.color, '15') : 'transparent' } as CSSProperties}>
+                <span className="egantt-label-2 epic-gantt-page-etiqueta-dinamica" style={{ '--epic-gantt-page-background': alpha(dt.color, '30'), '--epic-gantt-page-color': dt.color } as CSSProperties}>{dt.symbol}</span>
                 <div className="u-flex1">
-                  <div className={`egantt-box-6 ${form.dep_type===dt.value ? 'epicgant-sx6' : 'epicgant-sx7'} epic-gantt-page-e7`} style={{ '--epic-gantt-page-color': form.dep_type===dt.value ? dt.color : 'var(--text-1)' } as CSSProperties}>{t(dt.label)}</div>
+                  <div className={`egantt-box-6 ${form.dep_type===dt.value ? 'epic-gantt-page-texto-fuerte' : 'epic-gantt-page-texto-normal'} epic-gantt-page-valor-coloreado`} style={{ '--epic-gantt-page-color': form.dep_type===dt.value ? dt.color : 'var(--text-1)' } as CSSProperties}>{t(dt.label)}</div>
                   <div className="u-text2-xs">{t(dt.desc)}</div>
                 </div>
               </Pulsable>
@@ -188,7 +188,7 @@ export default function EpicGanttPage(): JSX.Element {
       {project && !isLoading && epics.length > 0 && (
         <div>
           {/* Gantt visual */}
-          <div className="ds-card epic-gantt-page-e15">
+          <div className="ds-card epic-gantt-page-bloque">
             <div className="egantt-box-8">
               {t('epicgantt.roadmap_con_dependencias')} {projects.find(p => p.id === project)?.name}
             </div>
@@ -196,7 +196,7 @@ export default function EpicGanttPage(): JSX.Element {
           </div>
 
           {/* Lista de dependencias */}
-          <div className="ds-card epic-gantt-page-e12">
+          <div className="ds-card epic-gantt-page-bloque-separado">
             <div className="u-row-between-mb16">
               <div className="u-md-600">
                 {t('pagina_egantt.dependencias')}{epicDeps.length})
@@ -211,7 +211,7 @@ export default function EpicGanttPage(): JSX.Element {
                   const dt = DEP_TYPES.find(d => d.value === dep.dep_type)
                   return (
                     <div key={dep.id} className="ds-card ds-card--compacto egantt-row-6">
-                      <span className="egantt-label-3 epic-gantt-page-e6" style={{ '--epic-gantt-page-background': alpha(dt?.color, '30'), '--epic-gantt-page-color': dt?.color } as CSSProperties}>
+                      <span className="egantt-label-3 epic-gantt-page-etiqueta-dinamica" style={{ '--epic-gantt-page-background': alpha(dt?.color, '30'), '--epic-gantt-page-color': dt?.color } as CSSProperties}>
                         {dt?.symbol}
                       </span>
                       <div className="u-flex1">
@@ -234,7 +234,7 @@ export default function EpicGanttPage(): JSX.Element {
             <div className="ds-card ds-card--compacto egantt-row-7">
               {DEP_TYPES.map(dt => (
                 <div key={dt.value} className="egantt-row-8">
-                  <span className="egantt-label-9 epic-gantt-page-e6" style={{ '--epic-gantt-page-background': alpha(dt.color, '30'), '--epic-gantt-page-color': dt.color } as CSSProperties}>{dt.symbol}</span>
+                  <span className="egantt-label-9 epic-gantt-page-etiqueta-dinamica" style={{ '--epic-gantt-page-background': alpha(dt.color, '30'), '--epic-gantt-page-color': dt.color } as CSSProperties}>{dt.symbol}</span>
                   <span className="u-text2">{t(dt.label)}</span>
                 </div>
               ))}

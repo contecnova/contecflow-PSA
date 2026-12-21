@@ -76,13 +76,13 @@
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.cmdb3d-graph-e1 {
+.cmdb3d-graph-fondo-dinamico {
   background: var(--cmdb3d-graph-background);
 }
-.cmdb3d-graph-m2 {
+.cmdb3d-graph-dependientes-con-impacto {
   color: var(--danger);
 }
-.cmdb3d-graph-m3 {
+.cmdb3d-graph-dependientes-sin-impacto {
   color: var(--success);
 }
 /* <<< estilos-en-linea */

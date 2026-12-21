@@ -12,16 +12,16 @@
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
 
-.markdown-text-m1 {
+.markdown-text-parrafo-titulo {
   margin: var(--space-3) 0 0;
 }
-.markdown-text-m2 {
+.markdown-text-parrafo-normal {
   margin: 0;
 }
-.markdown-text-m3 {
+.markdown-text-negrita-con-aire {
   margin: var(--space-2) 0 var(--space-0-5);
 }
-.markdown-text-m4 {
+.markdown-text-negrita-compacta {
   margin: 0 0 var(--space-0-5);
 }
 /* <<< estilos-en-linea */

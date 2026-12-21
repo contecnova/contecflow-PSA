@@ -71,7 +71,7 @@ export function WebhooksTab({ showCreate, setShowCreate }: AltaProps) {
         <EmptyState icon={<Webhook />} title={traducir('enterprise.sin_webhooks')} description={t('pagina_ent.crea_el_primer_webhook_entrante_para')}
           action={<Button icon={<Plus />} onClick={() => setShowCreate(true)}>{traducir('enterprise.nuevo_webhook')}</Button>} />
       ) : triggers.map(trg => (
-        <div key={trg.id} className="ds-card ds-card--compacto enterprise-page-e1">
+        <div key={trg.id} className="ds-card ds-card--compacto enterprise-page-bloque-separado">
           <div className="ent-row-2">
             <div className="u-min0">
               <div className="ent-box">{trg.name}</div>
@@ -197,11 +197,11 @@ export function GDPRTab({ showCreate, setShowCreate }: AltaProps) {
         <EmptyState icon={<ShieldCheck />} title={traducir('enterprise.sin_solicitudes_rgpd')} description={t('pagina_ent.no_hay_solicitudes_de_privacidad_registradas')}
           action={<Button icon={<Plus />} onClick={() => setShowCreate(true)}>{traducir('enterprise.nueva_solicitud')}</Button>} />
       ) : (
-        <div className="ds-card ds-card--plano enterprise-page-e2">
+        <div className="ds-card ds-card--plano enterprise-page-tabla-desplazable">
           {requests.map(r => (
             <div key={r.id} className="ent-grid">
               <span className="ent-label-3">{TYPE_LABELS[r.request_type] || r.request_type}</span>
-              <span className="ent-label-3 enterprise-page-e3" style={{ '--enterprise-page-color': STATUS_COLORS[r.status] || 'var(--text-2)' } as CSSProperties}>{t(`pagina_ent.rgpd_estado_${r.status}`)}</span>
+              <span className="ent-label-3 enterprise-page-valor-coloreado" style={{ '--enterprise-page-color': STATUS_COLORS[r.status] || 'var(--text-2)' } as CSSProperties}>{t(`pagina_ent.rgpd_estado_${r.status}`)}</span>
               <div>
                 <div className="ent-box-3">{r.subject_bi ? t('pagina_ent.rgpd_interesado_bi') : r.subject_deleted ? t('pagina_ent.rgpd_persona_eliminada') : r.subject_name}</div>
                 {r.subject_email && <div className="u-text2-xs">{r.subject_email}</div>}
@@ -221,7 +221,7 @@ export function GDPRTab({ showCreate, setShowCreate }: AltaProps) {
       )}
       {paginas > 1 && <Pagination page={page} totalPages={paginas} onChange={setPage} />}
       {limitaciones.length > 0 && (
-        <div className="ds-card ds-card--plano enterprise-page-e2">
+        <div className="ds-card ds-card--plano enterprise-page-tabla-desplazable">
           <div className="ent-box-4">{t('pagina_ent.rgpd_limitaciones_vigentes')}</div>
           {limitaciones.map(l => (
             <div key={l.id} className="ent-grid">

@@ -166,7 +166,7 @@ export default function Cmdb3dGraph({ className = '' }: { className?: string }) 
   }, [data, renderGraph])
 
   return (
-    <Card className={`${className} cmdb3dgr-sx1`}>
+    <Card className={`${className} cmdb3d-graph-tarjeta`}>
       <div className="cmdb3d-row-1">
         <h2 className="cmdb3d-box-1">
           {t('cmdb3dgraph.titulo')}
@@ -189,7 +189,7 @@ export default function Cmdb3dGraph({ className = '' }: { className?: string }) 
       <div className="cmdb3d-row-2">
         {LAYER_KEYS.map((clave, i) => (
           <span key={clave} className="cmdb3d-row-3">
-            <span className="cmdb3d-box-8 cmdb3d-graph-e1" aria-hidden style={{ '--cmdb3d-graph-background': LAYER_COLORS[i] } as CSSProperties} />
+            <span className="cmdb3d-box-8 cmdb3d-graph-fondo-dinamico" aria-hidden style={{ '--cmdb3d-graph-background': LAYER_COLORS[i] } as CSSProperties} />
             {t(`cmdb3dgraph.${clave}`)}
           </span>
         ))}
@@ -225,7 +225,7 @@ export default function Cmdb3dGraph({ className = '' }: { className?: string }) 
               <div className="cmdb3d-sp-1">
                 <strong className="u-text1"><EnlaceAFicha tipo="ci" id={blastResult.ci_id} nombre={blastResult.ci_name || t('legible.sin_nombre')} /></strong>
                 {` ${t('cmdb3dgraph.afecta_a')} `}
-                <strong className={`${total > 0 ? 'cmdb3d-graph-m2' : 'cmdb3d-graph-m3'}`}>{total}</strong>
+                <strong className={`${total > 0 ? 'cmdb3d-graph-dependientes-con-impacto' : 'cmdb3d-graph-dependientes-sin-impacto'}`}>{total}</strong>
                 {` ${t('cmdb3dgraph.ci_s_dependientes')}`}
               </div>
               {list.length === 0 ? <EmptyState compacto title={t('cmdb3dgraph.ningun_ci_depende_de_este_fallo_aislado')} /> : (

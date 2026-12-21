@@ -452,8 +452,8 @@ export default function GlobalChatPanel({ open, unread = 0, onClose, onOpenFull 
 
   if (minimized) {
     return (
-      <div className={`glchpa-row-14 ${visible ? 'global-chat-panel-m1' : 'global-chat-panel-m2'}`}>
-        <Button variant="secondary" className="globalch-sx1" icon={<MessageSquare />}
+      <div className={`glchpa-row-14 ${visible ? 'global-chat-panel-visible' : 'global-chat-panel-oculto'}`}>
+        <Button variant="secondary" className="global-chat-panel-boton-flotante" icon={<MessageSquare />}
           onClick={() => setMinimized(false)}
           aria-label={t('globalchat.abrir_chat')}
           title={t('globalchat.abrir_chat')}
@@ -468,7 +468,7 @@ export default function GlobalChatPanel({ open, unread = 0, onClose, onOpenFull 
 
   return (
     <>
-      <div className={`glchpa-box-10 ${isMobile ? 'global-chat-panel-m5' : 'global-chat-panel-m6'}`}
+      <div className={`glchpa-box-10 ${isMobile ? 'global-chat-panel-fondo-intenso' : 'global-chat-panel-fondo-suave'}`}
         role="presentation"
         onMouseDown={(e) => {
           if (e.target === e.currentTarget) onClose?.()
@@ -541,14 +541,14 @@ export default function GlobalChatPanel({ open, unread = 0, onClose, onOpenFull 
           </div>
         )}
 
-        <div className={`glchpa-box-11 ${isMobile ? 'global-chat-panel-m7' : 'global-chat-panel-m8'}`}>
-          <div className={`glchpa-box-12 ${isMobile ? 'global-chat-panel-m9' : 'global-chat-panel-m10'}`}>
+        <div className={`glchpa-box-11 ${isMobile ? 'global-chat-panel-cuerpo-apilado' : 'global-chat-panel-cuerpo-lateral'}`}>
+          <div className={`glchpa-box-12 ${isMobile ? 'global-chat-panel-lista-inferior' : 'global-chat-panel-lista-lateral'}`}>
             {visibleConversations.map(c => {
               const active = c.id === activeConvId
               const rawUnread = Number(c.unread_count || c.unread || 0)
               const convUnread = (active || clearedUnreadMap[c.id]) ? 0 : rawUnread
               return (
-                <Pulsable className={`glchpa-box-13 ${active ? 'global-chat-panel-m11' : 'global-chat-panel-m12'}`}
+                <Pulsable className={`glchpa-box-13 ${active ? 'global-chat-panel-pestana-activa' : 'global-chat-panel-pestana-inactiva'}`}
                   key={c.id}
                   aria-current={active ? 'true' : undefined}
                   onClick={() => {

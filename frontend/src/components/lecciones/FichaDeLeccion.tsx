@@ -68,7 +68,7 @@ export default function FichaDeLeccion({ id, onClose }: { id: string; onClose: (
         <div className="fidele-grid-1">
           <div className="u-stack-16">
             <div className="u-wrap-center-8">
-              <span className="fidele-box-1 ficha-de-leccion-e1" style={{ '--ficha-de-leccion-color': ColorDeEstado(l.estado) } as CSSProperties}>{t(`lec.estado_${l.estado}`)}</span>
+              <span className="fidele-box-1 ficha-de-leccion-valor-coloreado" style={{ '--ficha-de-leccion-color': ColorDeEstado(l.estado) } as CSSProperties}>{t(`lec.estado_${l.estado}`)}</span>
               <span className="u-text2-xs">{t(`lec.tipo_${l.tipo}`)} · {t(`lec.cat_${l.categoria}`, l.categoria)} · {t(`lec.sev_${l.severidad}`)}</span>
               {l.etiquetas && <span className="u-text3-xs">#{l.etiquetas.split(',').map(e => e.trim()).join(' #')}</span>}
             </div>
@@ -82,9 +82,9 @@ export default function FichaDeLeccion({ id, onClose }: { id: string; onClose: (
               {(l.acciones ?? []).length === 0 && <EmptyState compacto title={t('lec.sin_acciones')} />}
               {(l.acciones ?? []).map(a => (
                 <div key={a.id} className="fidele-row-1">
-                  <Pulsable onClick={() => setAccionAbierta(a)} className={`fidele-box-2 ${a.estado === 'hecha' ? 'ficha-de-leccion-m2' : 'ficha-de-leccion-m3'}`}>{a.descripcion}</Pulsable>
+                  <Pulsable onClick={() => setAccionAbierta(a)} className={`fidele-box-2 ${a.estado === 'hecha' ? 'ficha-de-leccion-sin-responsable' : 'ficha-de-leccion-con-responsable'}`}>{a.descripcion}</Pulsable>
                   <span className="u-text2-xs"><EnlaceAFicha tipo="persona" id={a.responsable_id} nombre={a.responsable_nombre ?? t('lec.sin_responsable')} /></span>
-                  {a.fecha_limite && <span className={`fidele-txt-2 ${a.vencida ? 'ficha-de-leccion-m4' : 'ficha-de-leccion-m5'}`}>{fmtDate(a.fecha_limite)}</span>}
+                  {a.fecha_limite && <span className={`fidele-txt-2 ${a.vencida ? 'ficha-de-leccion-estado-vencido' : 'ficha-de-leccion-estado-normal'}`}>{fmtDate(a.fecha_limite)}</span>}
                   <Select suelto aria-label={t('lec.estado_accion')} value={a.estado} disabled={!a.puedo_editar} onChange={e => avanzar.mutate({ aid: a.id, e: e.target.value })} className="fidele-campo" placeholder={false}>
                     {['abierta', 'en_curso', 'hecha', 'descartada'].map(s => <option key={s} value={s}>{t(`lec.accion_${s}`)}</option>)}
                   </Select>
@@ -95,7 +95,7 @@ export default function FichaDeLeccion({ id, onClose }: { id: string; onClose: (
                   className="fidele-grid-2">
                   <Input aria-label={t('lec.nueva_accion')} placeholder={t('lec.nueva_accion')} value={accion.descripcion} onChange={e => setAccion(v => ({ ...v, descripcion: e.target.value }))} inputClassName="fidele-campo" />
                   <UserSelect value={accion.responsable_id} onChange={(uid: string) => setAccion(v => ({ ...v, responsable_id: uid }))} placeholder={t('lec.responsable')} />
-                  <DateInput aria-label={t('lec.fecha_limite')} value={accion.fecha_limite} onChange={e => setAccion(v => ({ ...v, fecha_limite: e.target.value }))} className="ficha-de-leccion-e6" />
+                  <DateInput aria-label={t('lec.fecha_limite')} value={accion.fecha_limite} onChange={e => setAccion(v => ({ ...v, fecha_limite: e.target.value }))} className="ficha-de-leccion-campo-fecha" />
                   <Button size="sm" type="submit" loading={nuevaAccion.isPending}>{t('lec.anadir')}</Button>
                 </form>
               )}

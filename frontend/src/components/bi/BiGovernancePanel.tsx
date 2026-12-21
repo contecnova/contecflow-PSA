@@ -59,7 +59,7 @@ function MetricRow({ label, value }: MetricRowProps) {
   return (
     <div className="bigopa-row-2">
       <span className="u-text3">{label}</span>
-      <span className="bigopa-box-10 bi-governance-panel-m2">{value}</span>
+      <span className="bigopa-box-10 bi-governance-panel-texto-normal">{value}</span>
     </div>
   )
 }
@@ -110,7 +110,7 @@ function OverviewView({ data }: { data?: OverviewData | null }) {
             label={t('bigovernance.antiguedad')}
             value={olapStaleness == null
               ? '—'
-              : <span className="bigopa-txt-2 bi-governance-panel-e3" style={{ '--bi-governance-panel-color': stalenessColor } as CSSProperties}>
+              : <span className="bigopa-txt-2 bi-governance-panel-valor-coloreado" style={{ '--bi-governance-panel-color': stalenessColor } as CSSProperties}>
                   {olapStaleness < 1 ? `${Math.round(olapStaleness * 60)}min` : `${olapStaleness}h`}
                 </span>}
           />
@@ -126,7 +126,7 @@ function OverviewView({ data }: { data?: OverviewData | null }) {
           <MetricRow label={t('bigovernance.activos_titulo')} value={schedActive} />
           <MetricRow
             label={t('bigovernance.con_error')}
-            value={<span className={`bigopa-txt-2 ${schedError > 0 ? 'bi-governance-panel-m4' : 'bi-governance-panel-m5'}`}>{schedError}</span>}
+            value={<span className={`bigopa-txt-2 ${schedError > 0 ? 'bi-governance-panel-colaboracion-desactivada' : 'bi-governance-panel-colaboracion-activa'}`}>{schedError}</span>}
           />
         </OverviewSection>
 
@@ -139,7 +139,7 @@ function OverviewView({ data }: { data?: OverviewData | null }) {
         >
           <MetricRow
             label={t('bigovernance.comentarios_sin_resolver')}
-            value={<span className="bigopa-txt-2 bi-governance-panel-e3" style={{ '--bi-governance-panel-color': collabColor } as CSSProperties}>{unresolved}</span>}
+            value={<span className="bigopa-txt-2 bi-governance-panel-valor-coloreado" style={{ '--bi-governance-panel-color': collabColor } as CSSProperties}>{unresolved}</span>}
           />
         </OverviewSection>
 
@@ -205,10 +205,10 @@ export default function BiGovernancePanel() {
   const auditItems = auditData?.items ?? []
 
   return (
-    <Card className="bigovern-sx1">
+    <Card className="bi-governance-panel-tarjeta">
       <div className="bigopa-row-4">
         <div className="u-row-center-8">
-          <Shield size={18} className="bigovern-sx2" />
+          <Shield size={18} className="bi-governance-panel-icono-titulo" />
           <h2 className="bigopa-box-2">
             {t('bigovernance.titulo')}
           </h2>

@@ -162,7 +162,61 @@ def recorrido(request) -> Recorrido:
     return Recorrido(request.param)
 
 
+#: Peticiones en vuelo de cada página (por `id(page)`), para `esperar_quietud` sin `networkidle`.
+_EN_VUELO: dict[int, set] = {}
+QUIETUD_MS = 300        # sin peticiones en vuelo durante este tiempo = la pantalla ha cargado lo suyo
+TOPE_DE_CARGA_MS = 8_000   # pantallas con sondeo continuo: se sigue al llegar al tope (como hacía `networkidle`)
+
+
+def _seguir_peticiones(page) -> set:
+    if id(page) not in _EN_VUELO:
+        vuelo: set = set()
+        page.on("request", lambda r: vuelo.add(r))
+        page.on("requestfinished", lambda r: vuelo.discard(r))
+        page.on("requestfailed", lambda r: vuelo.discard(r))
+        _EN_VUELO[id(page)] = vuelo
+    return _EN_VUELO[id(page)]
+
+
+def esperar_quietud(page, quietud_ms: int = QUIETUD_MS, tope_ms: int = TOPE_DE_CARGA_MS) -> bool:
+    """Espera a que la página lleve `quietud_ms` sin peticiones en vuelo (código de la pantalla y llamadas a la API).
+
+    Sustituye a `networkidle` (500 ms fijos de silencio y 15 s de tope en las pantallas que sondean)."""
+    vuelo = _seguir_peticiones(page)
+    limite = time.monotonic() + tope_ms / 1000
+    quieta_desde = None
+    while time.monotonic() < limite:
+        page.wait_for_timeout(50)   # deja a Playwright repartir los eventos de red
+        if vuelo:
+            quieta_desde = None
+        elif quieta_desde is None:
+            quieta_desde = time.monotonic()
+        elif time.monotonic() - quieta_desde >= quietud_ms / 1000:
+            return True
+    return False
+
+
+def ir(page, ruta: str, *, recargar: bool = False) -> bool:
+    """Abre `ruta` como lo haría el menú: sin recargar la aplicación si ya está abierta (navegación del enrutador).
+
+    Recargar la SPA en cada pantalla (`page.goto`) baja otra vez todo el código con Vite; era casi todo el tiempo de
+    los recorridos. Con `recargar=True`, o si la página aún no está en la aplicación, entra con `goto`. Devuelve si
+    la pantalla quedó en calma antes del tope."""
+    _seguir_peticiones(page)
+    if recargar or not page.url.startswith(URL):
+        page.goto(f"{URL}{ruta}", wait_until="domcontentloaded")
+    else:
+        # React Router (BrowserRouter) escucha `popstate` y lee `window.location`: misma ruta que un <Link>.
+        page.evaluate("""ruta => {
+            const idx = ((history.state && history.state.idx) || 0) + 1
+            history.pushState({ usr: null, key: 'e2e' + idx, idx }, '', ruta)
+            dispatchEvent(new PopStateEvent('popstate', { state: history.state }))
+        }""", ruta)
+    return esperar_quietud(page)
+
+
 def _vigilar(page, vistos: list[str]) -> None:
+    _seguir_peticiones(page)
     page.on("console", lambda m: vistos.append(f"consola: {m.text[:300]}") if m.type == "error" else None)
     page.on("pageerror", lambda e: vistos.append(f"excepción: {str(e)[:300]}"))
     page.on("response", lambda r: vistos.append(f"HTTP {r.status} {r.request.method} {r.url}")

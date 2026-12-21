@@ -51,7 +51,7 @@ function ValorDelBloqueo({ tipo, valor, onChange }: { tipo?: string; valor: stri
     case 'project': return <ProjectSelect value={valor} onChange={onChange} />
     case 'ticket': return <TicketSelect value={valor} onChange={onChange} />
     case 'document': return <DocumentoSelect value={valor} onChange={onChange} />
-    default: return <Input aria-label={t('grc.bloqueo_valor')} placeholder={t('grc.bloqueo_valor')} value={valor} onChange={e => onChange(e.target.value)} inputClassName="grc-page-e15" />
+    default: return <Input aria-label={t('grc.bloqueo_valor')} placeholder={t('grc.bloqueo_valor')} value={valor} onChange={e => onChange(e.target.value)} inputClassName="grc-page-entrada-evidencia" />
   }
 }
 
@@ -115,7 +115,7 @@ export function RetencionTab() {
         </div>
         <p className="grc-text">{t('grc.retencion_intro', { min: data.min_days })}</p>
         <TablaSimple claseTabla="u-table-sm">
-          <thead><tr><th className="grc-page-e20">{t('grc.retencion_tipo')}</th><th className="grc-page-e20">{t('grc.retencion_dias')}</th><th className="grc-page-e20">{t('grc.retencion_previa')}</th><th className="grc-page-e20">{t('grc.retencion_estado')}</th><th className="grc-page-e20"><span className="u-sr-only">{t('pagina_grc.acciones')}</span></th></tr></thead>
+          <thead><tr><th className="grc-page-cabecera-retencion">{t('grc.retencion_tipo')}</th><th className="grc-page-cabecera-retencion">{t('grc.retencion_dias')}</th><th className="grc-page-cabecera-retencion">{t('grc.retencion_previa')}</th><th className="grc-page-cabecera-retencion">{t('grc.retencion_estado')}</th><th className="grc-page-cabecera-retencion"><span className="u-sr-only">{t('pagina_grc.acciones')}</span></th></tr></thead>
           <tbody>
             {data.policies.map(p => {
               const v = previas[p.entity]
@@ -123,13 +123,13 @@ export function RetencionTab() {
                 <tr key={p.entity} className="grc-row-19">
                   <td className="grc-td-4">{t(`grc.retencion_tipo_${p.entity}`)}</td>
                   <td className="grc-td-5">
-                    <Input type="number" min={data.min_days} aria-label={t('grc.retencion_dias')} value={dias[p.entity] ?? p.keep_days ?? ''} placeholder="365" onChange={e => setDias(d => ({ ...d, [p.entity]: e.target.value }))} inputClassName="grc-page-e14" />
+                    <Input type="number" min={data.min_days} aria-label={t('grc.retencion_dias')} value={dias[p.entity] ?? p.keep_days ?? ''} placeholder="365" onChange={e => setDias(d => ({ ...d, [p.entity]: e.target.value }))} inputClassName="grc-page-entrada-formulario" />
                   </td>
                   <td className="grc-td-6">
                     {v ? t('grc.retencion_previa_resultado', { borraria: v.would_delete, retenidos: v.held, vencidos: v.expired })
                       : <Button size="sm" variant="ghost" onClick={() => previa(p)}>{t('grc.retencion_ver_previa')}</Button>}
                   </td>
-                  <td className={`grc-td-5 ${p.is_active ? 'grcpage-sx10' : 'grcpage-sx13'}`}>
+                  <td className={`grc-td-5 ${p.is_active ? 'grc-page-estado-correcto' : 'grc-page-celda-secundaria'}`}>
                     {p.is_active ? t('grc.retencion_activa') : t('grc.retencion_apagada')}
                     {p.last_run_at && <div className="u-text3-xs">{t('grc.retencion_ultima', { n: p.last_deleted ?? 0, fecha: fmtDateTime(p.last_run_at) })}</div>}
                   </td>
@@ -148,12 +148,12 @@ export function RetencionTab() {
         <h3 className="grc-title-2">{t('grc.bloqueo_titulo')}</h3>
         <p className="grc-text">{t('grc.bloqueo_intro')}</p>
         <div className="grc-row-20">
-          <Input aria-label={t('grc.bloqueo_caso')} placeholder={t('grc.bloqueo_caso')} value={nuevo.case_reference} onChange={e => setNuevo({ ...nuevo, case_reference: e.target.value })} inputClassName="grc-page-e21" />
-          <Select suelto placeholder={false} aria-label={t('grc.retencion_tipo')} value={nuevo.entity} onChange={e => cambiarTipo(e.target.value)} className="grc-page-e21">
+          <Input aria-label={t('grc.bloqueo_caso')} placeholder={t('grc.bloqueo_caso')} value={nuevo.case_reference} onChange={e => setNuevo({ ...nuevo, case_reference: e.target.value })} inputClassName="grc-page-entrada-filtro" />
+          <Select suelto placeholder={false} aria-label={t('grc.retencion_tipo')} value={nuevo.entity} onChange={e => cambiarTipo(e.target.value)} className="grc-page-entrada-filtro">
             <option value="*">{t('grc.bloqueo_todos')}</option>
             {data.policies.map(p => <option key={p.entity} value={p.entity}>{t(`grc.retencion_tipo_${p.entity}`)}</option>)}
           </Select>
-          <Select suelto placeholder={false} aria-label={t('grc.bloqueo_campo')} value={nuevo.field} onChange={e => setNuevo({ ...nuevo, field: e.target.value, value: '' })} className="grc-page-e21">
+          <Select suelto placeholder={false} aria-label={t('grc.bloqueo_campo')} value={nuevo.field} onChange={e => setNuevo({ ...nuevo, field: e.target.value, value: '' })} className="grc-page-entrada-filtro">
             {campos.map(c => <option key={c} value={c}>{t(`grc.bloqueo_campo_${c}`)}</option>)}
           </Select>
           <ValorDelBloqueo tipo={tipoDeCampo(nuevo.entity, nuevo.field)} valor={nuevo.value} onChange={v => setNuevo(n => ({ ...n, value: v }))} />
@@ -164,11 +164,11 @@ export function RetencionTab() {
           <TablaSimple claseTabla="u-table-sm">
             <tbody>
               {bloqueos.map(b => (
-                <tr key={b.id} className={`grc-row-19 ${b.is_active ? 'grcpage-sx7' : 'grcpage-sx14'}`}>
+                <tr key={b.id} className={`grc-row-19 ${b.is_active ? 'grc-page-fila-opaca' : 'grc-page-fila-atenuada'}`}>
                   <td className="grc-td-4">{b.case_reference}</td>
                   <td className="grc-td-5">{b.entity === '*' ? t('grc.bloqueo_todos') : t(`grc.retencion_tipo_${b.entity}`)}</td>
                   <td className="grc-td-8">{t(`grc.bloqueo_campo_${b.field}`)}: {b.value_label ?? (ES_IDENTIFICADOR.test(b.value) ? t('legible.elemento_no_disponible') : b.value)}</td>
-                  <td className={`grc-td-5 ${b.is_active ? 'grcpage-sx15' : 'grcpage-sx13'}`}>{b.is_active ? t('grc.bloqueo_activo') : t('grc.bloqueo_levantado')}</td>
+                  <td className={`grc-td-5 ${b.is_active ? 'grc-page-celda-aviso' : 'grc-page-celda-secundaria'}`}>{b.is_active ? t('grc.bloqueo_activo') : t('grc.bloqueo_levantado')}</td>
                   <td className="grc-td-9">
                     {b.is_active && <Button size="sm" variant="secondary" onClick={() => levantar(b.id)}>{t('grc.bloqueo_levantar')}</Button>}
                   </td>
@@ -257,7 +257,7 @@ export function EvidenciasTab() {
             <tbody>
               {estado.controls.map(c => (
                 <tr key={c.control_id} className="grc-row-24">
-                  <td className="grc-td-10 grc-page-e4" style={{ '--grc-page-color': COLOR_CONTROL[c.status] } as CSSProperties}>{t(`grc.informe_estado_${c.status}`)}</td>
+                  <td className="grc-td-10 grc-page-valor-coloreado" style={{ '--grc-page-color': COLOR_CONTROL[c.status] } as CSSProperties}>{t(`grc.informe_estado_${c.status}`)}</td>
                   <td className="grc-td-5">
                     <div className="u-600">{t(`grc.marco_control_${claveDeControl(c.control_id)}`)}</div>
                     <div className="u-text3-xs">{c.control_id}</div>
@@ -265,7 +265,7 @@ export function EvidenciasTab() {
                   <td className="grc-td-5">{c.evidence_count}</td>
                   <td className="grc-td-11">
                     {c.measured.length === 0 ? '—' : c.measured.map(m => (
-                      <div key={m.id} className="grc-page-e4" style={{ '--grc-page-color': COLOR_CONTROL[m.status] } as CSSProperties}>
+                      <div key={m.id} className="grc-page-valor-coloreado" style={{ '--grc-page-color': COLOR_CONTROL[m.status] } as CSSProperties}>
                         {t(`grc.informe_control_${m.id}`)}: {t(`grc.informe_estado_${m.status}`)}
                       </div>
                     ))}
@@ -280,15 +280,15 @@ export function EvidenciasTab() {
       <section>
         <h3 className="grc-title-2">{t('grc.evidencias_registrar')}</h3>
         <div className="grc-row-20">
-          <Select suelto placeholder={false} aria-label={t('grc.evidencias_control')} value={control} onChange={e => setNueva({ ...nueva, control_id: e.target.value })} className="grc-page-e21">
+          <Select suelto placeholder={false} aria-label={t('grc.evidencias_control')} value={control} onChange={e => setNueva({ ...nueva, control_id: e.target.value })} className="grc-page-entrada-filtro">
             {controles.map(c => <option key={c} value={c}>{c} — {t(`grc.marco_control_${claveDeControl(c)}`)}</option>)}
           </Select>
-          <Select suelto placeholder={false} aria-label={t('grc.evidencias_tipo')} value={nueva.evidence_type} onChange={e => setNueva({ ...nueva, evidence_type: e.target.value })} className="grc-page-e21">
+          <Select suelto placeholder={false} aria-label={t('grc.evidencias_tipo')} value={nueva.evidence_type} onChange={e => setNueva({ ...nueva, evidence_type: e.target.value })} className="grc-page-entrada-filtro">
             {marcos.evidence_types.map(x => <option key={x} value={x}>{t(`grc.evidencia_tipo_${x}`)}</option>)}
           </Select>
-          <Input aria-label={t('grc.evidencias_titulo')} placeholder={t('grc.evidencias_titulo')} maxLength={255} value={nueva.title} onChange={e => setNueva({ ...nueva, title: e.target.value })} inputClassName="grc-page-e21" />
-          <Input aria-label={t('grc.evidencias_uri')} placeholder={t('grc.evidencias_uri')} maxLength={1000} value={nueva.artifact_uri} onChange={e => setNueva({ ...nueva, artifact_uri: e.target.value })} inputClassName="grc-page-e21" />
-          <Input aria-label={t('grc.evidencias_sha256')} placeholder={t('grc.evidencias_sha256')} maxLength={64} value={nueva.artifact_sha256} onChange={e => setNueva({ ...nueva, artifact_sha256: e.target.value })} inputClassName="ds-codigo grc-page-e15" error={!shaValido ? t('grc.evidencias_sha256_invalido') : undefined} />
+          <Input aria-label={t('grc.evidencias_titulo')} placeholder={t('grc.evidencias_titulo')} maxLength={255} value={nueva.title} onChange={e => setNueva({ ...nueva, title: e.target.value })} inputClassName="grc-page-entrada-filtro" />
+          <Input aria-label={t('grc.evidencias_uri')} placeholder={t('grc.evidencias_uri')} maxLength={1000} value={nueva.artifact_uri} onChange={e => setNueva({ ...nueva, artifact_uri: e.target.value })} inputClassName="grc-page-entrada-filtro" />
+          <Input aria-label={t('grc.evidencias_sha256')} placeholder={t('grc.evidencias_sha256')} maxLength={64} value={nueva.artifact_sha256} onChange={e => setNueva({ ...nueva, artifact_sha256: e.target.value })} inputClassName="ds-codigo grc-page-entrada-evidencia" error={!shaValido ? t('grc.evidencias_sha256_invalido') : undefined} />
           <Button size="sm" onClick={() => registrar()} loading={isPending} disabled={isPending || !control || !nueva.title.trim() || !shaValido}>{t('grc.evidencias_registrar')}</Button>
         </div>
         {(pagina?.items.length ?? 0) === 0 ? <div className="u-text3-sm">{t('grc.evidencias_ninguna')}</div> : (
@@ -353,7 +353,7 @@ export function InformeDeCumplimientoTab() {
             <tbody>
               {data.controls.map(c => (
                 <tr key={c.id} className="grc-row-24">
-                  <td className="grc-td-10 grc-page-e4" style={{ '--grc-page-color': COLOR_CONTROL[c.status] } as CSSProperties}>{t(`grc.informe_estado_${c.status}`)}</td>
+                  <td className="grc-td-10 grc-page-valor-coloreado" style={{ '--grc-page-color': COLOR_CONTROL[c.status] } as CSSProperties}>{t(`grc.informe_estado_${c.status}`)}</td>
                   <td className="grc-td-5">
                     <div className="u-600">{t(`grc.informe_control_${c.id}`)}</div>
                     <div className="u-text3-xs">{c.source}{/* sin-enum-ok: referencia de la norma (codigo externo) */}</div>
@@ -417,12 +417,12 @@ export function ExplicarAccesoTab() {
     <div>
       <p className="grc-text-3">{t('grc.acceso_intro')}</p>
       <div className="u-wrap-center-8">
-        <Select suelto placeholder={false} aria-label={t('grc.acceso_usuario')} value={usuario} onChange={e => setUsuario(e.target.value)} className="grc-page-e16">
+        <Select suelto placeholder={false} aria-label={t('grc.acceso_usuario')} value={usuario} onChange={e => setUsuario(e.target.value)} className="grc-page-selector-usuario">
           <option value="">{t('grc.acceso_usuario')}</option>
           {usuarios.map(u => <option key={u.id} value={u.id}>{u.full_name || (esFichaCompleta(u) ? u.email : '')} {u.role ? `(${etiquetaDeCodigo(t, 'rol_usuario', u.role)})` : ''}</option>)}
         </Select>
         <Buscador value={texto} onChange={setTexto} placeholder={t('grc.acceso_buscar')} aria-label={t('grc.acceso_buscar')} />
-        <Select suelto placeholder={t('grc.acceso_ruta')} aria-label={t('grc.acceso_ruta')} value={permiso} onChange={e => { setPermiso(e.target.value); setRes(null) }} className="grc-page-e17"
+        <Select suelto placeholder={t('grc.acceso_ruta')} aria-label={t('grc.acceso_ruta')} value={permiso} onChange={e => { setPermiso(e.target.value); setRes(null) }} className="grc-page-selector-proyecto"
           options={visibles} />
         <SelectorDeContexto><ProjectSelect label={t('grc.acceso_proyecto')} value={proyecto} onChange={id => { setProyecto(id); setRes(null) }} /></SelectorDeContexto>
         <Button onClick={explicar} disabled={!usuario || !permiso} loading={cargando}>{t('grc.acceso_explicar')}</Button>
@@ -432,16 +432,16 @@ export function ExplicarAccesoTab() {
       </div>
       {res && (
         <div className="grc-box-14">
-          <div role="status" className="grc-box-15 grcpage-sx17 grc-page-e13" style={{ '--grc-page-border': `1px solid ${COLOR_VEREDICTO[res.verdict]}`, '--grc-page-background': alpha(COLOR_VEREDICTO[res.verdict], '12') } as CSSProperties}>
-            <div className="grc-box-16 grc-page-e4" style={{ '--grc-page-color': COLOR_VEREDICTO[res.verdict] } as CSSProperties}>
+          <div role="status" className="grc-box-15 grc-page-bloque-redondeado grc-page-bloque-dinamico" style={{ '--grc-page-border': `1px solid ${COLOR_VEREDICTO[res.verdict]}`, '--grc-page-background': alpha(COLOR_VEREDICTO[res.verdict], '12') } as CSSProperties}>
+            <div className="grc-box-16 grc-page-valor-coloreado" style={{ '--grc-page-color': COLOR_VEREDICTO[res.verdict] } as CSSProperties}>
               {t(`grc.acceso_veredicto_${res.verdict}`)}{res.decided_by ? ` — ${t(`grc.acceso_capa_${res.decided_by}`)}` : ''}
             </div>
             <div className="grc-box-17">{nombreDe(permiso)}</div>
           </div>
           <ol className="grc-box-18">
             {res.layers.map(c => (
-              <li key={c.layer} className={`grc-row-25 ${c.verdict === 'not_applicable' ? 'grcpage-sx18' : 'grcpage-sx7'}`}>
-                <span className="grc-label-14 grc-page-e4" style={{ '--grc-page-color': COLOR_VEREDICTO[c.verdict] } as CSSProperties}>
+              <li key={c.layer} className={`grc-row-25 ${c.verdict === 'not_applicable' ? 'grc-page-item-atenuado' : 'grc-page-fila-opaca'}`}>
+                <span className="grc-label-14 grc-page-valor-coloreado" style={{ '--grc-page-color': COLOR_VEREDICTO[c.verdict] } as CSSProperties}>
                   {t(`grc.acceso_estado_${c.verdict}`)}
                 </span>
                 <span className="grc-label-15">{t(`grc.acceso_capa_${c.layer}`)}</span>

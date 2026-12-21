@@ -244,13 +244,13 @@
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.seguir-presupuesto-e1 {
+.seguir-presupuesto-valor-coloreado {
   color: var(--seguir-presupuesto-color);
 }
-.seguir-presupuesto-e3 {
+.seguir-presupuesto-barra-ancho-dinamico {
   width: var(--seguir-presupuesto-width);
 }
-.seguir-presupuesto-e7 {
+.seguir-presupuesto-celda-cifra {
   padding: var(--space-1-5) var(--space-1);
   border-bottom: 1px solid var(--surface-2);
   text-align: right;
@@ -259,7 +259,7 @@
   font-weight: 400;
   font-size: var(--text-sm);
 }
-.seguir-presupuesto-e8 {
+.seguir-presupuesto-celda-cifra-fuerte {
   padding: var(--space-1-5) var(--space-1);
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -267,26 +267,26 @@
   white-space: nowrap;
   font-size: var(--text-sm);
 }
-.seguir-presupuesto-e9 {
+.seguir-presupuesto-leyenda-fondo-dinamico {
   background: var(--seguir-presupuesto-background);
 }
-.seguir-presupuesto-e10 {
+.seguir-presupuesto-fila-borde-dinamico {
   border-left: var(--seguir-presupuesto-border-left);
 }
-.seguir-presupuesto-e11 {
+.seguir-presupuesto-barra-relleno {
   width: var(--seguir-presupuesto-width);
   background: var(--seguir-presupuesto-background);
 }
-.seguir-presupuesto-m2 {
+.seguir-presupuesto-plan-excedido {
   color: var(--danger);
 }
-.seguir-presupuesto-m4 {
+.seguir-presupuesto-barra-peligro {
   background: var(--danger);
 }
-.seguir-presupuesto-m5 {
+.seguir-presupuesto-barra-acento {
   background: var(--accent);
 }
-.seguir-presupuesto-m6 {
+.seguir-presupuesto-plan-dentro {
   color: var(--success);
 }
 /* <<< estilos-en-linea */

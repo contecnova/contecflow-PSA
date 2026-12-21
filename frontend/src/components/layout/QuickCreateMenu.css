@@ -109,7 +109,7 @@
 }
 
 /* ── Estilos estaticos extraidos de QuickCreateMenu.tsx (#17) ── */
-.quickcre-sx1 {
+.quick-create-menu-ventana {
   position: fixed;
   top: 52px;
   right: 16px;
@@ -121,26 +121,26 @@
   box-shadow: var(--shadow-pop);
   overflow: hidden;
 }
-.quickcre-sx2.quickcre-sx2 {
+.quick-create-menu-opcion-redondeada.quick-create-menu-opcion-redondeada {
   border-radius: var(--radius-md);
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.quick-create-menu-e5 {
+.quick-create-menu-tarjeta-dinamica {
   background: var(--quick-create-menu-background);
   border: var(--quick-create-menu-border);
 }
-.quick-create-menu-m1 {
+.quick-create-menu-proyecto-elegido {
   color: var(--text-1);
 }
-.quick-create-menu-m2 {
+.quick-create-menu-proyecto-vacio {
   color: var(--text-3);
 }
-.quick-create-menu-m3 {
+.quick-create-menu-boton-crear-activo {
   cursor: pointer;
   opacity: 1;
 }
-.quick-create-menu-m4 {
+.quick-create-menu-boton-crear-bloqueado {
   cursor: not-allowed;
   opacity: 0.5;
 }

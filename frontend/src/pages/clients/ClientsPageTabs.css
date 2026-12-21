@@ -370,10 +370,10 @@
 }
 
 /* ── Estilos estaticos extraidos de ClientsPageTabs.tsx (#17) ── */
-.clientsp-sx1.clientsp-sx1 {
+.clients-page-tabs-etiqueta-redondeada.clients-page-tabs-etiqueta-redondeada {
   border-radius: var(--radius-md);
 }
-.clientsp-sx2 {
+.clients-page-tabs-boton-ancho {
   width: 100%;
 }
 
@@ -387,41 +387,28 @@
 .clifac-numero { font-weight: 600; }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.clients-page-tabs-e1 {
+.clients-page-tabs-etiqueta-dinamica {
   background: var(--clients-page-tabs-background);
   color: var(--clients-page-tabs-color);
 }
-.clients-page-tabs-e5 {
+.clients-page-tabs-tarjeta-borde-dinamico {
   border-left: var(--clients-page-tabs-border-left);
 }
-.clients-page-tabs-e7 {
-  color: var(--clients-page-tabs-color);
-}
-.clients-page-tabs-m3 {
-  background: var(--accent-muted);
-  color: var(--accent);
-  font-weight: 700;
-}
-.clients-page-tabs-m4 {
-  background: transparent;
-  color: var(--text-2);
-  font-weight: 400;
-}
-.clients-page-tabs-m6 {
+.clients-page-tabs-tarjeta-elevada {
   box-shadow: var(--shadow-hover-soft);
 }
-.clients-page-tabs-m8 {
+.clients-page-tabs-valor-activo {
   color: var(--text-1);
   font-weight: 600;
 }
-.clients-page-tabs-m9 {
+.clients-page-tabs-valor-inactivo {
   color: var(--text-2);
   font-weight: 400;
 }
-.clients-page-tabs-m12 {
+.clients-page-tabs-nombre-principal {
   color: var(--text-1);
 }
-.clients-page-tabs-m13 {
+.clients-page-tabs-nombre-secundario {
   color: var(--text-2);
 }
 /* <<< estilos-en-linea */

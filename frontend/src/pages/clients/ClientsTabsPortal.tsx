@@ -110,7 +110,7 @@ export function PortalUATTab({ _cid, projects }: { _cid?: string; projects: Clie
                       {s.deadline && ` · ${traducir('clientstabs.limite', { fecha: fmtDate(s.deadline) })}`}
                     </div>
                   </div>
-                  <span className="clpata-box-32 clients-page-tabs-e1" style={{ '--clients-page-tabs-background': alpha((statusColor[s.status] || 'var(--text-2)'), '20'), '--clients-page-tabs-color': statusColor[s.status] || 'var(--text-2)' } as CSSProperties}>
+                  <span className="clpata-box-32 clients-page-tabs-etiqueta-dinamica" style={{ '--clients-page-tabs-background': alpha((statusColor[s.status] || 'var(--text-2)'), '20'), '--clients-page-tabs-color': statusColor[s.status] || 'var(--text-2)' } as CSSProperties}>
                     {statusLabel[s.status] || s.status}
                   </span>
                 </div>
@@ -241,7 +241,7 @@ export function PortalSolicitudesTab({ cid }: { cid: string; projects?: ClientPr
       {filteredFrs.length === 0 ? (
         <EmptyState icon={<Lightbulb />} title={traducir('clients.sin_solicitudes')} description={traducir('clientstabs.sin_solicitudes_cliente')} />
       ) : filteredFrs.map(fr => (
-        <div className={`ds-card ds-card--compacto clpata-panel4 clients-page-tabs-e5 ${fr.cr_status ? 'clients-page-tabs-m6' : ''}`} key={fr.id} style={{ '--clients-page-tabs-border-left': fr.cr_status_color ? `6px solid ${fr.cr_status_color}` : '6px solid var(--text-3)' } as CSSProperties}>
+        <div className={`ds-card ds-card--compacto clpata-panel4 clients-page-tabs-tarjeta-borde-dinamico ${fr.cr_status ? 'clients-page-tabs-tarjeta-elevada' : ''}`} key={fr.id} style={{ '--clients-page-tabs-border-left': fr.cr_status_color ? `6px solid ${fr.cr_status_color}` : '6px solid var(--text-3)' } as CSSProperties}>
           <div className="clpata-row-7">
             <div className="u-flex1">
               <div className="clpata-row-8">
@@ -252,8 +252,8 @@ export function PortalSolicitudesTab({ cid }: { cid: string; projects?: ClientPr
               {fr.project_name && <div className="clpata-box-13 clpata-ico"><FolderOpen size={14} aria-hidden="true" /><EnlaceAFicha tipo="proyecto" id={fr.project_id} nombre={fr.project_name} /></div>}
             </div>
             <div className="clpata-row-10">
-              <span className="clpata-box-33 clients-page-tabs-e1" style={{ '--clients-page-tabs-background': alpha((prioColor[fr.priority] || 'var(--text-2)'), '20'), '--clients-page-tabs-color': prioColor[fr.priority] || 'var(--text-2)' } as CSSProperties}>{etiquetaCodigo(traducir, 'estado', fr.priority)}</span>
-              <span className="clpata-box-33 clients-page-tabs-e1" style={{ '--clients-page-tabs-background': alpha((statusColor[fr.status] || 'var(--text-2)'), '20'), '--clients-page-tabs-color': statusColor[fr.status] || 'var(--text-2)' } as CSSProperties}>{statusLabel[fr.status] || fr.status}</span>
+              <span className="clpata-box-33 clients-page-tabs-etiqueta-dinamica" style={{ '--clients-page-tabs-background': alpha((prioColor[fr.priority] || 'var(--text-2)'), '20'), '--clients-page-tabs-color': prioColor[fr.priority] || 'var(--text-2)' } as CSSProperties}>{etiquetaCodigo(traducir, 'estado', fr.priority)}</span>
+              <span className="clpata-box-33 clients-page-tabs-etiqueta-dinamica" style={{ '--clients-page-tabs-background': alpha((statusColor[fr.status] || 'var(--text-2)'), '20'), '--clients-page-tabs-color': statusColor[fr.status] || 'var(--text-2)' } as CSSProperties}>{statusLabel[fr.status] || fr.status}</span>
               {fr.cr_status ? (
                 <BadgeWithTooltip
                   label={`${traducir('clientstabs.peticion_de_cambio')}: ${fr.cr_status_label || fr.cr_status}`}

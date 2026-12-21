@@ -182,49 +182,49 @@
 }
 
 /* ── Estilos estaticos extraidos de GlobalChatPanel.tsx (#17) ── */
-.globalch-sx1.globalch-sx1 {
+.global-chat-panel-boton-flotante.global-chat-panel-boton-flotante {
   box-shadow: var(--shadow-fab);
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
 
-.global-chat-panel-m1 {
+.global-chat-panel-visible {
   transform: translateY(0);
   opacity: 1;
 }
-.global-chat-panel-m2 {
+.global-chat-panel-oculto {
   transform: translateY(10px);
   opacity: 0;
 }
-.global-chat-panel-m5 {
+.global-chat-panel-fondo-intenso {
   background: var(--overlay-chat);
 }
-.global-chat-panel-m6 {
+.global-chat-panel-fondo-suave {
   background: var(--overlay-chat-soft);
 }
-.global-chat-panel-m7 {
+.global-chat-panel-cuerpo-apilado {
   display: grid;
   grid-template-columns: 1fr;
   grid-template-rows: 160px 1fr;
 }
-.global-chat-panel-m8 {
+.global-chat-panel-cuerpo-lateral {
   display: grid;
   grid-template-columns: 170px 1fr;
   grid-template-rows: 1fr;
 }
-.global-chat-panel-m9 {
+.global-chat-panel-lista-inferior {
   border-right: none;
   border-bottom: 1px solid var(--surface-4);
 }
-.global-chat-panel-m10 {
+.global-chat-panel-lista-lateral {
   border-right: 1px solid var(--surface-4);
   border-bottom: none;
 }
-.global-chat-panel-m11 {
+.global-chat-panel-pestana-activa {
   background: var(--accent-muted);
   color: var(--accent);
 }
-.global-chat-panel-m12 {
+.global-chat-panel-pestana-inactiva {
   background: transparent;
   color: var(--text-2);
 }
@@ -279,4 +279,4 @@ h3.glchpa-row-12 { margin: 0; }
 .glchpa-row-4:hover,
 .glchpa-row-6:hover { background: var(--surface-3); color: var(--text-1); }
 .glchpa-box-13:hover { background: var(--surface-2); }
-.glchpa-box-13.global-chat-panel-m11:hover { background: var(--accent-muted); }
+.glchpa-box-13.global-chat-panel-pestana-activa:hover { background: var(--accent-muted); }

@@ -124,23 +124,23 @@
 }
 
 /* ── Estilos estaticos extraidos de PortalSurveys.tsx (#17) ── */
-.portalsu-sx7 {
+.portal-surveys-tarjeta-separada {
   margin-bottom: var(--space-4);
 }
-.portalsu-sx8.portalsu-sx8 {
+.portal-surveys-opcion-redondeada.portal-surveys-opcion-redondeada {
   border-radius: var(--radius-md);
 }
-.portalsu-sx9.portalsu-sx9 {
+.portal-surveys-valor-redondeado.portal-surveys-valor-redondeado {
   border-radius: var(--radius-md);
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.portal-surveys-e1 {
+.portal-surveys-opcion-dinamica {
   border: var(--portal-surveys-border);
   background: var(--portal-surveys-background);
   color: var(--portal-surveys-color);
 }
-.portal-surveys-e5 {
+.portal-surveys-valor-coloreado {
   color: var(--portal-surveys-color);
 }
 /* <<< estilos-en-linea */

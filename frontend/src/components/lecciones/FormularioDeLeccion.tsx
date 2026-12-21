@@ -92,10 +92,10 @@ export default function FormularioDeLeccion({ origen, leccion, onClose, onGuarda
       {origen && borrador.isLoading ? <Spinner /> : borrador.isError ? (
         <div role="alert" className="fodele-txt-1">{extractErr(borrador.error, GENERIC_ERROR_FALLBACK)}</div>
       ) : (
-        <div className={`fodele-grid-2 ${hechos.length ? 'formulario-de-leccion-m1' : 'formulario-de-leccion-m2'}`}>
+        <div className={`fodele-grid-2 ${hechos.length ? 'formulario-de-leccion-rejilla-con-panel' : 'formulario-de-leccion-rejilla-simple'}`}>
           <div className="u-stack-12">
             {borrador.data && (
-              <div className={`fodele-row-2 ${borrador.data.ia ? 'formulario-de-leccion-m3' : 'formulario-de-leccion-m4'}`}>
+              <div className={`fodele-row-2 ${borrador.data.ia ? 'formulario-de-leccion-propuesta-ia-activa' : 'formulario-de-leccion-propuesta-ia-inactiva'}`}>
                 <Sparkles size={14} />{borrador.data.ia ? t('lec.propuesta_ia') : (borrador.data.aviso || t('lec.propuesta_hechos'))}
               </div>
             )}

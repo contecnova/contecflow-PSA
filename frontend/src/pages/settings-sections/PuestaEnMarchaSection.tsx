@@ -36,7 +36,7 @@ export default function PuestaEnMarchaSection() {
         <div className="u-600">{t('puesta.' + p.id)}</div>
         <div className="u-text3-xs">{t('puesta.' + p.id + '_ayuda')}</div>
       </div>
-      <span className={`puenmase-txt-3 ${p.done ? 'puesta-en-marcha-section-m2' : 'puesta-en-marcha-section-m3'}`}>{t(p.done ? 'puesta.hecho' : 'puesta.pendiente')}</span>
+      <span className={`puenmase-txt-3 ${p.done ? 'puesta-en-marcha-section-paso-hecho' : 'puesta-en-marcha-section-paso-pendiente'}`}>{t(p.done ? 'puesta.hecho' : 'puesta.pendiente')}</span>
       {!p.done && p.link && (
         <Button variant="secondary" size="sm" icon={<Settings2 />} onClick={() => navigate(p.link as string)}>
           {t('puesta.configurar')}

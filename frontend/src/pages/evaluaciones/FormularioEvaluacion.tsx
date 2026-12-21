@@ -8,7 +8,7 @@ import { useAppLang, useAppT } from '../../i18n/AppLangContext'
 import { useMemo, useState, useEffect, useId } from 'react'
 import { useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/react-query'
 import { performanceApi, usersApi } from '../../services/api'
-import { Button, Modal, Pulsable, Select, Spinner, useErroresDeCampo } from '../../components/ui'
+import { Button, Modal, Pulsable, Select, Spinner, useErroresDeCampo, PieDeModal } from '../../components/ui'
 import RellenarFormulario, { useEvaluacion } from '../../components/formularios/RellenarFormulario'
 import type { Respuesta } from '../../lib/formularios/evaluar'
 import { answersDeDesempeno, definicionDeDesempeno, respuestasDeDesempeno } from '../../lib/formularios/modulos'
@@ -95,7 +95,7 @@ export function ReviewForm({ review, soloLectura, onClose }: { review: Review; s
 
   return (
     <Modal open onClose={onClose}
-      title={<span className="performance-reviews-page-e7">
+      title={<span className="performance-reviews-page-etiqueta-en-linea">
         <TypeIcon size={16} />{' '}{t(soloLectura ? 'pagina_perf.evaluacion_de' : 'pagina_perf.evaluar_a')}{' '}{review.reviewee_name}
       </span>}
       subtitle={t('pagina_perf.de_puntuaciones_rellenas', { label: t(typeCfg.label), filledRatings, v3: ratingQs.length || '—' })}>
@@ -118,12 +118,12 @@ export function ReviewForm({ review, soloLectura, onClose }: { review: Review; s
           )}
 
           {!soloLectura && missingRequired.length > 0 && (
-            <div className="performance-reviews-page-e11">
+            <div className="performance-reviews-page-aviso-faltan">
               <AlertCircle size={12} />{' '}{t('pagina_perf.faltan_respuestas', { n: missingRequired.length })}
             </div>
           )}
 
-          {!soloLectura && <div className="performance-reviews-page-e12">
+          {!soloLectura && <PieDeModal>
             <Button variant="secondary" onClick={() => save()} disabled={saving || submitting} loading={saving}>
               <Save />{' '}{t('pagina_perf.guardar_borrador')}
             </Button>
@@ -132,7 +132,7 @@ export function ReviewForm({ review, soloLectura, onClose }: { review: Review; s
               loading={submitting}>
               <Send /> {traducir('performancereviews.enviar_evaluacion')}
             </Button>
-          </div>}
+          </PieDeModal>}
         </div>
       )}
     </Modal>
@@ -238,7 +238,7 @@ export function AssignReviewModal({ cycle, onClose }: { cycle: Cycle; onClose: (
           </div>
           <div className="ds-field__hint">{TYPE_BY_ID[form.review_type] && t(TYPE_BY_ID[form.review_type].help)}</div>
           {blockedReason && (
-            <div className="performance-reviews-page-e4">
+            <div className="performance-reviews-page-aviso-pendiente">
               <AlertCircle size={12} /> {blockedReason}
             </div>
           )}
@@ -265,12 +265,12 @@ export function AssignReviewModal({ cycle, onClose }: { cycle: Cycle; onClose: (
           </div>
         )}
 
-        <div className="performance-reviews-page-e12">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('pagina_perf.cancelar')}</Button>
           <Button onClick={() => assign()} disabled={!canSubmit || isPending} loading={isPending}>
             <UserPlus />{' '}{t('pagina_perf.asignar')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )

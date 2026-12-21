@@ -1512,6 +1512,20 @@ escrituras y procesos de módulo.
   `SD_PORTAL_ASSISTANT_MAX_TOKENS`); la copia y supresión de sus conversaciones siguen en el asistente único (§7.45).
 - **BPM:** sin procesos nuevos ni cambiados.
 
+## 7.48 Reglas SoD con código y nombre (PENDIENTE 95a, 21-12-2026; migración 379)
+
+- **Datos:** `grc_sod_rules.code` («SOD-001», serie común `sod_rule` en `numbering_sequences`, única por empresa,
+  solo lectura), `name` (obligatorio) y `nombre_clave` (nombre de serie por clave `sod_nombre.*`, es/en/zh, pintado al
+  leer como la descripción de la migración 200). La migración numera las existentes por empresa en orden de alta y
+  les da nombre (las de serie, su clave; las propias, «módulo · acción / módulo · acción»).
+- **API:** `name` obligatorio al crear (422 si falta o va vacío) y editable; `code` no se envía. Lista, comprobación
+  SoD (`rule_code`, `rule_name`) e infracciones (`rule_code`, `rule_name`) nombran la regla: la pantalla dice
+  «SOD-001 · Nombre», nunca un id. La lista sale por código.
+- **Auditoría:** alta, edición y retirada llevan el código en el evento GRC; la infracción (`sod_violation_detected`)
+  también (`rule_code`). La migración no escribe en `audit_logs`.
+- **Privilegios y RGPD:** sin cambios (mismas guardas `gobierno.gestionar` / `gobierno.administrar`; sin datos
+  personales). **BPM:** sin procesos nuevos ni cambiados.
+
 ## 8. Descartado (no es proceso de negocio)
 
 Ver `SIN_PROCESO` y `SIN_PROCESO_CAPACIDAD` en `app/core/procesos_de_modulo.py` (cada uno con su motivo): búsqueda,

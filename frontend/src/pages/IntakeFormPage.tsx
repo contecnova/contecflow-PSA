@@ -150,7 +150,7 @@ export default function IntakeFormPage(): JSX.Element {
           <Pulsable
             onClick={() => { setIntentado(true); if (evaluacion.completa) mutate(fields) }}
             disabled={isPending || !fields.subject}
-            className={`intake-btn ${isPending ? 'intakefo-sx1' : 'intakefo-sx2'} ${isPending || !fields.subject ? 'intakefo-sx3' : 'intakefo-sx4'}`}
+            className={`intake-btn ${isPending ? 'intake-form-page-boton-enviando' : 'intake-form-page-boton-listo'} ${isPending || !fields.subject ? 'intake-form-page-cursor-bloqueado' : 'intake-form-page-cursor-mano'}`}
           >
             {isPending ? t('intake_form.sending_button') : t('intake_form.send_button')}
           </Pulsable>

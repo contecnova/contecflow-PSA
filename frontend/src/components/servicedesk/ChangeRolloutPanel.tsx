@@ -228,10 +228,10 @@ export default function ChangeRolloutPanel() {
   const vistaPrevia = buildPhases(t, form.strategy, form.phases, canario).map(p => `${p.target_pct}%`).join(' → ')
 
   return (
-    <Card className="changero-sx1">
+    <Card className="change-rollout-panel-tarjeta">
       <div className="chropa-row-1">
         <div className="u-row-center-8">
-          <GitBranch size={18} className="changero-sx2" aria-hidden />
+          <GitBranch size={18} className="change-rollout-panel-icono-titulo" aria-hidden />
           <h2 className="chropa-box-1">{t('changerollout.titulo')}</h2>
         </div>
         <Button onClick={() => setShowCreate(v => !v)} variant={showCreate ? 'secondary' : 'primary'} icon={showCreate ? <X /> : <Plus />}>
@@ -342,7 +342,7 @@ export default function ChangeRolloutPanel() {
                       : 'var(--text-3)'
                     return (
                       <div key={phase.id || i} className="ds-card ds-card--compacto chropa-row-6">
-                        <div className="chropa-row-10 change-rollout-panel-e4" style={{ '--change-rollout-panel-color': color } as CSSProperties}>
+                        <div className="chropa-row-10 change-rollout-panel-punto-estado" style={{ '--change-rollout-panel-color': color } as CSSProperties}>
                           {phaseStatus === 'completed' ? <Check size={12} aria-hidden /> : i + 1}
                         </div>
                         <div className="u-flex1-min0">
@@ -429,7 +429,7 @@ export default function ChangeRolloutPanel() {
                   <div className="chropa-stack-1">
                     {simulate.recommendations.map((r, i) => (
                       <div key={i} className="chropa-row-9">
-                        <AlertTriangle size={12} className="changero-sx4" aria-hidden />
+                        <AlertTriangle size={12} className="change-rollout-panel-icono-aviso" aria-hidden />
                         <span>{r}</span>
                       </div>
                     ))}

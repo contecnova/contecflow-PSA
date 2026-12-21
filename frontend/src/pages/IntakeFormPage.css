@@ -70,16 +70,16 @@
 }
 
 /* ── Estilos en linea extraidos de IntakeFormPage.tsx (#17): estaticos, alternancias por className y valores por variable CSS ── */
-.intakefo-sx1.intakefo-sx1 {
+.intake-form-page-boton-enviando.intake-form-page-boton-enviando {
   background: var(--text-3);
 }
-.intakefo-sx2.intakefo-sx2 {
+.intake-form-page-boton-listo.intake-form-page-boton-listo {
   background: var(--accent);
 }
-.intakefo-sx3.intakefo-sx3 {
+.intake-form-page-cursor-bloqueado.intake-form-page-cursor-bloqueado {
   cursor: not-allowed;
 }
-.intakefo-sx4.intakefo-sx4 {
+.intake-form-page-cursor-mano.intake-form-page-cursor-mano {
   cursor: pointer;
 }
 

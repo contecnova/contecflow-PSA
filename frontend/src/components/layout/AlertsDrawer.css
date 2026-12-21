@@ -163,21 +163,21 @@
 }
 
 /* ── Estilos estaticos extraidos de AlertsDrawer.tsx (#17) ── */
-.alertsdr-sx1.alertsdr-sx1 {
+.alerts-drawer-tarjeta-redondeada.alerts-drawer-tarjeta-redondeada {
   border-radius: var(--radius-md);
 }
 /* «Ver todas las alertas» (EnlaceBoton): a todo el ancho del pie. */
 .alertsdr-ver-todas { width: 100%; }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.alerts-drawer-e1 {
+.alerts-drawer-texto-coloreado {
   color: var(--alerts-drawer-color);
 }
-.alerts-drawer-e2 {
+.alerts-drawer-tarjeta-severidad {
   background: var(--alerts-drawer-background);
   border: var(--alerts-drawer-border);
 }
-.alerts-drawer-e3 {
+.alerts-drawer-insignia-dinamica {
   background: var(--alerts-drawer-background);
 }
 

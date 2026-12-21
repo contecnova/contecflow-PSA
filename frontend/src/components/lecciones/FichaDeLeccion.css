@@ -75,10 +75,10 @@
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.ficha-de-leccion-e1 {
+.ficha-de-leccion-valor-coloreado {
   color: var(--ficha-de-leccion-color);
 }
-.ficha-de-leccion-e6 {
+.ficha-de-leccion-campo-fecha {
   background: var(--surface-1);
   border: 1px solid var(--surface-4);
   border-radius: var(--radius-md);
@@ -87,17 +87,17 @@
   font-size: var(--text-sm);
   font-family: inherit;
 }
-.ficha-de-leccion-m2 {
+.ficha-de-leccion-sin-responsable {
   color: var(--text-3);
   text-decoration: line-through;
 }
-.ficha-de-leccion-m3 {
+.ficha-de-leccion-con-responsable {
   color: var(--text-1);
 }
-.ficha-de-leccion-m4 {
+.ficha-de-leccion-estado-vencido {
   color: var(--danger);
 }
-.ficha-de-leccion-m5 {
+.ficha-de-leccion-estado-normal {
   color: var(--text-3);
 }
 /* <<< estilos-en-linea */

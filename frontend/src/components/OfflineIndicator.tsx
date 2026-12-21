@@ -49,7 +49,7 @@ export default function OfflineIndicator() {
       className="offlindi-stack-1"
     >
       {/* Main status pill */}
-      <div className={`offlindi-row-2 offlinei-sx1 offline-indicator-estado${isOnline ? '' : ' offline-indicator-estado--sin-conexion'}`}
+      <div className={`offlindi-row-2 offline-indicator-banner offline-indicator-estado${isOnline ? '' : ' offline-indicator-estado--sin-conexion'}`}
         role="button"
         tabIndex={0}
         onClick={() => setExpanded(!expanded)}
@@ -64,7 +64,7 @@ export default function OfflineIndicator() {
         <span className={`offlindi-box-7 offline-indicator-punto${isOnline ? '' : ' offline-indicator-punto--sin-conexion'}`}
         />
 
-        <span className={`offlindi-txt-2 ${isOnline ? 'offline-indicator-m7' : 'offline-indicator-m8'}`}
+        <span className={`offlindi-txt-2 ${isOnline ? 'offline-indicator-estado-conectado' : 'offline-indicator-estado-desconectado'}`}
         >
           {isOnline ? t('offline_indicator.online') : t('offline_indicator.offline')}
         </span>
@@ -89,7 +89,7 @@ export default function OfflineIndicator() {
 
       {/* Expanded details */}
       {expanded && (
-        <div className="ds-card ds-card--compacto offlinei-sx2"
+        <div className="ds-card ds-card--compacto offline-indicator-detalle"
         >
           {/* Stats */}
           <div className="offlindi-box-4">

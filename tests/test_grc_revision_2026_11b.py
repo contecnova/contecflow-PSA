@@ -157,7 +157,7 @@ def test_la_regla_de_otra_empresa_no_se_usa(db):
     from app.models.mfa import Organization
     db.add(Organization(id="org-sod", name="Otra", slug="org-sod"))
     db.flush()   # la empresa antes que su regla (claves ajenas; sin relationship entre los dos)
-    ajena = SodRule(organization_id="org-sod", module_a="expenses", action_a="crear", module_b="expenses",
+    ajena = SodRule(organization_id="org-sod", code="SOD-901", name="Ajena", module_a="expenses", action_a="crear", module_b="expenses",
                     action_b="aprobar")
     db.add(ajena)
     from tests.conftest import usuario_de_prueba

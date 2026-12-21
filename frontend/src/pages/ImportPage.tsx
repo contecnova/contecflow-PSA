@@ -135,7 +135,7 @@ function ImportTab() {
             )}
 
             <div>
-              <span id={`${idCampo}-et2`} className="import-page-e8">{t('import_data.file_label')}</span>
+              <span id={`${idCampo}-et2`} className="import-page-etiqueta-archivo">{t('import_data.file_label')}</span>
               {/* Selector de fichero nativo oculto: se abre con el botón y se muestra el nombre elegido. */}
               <input id={`${idCampo}-2`} aria-labelledby={`${idCampo}-et2`} ref={fileRef} type="file" accept=".csv,.txt"
                 onChange={e => {
@@ -181,7 +181,7 @@ function ImportTab() {
           {/* Validation results */}
           {validation && step === 'validate' && (
             <Card>
-              <div className={`impt-box-4 ${validation.valid ? 'importpa-sx1' : 'importpa-sx2'}`}>
+              <div className={`impt-box-4 ${validation.valid ? 'import-page-archivo-valido' : 'import-page-archivo-invalido'}`}>
                 {validation.valid ? <CheckCircle2 size={16} aria-hidden /> : <XCircle size={16} aria-hidden />}
                 {validation.valid ? t('import_data.file_valid') : t('import_data.validation_errors')}
               </div>
@@ -207,7 +207,7 @@ function ImportTab() {
           {/* Import result */}
           {result && step === 'result' && (
             <Card>
-              <div className={`impt-box-8 ${(result.succeeded ?? 0)>0 ? 'importpa-sx1' : 'importpa-sx2'}`}>
+              <div className={`impt-box-8 ${(result.succeeded ?? 0)>0 ? 'import-page-archivo-valido' : 'import-page-archivo-invalido'}`}>
                 {(result.succeeded ?? 0) > 0 ? <CheckCircle2 size={16} aria-hidden /> : <XCircle size={16} aria-hidden />}
                 {(result.succeeded ?? 0) > 0 ? t('import_data.import_completed') : t('import_data.import_failed')}
               </div>

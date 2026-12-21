@@ -10,7 +10,7 @@ entradas públicas son envoltorios finos de ella:
 | Entrada | Para qué | Quién la usa |
 |---|---|---|
 | `next_numbered_code(db, entidad, prefix=, padding=, …, org_id=)` | Series configurables por la empresa en Configuración › Numeración (`/settings/numbering`) | proyectos, tareas, facturas (con año y reinicio anual), CR de cambio (todas las altas, §1.1), entregables, contratos, órdenes de trabajo, oportunidades, riesgos, gastos, demandas, cambios ITIL (CHG), incidentes mayores (MI), lecciones (LEC), PIR |
-| `siguiente_codigo(db, entidad, prefijo=, relleno=, maximo_existente=, existe=, org_id=)` | Series con prefijo fijo o con clave compuesta (`entidad:subclave`) | tickets (INC/REQ/…), problemas (PRB), KB, CI (`sla_service._siguiente_numero`), subcontratas (SUB), peticiones del portal (FR, UAT), cargos internos, sprints (número por proyecto), Certificaciones (CERT, NIS2; AUD/HAL vía `auditorias.datos`) |
+| `siguiente_codigo(db, entidad, prefijo=, relleno=, maximo_existente=, existe=, org_id=)` | Series con prefijo fijo o con clave compuesta (`entidad:subclave`) | tickets (INC/REQ/…), problemas (PRB), KB, CI (`sla_service._siguiente_numero`), subcontratas (SUB), peticiones del portal (FR, UAT), cargos internos, sprints (número por proyecto), Certificaciones (CERT, NIS2; AUD/HAL vía `auditorias.datos`), reglas SoD (`sod_rule`, `SOD-001`, `grc_service.codigo_de_regla_sod`; PENDIENTE 95a) |
 
 ### 1.1 Códigos `CR-` de cambio: una sola secuencia por empresa (30-11-2026)
 

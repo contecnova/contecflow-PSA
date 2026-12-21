@@ -58,9 +58,9 @@ function ResolutionBar({ resolved, total }: { resolved: number; total: number })
   return (
     <div className="medata-row-2">
       <div className="medata-box-7">
-        <div className="medata-box-19 metrics-dashboard-tab-e2" style={{ '--metrics-dashboard-tab-width': `${pct}%`, '--metrics-dashboard-tab-background': color } as CSSProperties} />
+        <div className="medata-box-19 metrics-dashboard-tab-barra-dinamica" style={{ '--metrics-dashboard-tab-width': `${pct}%`, '--metrics-dashboard-tab-background': color } as CSSProperties} />
       </div>
-      <span className="medata-box-20 metrics-dashboard-tab-e4" style={{ '--metrics-dashboard-tab-color': color } as CSSProperties}>{pct}%</span>
+      <span className="medata-box-20 metrics-dashboard-tab-valor-coloreado" style={{ '--metrics-dashboard-tab-color': color } as CSSProperties}>{pct}%</span>
     </div>
   )
 }
@@ -81,7 +81,7 @@ function StarRating({ value }: { value: number | null }) {
           </svg>
         ))}
       </div>
-      <span className="medata-txt-5 metrics-dashboard-tab-e4" style={{ '--metrics-dashboard-tab-color': color } as CSSProperties}>{value.toFixed(1)}</span>
+      <span className="medata-txt-5 metrics-dashboard-tab-valor-coloreado" style={{ '--metrics-dashboard-tab-color': color } as CSSProperties}>{value.toFixed(1)}</span>
     </div>
   )
 }
@@ -269,7 +269,7 @@ export default function MetricsDashboardTab() {
                 <thead>
                   <tr className="medata-box-13">
                     {columnas.map(({ col, label }) => (
-                      <th className={`medata-box-21 ${col === 'agent_name' ? 'metrics-dashboard-tab-m6' : 'metrics-dashboard-tab-m7'}`} aria-sort={ariaSort(agentSort, col)} key={col}>
+                      <th className={`medata-box-21 ${col === 'agent_name' ? 'metrics-dashboard-tab-cabecera-izquierda' : 'metrics-dashboard-tab-cabecera-centrada'}`} aria-sort={ariaSort(agentSort, col)} key={col}>
                         <SortableTH col={col} sort={agentSort} onSort={setAgentSort}>{label}</SortableTH>
                       </th>
                     ))}

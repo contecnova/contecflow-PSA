@@ -257,7 +257,7 @@ export function IntegrationProviderEditor({ provider, label }: { provider: Integ
         </Button>
       </div>
       {testResult && (
-        <div className={`seadse-box-37 settings-sx3 settings-advanced-sections-e1 seadse-con-icono ${testResult.ok ? 'settings-advanced-sections-m23' : 'settings-advanced-sections-m24'}`} role={testResult.ok ? 'status' : 'alert'} style={{ '--settings-advanced-sections-border': '1px solid ' + (testResult.ok ? 'var(--success-border)' : 'var(--danger-border)') } as CSSProperties}>
+        <div className={`seadse-box-37 settings-advanced-sections-opcion-redondeada settings-advanced-sections-bloque-borde-dinamico seadse-con-icono ${testResult.ok ? 'settings-advanced-sections-conexion-correcta' : 'settings-advanced-sections-conexion-fallida'}`} role={testResult.ok ? 'status' : 'alert'} style={{ '--settings-advanced-sections-border': '1px solid ' + (testResult.ok ? 'var(--success-border)' : 'var(--danger-border)') } as CSSProperties}>
           {testResult.ok ? <CheckCircle2 size={16} aria-hidden /> : <XCircle size={16} aria-hidden />}
           <span><strong>{testResult.ok ? t('settingsadvanced.conexion_ok') : t('settingsadvanced.conexion_fallo')}</strong>{textoDeResultado(t, testResult) ? ` — ${textoDeResultado(t, testResult)}` : ''}</span>
         </div>

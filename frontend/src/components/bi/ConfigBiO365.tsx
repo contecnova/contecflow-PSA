@@ -67,7 +67,7 @@ export default function ConfigBiO365() {
   return (
     <div className="u-stack-14">
       <div className="u-row-center-8">
-        <Settings size={14} className="bio365pa-sx2" />
+        <Settings size={14} className="bi-o365-panel-icono-config" />
         <span className="u-text1-base-600">
           {t('bio365.config_graph')}
         </span>

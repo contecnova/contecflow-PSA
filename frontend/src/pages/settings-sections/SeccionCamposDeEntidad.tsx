@@ -32,6 +32,7 @@ export const ENTITY_KEYS: Record<string, string> = {
   opportunity: 'settings_sections.ent_oportunidad',
   ticket: 'settings_sections.ent_ticket',
   change_request: 'settings_sections.ent_control_cambios',
+  sod_rule: 'settings_sections.ent_regla_sod',
 }
 
 const CUSTOM_FIELD_ENTITIES = ['project', 'task', 'user', 'client', 'contract', 'invoice', 'absence', 'document', 'risk', 'deliverable', 'imputation', 'expense', 'opportunity', 'ticket']

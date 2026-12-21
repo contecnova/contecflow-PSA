@@ -150,26 +150,22 @@
   margin-bottom: var(--space-3);
 }
 
-.bigovern-sx2 {
+.bi-governance-panel-icono-titulo {
   color: var(--warning);
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.bi-governance-panel-e3 {
+.bi-governance-panel-valor-coloreado {
   color: var(--bi-governance-panel-color);
 }
-.bi-governance-panel-m1 {
-  font-variant-numeric: tabular-nums;
-  word-break: break-all;
-}
-.bi-governance-panel-m2 {
+.bi-governance-panel-texto-normal {
   font-family: inherit;
   word-break: normal;
 }
-.bi-governance-panel-m4 {
+.bi-governance-panel-colaboracion-desactivada {
   color: var(--danger);
 }
-.bi-governance-panel-m5 {
+.bi-governance-panel-colaboracion-activa {
   color: var(--success);
 }
 /* <<< estilos-en-linea */

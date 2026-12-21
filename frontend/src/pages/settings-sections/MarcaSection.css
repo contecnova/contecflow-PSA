@@ -61,11 +61,11 @@
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.marca-section-e1 {
+.marca-section-factura-dinamica {
   background: var(--marca-section-background);
   color: var(--marca-section-color);
 }
-.marca-section-e2 {
+.marca-section-fondo-dinamico {
   background: var(--marca-section-background);
 }
 

@@ -17,7 +17,7 @@ export function DataRow({ label, value, tone = 'default', hint }: { label: React
         <span className="u-text2-sm">{label}</span>
         {hint && <div className="u-text3-xs">{hint}</div>}
       </div>
-      <span className="portdash-txt-4 portal-dashboard-e11" style={{ '--portal-dashboard-color': color } as CSSProperties}>{value}</span>
+      <span className="portdash-txt-4 portal-dashboard-valor-coloreado" style={{ '--portal-dashboard-color': color } as CSSProperties}>{value}</span>
     </div>
   )
 }
@@ -29,7 +29,7 @@ export function MetricBlock({ icon: Icon, label, value, tone }: { icon: PortalIc
       <div className="portdash-row-10">
         <Icon size={12} /> {label}
       </div>
-      <div className="portdash-txt-5 portal-dashboard-e11" style={{ '--portal-dashboard-color': color } as CSSProperties}>{value}</div>
+      <div className="portdash-txt-5 portal-dashboard-valor-coloreado" style={{ '--portal-dashboard-color': color } as CSSProperties}>{value}</div>
     </div>
   )
 }
@@ -42,7 +42,7 @@ export function QuickLink({ icon: Icon, label, hint, onClick }: { icon: PortalIc
         <div className="u-sm-700">{label}</div>
         <div className="u-text3-xs">{hint}</div>
       </div>
-      <ArrowRight size={14} className="portalda-sx2" aria-hidden="true" />
+      <ArrowRight size={14} className="portal-dashboard-flecha" aria-hidden="true" />
     </Pulsable>
   )
 }

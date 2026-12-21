@@ -66,7 +66,7 @@ function WeekGrid({ weekData, anomaliesByDate, hasAnyAnomaly, onOpenDrawer, eleg
   const byDay = weekData.by_day || []
 
   return (
-    <Card className="imputarp-sx1">
+    <Card className="imputar-page-tarjeta-separada">
       <div className="u-row-between-mb16">
         <h3 className="imput-title">{t('imputa_page.week_title')}</h3>
         {/* Item #48: badge global de anomalías detectadas en los últimos 30 días.
@@ -128,7 +128,7 @@ function WeekGrid({ weekData, anomaliesByDate, hasAnyAnomaly, onOpenDrawer, eleg
       <div className="imput-row-3">
         <span>{t('imputa_page.total')}: <span className="imput-label">{fmtNumber(weekData.total_hours, 2)}h</span></span>
         <span>{t('imputa_page.capacity')}: <span className="u-text1">{weekData.capacity_hours}h</span></span>
-        <span className="imput-label-2 imputar-page-e1" style={{ '--imputar-page-color': `var(--${tono('carga', weekData.load_pct ?? 0)})` } as CSSProperties}>
+        <span className="imput-label-2 imputar-page-carga-coloreada" style={{ '--imputar-page-color': `var(--${tono('carga', weekData.load_pct ?? 0)})` } as CSSProperties}>
           {weekData.load_pct?.toFixed(0)}{t('imputa_page.load_pct')}
         </span>
       </div>
@@ -159,7 +159,7 @@ function AnomaliesDrawer({ open, onClose, anomaliesData, onDia }: AnomaliesDrawe
       variant="borde"
       zIndex={1000}
       backdrop="var(--overlay-soft)"
-      className="imputar-page-e2"
+      className="imputar-page-cajon"
     >
         <div className="u-row-between">
           <h3 className="imput-title-2">
@@ -453,7 +453,7 @@ export default function ImputarPage(): JSX.Element {
           {msg('hours')}
           {form.hours > 0 && (
             <div className="imput-box-6">
-              {dia === today ? t('imputa_page.total_today') : t('imputa_page.total_del_dia', { fecha: fmtDate(dia) })}: <span className={`imput-label-2 ${horasDelDia + form.hours > jornada ? 'imputarp-sx9' : 'imputarp-sx2'}`}>
+              {dia === today ? t('imputa_page.total_today') : t('imputa_page.total_del_dia', { fecha: fmtDate(dia) })}: <span className={`imput-label-2 ${horasDelDia + form.hours > jornada ? 'imputar-page-texto-aviso' : 'imputar-page-texto-principal'}`}>
                 {fmtNumber(horasDelDia + form.hours, 2)}h
               </span> / {fmtNumber(jornada, 2)}h
             </div>
@@ -477,10 +477,10 @@ export default function ImputarPage(): JSX.Element {
               onChange={(_, e) => set('is_billable')(e.target.checked)}
               className="imput-input-4"
             />
-            <div aria-hidden="true" className={`imput-box-8 ${form.is_billable ? 'imputarp-sx10' : 'imputarp-sx11'}`}>
-              <div className={`imput-card-2 ${form.is_billable ? 'imputarp-sx12' : 'imputarp-sx13'}`} />
+            <div aria-hidden="true" className={`imput-box-8 ${form.is_billable ? 'imputar-page-interruptor-activo' : 'imputar-page-interruptor-inactivo'}`}>
+              <div className={`imput-card-2 ${form.is_billable ? 'imputar-page-interruptor-pomo-derecha' : 'imputar-page-interruptor-pomo-izquierda'}`} />
             </div>
-            <span className={`imput-label-8 ${form.is_billable ? 'imputarp-sx14' : 'imputarp-sx3'}`}>
+            <span className={`imput-label-8 ${form.is_billable ? 'imputar-page-facturable-si' : 'imputar-page-facturable-no'}`}>
               {t('imputa_page.billable_label')}
             </span>
             {form.is_billable && (
@@ -519,7 +519,7 @@ export default function ImputarPage(): JSX.Element {
 
       {/* Imputaciones del día elegido */}
       {(imputaciones.length > 0 || dia !== today) && (
-        <Card className="imputarp-sx1">
+        <Card className="imputar-page-tarjeta-separada">
           <h3 className="imput-title-3">{dia === today ? t('imputa_page.today_entries') : t('imputa_page.entradas_del_dia', { fecha: fmtDate(dia) })}</h3>
           {imputaciones.length === 0 && <EmptyState compacto title={t('imputa_page.dia_sin_entradas')} />}
           {imputaciones.map(imp => (

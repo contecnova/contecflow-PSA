@@ -12,7 +12,7 @@ from tests.conftest import auth
 
 
 def _regla(client, token, **extra):
-    cuerpo = {"description": "Prueba SoD", "module_a": "invoices", "action_a": "crear",
+    cuerpo = {"name": "Prueba SoD", "description": "Prueba SoD", "module_a": "invoices", "action_a": "crear",
               "module_b": "invoices", "action_b": "aprobar", "risk": "low"}
     cuerpo.update(extra)
     r = client.post("/api/v1/grc/sod-rules", headers=auth(token), json=cuerpo)

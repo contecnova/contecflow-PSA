@@ -218,7 +218,7 @@ export default function ContecflowAssistPanel({ open, onClose, context }: Props)
 
   if (!open) return null
   return (
-    <div className="nexusass-sx1">
+    <div className="nexus-assist-panel-ventana">
       {/* Revisión 2026-11: título, ruta y tres acciones no cabían en 420 px y la
           ✕ quedaba fuera del panel. La ruta va bajo el nombre y las acciones son
           iconos con su descripción. */}
@@ -387,7 +387,7 @@ function PieDeRespuesta({ mensaje, pregunta, prefijo }: { mensaje: ChatMessage; 
           </span>
         ))}
         {mensaje.id && (['up', 'down'] as const).map(d => (
-          <Pulsable key={d} aria-pressed={voto === (d === 'up')} aria-label={t('nexusassist.voto_' + d)} title={t('nexusassist.voto_' + d)} onClick={() => votar(d === 'up')} className={`nexus-assist-panel-e11 ${voto === (d === 'up') ? 'nexus-assist-panel-m12' : ''}`}>
+          <Pulsable key={d} aria-pressed={voto === (d === 'up')} aria-label={t('nexusassist.voto_' + d)} title={t('nexusassist.voto_' + d)} onClick={() => votar(d === 'up')} className={`nexus-assist-panel-boton-voto ${voto === (d === 'up') ? 'nexus-assist-panel-boton-voto-activo' : ''}`}>
             {d === 'up' ? '👍' : '👎'}
           </Pulsable>
         ))}

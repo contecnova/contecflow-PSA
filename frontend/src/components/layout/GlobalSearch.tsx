@@ -131,9 +131,9 @@ export default function GlobalSearch({ onClose }: Props) {
   let resultCursor = 0
 
   return (
-    <div role="presentation" className="globalse-sx1"
+    <div role="presentation" className="global-search-fondo"
       onMouseDown={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={t('globalsearch.busqueda_global')} className="globalse-sx2"
+      <div role="dialog" aria-modal="true" aria-label={t('globalsearch.busqueda_global')} className="global-search-caja"
         onMouseDown={e => e.stopPropagation()}>
         <div className="globsear-row-1">
           <span className="globsear-txt-1"><Search size={16} aria-hidden /></span>
@@ -160,14 +160,14 @@ export default function GlobalSearch({ onClose }: Props) {
                 {acciones.map((action, idx) => {
                   const isSelected = selectedIdx === idx
                   return (
-                    <Pulsable className={`globsear-row-3 globalse-sx3 ${isSelected ? 'global-search-m1' : 'global-search-m2'}`} key={action.clave}
+                    <Pulsable className={`globsear-row-3 global-search-resultado-redondeado ${isSelected ? 'global-search-resultado-activo' : 'global-search-resultado-inactivo'}`} key={action.clave}
                       data-nav-item="1"
                       data-sel={isSelected ? '1' : undefined}
                       onClick={() => runAction(action.path)}
                     >
                       <span className="globsear-box-5"><action.Icono size={16} aria-hidden /></span>
                       <div>
-                        <div className={`globsear-txt-2 ${isSelected ? 'global-search-m3' : 'global-search-m4'}`}>{t(`globalsearch.accion_${action.clave}`)}</div>
+                        <div className={`globsear-txt-2 ${isSelected ? 'global-search-icono-activo' : 'global-search-icono-normal'}`}>{t(`globalsearch.accion_${action.clave}`)}</div>
                         <div className="globsear-box-6">{t(`globalsearch.pista_${action.clave}`)}</div>
                       </div>
                     </Pulsable>
@@ -189,14 +189,14 @@ export default function GlobalSearch({ onClose }: Props) {
                   const idx = resultCursor++
                   const isSelected = selectedIdx === idx
                   return (
-                    <Pulsable className={`globsear-row-4 ${isSelected ? 'global-search-m5' : 'global-search-m6'}`} key={item.id}
+                    <Pulsable className={`globsear-row-4 ${isSelected ? 'global-search-fila-activa' : 'global-search-fila-inactiva'}`} key={item.id}
                       data-nav-item="1"
                       data-sel={isSelected ? '1' : undefined}
                       onClick={() => { if (item.url) navigate(item.url); onClose() }}
                     >
                       <span className="globsear-box-9">{(() => { const Icono = item.type ? ICON_MAP[item.type] : undefined; return Icono ? <Icono size={14} aria-hidden /> : '•' })()}</span>
                       <div className="u-flex1-min0">
-                        <div className={`globsear-box-12 ${isSelected ? 'global-search-m7' : 'global-search-m8'}`}>{item.title}</div>
+                        <div className={`globsear-box-12 ${isSelected ? 'global-search-titulo-activo' : 'global-search-titulo-normal'}`}>{item.title}</div>
                         {item.subtitle && <div className="globsear-box-10">{item.subtitle}</div>}
                       </div>
                       {item.status && (
@@ -211,10 +211,10 @@ export default function GlobalSearch({ onClose }: Props) {
         </div>
 
         {debouncedQ.length >= 2 && puedeVerTodo && (
-          <Pulsable className="globsear-row-4 global-search-m6" onClick={verTodos}>
+          <Pulsable className="globsear-row-4 global-search-fila-inactiva" onClick={verTodos}>
             <span className="globsear-box-9"><Search size={14} aria-hidden /></span>
             <div className="u-flex1-min0">
-              <div className="globsear-box-12 global-search-m8">{t('globalsearch.ver_todos', { q: debouncedQ })}</div>
+              <div className="globsear-box-12 global-search-titulo-normal">{t('globalsearch.ver_todos', { q: debouncedQ })}</div>
             </div>
           </Pulsable>
         )}

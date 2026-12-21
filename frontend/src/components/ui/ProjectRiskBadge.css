@@ -70,10 +70,10 @@
 }
 
 /* ── Estilos estaticos extraidos de ProjectRiskBadge.tsx (#17) ── */
-.projectr-sx1.projectr-sx1 {
+.project-risk-badge-redondeado.project-risk-badge-redondeado {
   border-radius: var(--radius-xl);
 }
-.projectr-sx2 {
+.project-risk-badge-globo-detalle {
   position: absolute;
   bottom: calc(100% + 8px);
   left: 50%;
@@ -90,15 +90,15 @@
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.project-risk-badge-e1 {
+.project-risk-badge-insignia-dinamica {
   background: var(--project-risk-badge-background);
   color: var(--project-risk-badge-color);
   border: var(--project-risk-badge-border);
 }
-.project-risk-badge-e2 {
+.project-risk-badge-punto-dinamico {
   background: var(--project-risk-badge-background);
 }
-.project-risk-badge-e3 {
+.project-risk-badge-valor-coloreado {
   color: var(--project-risk-badge-color);
 }
 

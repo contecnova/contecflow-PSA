@@ -51,33 +51,33 @@
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.narrative-card-e3 {
+.narrative-card-etiqueta-acento {
   background: var(--accent-muted);
 }
-.narrative-card-e8 {
+.narrative-card-barra-dinamica {
   width: var(--narrative-card-width);
 }
-.narrative-card-e9 {
+.narrative-card-error-generar {
   color: var(--danger);
 }
-.narrative-card-e10 {
+.narrative-card-contenido-recortado {
   overflow: hidden;
 }
-.narrative-card-e11 {
+.narrative-card-texto-markdown {
   font-size: var(--text-base);
   color: var(--text-2);
   line-height: 1.7;
 }
-.narrative-card-m1 {
+.narrative-card-bloque-con-separador {
   border-bottom: 1px solid var(--surface-4);
 }
-.narrative-card-m2 {
+.narrative-card-bloque-sin-separador {
   border-bottom: none;
 }
-.narrative-card-m6 {
+.narrative-card-icono-girando {
   animation: spin 1s linear infinite;
 }
-.narrative-card-m7 {
+.narrative-card-icono-quieto {
   animation: none;
 }
 /* <<< estilos-en-linea */

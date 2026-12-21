@@ -71,16 +71,16 @@ function Lista({ onAbrir, estadoInicial }: { onAbrir: (id: string) => void; esta
   return (
     <div>
       <div className="lecc-row">
-        <Buscador aria-label={t('lec.buscar')} placeholder={t('lec.buscar')} value={f.q} onChange={v => setF(prev => ({ ...prev, q: v }))} inputClassName="lecciones-page-e1" />
-        <Select suelto placeholder={false} aria-label={t('lec.estado')} value={f.estado} onChange={set('estado')} className="lecciones-page-e6">
+        <Buscador aria-label={t('lec.buscar')} placeholder={t('lec.buscar')} value={f.q} onChange={v => setF(prev => ({ ...prev, q: v }))} inputClassName="lecciones-page-buscador" />
+        <Select suelto placeholder={false} aria-label={t('lec.estado')} value={f.estado} onChange={set('estado')} className="lecciones-page-selector-filtro">
           <option value="">{t('lec.estado_activas')}</option>
           {['borrador', 'en_revision', 'validada', 'archivada'].map(e => <option key={e} value={e}>{t(`lec.estado_${e}`)}</option>)}
         </Select>
-        <Select suelto placeholder={false} aria-label={t('lec.tipo')} value={f.tipo} onChange={set('tipo')} className="lecciones-page-e6">
+        <Select suelto placeholder={false} aria-label={t('lec.tipo')} value={f.tipo} onChange={set('tipo')} className="lecciones-page-selector-filtro">
           <option value="">{t('lec.todos_los_tipos')}</option>
           <option value="evitar">{t('lec.tipo_evitar')}</option><option value="repetir">{t('lec.tipo_repetir')}</option>
         </Select>
-        <Select suelto placeholder={false} aria-label={t('lec.categoria')} value={f.categoria} onChange={set('categoria')} className="lecciones-page-e6">
+        <Select suelto placeholder={false} aria-label={t('lec.categoria')} value={f.categoria} onChange={set('categoria')} className="lecciones-page-selector-filtro">
           <option value="">{t('lec.todas_las_categorias')}</option>
           {(cfg.data?.categorias ?? []).map(c => <option key={c} value={c}>{t(`lec.cat_${c}`, c)}</option>)}
         </Select>
@@ -89,18 +89,18 @@ function Lista({ onAbrir, estadoInicial }: { onAbrir: (id: string) => void; esta
         : (q.data?.items ?? []).length === 0 ? <EmptyState svgIcon={<BookOpenCheck />} title={t('lec.vacio')} description={t('lec.vacio_texto')} />
         : (
           <div className="lecc-card">
-            <div className="lecciones-page-e2">
+            <div className="lecciones-page-cabecera-lista">
               <span>{t('lec.codigo')}</span><span>{t('lec.titulo')}</span><span>{t('lec.categoria')}</span><span>{t('lec.estado')}</span><span>{t('lec.le_sirvio')}</span>
             </div>
             {q.data!.items.map(l => (
-              <Pulsable key={l.id} type="button" onClick={() => onAbrir(l.id)} className="lecciones-page-e3">
+              <Pulsable key={l.id} type="button" onClick={() => onAbrir(l.id)} className="lecciones-page-fila-leccion">
                 <span className="lecc-label">{l.codigo}</span>
                 <span className="u-min0">
                   <span className="lecc-label-2">{l.titulo}</span>
                   <span className="u-text3-xs">{t(`lec.tipo_${l.tipo}`)}{l.origen_ref ? ` · ${l.origen_ref}` : ''}</span>
                 </span>
                 <span className="u-text2">{t(`lec.cat_${l.categoria}`, l.categoria)}</span>
-                <span className="u-600 lecciones-page-e4" style={{ '--lecciones-page-color': ColorDeEstado(l.estado) } as CSSProperties}>{t(`lec.estado_${l.estado}`)}</span>
+                <span className="u-600 lecciones-page-valor-coloreado" style={{ '--lecciones-page-color': ColorDeEstado(l.estado) } as CSSProperties}>{t(`lec.estado_${l.estado}`)}</span>
                 <span className="lecc-label-3">{l.usos.util + l.usos.aplicada} / {l.usos.util + l.usos.aplicada + l.usos.no_aplica}</span>
               </Pulsable>
             ))}
@@ -152,7 +152,7 @@ function Acciones({ onAbrir }: { onAbrir: (id: string) => void }) {
                 <span className="u-flex1">{a.descripcion}</span>
                 <span className="u-text2-xs">{a.responsable_nombre ?? t('lec.sin_responsable')}</span>
                 <span className="u-text2-xs">{t(`lec.accion_${a.estado}`)}</span>
-                <span className={`lecc-label-6 ${a.vencida ? 'leccione-sx2' : 'leccione-sx3'}`}>{a.fecha_limite ? fmtDate(a.fecha_limite) : '—'}</span>
+                <span className={`lecc-label-6 ${a.vencida ? 'lecciones-page-texto-peligro' : 'lecciones-page-texto-apagado'}`}>{a.fecha_limite ? fmtDate(a.fecha_limite) : '—'}</span>
               </Pulsable>
             ))}
           </div>
@@ -183,7 +183,7 @@ function Indicadores({ onAbrir, onIr }: { onAbrir: (id: string) => void; onIr: (
             return (
               <div key={c} className="lecc-grid-3">
                 <span className="u-text2">{t(`lec.cat_${c}`, c)}</span>
-                <span className="lecc-card-4"><span className="lecc-card-5 lecciones-page-e5" style={{ '--lecciones-page-width': `${(n / max) * 100}%` } as CSSProperties} /></span>
+                <span className="lecc-card-4"><span className="lecc-card-5 lecciones-page-barra-dinamica" style={{ '--lecciones-page-width': `${(n / max) * 100}%` } as CSSProperties} /></span>
                 <span className="lecc-label-7">{n}</span>
               </div>
             )

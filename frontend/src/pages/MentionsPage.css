@@ -169,23 +169,23 @@
 }
 
 /* ── Estilos en linea extraidos de MentionsPage.tsx (#17): estaticos, alternancias por className y valores por variable CSS ── */
-.mentions-sx1.mentions-sx1 {
+.mentions-page-tarjeta-redondeada.mentions-page-tarjeta-redondeada {
   border-radius: var(--radius-md);
 }
-.mentions-sx6.mentions-sx6 {
+.mentions-page-pestana-activa.mentions-page-pestana-activa {
   background: var(--accent-muted);
   color: var(--accent);
 }
-.mentions-sx7.mentions-sx7 {
+.mentions-page-pestana-inactiva.mentions-page-pestana-inactiva {
   background: transparent;
   color: var(--text-2);
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.mentions-page-e2 {
+.mentions-page-sangria-dinamica {
   margin-left: var(--mentions-page-margin-left);
 }
-.mentions-page-e3 {
+.mentions-page-campo-comentario {
   width: 100%;
   background: var(--surface-3);
   border: 1px solid var(--surface-4);
@@ -199,19 +199,16 @@
   margin-bottom: var(--space-2);
   resize: vertical;
 }
-.mentions-page-e4 {
+.mentions-page-bloque-info {
   margin-bottom: var(--space-5);
 }
-.mentions-page-e6 {
+.mentions-page-texto-centrado {
   text-align: center;
 }
-.mentions-page-e7 {
-  text-align: center;
-}
-.mentions-page-e8 {
+.mentions-page-bloque-ayuda {
   margin-top: var(--space-4);
 }
-.mentions-page-e11 {
+.mentions-page-bloque {
   display: block;
 }
 

@@ -345,19 +345,19 @@ export function AuthProvider({ children }: AuthProviderProps) {
     <AuthContext.Provider value={{ user, setUser, loading, login, acceptSession, logout, puede, canOpen, sessionExpired }}>
       {children}
       {showWarning && (
-        <div role="presentation" className="auth-context-e1">
-          <div ref={avisoRef} role="alertdialog" aria-modal="true" aria-labelledby="aviso-sesion-titulo" aria-describedby="aviso-sesion-texto" tabIndex={-1} className="auth-context-e2">
-            <div aria-hidden="true" className="auth-context-e3">⏱️</div>
-            <h3 id="aviso-sesion-titulo" className="auth-context-e4">
+        <div role="presentation" className="auth-context-fondo-modal">
+          <div ref={avisoRef} role="alertdialog" aria-modal="true" aria-labelledby="aviso-sesion-titulo" aria-describedby="aviso-sesion-texto" tabIndex={-1} className="auth-context-tarjeta">
+            <div aria-hidden="true" className="auth-context-icono-grande">⏱️</div>
+            <h3 id="aviso-sesion-titulo" className="auth-context-titulo">
               {t('authcontext.sesion_a_punto_de_expirar')}
             </h3>
-            <p id="aviso-sesion-texto" className="auth-context-e5">
+            <p id="aviso-sesion-texto" className="auth-context-mensaje">
               {t('authcontext.tu_sesion_se_cerrara_por_inactividad_en')}{' '}
-              <strong className={`${secondsLeft <= 15 ? 'auth-context-m6' : 'auth-context-m7'}`}>
+              <strong className={`${secondsLeft <= 15 ? 'auth-context-cuenta-atras-urgente' : 'auth-context-cuenta-atras-normal'}`}>
                 {secondsLeft}s
               </strong>.
             </p>
-            <div className="auth-context-e8">
+            <div className="auth-context-acciones">
               <Button onClick={dismiss}>
                 {t('authcontext.continuar_sesion')}
               </Button>

@@ -164,18 +164,15 @@
 .esign-quitar { color: var(--danger); }
 
 /* ── Estilos en linea extraidos de ESignPage.tsx (#17): estaticos, alternancias por className y valores por variable CSS ── */
-.esignpag-sx1.esignpag-sx1 {
-  border-radius: var(--radius-md);
-}
-.esignpag-sx2.esignpag-sx2 {
+.esign-page-punto-firmado.esign-page-punto-firmado {
   background: var(--success);
 }
-.esignpag-sx3.esignpag-sx3 {
+.esign-page-punto-pendiente.esign-page-punto-pendiente {
   background: var(--surface-5);
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.esign-page-e3 {
+.esign-page-campo-firmante {
   width: 100%;
   background: var(--surface-3);
   border: 1px solid var(--surface-4);
@@ -188,7 +185,7 @@
   box-sizing: border-box;
   flex: 1;
 }
-.esign-page-e4 {
+.esign-page-campo-orden {
   background: var(--surface-3);
   border: 1px solid var(--surface-4);
   border-radius: var(--radius-md);
@@ -200,19 +197,19 @@
   box-sizing: border-box;
   width: 56px;
 }
-.esign-page-e6 {
+.esign-page-celda-secundaria {
   padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--surface-4);
   font-size: var(--text-xs);
   color: var(--text-2);
 }
-.esign-page-e7 {
+.esign-page-celda-asunto {
   padding: var(--space-3) var(--space-4);
   color: var(--text-1);
   border-bottom: 1px solid var(--surface-4);
   font-size: var(--text-xs);
 }
-.esign-page-e10 {
+.esign-page-etiqueta-firmantes {
   font-size: var(--text-xs);
   font-weight: 700;
   color: var(--text-2);
@@ -220,7 +217,7 @@
   display: block;
   margin-bottom: var(--space-1);
 }
-.esign-page-e12 {
+.esign-page-cabecera-columna {
   padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--surface-4);
   font-weight: 700;
@@ -228,16 +225,16 @@
   color: var(--text-2);
   background: var(--surface-2);
 }
-.esign-page-e13 {
+.esign-page-celda-texto {
   padding: var(--space-3) var(--space-4);
   font-size: var(--text-base);
   color: var(--text-1);
   border-bottom: 1px solid var(--surface-4);
 }
-.esign-page-m8 {
+.esign-page-anular-activo {
   color: var(--danger);
 }
-.esign-page-m9 {
+.esign-page-anular-inactivo {
   color: var(--text-2);
 }
 /* <<< estilos-en-linea */

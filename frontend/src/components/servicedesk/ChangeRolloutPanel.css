@@ -132,16 +132,16 @@
   margin-bottom: 0;
 }
 
-.changero-sx2 {
+.change-rollout-panel-icono-titulo {
   color: var(--accent);
 }
-.changero-sx4 {
+.change-rollout-panel-icono-aviso {
   color: var(--warning);
   flex-shrink: 0;
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.change-rollout-panel-e4 {
+.change-rollout-panel-punto-estado {
   border-radius: 50%;
   background: color-mix(in srgb, var(--change-rollout-panel-color) 15%, transparent);
   border: 1px solid var(--change-rollout-panel-color);

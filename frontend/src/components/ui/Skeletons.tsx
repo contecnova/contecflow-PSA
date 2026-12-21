@@ -16,13 +16,13 @@ export function SkeletonRows({ count = 5, cols = 4 }: SkeletonRowsProps) {
   return (
     <div className="uiskel-stack-1">
       {Array.from({ length: count }).map((_, i) => (
-        <div className="uiskel-grid-9 skeletons-e1" key={i} style={{ '--skeletons-grid-template-columns': `2.5fr ${Array(cols - 1).fill('1fr').join(' ')}` } as CSSProperties}>
+        <div className="uiskel-grid-9 skeletons-rejilla-dinamica" key={i} style={{ '--skeletons-grid-template-columns': `2.5fr ${Array(cols - 1).fill('1fr').join(' ')}` } as CSSProperties}>
           <div className="uiskel-stack-2">
-            <div className="skeleton-line skeletons-e2" style={{ '--skeletons-width': `${55 + (i * 13) % 35}%` } as CSSProperties} />
+            <div className="skeleton-line skeletons-bloque-ancho" style={{ '--skeletons-width': `${55 + (i * 13) % 35}%` } as CSSProperties} />
             <div className="skeleton-line uiskel-box-1" />
           </div>
           {Array.from({ length: cols - 1 }).map((_, j) => (
-            <div key={j} className="skeleton-line skeletons-e3" style={{ '--skeletons-width': `${40 + (j * 17) % 40}%`, '--skeletons-animation-delay': `${(i + j) * 0.04}s` } as CSSProperties} />
+            <div key={j} className="skeleton-line skeletons-bloque-ancho-retardo" style={{ '--skeletons-width': `${40 + (j * 17) % 40}%`, '--skeletons-animation-delay': `${(i + j) * 0.04}s` } as CSSProperties} />
           ))}
         </div>
       ))}
@@ -42,13 +42,13 @@ export function SkeletonDashboard() {
       {/* KPI row */}
       <div className="uiskel-grid-1">
         {Array.from({ length: 6 }).map((_, i) => (
-          <div key={i} className="skeleton-rect uiskel-box-19 skeletons-e4" style={{ '--skeletons-animation-delay': `${i * 0.06}s` } as CSSProperties} />
+          <div key={i} className="skeleton-rect uiskel-box-19 skeletons-bloque-retardo" style={{ '--skeletons-animation-delay': `${i * 0.06}s` } as CSSProperties} />
         ))}
       </div>
       {/* Row of 3 cards */}
       <div className="uiskel-grid-2">
         {Array.from({ length: 3 }).map((_, i) => (
-          <div key={i} className="skeleton-rect uiskel-box-20 skeletons-e4" style={{ '--skeletons-animation-delay': `${0.3 + i * 0.07}s` } as CSSProperties} />
+          <div key={i} className="skeleton-rect uiskel-box-20 skeletons-bloque-retardo" style={{ '--skeletons-animation-delay': `${0.3 + i * 0.07}s` } as CSSProperties} />
         ))}
       </div>
       {/* Row of 2 tall cards */}
@@ -79,7 +79,7 @@ export function SkeletonTable({ title = true, filters = true, rows = 8 }: Skelet
       {filters && (
         <div className="uiskel-row-1">
           {[140, 110, 120, 90].map((w, i) => (
-            <div key={i} className="skeleton-rect uiskel-box-21 skeletons-e2" style={{ '--skeletons-width': px(w) } as CSSProperties} />
+            <div key={i} className="skeleton-rect uiskel-box-21 skeletons-bloque-ancho" style={{ '--skeletons-width': px(w) } as CSSProperties} />
           ))}
           <div className="skeleton-rect uiskel-box-8" />
         </div>
@@ -88,7 +88,7 @@ export function SkeletonTable({ title = true, filters = true, rows = 8 }: Skelet
       <div className="uiskel-box-9">
         <div className="uiskel-grid-4">
           {['60%','45%','50%','70%','55%','45%'].map((w, i) => (
-            <div key={i} className="skeleton-line uiskel-box-22 skeletons-e2" style={{ '--skeletons-width': px(w) } as CSSProperties} />
+            <div key={i} className="skeleton-line uiskel-box-22 skeletons-bloque-ancho" style={{ '--skeletons-width': px(w) } as CSSProperties} />
           ))}
         </div>
         <SkeletonRows count={rows} cols={6} />
@@ -110,7 +110,7 @@ export function SkeletonProjects() {
       </div>
       <div className="uiskel-grid-5">
         {Array.from({ length: 9 }).map((_, i) => (
-          <div key={i} className="skeleton-rect uiskel-box-23 skeletons-e4" style={{ '--skeletons-animation-delay': `${i * 0.04}s` } as CSSProperties} />
+          <div key={i} className="skeleton-rect uiskel-box-23 skeletons-bloque-retardo" style={{ '--skeletons-animation-delay': `${i * 0.04}s` } as CSSProperties} />
         ))}
       </div>
     </div>
@@ -128,21 +128,21 @@ export function SkeletonGantt({ rows = 10 }: SkeletonGanttProps) {
       <div className="uiskel-row-3">
         <div className="skeleton-line uiskel-box-13" />
         <div className="uiskel-row-4">
-          {[80, 80, 100].map((w, i) => <div key={i} className="skeleton-rect uiskel-box-24 skeletons-e2" style={{ '--skeletons-width': px(w) } as CSSProperties} />)}
+          {[80, 80, 100].map((w, i) => <div key={i} className="skeleton-rect uiskel-box-24 skeletons-bloque-ancho" style={{ '--skeletons-width': px(w) } as CSSProperties} />)}
         </div>
       </div>
       <div className="uiskel-grid-6">
         <div>
           {Array.from({ length: rows }).map((_, i) => (
             <div key={i} className="uiskel-row-5">
-              <div className="skeleton-line skeletons-e3" style={{ '--skeletons-width': `${50 + (i * 19) % 40}%`, '--skeletons-animation-delay': `${i * 0.03}s` } as CSSProperties} />
+              <div className="skeleton-line skeletons-bloque-ancho-retardo" style={{ '--skeletons-width': `${50 + (i * 19) % 40}%`, '--skeletons-animation-delay': `${i * 0.03}s` } as CSSProperties} />
             </div>
           ))}
         </div>
         <div className="uiskel-box-14">
           {Array.from({ length: rows }).map((_, i) => (
             <div key={i} className="uiskel-row-6">
-              <div className="skeleton-rect uiskel-box-25 skeletons-e5" style={{ '--skeletons-margin-left': `${(i * 37) % 45}%`, '--skeletons-width': `${15 + (i * 23) % 35}%`, '--skeletons-animation-delay': `${i * 0.04}s` } as CSSProperties} />
+              <div className="skeleton-rect uiskel-box-25 skeletons-bloque-ancho-retardo-margen" style={{ '--skeletons-margin-left': `${(i * 37) % 45}%`, '--skeletons-width': `${15 + (i * 23) % 35}%`, '--skeletons-animation-delay': `${i * 0.04}s` } as CSSProperties} />
             </div>
           ))}
         </div>
@@ -158,12 +158,12 @@ export function SkeletonServiceDesk() {
       <div className="uiskel-row-7">
         <div className="skeleton-line uiskel-box-15" />
         <div className="uiskel-row-8">
-          {[120, 90, 130].map((w, i) => <div key={i} className="skeleton-rect uiskel-box-24 skeletons-e2" style={{ '--skeletons-width': px(w) } as CSSProperties} />)}
+          {[120, 90, 130].map((w, i) => <div key={i} className="skeleton-rect uiskel-box-24 skeletons-bloque-ancho" style={{ '--skeletons-width': px(w) } as CSSProperties} />)}
         </div>
       </div>
       <div className="uiskel-grid-7">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="skeleton-rect uiskel-box-26 skeletons-e4" style={{ '--skeletons-animation-delay': `${i * 0.06}s` } as CSSProperties} />
+          <div key={i} className="skeleton-rect uiskel-box-26 skeletons-bloque-retardo" style={{ '--skeletons-animation-delay': `${i * 0.06}s` } as CSSProperties} />
         ))}
       </div>
       <SkeletonTable title={false} filters={false} rows={8} />
@@ -181,7 +181,7 @@ export function SkeletonFinance() {
       </div>
       <div className="uiskel-grid-7">
         {Array.from({ length: 4 }).map((_, i) => (
-          <div key={i} className="skeleton-rect uiskel-box-27 skeletons-e4" style={{ '--skeletons-animation-delay': `${i * 0.06}s` } as CSSProperties} />
+          <div key={i} className="skeleton-rect uiskel-box-27 skeletons-bloque-retardo" style={{ '--skeletons-animation-delay': `${i * 0.06}s` } as CSSProperties} />
         ))}
       </div>
       <div className="uiskel-grid-8">

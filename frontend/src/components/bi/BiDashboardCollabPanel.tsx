@@ -212,10 +212,10 @@ export default function BiDashboardCollabPanel({ dashboardKey = 'main' }: BiDash
   }
 
   return (
-    <Card className="bidashbo-sx1">
+    <Card className="bi-dashboard-collab-panel-tarjeta">
       <div className="bidacopa-row-1">
         <div className="u-row-center-8">
-          <MessageCircle size={18} className="bidashbo-sx2" />
+          <MessageCircle size={18} className="bi-dashboard-collab-panel-icono-titulo" />
           <h2 className="bidacopa-box-1">
             {t('bidashboardcollab.titulo')}
           </h2>
@@ -256,7 +256,7 @@ export default function BiDashboardCollabPanel({ dashboardKey = 'main' }: BiDash
           ) : (
             <div className="bidacopa-stack-1">
               {comments.map(c => (
-                <div className={`ds-card ds-card--inset ${c.resolved ? 'bi-dashboard-collab-panel-m1' : 'bi-dashboard-collab-panel-m2'}`} key={c.id}>
+                <div className={`ds-card ds-card--inset ${c.resolved ? 'bi-dashboard-collab-panel-comentario-resuelto' : 'bi-dashboard-collab-panel-comentario-abierto'}`} key={c.id}>
                   <div className="bidacopa-row-4">
                     <div className="u-flex1-min0">
                       <div className="bidacopa-txt-1">
@@ -393,7 +393,7 @@ export default function BiDashboardCollabPanel({ dashboardKey = 'main' }: BiDash
                     </div>
                   </div>
                   <div className="u-row-center-8">
-                    {s.permission === 'view' && <Lock size={12} className="bidashbo-sx3" />}
+                    {s.permission === 'view' && <Lock size={12} className="bi-dashboard-collab-panel-icono-solo-lectura" />}
                     <span className="chip-dato" style={chipColor(PERMISSION_COLOR[s.permission] || 'var(--text-3)')}>
                       {t(`bidashboardcollab.permiso_${s.permission}`, s.permission)}
                     </span>
@@ -428,7 +428,7 @@ export default function BiDashboardCollabPanel({ dashboardKey = 'main' }: BiDash
                 <div key={v.id} className="ds-card ds-card--inset bidacopa-row-9">
                   <div className="u-flex1-min0">
                     <div className="bidacopa-txt-2">
-                      <History size={12} className="bidashbo-sx4" />
+                      <History size={12} className="bi-dashboard-collab-panel-icono-version" />
                       {t('bidashboardcollab.version')} {v.version}
                     </div>
                     {v.change_log && (
@@ -477,7 +477,7 @@ export default function BiDashboardCollabPanel({ dashboardKey = 'main' }: BiDash
                 <div key={n.id} className="ds-card ds-card--inset bidacopa-row-12">
                   <div className="u-flex1-min0">
                     <div className="u-row-center-6">
-                      <Bell size={12} className="bidashbo-sx5" />
+                      <Bell size={12} className="bi-dashboard-collab-panel-icono-aviso" />
                       <span className="u-text1-sm-600">
                         {t(`bidashboardcollab.evento_${n.event_type}`, String(n.event_type || '').replace(/_/g, ' '))}
                       </span>

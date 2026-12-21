@@ -76,7 +76,7 @@ export function MatrixTab({ roles }: { roles: Role[] }) {
         </div>
         <div className="u-row-8">
           <Buscador value={filtro} onChange={setFiltro} placeholder={t('pagina_grc.filtrar_modulos')}
-            aria-label={t('pagina_grc.filtrar_modulos_2')} inputClassName="grc-page-e3" />
+            aria-label={t('pagina_grc.filtrar_modulos_2')} inputClassName="grc-page-buscador-refrescar" />
           <Button size="sm" variant="secondary" icon={<RefreshCw />} onClick={() => refetch()}>{t('grc.refresh')}</Button>
           <Button size="sm" variant="secondary" icon={<RotateCcw />} loading={resetting}
             onClick={() => { openConfirmGlobal({ message: t('grc.reset_confirm'), onConfirm: () => resetMatrix(), danger: true }) }}>
@@ -92,7 +92,7 @@ export function MatrixTab({ roles }: { roles: Role[] }) {
               <th className="grc-th">{t('grc.module')}</th>
               {displayRoles.map(r => (
                 <th key={r.id} colSpan={acciones.length}
-                  className="grc-th-2 grc-page-e4" style={{ '--grc-page-color': r.color } as CSSProperties}>
+                  className="grc-th-2 grc-page-valor-coloreado" style={{ '--grc-page-color': r.color } as CSSProperties}>
                   {r.label}
                 </th>
               ))}
@@ -108,8 +108,8 @@ export function MatrixTab({ roles }: { roles: Role[] }) {
           </thead>
           <tbody>
             {modulos.map((mod, mIdx) => (
-              <tr key={mod.id} className={`u-border-b ${mIdx % 2 === 0 ? 'grcpage-sx4' : 'grcpage-sx5'}`}>
-                <td className={`grc-td ${mIdx % 2 === 0 ? 'grcpage-sx4' : 'grcpage-sx5'}`}>
+              <tr key={mod.id} className={`u-border-b ${mIdx % 2 === 0 ? 'grc-page-fila-alterna-oscura' : 'grc-page-fila-alterna-clara'}`}>
+                <td className={`grc-td ${mIdx % 2 === 0 ? 'grc-page-fila-alterna-oscura' : 'grc-page-fila-alterna-clara'}`}>
                   {mod.label}
                 </td>
                 {displayRoles.map(role =>
@@ -127,7 +127,7 @@ export function MatrixTab({ roles }: { roles: Role[] }) {
                         onClick={() => togglePerm(role.id, mod.id, action, allowed)}
                         title={`${role.label} · ${mod.label} · ${t(`grc.action_${action}`)}: ${allowed ? t('grc.allowed') : t('grc.denied')} — ${t('grc.click_to_change')}`}
                       >
-                        <span className={`grc-label-2 ${isSaving ? 'grcpage-sx6' : 'grcpage-sx7'}`}>
+                        <span className={`grc-label-2 ${isSaving ? 'grc-page-permiso-denegado' : 'grc-page-fila-opaca'}`}>
                           {isSaving ? <Loader2 size={14} className="grc-girando" aria-hidden />
                             : allowed ? <Check size={16} className="grc-permitido" aria-label={t('grc.allowed')} />
                             : <X size={16} className="grc-denegado" aria-label={t('grc.denied')} />}

@@ -162,15 +162,15 @@
 }
 
 /* ── Estilos en linea extraidos de LeccionesPage.tsx (#17): estaticos, alternancias por className y valores por variable CSS ── */
-.leccione-sx2.leccione-sx2 {
+.lecciones-page-texto-peligro.lecciones-page-texto-peligro {
   color: var(--danger);
 }
-.leccione-sx3.leccione-sx3 {
+.lecciones-page-texto-apagado.lecciones-page-texto-apagado {
   color: var(--text-3);
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.lecciones-page-e1 {
+.lecciones-page-buscador {
   background: var(--surface-1);
   border: 1px solid var(--surface-4);
   border-radius: var(--radius-md);
@@ -181,7 +181,7 @@
   flex: 1;
   min-width: 220px;
 }
-.lecciones-page-e2 {
+.lecciones-page-cabecera-lista {
   display: grid;
   grid-template-columns: 90px minmax(0, 1fr) 130px 120px 110px;
   gap: var(--space-3);
@@ -192,7 +192,7 @@
   font-size: var(--text-xs);
   font-weight: 600;
 }
-.lecciones-page-e3 {
+.lecciones-page-fila-leccion {
   display: grid;
   grid-template-columns: 90px minmax(0, 1fr) 130px 120px 110px;
   gap: var(--space-3);
@@ -208,13 +208,13 @@
   color: var(--text-1);
   font-family: inherit;
 }
-.lecciones-page-e4 {
+.lecciones-page-valor-coloreado {
   color: var(--lecciones-page-color);
 }
-.lecciones-page-e5 {
+.lecciones-page-barra-dinamica {
   width: var(--lecciones-page-width);
 }
-.lecciones-page-e6 {
+.lecciones-page-selector-filtro {
   background: var(--surface-1);
   border: 1px solid var(--surface-4);
   border-radius: var(--radius-md);

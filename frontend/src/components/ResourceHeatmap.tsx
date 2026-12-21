@@ -294,7 +294,7 @@ export default function ResourceHeatmap() {
                 return (
                   <div key={b.id} className="resoheat-grid-2">
                     <span className="u-600 u-min0">{b.user_name}</span>
-                    <span className="resoheat-box-14 resource-heatmap-e7" style={{ '--resource-heatmap-color': color, '--resource-heatmap-background': alpha(color, '20') } as CSSProperties}>{nombreDeTipo(t, b.booking_type)}</span>
+                    <span className="resoheat-box-14 resource-heatmap-etiqueta-proyecto" style={{ '--resource-heatmap-color': color, '--resource-heatmap-background': alpha(color, '20') } as CSSProperties}>{nombreDeTipo(t, b.booking_type)}</span>
                     <span className="u-text2 u-min0">{b.project_name || t('resource_heatmap.no_project')}</span>
                     <span className="u-text2">{fmtDate(b.start_date)} – {fmtDate(b.end_date)}</span>
                     <span>{b.hours_per_day}{t('resourceheatmap.h_dia_2')}</span>

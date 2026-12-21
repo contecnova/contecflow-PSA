@@ -449,64 +449,38 @@
 }
 
 /* ── Estilos estaticos extraidos de PortalAdvancedSections.tsx (#17) ── */
-.portalad-sx1 {
+.portal-advanced-sections-tarjeta-separada {
   margin-bottom: var(--space-4);
 }
-.portalad-sx2.portalad-sx2 {
-  border-radius: var(--radius-md);
-}
-.portalad-sx3 {
+.portal-advanced-sections-icono-experimento {
   color: var(--accent);
 }
-.portalad-sx4 {
-  overflow-y: auto;
-}
-.portalad-sx5 {
-  display: flex;
-  flex-direction: column;
-}
-.portalad-sx6.portalad-sx6 {
+.portal-advanced-sections-punto-circular.portal-advanced-sections-punto-circular {
   border-radius: 50%;
 }
-.portalad-sx7 {
+.portal-advanced-sections-icono-paquete {
   color: var(--accent);
   flex-shrink: 0;
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.portal-advanced-sections-m2 {
+.portal-advanced-sections-plazo-vencido {
   color: var(--danger);
 }
-.portal-advanced-sections-m3 {
+.portal-advanced-sections-plazo-vigente {
   color: var(--text-2);
 }
-.portal-advanced-sections-m5 {
-  font-weight: 700;
-  color: var(--accent);
-}
-.portal-advanced-sections-m6 {
-  font-weight: 500;
-  color: var(--text-2);
-}
-.portal-advanced-sections-m7 {
-  background: var(--accent-muted);
-  color: var(--accent);
-}
-.portal-advanced-sections-m8 {
-  background: transparent;
-  color: var(--text-1);
-}
-.portal-advanced-sections-m12 {
+.portal-advanced-sections-barra-completa {
   background: var(--success-border-strong);
 }
-.portal-advanced-sections-m13 {
+.portal-advanced-sections-barra-pendiente {
   background: var(--surface-4);
 }
-.portal-advanced-sections-m14 {
+.portal-advanced-sections-tarea-hecha {
   color: var(--text-2);
   text-decoration: line-through;
 }
-.portal-advanced-sections-m15 {
+.portal-advanced-sections-tarea-abierta {
   color: var(--text-1);
   text-decoration: none;
 }

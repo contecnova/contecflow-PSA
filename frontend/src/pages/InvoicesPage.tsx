@@ -237,12 +237,12 @@ function InvoicesTab() {
         </Select>
       </SelectorDeContexto>
 
-      <Toolbar className="invoices-sx1"
+      <Toolbar className="invoices-page-barra-sin-margen"
       >
         {/* Mismo reparto que left/right de Toolbar, pero el bloque derecho
             puede partir línea: en un móvil no cabe entero. */}
         <div className="invs-row">
-            <Select suelto placeholder={false} value={statusFilter} onChange={e => { setCobro(null); setStatusFilter(e.target.value) }} className={`invoices-page-e4 ${statusFilter ? 'invoices-page-m5' : 'invoices-page-m6'}`}>
+            <Select suelto placeholder={false} value={statusFilter} onChange={e => { setCobro(null); setStatusFilter(e.target.value) }} className={`invoices-page-selector-estado ${statusFilter ? 'invoices-page-selector-estado-filtrado' : 'invoices-page-selector-estado-todos'}`}>
               <option value="">{t('invoices.all_statuses')}</option>
               {Object.entries(STATUS_CFG).map(([v,c]) => <option key={v} value={v}>{c.label}</option>)}
             </Select>
@@ -258,7 +258,7 @@ function InvoicesTab() {
               {syncing ? t('invoices.syncing') : t('invoices.sync_bulk')}
             </Button>
             {syncStatus && (
-              <span className={`u-xs ${ultimaSync ? 'invoices-sx4' : 'invoices-sx5'}`}>
+              <span className={`u-xs ${ultimaSync ? 'invoices-page-sync-pendiente' : 'invoices-page-sync-aviso'}`}>
                 {ultimaSync
                   ? t('pagina_invs.ultima_sync', { v1: fmtDate(ultimaSync.replace(' ', 'T')) })
                   : t('pagina_invs.sin_sincronizar')}
@@ -292,9 +292,9 @@ function InvoicesTab() {
           description={selectedProject || statusFilter ? t('invoices.empty_filtrado') : t('invoices.empty_description')}
           action={<Button icon={<Plus />} onClick={() => abrirAlta('1')}>{t('invoices.new_invoice')}</Button>} />
       ) : (
-        <div data-export-table="invoices-list" className="ds-card ds-card--plano invoices-page-e7">
+        <div data-export-table="invoices-list" className="ds-card ds-card--plano invoices-page-tabla-desplazable">
           <div className="invs-box-5">
-          <div className="invs-grid-2 invoices-page-e8" style={{ '--invoices-page-grid-template-columns': COLUMNAS } as CSSProperties}>
+          <div className="invs-grid-2 invoices-page-rejilla-dinamica" style={{ '--invoices-page-grid-template-columns': COLUMNAS } as CSSProperties}>
             <SortableTH col="number" sort={invSort} onSort={setInvSort}>{t('invoices.number')}</SortableTH>
             <SortableTH col="project_code" sort={invSort} onSort={setInvSort}>{t('invoices.project')}</SortableTH>
             <SortableTH col="client_name" sort={invSort} onSort={setInvSort}>{t('invoices.client')}</SortableTH>
@@ -309,7 +309,7 @@ function InvoicesTab() {
             const cfg = STATUS_CFG[(inv.status as InvoiceStatus) || 'draft'] || {label:inv.status || '—',color:'var(--text-2)'}
             const isOverdue = inv.status === 'sent' && inv.due_date && new Date(inv.due_date) < new Date()
             return (
-              <div key={inv.id} className="invs-grid-3 invoices-page-e8" style={{ '--invoices-page-grid-template-columns': COLUMNAS } as CSSProperties}>
+              <div key={inv.id} className="invs-grid-3 invoices-page-rejilla-dinamica" style={{ '--invoices-page-grid-template-columns': COLUMNAS } as CSSProperties}>
                 <Pulsable type="button" onClick={() => setAbierta(String(inv.id))} title={t('invoices.ficha_abrir')} className="invs-btn-2">
                   {inv.number}
                   {inv.rectifica_numero && <span className="u-text3-xs invs-rectifica">{t('rectificativas.rectifica_a')} {inv.rectifica_numero}</span>}
@@ -320,7 +320,7 @@ function InvoicesTab() {
                   {inv.po_reference && <div className="u-text3-xs">{t('invoices.po', { ref: inv.po_reference })}</div>}
                 </div>
                 <span className="u-text2-sm">{fmtDate(inv.issue_date)}</span>
-                <span className={`u-sm invs-vence ${isOverdue ? 'invoices-sx6' : 'invoices-sx7'}`}>{fmtDate(inv.due_date)}{isOverdue && <AlertTriangle size={12} aria-label={t('invoices.status_overdue')} />}</span>
+                <span className={`u-sm invs-vence ${isOverdue ? 'invoices-page-estado-vencida' : 'invoices-page-estado-normal'}`}>{fmtDate(inv.due_date)}{isOverdue && <AlertTriangle size={12} aria-label={t('invoices.status_overdue')} />}</span>
                 <span className="invs-label-2">{fmtMoneda(inv.total||0, { moneda: inv.currency })}</span>
                 <span>
                   <StatusBadge color={cfg.color} caps={false}>{rectificadaEntera(inv) ? t('rectificativas.estado_rectificada') : inv.motivo_rectificacion && inv.status === 'paid' ? t('rectificativas.estado_saldada') : cfg.label}</StatusBadge>

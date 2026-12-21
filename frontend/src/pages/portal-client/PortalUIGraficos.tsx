@@ -25,7 +25,7 @@ export function PortalDonut({ size = 110, stroke = 12, segments = [], centerTop,
   const total = segments.reduce((s, x) => s + Math.max(0, x.value || 0), 0)
   let offset = 0
   return (
-    <div className="portui-box-33 portal-ui-e31" style={{ '--portal-ui-width': px(size), '--portal-ui-height': px(size) } as CSSProperties}>
+    <div className="portui-box-33 portal-ui-imagen-dinamica" style={{ '--portal-ui-width': px(size), '--portal-ui-height': px(size) } as CSSProperties}>
       <svg width={size} height={size} role="img" aria-label={traducir('portalui.distribucion')}>
         <circle cx={size/2} cy={size/2} r={radius} fill="none" stroke="var(--surface-4)" strokeWidth={stroke} />
         {total > 0 && segments.map((seg, i) => {
@@ -97,10 +97,10 @@ export function PortalBars({ items = [] }: { items?: PortalBarItem[] }) {
         <div key={idx}>
           <div className="portui-row-21">
             <span className="portui-txt-7">{it.label}</span>
-            <span className="portui-txt-11 portal-ui-e16" style={{ '--portal-ui-color': it.color || 'var(--text-1)' } as CSSProperties}>{it.value}{it.suffix || ''}</span>
+            <span className="portui-txt-11 portal-ui-tendencia-coloreada" style={{ '--portal-ui-color': it.color || 'var(--text-1)' } as CSSProperties}>{it.value}{it.suffix || ''}</span>
           </div>
           <div className="portui-box-24">
-            <div className="portui-box-31 portal-ui-e28" style={{ '--portal-ui-width': `${((it.value || 0) / max) * 100}%`, '--portal-ui-background': it.color || 'var(--accent)' } as CSSProperties} />
+            <div className="portui-box-31 portal-ui-barra-dinamica" style={{ '--portal-ui-width': `${((it.value || 0) / max) * 100}%`, '--portal-ui-background': it.color || 'var(--accent)' } as CSSProperties} />
           </div>
         </div>
       ))}

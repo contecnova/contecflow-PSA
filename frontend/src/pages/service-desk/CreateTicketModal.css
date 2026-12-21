@@ -86,10 +86,10 @@
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
 
-.create-ticket-modal-m1 {
+.create-ticket-modal-campo-ancho-completo {
   grid-column: 1/-1;
 }
-.create-ticket-modal-m2 {
+.create-ticket-modal-campo-automatico {
   grid-column: auto;
 }
 /* <<< estilos-en-linea */

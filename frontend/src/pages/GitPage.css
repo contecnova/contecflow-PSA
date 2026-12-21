@@ -117,10 +117,10 @@
 
 
 /* ── Estilos en linea extraidos de GitPage.tsx (#17): estaticos, alternancias por className y valores por variable CSS ── */
-.gitpage-sx5.gitpage-sx5 {
+.git-page-estado-exito.git-page-estado-exito {
   color: var(--success);
 }
-.gitpage-sx6.gitpage-sx6 {
+.git-page-estado-aviso.git-page-estado-aviso {
   color: var(--warning);
 }
 

@@ -1,5 +1,5 @@
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.main-e1 {
+.main-pantalla-error {
   min-height: 100vh;
   background: var(--surface-0);
   color: var(--text-1);
@@ -11,21 +11,21 @@
   padding: var(--space-10);
   text-align: center;
 }
-.main-e2 {
+.main-error-icono {
   font-size: var(--text-56);
   margin-bottom: var(--space-5);
 }
-.main-e3 {
+.main-error-titulo {
   color: var(--danger);
   margin-bottom: var(--space-3);
   font-size: var(--text-xl-em);
 }
-.main-e4 {
+.main-error-descripcion {
   color: var(--text-2);
   margin-bottom: var(--space-6);
   max-width: 500px;
 }
-.main-e5 {
+.main-error-detalle {
   display: block;
   max-width: 700px;
   width: 100%;
@@ -35,16 +35,6 @@
   line-height: 1.6;
   text-align: left;
   margin-bottom: var(--space-6);
-}
-.main-e6 {
-  padding: var(--space-3) var(--space-8);
-  background: var(--accent);
-  border: none;
-  border-radius: var(--radius-md);
-  color: var(--surface-0);
-  cursor: pointer;
-  font-weight: 700;
-  font-size: var(--text-md-em);
 }
 
 /* <<< estilos-en-linea */

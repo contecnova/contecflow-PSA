@@ -119,16 +119,16 @@
 }
 
 /* Valores dinámicos (color/ancho que vienen del dato) */
-.metrics-dashboard-tab-e2 {
+.metrics-dashboard-tab-barra-dinamica {
   width: var(--metrics-dashboard-tab-width);
   background: var(--metrics-dashboard-tab-background);
 }
-.metrics-dashboard-tab-e4 {
+.metrics-dashboard-tab-valor-coloreado {
   color: var(--metrics-dashboard-tab-color);
 }
-.metrics-dashboard-tab-m6 {
+.metrics-dashboard-tab-cabecera-izquierda {
   text-align: left;
 }
-.metrics-dashboard-tab-m7 {
+.metrics-dashboard-tab-cabecera-centrada {
   text-align: center;
 }

@@ -238,10 +238,10 @@ export function PortalUsersTab({ cid, clientName }: PortalUsersTabProps) {
           const assignedProjects = (u.project_ids || []).map(pid => projectLabelById.get(pid)).filter((label): label is string => Boolean(label))
           const archivado = !!u.archived_at
           return (
-          <div className={`ds-card ds-card--compacto pousta-panel ${u.is_active ? 'portal-users-tab-m1' : 'portal-users-tab-m2'}`} key={u.id}>
+          <div className={`ds-card ds-card--compacto pousta-panel ${u.is_active ? 'portal-users-tab-usuario-activo' : 'portal-users-tab-usuario-inactivo'}`} key={u.id}>
             <div className="pousta-row-2">
               <div className="u-row-center-12">
-                <div className={`pousta-row-5 ${u.is_active ? 'portal-users-tab-m3' : 'portal-users-tab-m4'}`}>
+                <div className={`pousta-row-5 ${u.is_active ? 'portal-users-tab-rol-activo' : 'portal-users-tab-rol-inactivo'}`}>
                   {u.full_name?.charAt(0)?.toUpperCase() || '?'}
                 </div>
                 <div>
@@ -323,12 +323,12 @@ export function PortalUsersTab({ cid, clientName }: PortalUsersTabProps) {
                   que el elemento del array — lo que `strictFunctionTypes`
                   rechaza, con razón. */}
               {PORTAL_PERMISSIONS.map((p) => (
-                <label className={`pousta-row-6 portalus-sx1 portal-users-tab-permiso${editForm[p.key] ? ' portal-users-tab-permiso--activo' : ''}`} key={p.key}>
+                <label className={`pousta-row-6 portal-users-tab-etiqueta-redondeada portal-users-tab-permiso${editForm[p.key] ? ' portal-users-tab-permiso--activo' : ''}`} key={p.key}>
                   <Checkbox checked={!!editForm[p.key]}
                     onChange={(_, e) => setEditForm(f => f && ({ ...f, [p.key]: e.target.checked }))}
                     className="pousta-box-17" />
                   <div>
-                    <div className={`pousta-txt-4 ${editForm[p.key] ? 'portal-users-tab-m11' : 'portal-users-tab-m12'}`}>{t(`portaluserstab.perm_${p.key}`)}</div>
+                    <div className={`pousta-txt-4 ${editForm[p.key] ? 'portal-users-tab-texto-principal' : 'portal-users-tab-texto-secundario'}`}>{t(`portaluserstab.perm_${p.key}`)}</div>
                     <div className="u-text3-2xs">{t(`portaluserstab.perm_${p.key}_desc`)}</div>
                   </div>
                 </label>
@@ -384,11 +384,11 @@ export function PortalUsersTab({ cid, clientName }: PortalUsersTabProps) {
             <div className="pousta-box-16">{t('portalusers.permisos_en_el_portal')}</div>
             <div className="pousta-grid-2">
               {PORTAL_PERMISSIONS.map(p => (
-                <label className={`pousta-row-6 portalus-sx1 portal-users-tab-permiso${form[p.key] ? ' portal-users-tab-permiso--activo' : ''}`} key={p.key}>
+                <label className={`pousta-row-6 portal-users-tab-etiqueta-redondeada portal-users-tab-permiso${form[p.key] ? ' portal-users-tab-permiso--activo' : ''}`} key={p.key}>
                   <Checkbox checked={form[p.key]} onChange={(_, e) => setForm(f => ({ ...f, [p.key]: e.target.checked }))}
                     className="pousta-box-17" />
                   <div>
-                    <div className={`pousta-txt-4 ${form[p.key] ? 'portal-users-tab-m11' : 'portal-users-tab-m12'}`}>{t(`portaluserstab.perm_${p.key}`)}</div>
+                    <div className={`pousta-txt-4 ${form[p.key] ? 'portal-users-tab-texto-principal' : 'portal-users-tab-texto-secundario'}`}>{t(`portaluserstab.perm_${p.key}`)}</div>
                     <div className="u-text3-2xs">{t(`portaluserstab.perm_${p.key}_desc`)}</div>
                   </div>
                 </label>

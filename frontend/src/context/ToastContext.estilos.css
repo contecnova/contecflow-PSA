@@ -1,5 +1,5 @@
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.toast-context-e1 {
+.toast-context-aviso {
   pointer-events: all;
   display: flex;
   align-items: center;
@@ -15,7 +15,7 @@
   animation: toast-in 0.25s ease;
   font-family: inherit;
 }
-.toast-context-e2 {
+.toast-context-icono {
   width: 28px;
   height: 28px;
   border-radius: var(--radius-md);
@@ -29,13 +29,13 @@
   font-weight: 800;
   color: var(--toast-context-color);
 }
-.toast-context-e3 {
+.toast-context-mensaje {
   flex: 1;
   font-size: var(--text-base);
   color: var(--text-1);
   line-height: 1.4;
 }
-.toast-context-e4 {
+.toast-context-boton-cerrar {
   background: none;
   border: none;
   color: var(--text-2);
@@ -45,7 +45,7 @@
   line-height: 1;
   flex-shrink: 0;
 }
-.toast-context-e5 {
+.toast-context-contenedor {
   position: fixed;
   bottom: 24px;
   right: 24px;

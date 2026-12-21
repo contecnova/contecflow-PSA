@@ -126,7 +126,7 @@
 }
 
 /* ── Estilos estaticos extraidos de VoiceCommandModal.tsx (#17) ── */
-.voicecom-sx3 {
+.voice-command-modal-aviso-error {
   background: var(--danger-bg-strong);
   border: 1px solid var(--danger);
   color: var(--danger);
@@ -135,15 +135,15 @@
   font-size: var(--text-sm);
   margin-bottom: var(--space-4);
 }
-.voicecom-sx4.voicecom-sx4 {
+.voice-command-modal-boton-circular.voice-command-modal-boton-circular {
   border-radius: 50%;
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.voice-command-modal-m4 {
+.voice-command-modal-boton-atenuado {
   opacity: 0.6;
 }
-.voice-command-modal-m5 {
+.voice-command-modal-boton-opaco {
   opacity: 1;
 }
 /* <<< estilos-en-linea */

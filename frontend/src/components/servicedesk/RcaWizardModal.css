@@ -126,18 +126,18 @@
 }
 
 /* ── Estilos estaticos extraidos de RcaWizardModal.tsx (#17) ── */
-.rcawizar-sx1.rcawizar-sx1 {
+.rca-wizard-modal-etiqueta-redondeada.rca-wizard-modal-etiqueta-redondeada {
   border-radius: var(--radius-md);
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.rca-wizard-modal-e6 {
+.rca-wizard-modal-barra-dinamica {
   width: var(--rca-wizard-modal-width);
 }
-.rca-wizard-modal-m4 {
+.rca-wizard-modal-paso-activo {
   color: var(--accent);
 }
-.rca-wizard-modal-m5 {
+.rca-wizard-modal-paso-inactivo {
   color: var(--text-1);
 }
 /* <<< estilos-en-linea */

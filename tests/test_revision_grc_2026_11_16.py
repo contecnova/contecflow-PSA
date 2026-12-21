@@ -28,7 +28,7 @@ _SOD = "/api/v1/grc/sod-rules"
 
 
 def _regla(**cambios):
-    base = {"module_a": "invoices", "action_a": "crear", "module_b": "invoices", "action_b": "aprobar",
+    base = {"name": "Prueba SoD", "module_a": "invoices", "action_a": "crear", "module_b": "invoices", "action_b": "aprobar",
             "risk": "high", "description": "x", "roles_conflict": ["pm"]}
     return {**base, **cambios}
 
@@ -79,7 +79,7 @@ def test_EL_HALLAZGO_editar_los_modulos_de_una_regla_se_guarda(client, admin_tok
 
 
 def test_desactivar_una_regla_antigua_no_exige_revalidarla(client, db, admin_token):
-    db.add(SodRule(id="regla-vieja-16", organization_id="1", module_a="modulo_borrado", action_a="crear",
+    db.add(SodRule(id="regla-vieja-16", organization_id="1", code="SOD-901", name="Vieja", module_a="modulo_borrado", action_a="crear",
                    module_b="modulo_borrado", action_b="aprobar", risk="high"))
     db.commit()
     r = client.patch(f"{_SOD}/regla-vieja-16", headers=auth(admin_token), json={"is_active": False})
@@ -95,7 +95,7 @@ def test_sod_check_dice_que_reglas_no_puede_evaluar(client, db, admin_token):
     # 10-12-2026 (PENDIENTE 62): desde PENDIENTE 6 (04-12-2026) la regla de facturas sembrada declara su rol en
     # conflicto (`roles_conflict = ["pm"]`) y se evalúa por declaración; la que no tiene ni casilla en la matriz
     # ni rol declarado sigue saliendo como no evaluable (esta, creada aquí).
-    db.add(SodRule(id="regla-ne-16", organization_id="1", module_a="invoices", action_a="crear",
+    db.add(SodRule(id="regla-ne-16", organization_id="1", code="SOD-902", name="No evaluable", module_a="invoices", action_a="crear",
                    module_b="invoices", action_b="aprobar", risk="high"))
     db.commit()
     data = client.get("/api/v1/grc/sod-check", headers=h).json()["data"]
@@ -108,7 +108,7 @@ def test_sod_check_dice_que_reglas_no_puede_evaluar(client, db, admin_token):
 
 
 def test_resolver_dos_veces_una_violacion_da_409(client, db, admin_token):
-    db.add(SodRule(id="regla-v-16", organization_id="1", module_a="expenses", action_a="crear",
+    db.add(SodRule(id="regla-v-16", organization_id="1", code="SOD-903", name="Con infracción", module_a="expenses", action_a="crear",
                    module_b="expenses", action_b="aprobar"))
     db.add(SodViolation(id="viol-16", organization_id="1", rule_id="regla-v-16", user_id="pm-test-id"))
     db.commit()

@@ -219,9 +219,9 @@ function SmartPageLoader() {
 
 function PageLoader() {
   return (
-    <div className="app-e1">
+    <div className="app-pantalla-carga">
       {/* 23-11-2026 (B5): `@keyframes spin` vive en index.css; ya no se inyecta un <style> en cada carga. */}
-      <div className="app-e2" />
+      <div className="app-rueda-carga" />
     </div>
   )
 }
@@ -255,13 +255,13 @@ class PageErrorBoundary extends Component<PageErrorBoundaryProps, PageErrorBound
     const isChunk = this.state.error?.message?.includes('Failed to fetch dynamically imported module')
       || this.state.error?.message?.includes('Loading chunk')
     return (
-      <div className="app-e3" role="alert">
+      <div className="app-error-pagina" role="alert">
         <EmptyState
           svgIcon={<AlertTriangle strokeWidth={1.5} aria-hidden />}
           title={isChunk ? this.props.t('app_errors.page_load_outdated') : this.props.t('app_errors.page_load_failed')}
           description={isChunk ? this.props.t('app_errors.page_outdated_desc') : this.props.t('app_errors.page_unexpected_desc')}
           action={
-            <div className="app-e6">
+            <div className="app-error-acciones">
               <Button
                 onClick={() => { this.setState({ error: null }); window.location.href = '/' }}
               >
@@ -312,7 +312,7 @@ function ProtectedRoute({ children }: ProtectedRouteProps) {
   // PENDIENTE 72: el código de la pantalla baja mientras se comprueba la sesión (antes, después).
   if (loading) precargarPantallasDe(children)
   if (loading) return (
-    <div className="app-e1">
+    <div className="app-pantalla-carga">
       <Cargando />
     </div>
   )
@@ -671,7 +671,7 @@ function OfflineBanner() {
     <div
       role="status"
       aria-live="polite"
-      className="app-e9"
+      className="app-banner-sin-conexion"
     >
       {t('offline_indicator.banner_offline')}
       {pendingCount > 0 && ` ${t('offline_indicator.banner_pending', { count: pendingCount })}`}

@@ -106,9 +106,9 @@ function SecretoDelWebhook() {
       {datos && (
         <div role="status" className="jira-card">
           <div className="u-text2-xs">{t('pagina_jira.url_del_webhook_a_configurar_en')}</div>
-          <div className="jira-integration-page-e4"><code className="ds-codigo jira-integration-page-e5">{datos.url}</code><Button size="sm" variant="ghost" onClick={() => copiar(datos.url)}>{t('pagina_jira.copiar')}</Button></div>
+          <div className="jira-integration-page-fila-copiar"><code className="ds-codigo jira-integration-page-valor-copiable">{datos.url}</code><Button size="sm" variant="ghost" onClick={() => copiar(datos.url)}>{t('pagina_jira.copiar')}</Button></div>
           <div className="u-text2-xs jira-box-3">{t('pagina_jira.secreto_cabecera')}{' '}<code>{datos.header}</code>{t('pagina_jira.solo_se_muestra_ahora')}</div>
-          <div className="jira-integration-page-e4"><code className="ds-codigo jira-integration-page-e5">{datos.secret}</code><Button size="sm" variant="ghost" onClick={() => copiar(datos.secret)}>{t('pagina_jira.copiar')}</Button></div>
+          <div className="jira-integration-page-fila-copiar"><code className="ds-codigo jira-integration-page-valor-copiable">{datos.secret}</code><Button size="sm" variant="ghost" onClick={() => copiar(datos.secret)}>{t('pagina_jira.copiar')}</Button></div>
         </div>
       )}
     </div>
@@ -231,7 +231,7 @@ export default function JiraIntegrationPage(): JSX.Element {
       actions={<EstadoDeConexion ok={connStatus ?? undefined} t={t} />}
     >
 
-      <div className={`jira-grid ${isNarrow ? 'jirainte-sx2' : 'jirainte-sx3'}`}>
+      <div className={`jira-grid ${isNarrow ? 'jira-integration-page-rejilla-simple' : 'jira-integration-page-rejilla-doble'}`}>
 
         {/* ── left: configuration + sync actions ── */}
         <div className="jira-stack">
@@ -257,7 +257,7 @@ export default function JiraIntegrationPage(): JSX.Element {
                       value={form.jira_api_token}
                       onChange={e => setForm(p => ({ ...p, jira_api_token: e.target.value }))}
                       className="u-flex1-min0"
-                      inputClassName="jira-integration-page-e1"
+                      inputClassName="jira-integration-page-campo-token"
                     />
                     <IconButton
                       onClick={() => setShowToken(v => !v)}
@@ -271,14 +271,14 @@ export default function JiraIntegrationPage(): JSX.Element {
                 </div>
                 <Input label={t('jira_integration.project_key_label')} id={`${idCampo}-4`} type="text" placeholder={t('jira_integration.project_key_placeholder')} value={form.jira_project_key} onChange={e => setForm(p => ({ ...p, jira_project_key: e.target.value.toUpperCase() }))} />
                 <div className="jira-row-2">
-                  <Button type="submit" loading={saveConfig.isPending} icon={<Settings2 />} className="jirainte-sx1">
+                  <Button type="submit" loading={saveConfig.isPending} icon={<Settings2 />} className="jira-integration-page-boton-expandido">
                     {t('jira_integration.save_button')}
                   </Button>
                   <Button
                     variant="secondary"
                     loading={testConn.isPending}
                     onClick={() => testConn.mutate()}
-                    icon={<RefreshCw />} className="jirainte-sx1"
+                    icon={<RefreshCw />} className="jira-integration-page-boton-expandido"
                   >
                     {t('jira_integration.test_button')}
                   </Button>
@@ -349,7 +349,7 @@ export default function JiraIntegrationPage(): JSX.Element {
                     ) },
                     { key: 'priority', label: t('jira_integration.col_priority'), render: (_v, issue) => (
                       <span className="jira-row-5">
-                        <span className="jira-label-3 jira-integration-page-e3" style={{ '--jira-integration-page-background': PRIORITY_COLORS[issue.priority?.toLowerCase() as keyof typeof PRIORITY_COLORS] || 'var(--surface-5)' } as CSSProperties} />
+                        <span className="jira-label-3 jira-integration-page-etiqueta-dinamica" style={{ '--jira-integration-page-background': PRIORITY_COLORS[issue.priority?.toLowerCase() as keyof typeof PRIORITY_COLORS] || 'var(--surface-5)' } as CSSProperties} />
                         {issue.priority}{/* sin-enum-ok: nombre de la prioridad tal como lo define Jira */}
                       </span>
                     ) },

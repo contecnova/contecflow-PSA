@@ -402,97 +402,70 @@
 }
 
 /* ── Estilos estaticos extraidos de SettingsAdvancedSections.tsx (#17) ── */
-.settings-sx1.settings-sx1 {
+.settings-advanced-sections-boton-redondeado-sm.settings-advanced-sections-boton-redondeado-sm {
   border-radius: var(--radius-sm);
 }
-.settings-sx2.settings-sx2 {
+.settings-advanced-sections-boton-redondeado.settings-advanced-sections-boton-redondeado {
   border-radius: var(--radius-md);
 }
-.settings-sx3.settings-sx3 {
+.settings-advanced-sections-opcion-redondeada.settings-advanced-sections-opcion-redondeada {
   border-radius: var(--radius-md);
-}
-.settings-sx4.settings-sx4 {
-  border-radius: var(--radius-full);
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.settings-advanced-sections-e1 {
+.settings-advanced-sections-bloque-borde-dinamico {
   border: var(--settings-advanced-sections-border);
 }
-.settings-advanced-sections-e13 {
+.settings-advanced-sections-opcion-dinamica {
   border: var(--settings-advanced-sections-border);
   background: var(--settings-advanced-sections-background);
   color: var(--settings-advanced-sections-color);
 }
-.settings-advanced-sections-e14 {
+.settings-advanced-sections-json-vista {
   font-size: var(--text-2xs);
   color: var(--text-2);
   margin: 0;
   font-variant-numeric: tabular-nums;
   white-space: pre;
 }
-.settings-advanced-sections-e17 {
+.settings-advanced-sections-resultado-dinamico {
   background: var(--settings-advanced-sections-background);
   border: var(--settings-advanced-sections-border);
 }
-.settings-advanced-sections-e18 {
+.settings-advanced-sections-valor-coloreado {
   color: var(--settings-advanced-sections-color);
 }
-.settings-advanced-sections-m5 {
+.settings-advanced-sections-fila-normal {
   background: transparent;
 }
-.settings-advanced-sections-m6 {
+.settings-advanced-sections-fila-resaltada {
   background: var(--surface-hover-faint);
 }
-.settings-advanced-sections-m7 {
+.settings-advanced-sections-texto-aviso {
   color: var(--warning);
 }
-.settings-advanced-sections-m8 {
+.settings-advanced-sections-texto-secundario {
   color: var(--text-2);
 }
-.settings-advanced-sections-m9 {
+.settings-advanced-sections-campo-aviso {
   border-color: var(--warning-border-strong);
 }
-.settings-advanced-sections-m10 {
+.settings-advanced-sections-campo-normal {
   border-color: var(--surface-4);
 }
-.settings-advanced-sections-m11 {
-  background: var(--accent);
-  color: var(--surface-0);
-  cursor: pointer;
-}
-.settings-advanced-sections-m12 {
-  background: var(--surface-4);
-  color: var(--text-2);
-  cursor: default;
-}
-.settings-advanced-sections-m15 {
+.settings-advanced-sections-json-expandido {
   max-height: none;
   overflow: auto;
 }
-.settings-advanced-sections-m16 {
+.settings-advanced-sections-json-recogido {
   max-height: 64px;
   overflow: hidden;
 }
-.settings-advanced-sections-m19 {
-  background: var(--accent);
-  color: var(--on-accent-light);
-}
-.settings-advanced-sections-m20 {
-  background: var(--surface-3);
-  color: var(--text-3);
-}
-.settings-advanced-sections-m21 {
-  cursor: pointer;
-}
-.settings-advanced-sections-m22 {
-  cursor: not-allowed;
-}
-.settings-advanced-sections-m23 {
+.settings-advanced-sections-conexion-correcta {
   background: var(--success-bg-strong);
   color: var(--success);
 }
-.settings-advanced-sections-m24 {
+.settings-advanced-sections-conexion-fallida {
   background: var(--danger-bg-strong);
   color: var(--danger);
 }

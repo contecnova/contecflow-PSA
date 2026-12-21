@@ -93,7 +93,7 @@ class Recorrido:
         if zona:   # un diálogo más alto que la ventana saldría cortado
             pagina.set_viewport_size({"width": tamano["width"], "height": ALTO_DE_DIALOGO})
         pagina.wait_for_load_state("networkidle")
-        pagina.add_style_tag(content=".toast-context-e5 { display: none !important }")
+        pagina.add_style_tag(content=".toast-context-contenedor { display: none !important }")
         expect(pagina.locator(CARGANDO)).to_have_count(0, timeout=ESPERA_DE_CARGA_MS)
         caja = None
         for _ in range(20):   # hasta que el diálogo deja de moverse o crecer

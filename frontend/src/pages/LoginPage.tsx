@@ -448,7 +448,7 @@ export default function LoginPage(): JSX.Element {
                 <div key={o.id} role="listitem">
                 <Pulsable type="button" disabled={loading}
                   onClick={() => { void elegirEmpresa(o.id) }}
-                  className="login-page-e1">
+                  className="login-page-accion-secundario">
                   {o.logo_url
                     ? <img src={o.logo_url} alt="" className="lgn-box" />
                     : <span aria-hidden="true" className="lgn-row">{o.name.slice(0, 1)}</span>}
@@ -461,7 +461,7 @@ export default function LoginPage(): JSX.Element {
               <div style={st.errorBanner} role="alert"><span>⚠</span><span>{error}</span></div>
             )}
             <Pulsable type="button" onClick={() => { setEleccion(null); setError('') }}
-              className="login-page-e2">
+              className="login-page-enlace-accion">
               {t('login.mfa_cancel')}
             </Pulsable>
           </div>
@@ -489,7 +489,7 @@ export default function LoginPage(): JSX.Element {
             </div>
             {mfaMethods.includes('webauthn') && (
               <Pulsable type="button" onClick={() => { void handleMfaPasskey() }} disabled={passkeyLoading}
-                className="login-page-e3">
+                className="login-page-accion-passkey">
                 {passkeyLoading ? t('login.passkey_busy') : t('login.mfa_use_passkey')}
               </Pulsable>
             )}
@@ -501,14 +501,14 @@ export default function LoginPage(): JSX.Element {
             <Pulsable
               type="submit"
               disabled={loading || mfaCode.trim().length < 6}
-              className={`login-page-e4 ${loading || mfaCode.trim().length < 6 ? 'login-page-m5' : 'login-page-m6'}`}
+              className={`login-page-accion-primario ${loading || mfaCode.trim().length < 6 ? 'login-page-accion-primario-ocupado' : 'login-page-accion-primario-libre'}`}
             >
               {loading ? t('login.mfa_verifying') : t('login.mfa_verify_button')}
             </Pulsable>
             <Pulsable
               type="button"
               onClick={cancelMfa}
-              className="login-page-e2"
+              className="login-page-enlace-accion"
             >
               {t('login.mfa_cancel')}
             </Pulsable>
@@ -536,14 +536,14 @@ export default function LoginPage(): JSX.Element {
             <Pulsable
               type="submit"
               disabled={forgotLoading}
-              className={`login-page-e4 ${forgotLoading ? 'login-page-m5' : 'login-page-m6'}`}
+              className={`login-page-accion-primario ${forgotLoading ? 'login-page-accion-primario-ocupado' : 'login-page-accion-primario-libre'}`}
             >
               {forgotLoading ? t('login.forgot_sending') : t('login.forgot_send_button')}
             </Pulsable>
             <Pulsable
               type="button"
               onClick={() => { setForgotMode(false); setError(''); setMessage('') }}
-              className="login-page-e2"
+              className="login-page-enlace-accion"
             >
               {t('login.forgot_back')}
             </Pulsable>
@@ -562,7 +562,7 @@ export default function LoginPage(): JSX.Element {
                       type="button"
                       onClick={() => { void handleSso(p) }}
                       disabled={ssoLoading}
-                      className={`login-page-e7 ${ssoLoading ? 'login-page-m5' : 'login-page-m6'}`}
+                      className={`login-page-accion-sso ${ssoLoading ? 'login-page-accion-primario-ocupado' : 'login-page-accion-primario-libre'}`}
                     >
                       <IconShield />
                       <span>
@@ -656,7 +656,7 @@ export default function LoginPage(): JSX.Element {
               <Pulsable
                 type="submit"
                 disabled={loading}
-                className={`login-page-e4 ${loading ? 'login-page-m5' : 'login-page-m6'}`}
+                className={`login-page-accion-primario ${loading ? 'login-page-accion-primario-ocupado' : 'login-page-accion-primario-libre'}`}
               >
                 {loading ? t('login.loading_button') : t('login.login_button')}
               </Pulsable>
@@ -666,7 +666,7 @@ export default function LoginPage(): JSX.Element {
                 type="button"
                 onClick={() => { void handlePasskeyLogin() }}
                 disabled={passkeyLoading}
-                className={`login-page-e7 ${passkeyLoading ? 'login-page-m5' : 'login-page-m6'}`}
+                className={`login-page-accion-sso ${passkeyLoading ? 'login-page-accion-primario-ocupado' : 'login-page-accion-primario-libre'}`}
               >
                 <IconPasskey />
                 <span>{passkeyLoading ? t('login.passkey_busy') : t('login.passkey_button')}</span>

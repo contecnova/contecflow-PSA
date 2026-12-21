@@ -36,10 +36,10 @@
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.puesta-en-marcha-section-m2 {
+.puesta-en-marcha-section-paso-hecho {
   color: var(--success);
 }
-.puesta-en-marcha-section-m3 {
+.puesta-en-marcha-section-paso-pendiente {
   color: var(--text-3);
 }
 /* <<< estilos-en-linea */

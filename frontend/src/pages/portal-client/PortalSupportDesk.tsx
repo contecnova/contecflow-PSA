@@ -278,7 +278,7 @@ export function PortalSupportDesk() {
               <PortalBadge tone={PRIORITY_TONE[ticketDetail.priority || ""] || 'default'}>{etiquetaPrioridad(ticketDetail.priority, ticketDetail.priority_label)}</PortalBadge>
             </div>
 
-            <PortalCard className="portalsu-sx1">
+            <PortalCard className="portal-support-desk-tarjeta-separada">
               <div className="posude-box-2">{traducir('portalsupportdesk.objetos_vinculados')}</div>
               <div className="posude-grid-1">
                 <div className="ds-card ds-card--inset">
@@ -296,13 +296,13 @@ export function PortalSupportDesk() {
               </div>
             </PortalCard>
 
-              <PortalCard className="portalsu-sx1">
+              <PortalCard className="portal-support-desk-tarjeta-separada">
               <div className="posude-box-2">{traducir('portalsupportdesk.descripcion_original')}</div>
               <p className="posude-box-6">{ticketDetail.description}</p>
             </PortalCard>
 
             {ticketDetail.dynamic_fields && Object.keys(ticketDetail.dynamic_fields).length > 0 && (
-              <PortalCard className="portalsu-sx1">
+              <PortalCard className="portal-support-desk-tarjeta-separada">
                 <div className="posude-box-2">
                   {traducir('portalsupportdesk.campos_adicionales')}
                 </div>
@@ -318,7 +318,7 @@ export function PortalSupportDesk() {
             )}
 
             {ticketDetail.resolution && (
-              <PortalCard className="portalsu-sx2">
+              <PortalCard className="portal-support-desk-tarjeta-resuelta">
                 <div className="posude-row-2">
                   <CheckCircle2 size={14} /> {traducir('portalsupportdesk.resolucion_del_equipo')}
                 </div>
@@ -327,9 +327,9 @@ export function PortalSupportDesk() {
             )}
 
             {pendienteDeValorar(ticketDetail) && (
-              <PortalCard className="portalsu-sx2">
+              <PortalCard className="portal-support-desk-tarjeta-resuelta">
                 <div className="posude-row-3">
-                  <Star size={14} className="portalsu-sx3" /> {traducir('portalsupportdesk.como_valorarias_la_atencion_recibida')}
+                  <Star size={14} className="portal-support-desk-icono-estrella" /> {traducir('portalsupportdesk.como_valorarias_la_atencion_recibida')}
                 </div>
                 <div className="u-row-8">
                   {[1, 2, 3, 4, 5].map(n => (
@@ -344,7 +344,7 @@ export function PortalSupportDesk() {
             )}
 
             {Array.isArray(ticketDetail.history) && ticketDetail.history.length > 0 && (
-              <PortalCard className="portalsu-sx1">
+              <PortalCard className="portal-support-desk-tarjeta-separada">
                 <div className="posude-box-2">{traducir('portalsupportdesk.actividad_del_ticket')}</div>
                 <div className="u-stack-8">
                   {ticketDetail.history.slice(-8).reverse().map((h, idx) => (
@@ -362,7 +362,7 @@ export function PortalSupportDesk() {
             )}
 
             {upcomingEvents.length > 0 && (
-              <PortalCard className="portalsu-sx1">
+              <PortalCard className="portal-support-desk-tarjeta-separada">
                 <div className="posude-box-2">{traducir('portalsupportdesk.calendario_de_eventos')}</div>
                 <div className="u-stack-8">
                   {upcomingEvents.map((ev) => (
@@ -384,7 +384,7 @@ export function PortalSupportDesk() {
                 const autor = c.author_type === 'system' ? traducir('ticket_autor_sistema') : c.author_name
                 return (
                 <div key={c.id} className="posude-row-4">
-                  <div className={`posude-row-13 ${delEquipo ? 'portal-support-desk-m1' : 'portal-support-desk-m2'}`}>{autor?.split(' ').map(w => w[0]).join('').slice(0, 2)}</div>
+                  <div className={`posude-row-13 ${delEquipo ? 'portal-support-desk-avatar-agente' : 'portal-support-desk-avatar-cliente'}`}>{autor?.split(' ').map(w => w[0]).join('').slice(0, 2)}</div>
                   <div className="u-flex1-min0">
                     <div className="posude-row-5">
                       <span className="u-sm-700">{autor}</span>
@@ -392,7 +392,7 @@ export function PortalSupportDesk() {
                       {c.author_type === 'agent' && <PortalBadge tone="accent">{traducir('agent_dashboard.agent')}</PortalBadge>}
                       {c.edited_at && !c.retracted_at && <span className="u-text3-xs">({traducir('ticket_comentario_editado')})</span>}
                     </div>
-                    <div className={`posude-box-18 portalsu-sx4 portal-support-desk-comentario${delEquipo ? ' portal-support-desk-comentario--equipo' : ''}`}>{c.retracted_at ? <em>{traducir('ticket_comentario_retirado')}</em> : c.body}</div>
+                    <div className={`posude-box-18 portal-support-desk-bloque-redondeado portal-support-desk-comentario${delEquipo ? ' portal-support-desk-comentario--equipo' : ''}`}>{c.retracted_at ? <em>{traducir('ticket_comentario_retirado')}</em> : c.body}</div>
                   </div>
                 </div>
                 )
@@ -483,7 +483,7 @@ export function PortalSupportDesk() {
                       </div>
                     </div>
                     <div className="u-row-center-6">
-                      <span className="posude-txt-4 portal-support-desk-e9" style={{ '--portal-support-desk-color': PRIORITY_COLORS[tk.priority || ""] || 'var(--text-2)' } as CSSProperties}>{etiquetaPrioridad(tk.priority, tk.priority_label)}</span>
+                      <span className="posude-txt-4 portal-support-desk-valor-coloreado" style={{ '--portal-support-desk-color': PRIORITY_COLORS[tk.priority || ""] || 'var(--text-2)' } as CSSProperties}>{etiquetaPrioridad(tk.priority, tk.priority_label)}</span>
                       <PortalBadge tone={tk.approval_status === 'pending' ? 'warning' : (STATUS_TONE[tk.status || ""] || 'default')}>{tk.approval_status === 'pending' ? traducir('sd_cfg.apr_portal_pending') : etiquetaEstado(tk.status)}</PortalBadge>
                     </div>
                   </div>
@@ -539,7 +539,7 @@ export function PortalSupportDesk() {
               return (
                 <PortalCard key={a.id}>
                   <div className="posude-row-12">
-                    <div className="posude-row-15 portal-support-desk-e9" style={{ '--portal-support-desk-color': color } as CSSProperties}>
+                    <div className="posude-row-15 portal-support-desk-valor-coloreado" style={{ '--portal-support-desk-color': color } as CSSProperties}>
                       <Icon size={15} />
                     </div>
                     <div className="u-flex1-min0">

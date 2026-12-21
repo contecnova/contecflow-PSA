@@ -95,7 +95,7 @@ export default function PortalQuickCreateMenu({ onClose, onAction, badges = {} }
       <div role="presentation" onMouseDown={onClose}
         className="poqucrme-box-1" />
       <div ref={panelRef}
-        role="dialog" aria-label={t('portalquickcreatemenu.crear_nuevo')} className="portalqu-sx1"
+        role="dialog" aria-label={t('portalquickcreatemenu.crear_nuevo')} className="portal-quick-create-menu-ventana"
       >
         <div className="poqucrme-row-1">
           <span>{t('portalquickcreatemenu.crear_nuevo')}</span>
@@ -109,7 +109,7 @@ export default function PortalQuickCreateMenu({ onClose, onAction, badges = {} }
             <Pulsable key={id} onClick={() => { run(); onClose() }}
               className="poqucrme-row-3"
             >
-              <div className="poqucrme-row-4 portalqu-sx2 portal-quick-create-menu-e1" style={{ '--portal-quick-create-menu-background': alpha(color, '15'), '--portal-quick-create-menu-border': `1px solid ${alpha(color, '30')}` } as CSSProperties}>
+              <div className="poqucrme-row-4 portal-quick-create-menu-opcion-redondeada portal-quick-create-menu-tarjeta-dinamica" style={{ '--portal-quick-create-menu-background': alpha(color, '15'), '--portal-quick-create-menu-border': `1px solid ${alpha(color, '30')}` } as CSSProperties}>
                 <Icon size={15} color={color} />
               </div>
               <div className="u-flex1-min0">

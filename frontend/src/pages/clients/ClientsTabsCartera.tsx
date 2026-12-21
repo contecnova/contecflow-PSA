@@ -83,7 +83,7 @@ export function ProjectsTab({ cid }: { cid: string }) {
                 <div>
                   <span className="clpata-box-4">{p.code}</span>
                   <span className="u-base-600">{p.name}</span>
-                  <span className="clpata-box-28 clients-page-tabs-e1" style={{ '--clients-page-tabs-background': alpha((statusColor[p.status] || 'var(--text-2)'), '20'), '--clients-page-tabs-color': statusColor[p.status] || 'var(--text-2)' } as CSSProperties}>
+                  <span className="clpata-box-28 clients-page-tabs-etiqueta-dinamica" style={{ '--clients-page-tabs-background': alpha((statusColor[p.status] || 'var(--text-2)'), '20'), '--clients-page-tabs-color': statusColor[p.status] || 'var(--text-2)' } as CSSProperties}>
                     {statusLabel[p.status] || p.status}
                   </span>
                 </div>
@@ -105,7 +105,7 @@ export function ProjectsTab({ cid }: { cid: string }) {
               <div>
                 <div className="clpata-row-3">
                   <span className="u-md-700"><EnlaceAFicha tipo="proyecto" id={p.id} codigo={p.code} nombre={p.name} /></span>
-                  <span className="clpata-box-29 clients-page-tabs-e1" style={{ '--clients-page-tabs-background': alpha((statusColor[p.status] || 'var(--text-2)'), '20'), '--clients-page-tabs-color': statusColor[p.status] || 'var(--text-2)' } as CSSProperties}>
+                  <span className="clpata-box-29 clients-page-tabs-etiqueta-dinamica" style={{ '--clients-page-tabs-background': alpha((statusColor[p.status] || 'var(--text-2)'), '20'), '--clients-page-tabs-color': statusColor[p.status] || 'var(--text-2)' } as CSSProperties}>
                     {statusLabel[p.status] || p.status}
                   </span>
                 </div>
@@ -191,7 +191,7 @@ export function ContactsTab({ cid }: { cid: string }) {
       ) : ordenados.map(ct => (
         <div key={ct.id} className="ds-card ds-card--compacto clpata-panel3">
           <div className="u-row-center-12">
-            <div className="clpata-row-14 clients-page-tabs-e1" style={{ '--clients-page-tabs-background': alpha((roleColor[ct.role] || 'var(--text-2)'), '20'), '--clients-page-tabs-color': roleColor[ct.role] || 'var(--text-2)' } as CSSProperties}>
+            <div className="clpata-row-14 clients-page-tabs-etiqueta-dinamica" style={{ '--clients-page-tabs-background': alpha((roleColor[ct.role] || 'var(--text-2)'), '20'), '--clients-page-tabs-color': roleColor[ct.role] || 'var(--text-2)' } as CSSProperties}>
               {ct.full_name?.charAt(0) || '?'}
             </div>
             <div>
@@ -204,7 +204,7 @@ export function ContactsTab({ cid }: { cid: string }) {
             </div>
           </div>
           <div className="u-row-center-8">
-            <span className="clpata-box-30 clients-page-tabs-e1" style={{ '--clients-page-tabs-background': alpha((roleColor[ct.role] || 'var(--text-2)'), '15'), '--clients-page-tabs-color': roleColor[ct.role] || 'var(--text-2)' } as CSSProperties}>
+            <span className="clpata-box-30 clients-page-tabs-etiqueta-dinamica" style={{ '--clients-page-tabs-background': alpha((roleColor[ct.role] || 'var(--text-2)'), '15'), '--clients-page-tabs-color': roleColor[ct.role] || 'var(--text-2)' } as CSSProperties}>
               {roles.find(r => r.id === ct.role)?.label || ct.role}
             </span>
             {ct.phone && <span className="u-text2-sm clpata-ico"><Phone size={14} aria-hidden="true" />{ct.phone}</span>}
@@ -327,7 +327,7 @@ export function LicensesTab({ cid }: { cid: string }) {
             {l.notes && <div className="clpata-box-9">{l.notes}</div>}
           </div>
           <div className="u-row-center-8">
-            <span className="clpata-box-29 clients-page-tabs-e1" style={{ '--clients-page-tabs-background': alpha((statusCol[l.status] || 'var(--text-2)'), '15'), '--clients-page-tabs-color': statusCol[l.status] || 'var(--text-2)' } as CSSProperties}>{etiquetaCodigo(traducir, 'estado', l.status)}</span>
+            <span className="clpata-box-29 clients-page-tabs-etiqueta-dinamica" style={{ '--clients-page-tabs-background': alpha((statusCol[l.status] || 'var(--text-2)'), '15'), '--clients-page-tabs-color': statusCol[l.status] || 'var(--text-2)' } as CSSProperties}>{etiquetaCodigo(traducir, 'estado', l.status)}</span>
             <IconButton onClick={() => openConfirmGlobal({ message: traducir('clientstabs.confirmar_desvincular', { nombre: l.name || '' }), onConfirm: () => unlink(l.link_id), danger: true })} className="clpata-del" ariaLabel={traducir('clientstabs.desvincular_elemento', { nombre: l.name || '' })}><Unlink size={14} /></IconButton>
           </div>
         </div>
@@ -401,7 +401,7 @@ export function ContractsTab({ cid }: { cid: string }) {
             </div>
           </div>
           <div className="u-row-center-8">
-            <span className="clpata-box-29 clients-page-tabs-e1" style={{ '--clients-page-tabs-background': alpha((statusCol[c.status] || 'var(--text-2)'), '15'), '--clients-page-tabs-color': statusCol[c.status] || 'var(--text-2)' } as CSSProperties}>{etiquetaCodigo(traducir, 'estado', c.status)}</span>
+            <span className="clpata-box-29 clients-page-tabs-etiqueta-dinamica" style={{ '--clients-page-tabs-background': alpha((statusCol[c.status] || 'var(--text-2)'), '15'), '--clients-page-tabs-color': statusCol[c.status] || 'var(--text-2)' } as CSSProperties}>{etiquetaCodigo(traducir, 'estado', c.status)}</span>
             {c.link_id && <IconButton onClick={() => openConfirmGlobal({ message: traducir('clientstabs.confirmar_desvincular', { nombre: c.title || '' }), onConfirm: () => unlink(c.link_id ?? ''), danger: true })} className="clpata-del" ariaLabel={traducir('clientstabs.desvincular_elemento', { nombre: c.title || '' })}><Unlink size={14} /></IconButton>}
           </div>
         </div>

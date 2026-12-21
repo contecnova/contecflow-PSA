@@ -140,7 +140,7 @@ export function New360CampaignModal({ cycle, onClose }: { cycle: Cycle; onClose:
 
   return (
     <Modal open onClose={onClose}
-      title={<span className="performance-reviews-page-e7">
+      title={<span className="performance-reviews-page-etiqueta-en-linea">
         <Target size={16} /> {traducir('performancereviews.nueva_campana_360')}
       </span>}
       subtitle={t('pagina_perf.ciclo', { name: cycle.name })}>
@@ -173,7 +173,7 @@ export function New360CampaignModal({ cycle, onClose }: { cycle: Cycle; onClose:
                 <Crown size={12} className="perf-box-38" />{' '}{t('pagina_perf.manager')}
               </label>
               {managerData?.reason_blocked ? (
-                <div className="performance-reviews-page-e11">
+                <div className="performance-reviews-page-aviso-faltan">
                   <AlertCircle size={12} /> {t(claveDeBloqueo('manager'))}
                 </div>
               ) : (
@@ -195,7 +195,7 @@ export function New360CampaignModal({ cycle, onClose }: { cycle: Cycle; onClose:
                 </span>
               </label>
               {peerData?.reason_blocked ? (
-                <div className="performance-reviews-page-e11">
+                <div className="performance-reviews-page-aviso-faltan">
                   <AlertCircle size={12} /> {t(claveDeBloqueo('peer'))}
                 </div>
               ) : peerOptions.length === 0 ? <EmptyState compacto title={traducir('performancereviews.sin_pares_elegibles')} /> : (
@@ -204,7 +204,7 @@ export function New360CampaignModal({ cycle, onClose }: { cycle: Cycle; onClose:
                     const sel = peerIds.includes(u.id)
                     return (
                       <Pulsable key={u.id} onClick={() => togglePeer(u.id)}
-                        className={`perf-btn-3 performa-sx4 performance-reviews-page-opcion${sel ? ' performance-reviews-page-opcion--activa' : ''}`}>
+                        className={`perf-btn-3 performance-reviews-page-boton-redondeado performance-reviews-page-opcion${sel ? ' performance-reviews-page-opcion--activa' : ''}`}>
                         {u.full_name}
                         {u.team && <span className="perf-label-5">· {u.team}</span>}
                       </Pulsable>
@@ -232,7 +232,7 @@ export function New360CampaignModal({ cycle, onClose }: { cycle: Cycle; onClose:
                     const sel = upwardIds.includes(u.id)
                     return (
                       <Pulsable key={u.id} onClick={() => toggleUpward(u.id)}
-                        className={`perf-btn-3 performa-sx4 performance-reviews-page-opcion${sel ? ' performance-reviews-page-opcion--activa' : ''}`}>
+                        className={`perf-btn-3 performance-reviews-page-boton-redondeado performance-reviews-page-opcion${sel ? ' performance-reviews-page-opcion--activa' : ''}`}>
                         {u.full_name}
                       </Pulsable>
                     )
@@ -312,7 +312,7 @@ export function Campaign360Dashboard({ campaignId, onClose, onOpenHistory }: {
 
   return (
     <Modal open onClose={onClose}
-      title={<span className="performance-reviews-page-e7">
+      title={<span className="performance-reviews-page-etiqueta-en-linea">
         <BarChart3 size={16} />{' '}{t('pagina_perf.dashboard_360_2')}{' '}{c.subject_name}
       </span>}
       subtitle={t('pagina_perf.respuestas_umbral', { enviadas: data.total_submitted, total: data.total_assigned, umbral: data.anonymity_threshold })} size="lg">
@@ -365,11 +365,11 @@ export function Campaign360Dashboard({ campaignId, onClose, onOpenHistory }: {
               return (
                 <div key={q.id}>
                   <div className="ds-row-between perf-box-12">
-                    <div className="performance-reviews-page-e9">
+                    <div className="performance-reviews-page-valor-medio">
                       {q.label}
                     </div>
                     {gapBadge && (
-                      <span className="perf-label-6 performance-reviews-page-e2" style={{ '--performance-reviews-page-color': gapBadge.color } as CSSProperties}>
+                      <span className="perf-label-6 performance-reviews-page-valor-coloreado" style={{ '--performance-reviews-page-color': gapBadge.color } as CSSProperties}>
                         {gapBadge.text}
                       </span>
                     )}
@@ -488,7 +488,7 @@ export function History360Modal({ subjectId, subjectName, onClose }: {
 
   return (
     <Modal open onClose={onClose}
-      title={<span className="performance-reviews-page-e7">
+      title={<span className="performance-reviews-page-etiqueta-en-linea">
         <TrendingUp size={16} /> {traducir('performancereviews.evolucion_360')} {subjectName || data?.subject_name}
       </span>}
       subtitle={t('pagina_perf.campanas_con_respuestas', { length: series.length })} size="lg">
@@ -499,7 +499,7 @@ export function History360Modal({ subjectId, subjectName, onClose }: {
       ) : (
         <div className="ds-stack perf-box-3">
           {/* Cabecera con cycles */}
-          <div className="perf-grid-2 performance-reviews-page-e5" style={{ '--performance-reviews-page-grid-template-columns': `220px repeat(${series.length}, 1fr)` } as CSSProperties}>
+          <div className="perf-grid-2 performance-reviews-page-rejilla-dinamica" style={{ '--performance-reviews-page-grid-template-columns': `220px repeat(${series.length}, 1fr)` } as CSSProperties}>
             <div className="ds-eyebrow perf-box-20">{t('pagina_perf.pregunta_2')}</div>
             {series.map(s => (
               <div key={s.campaign_id} className="perf-box-21">
@@ -515,8 +515,8 @@ export function History360Modal({ subjectId, subjectName, onClose }: {
 
           {/* Filas: una por pregunta de rating */}
           {allQs.map(q => (
-            <div key={q.key} className="perf-grid-3 performance-reviews-page-e5" style={{ '--performance-reviews-page-grid-template-columns': `220px repeat(${series.length}, 1fr)` } as CSSProperties}>
-              <div className="performance-reviews-page-e9">
+            <div key={q.key} className="perf-grid-3 performance-reviews-page-rejilla-dinamica" style={{ '--performance-reviews-page-grid-template-columns': `220px repeat(${series.length}, 1fr)` } as CSSProperties}>
+              <div className="performance-reviews-page-valor-medio">
                 {q.label}
               </div>
               {series.map(s => {
@@ -582,7 +582,7 @@ export function CampaignsList({ cycle, isManager, onCreate, onOpenDashboard }: {
   return (
     <div className="ds-card--inset perf-stack-2">
       <div className="ds-row-between">
-        <div className="ds-eyebrow performance-reviews-page-e13">
+        <div className="ds-eyebrow performance-reviews-page-grupo-en-linea">
           <Target size={12} /> {traducir('performancereviews.campanas_360')}{campaigns.length})
         </div>
         {cycle.status !== 'closed' && isManager && (
@@ -599,7 +599,7 @@ export function CampaignsList({ cycle, isManager, onCreate, onOpenDashboard }: {
             const pct = total ? Math.round((submitted / total) * 100) : 0
             return (
               // Auditoría 2026-08 (P1-6): fila clicable sin vía de teclado.
-              <div key={camp.id} className="ds-row-between ds-card ds-card--inset performance-reviews-page-e6"
+              <div key={camp.id} className="ds-row-between ds-card ds-card--inset performance-reviews-page-campana-clicable"
                 role="button"
                 tabIndex={0}
                 aria-label={t('pagina_perf.abrir_campana_de', { subject_name: camp.subject_name })}
@@ -607,8 +607,8 @@ export function CampaignsList({ cycle, isManager, onCreate, onOpenDashboard }: {
                   if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onOpenDashboard(camp.id) }
                 }}
                 onClick={() => onOpenDashboard(camp.id)}>
-                <div className="performance-reviews-page-e8">
-                  <div className="performance-reviews-page-e16">
+                <div className="performance-reviews-page-columna-flexible">
+                  <div className="performance-reviews-page-valor-fuerte">
                     {camp.subject_name}
                   </div>
                   <div className="ds-muted u-xs">

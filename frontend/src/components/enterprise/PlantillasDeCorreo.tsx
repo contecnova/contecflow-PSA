@@ -66,7 +66,7 @@ export default function PlantillasDeCorreo({ plantillas }: { plantillas: Plantil
   return (
     <>
       {plantillas.map(p => (
-        <Pulsable key={p.id} className="ds-card ds-card--compacto enterprise-page-e5 ent-plantilla" onClick={() => setAbierta(p)}>
+        <Pulsable key={p.id} className="ds-card ds-card--compacto enterprise-page-boton-separado ent-plantilla" onClick={() => setAbierta(p)}>
           <div className="ent-row-5">
             <span className="ent-card-5">{etiq(t, 'pagina_ent.tpl_cat', p.category)}</span>
             {p.is_system && <span className="ent-card-6">{t('pagina_ent.sistema')}</span>}

@@ -131,29 +131,21 @@
 
 
 /* ── Estilos estaticos extraidos de DeveloperPortalPage.tsx (#17) ── */
-.develope-sx1 {
+.developer-portal-page-icono-copiar {
   font-size: var(--text-sm);
   flex-shrink: 0;
 }
-.develope-sx2 {
+.developer-portal-page-boton-texto {
   font-size: var(--text-sm);
 }
 
 /* ── Estilos en linea extraidos de DeveloperPortalPage.tsx (#17): estaticos, alternancias por className y valores por variable CSS ── */
-.develope-sx3.develope-sx3 {
+.developer-portal-page-boton-redondeado.developer-portal-page-boton-redondeado {
   border-radius: var(--radius-xl);
-}
-.develope-sx6.develope-sx6 {
-  background: var(--success-border);
-  color: var(--success);
-}
-.develope-sx7.develope-sx7 {
-  background: var(--surface-4);
-  color: var(--text-3);
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.developer-portal-page-e1 {
+.developer-portal-page-etiqueta-credencial {
   font-size: var(--text-xs);
   font-weight: 700;
   letter-spacing: 0.07em;
@@ -161,7 +153,7 @@
   margin-bottom: var(--space-1-5);
   color: var(--text-2);
 }
-.developer-portal-page-e5 {
+.developer-portal-page-valor-clave {
   font-variant-numeric: tabular-nums;
   font-size: var(--text-sm);
   color: var(--text-1);
@@ -169,14 +161,14 @@
   display: block;
   flex: 1;
 }
-.developer-portal-page-e6 {
+.developer-portal-page-valor-secreto {
   font-variant-numeric: tabular-nums;
   font-size: var(--text-sm);
   color: var(--text-1);
   word-break: break-all;
   display: block;
 }
-.developer-portal-page-e7 {
+.developer-portal-page-etiqueta-campo {
   font-size: var(--text-xs);
   font-weight: 700;
   color: var(--text-2);

@@ -68,7 +68,7 @@ export function QuestionsEditor({ cycleId, cycleStatus, puedeEditar = true }: {
   return (
     <div className="ds-card--inset perf-stack-2">
       <div className="ds-row-between">
-        <div className="ds-eyebrow performance-reviews-page-e13">
+        <div className="ds-eyebrow performance-reviews-page-grupo-en-linea">
           <ListChecks size={12} /> {traducir('performancereviews.plantilla_de_preguntas')}{preguntas.length})
         </div>
         {editable && (

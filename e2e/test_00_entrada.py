@@ -11,7 +11,7 @@ def test_cada_rol_entra_y_llega_a_su_pagina_de_inicio(page, errores_de_consola):
         page.context.clear_cookies()
         entrar(page, rol)
         page.wait_for_url(f"**{ruta}", timeout=30_000)
-        assert page.locator(".app-e3[role=alert]").count() == 0, f"{rol}: la página de inicio falla"
+        assert page.locator(".app-error-pagina[role=alert]").count() == 0, f"{rol}: la página de inicio falla"
 
 
 @pytest.mark.uat("UAT-SEG-001")

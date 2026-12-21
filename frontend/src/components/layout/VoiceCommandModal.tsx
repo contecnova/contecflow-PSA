@@ -207,7 +207,7 @@ export default function VoiceCommandModal({ open, onClose }: VoiceCommandModalPr
 
         {/* Error banner */}
         {error && (
-          <div className="voicecom-sx3">
+          <div className="voice-command-modal-aviso-error">
             ⚠ {error}
           </div>
         )}
@@ -215,7 +215,7 @@ export default function VoiceCommandModal({ open, onClose }: VoiceCommandModalPr
         {/* Recording state */}
         {!audioBlob && !transcribeResult && (
           <div className="vocomo-box-3">
-            <div className={`vocomo-row-4 voicecom-sx4 voice-command-modal-microfono${recording ? ' voice-command-modal-microfono--grabando' : ''}`}>
+            <div className={`vocomo-row-4 voice-command-modal-boton-circular voice-command-modal-microfono${recording ? ' voice-command-modal-microfono--grabando' : ''}`}>
               <Mic size={40} color={recording ? 'var(--danger)' : 'var(--accent)'} />
             </div>
             <div className="vocomo-box-4">
@@ -247,7 +247,7 @@ export default function VoiceCommandModal({ open, onClose }: VoiceCommandModalPr
               <Pulsable onClick={() => { setAudioBlob(null); chunksRef.current = [] }} disabled={isTranscribing} className="ds-card ds-card--inset vocomo-box-8">
                 {traducir('voicecommand.re_grabar')}
               </Pulsable>
-              <Pulsable className={`vocomo-box-13 ${isTranscribing ? 'voice-command-modal-m4' : 'voice-command-modal-m5'}`} onClick={() => transcribe()} disabled={isTranscribing}>
+              <Pulsable className={`vocomo-box-13 ${isTranscribing ? 'voice-command-modal-boton-atenuado' : 'voice-command-modal-boton-opaco'}`} onClick={() => transcribe()} disabled={isTranscribing}>
                 {isTranscribing ? traducir('voicecommand.transcribiendo') : traducir('voicecommand.transcribir_interpretar')}
               </Pulsable>
             </div>
@@ -286,7 +286,7 @@ export default function VoiceCommandModal({ open, onClose }: VoiceCommandModalPr
                   <Pulsable onClick={onClose} disabled={isConfirming} className="ds-card ds-card--inset vocomo-box-8">
                     {traducir('voicecommand.cancelar')}
                   </Pulsable>
-                  <Pulsable className={`vocomo-box-14 ${isConfirming ? 'voice-command-modal-m4' : 'voice-command-modal-m5'}`} onClick={() => confirm()} disabled={isConfirming}>
+                  <Pulsable className={`vocomo-box-14 ${isConfirming ? 'voice-command-modal-boton-atenuado' : 'voice-command-modal-boton-opaco'}`} onClick={() => confirm()} disabled={isConfirming}>
                     {isConfirming ? traducir('voicecommand.ejecutando') : traducir('voicecommand.confirmar_ejecutar')}
                   </Pulsable>
                 </div>

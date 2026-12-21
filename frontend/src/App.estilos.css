@@ -1,12 +1,12 @@
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.app-e1 {
+.app-pantalla-carga {
   min-height: 100vh;
   display: flex;
   align-items: center;
   justify-content: center;
   background: var(--surface-0);
 }
-.app-e2 {
+.app-rueda-carga {
   width: 36px;
   height: 36px;
   border: 3px solid var(--surface-4);
@@ -14,7 +14,7 @@
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }
-.app-e3 {
+.app-error-pagina {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -23,20 +23,11 @@
   padding: var(--space-10);
   text-align: center;
 }
-.app-e6 {
+.app-error-acciones {
   display: flex;
   gap: var(--space-3);
 }
-.app-e7 {
-  padding: var(--space-3) var(--space-6);
-  background: var(--accent);
-  border: none;
-  border-radius: var(--radius-md);
-  color: var(--on-accent);
-  cursor: pointer;
-  font-weight: 600;
-}
-.app-e9 {
+.app-banner-sin-conexion {
   position: fixed;
   top: 0;
   left: 0;

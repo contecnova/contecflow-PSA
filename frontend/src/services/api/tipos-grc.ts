@@ -20,6 +20,10 @@ export interface PermisoGrcActualizado { role: string; module: string; action: s
 /** grc_service.serialize_sod_rule. */
 export interface ReglaSod {
   id: string
+  /** «SOD-001»: lo pone la numeración común (migración 379, solo lectura). */
+  code: string
+  /** Nombre de la regla (las de serie, en el idioma de quien mira). */
+  name: string
   module_a: string
   action_a: string
   module_b: string
@@ -35,6 +39,8 @@ export interface ReglaSod {
 /** Conflicto potencial de GET /grc/sod-check (no tiene `id`: es por regla y rol). */
 export interface ConflictoSod {
   rule_id: string
+  rule_code?: string | null
+  rule_name?: string | null
   rule_description: string | null
   module_a: string
   action_a: string
@@ -54,6 +60,9 @@ export interface ComprobacionSod { violations: ConflictoSod[]; count: number; no
 export interface ViolacionSod {
   id: string
   rule_id: string | null
+  /** La regla incumplida por su código y nombre (migración 379). */
+  rule_code?: string | null
+  rule_name?: string | null
   user_id: string | null
   user_name: string | null
   role: string | null

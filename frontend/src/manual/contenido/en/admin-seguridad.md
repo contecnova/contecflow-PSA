@@ -60,10 +60,13 @@ It is in [{{ajustes.s_grc}}](app:/settings/grc).
 ### So nobody approves their own work
 
 1. Open {{pagina_grc.segregacion_sod}} and press {{grc.new_sod_rule}}.
-2. Choose the two actions the same person must not do, for example creating an expense and approving it.
-3. Choose the {{grc.risk_level}} and press {{grc.create_rule}}.
+2. Type the {{grc.sod_nombre}}. It is required.
+3. Choose the two actions the same person must not do, for example creating an expense and approving it.
+4. Choose the {{grc.risk_level}} and press {{grc.create_rule}}.
 
-If someone attempts both, it shows under {{pagina_grc.violaciones}}. Review it, press {{pagina_grc.resolver_2}} and leave a note.
+Each rule gets a code, for example SOD-017, which never changes. The list is sorted by code, with the name next to it.
+
+If someone attempts both, it shows under {{pagina_grc.violaciones}} with the rule's code and name. Review it, press {{pagina_grc.resolver_2}} and leave a note.
 
 ### Deciding how long each thing is kept
 

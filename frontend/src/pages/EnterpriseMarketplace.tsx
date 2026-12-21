@@ -112,7 +112,7 @@ export function MarketplaceTab() {
       <div className="ent-box-8">{t('pagina_ent.mk_disponibles')}</div>
       <div className="ent-grid-4">
         {conCodigo.map(c => (
-          <Pulsable key={c.slug} className="ent-btn-8 enterpri-sx8 ent-catalogo" onClick={() => setEdicion({ conector: c })}>
+          <Pulsable key={c.slug} className="ent-btn-8 enterprise-page-boton-redondeado ent-catalogo" onClick={() => setEdicion({ conector: c })}>
             <div className="ent-box-9" aria-hidden><Plug size={20} /></div>
             <div className="ent-box-10">{c.name}</div>
             <div className="u-text2-xs">{c.description}</div>

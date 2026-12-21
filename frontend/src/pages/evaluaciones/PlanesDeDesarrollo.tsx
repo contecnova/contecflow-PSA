@@ -46,7 +46,7 @@ export function DevPlansTab({ subjectId, subjectName }: { subjectId?: string; su
   return (
     <div className="ds-stack perf-box-3">
       <div className="ds-row-between">
-        <div className="ds-eyebrow performance-reviews-page-e13">
+        <div className="ds-eyebrow performance-reviews-page-grupo-en-linea">
           <MapIcon size={12} /> {traducir('performancereviews.planes_de_desarrollo_de')} {subjectName}
         </div>
         <Button size="sm" onClick={() => setCreating(true)}>
@@ -73,12 +73,12 @@ export function DevPlansTab({ subjectId, subjectName }: { subjectId?: string; su
                 }}
                >
                 <div className="ds-row-between">
-                  <div className="performance-reviews-page-e8">
-                    <div className="performance-reviews-page-e17">
+                  <div className="performance-reviews-page-columna-flexible">
+                    <div className="performance-reviews-page-cifra-grande">
                       {p.title}
                     </div>
                     <div className="ds-row-wrap perf-box-4">
-                      <span className="perf-label-11 performance-reviews-page-e2" style={{ '--performance-reviews-page-color': cfg.color } as CSSProperties}>
+                      <span className="perf-label-11 performance-reviews-page-valor-coloreado" style={{ '--performance-reviews-page-color': cfg.color } as CSSProperties}>
                         {t(cfg.label)}
                       </span>
                       <span className="ds-muted u-xs">
@@ -98,7 +98,7 @@ export function DevPlansTab({ subjectId, subjectName }: { subjectId?: string; su
                   </div>
                   <div className="perf-input-2">
                     <ScoreBar value={p.progress_pct / 20} max={5} />
-                    <div className={`perf-box-33 ${p.progress_pct >= 70 ? 'performa-sx7' : 'performa-sx11'}`}>
+                    <div className={`perf-box-33 ${p.progress_pct >= 70 ? 'performance-reviews-page-estado-enviado' : 'performance-reviews-page-texto-secundario'}`}>
                       {p.progress_pct}%
                     </div>
                   </div>
@@ -166,7 +166,7 @@ function NewDevPlanModal({ subjectId, plan, onClose }: { subjectId?: string; pla
 
   return (
     <Modal open onClose={onClose}
-      title={<span className="performance-reviews-page-e7">
+      title={<span className="performance-reviews-page-etiqueta-en-linea">
         <MapIcon size={16} /> {plan ? t('pagina_perf.editar_plan') : traducir('performancereviews.nuevo_plan_de_desarrollo')}
       </span>}>
       <div className="ds-stack">
@@ -207,13 +207,13 @@ function NewDevPlanModal({ subjectId, plan, onClose }: { subjectId?: string; pla
             <Plus /> {traducir('performancereviews.anadir_objetivo')}
           </Button>
         </div>}
-        <div className="performance-reviews-page-e12">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('pagina_perf.cancelar')}</Button>
           <Button onClick={() => mutate()} disabled={!form.title.trim() || isPending}
             loading={isPending}>
             <Save />{' '}{t(plan ? 'common.save' : 'pagina_perf.crear_plan')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -264,7 +264,7 @@ function DevPlanModal({ planId, onClose }: { planId: string; onClose: () => void
 
   return (
     <Modal open onClose={onClose}
-      title={<span className="performance-reviews-page-e7">
+      title={<span className="performance-reviews-page-etiqueta-en-linea">
         <MapIcon size={16} /> {plan.title}
       </span>}
       subtitle={t('pagina_perf.completado_2', { subject_name: plan.subject_name, progress_pct: plan.progress_pct })}>
@@ -272,7 +272,7 @@ function DevPlanModal({ planId, onClose }: { planId: string; onClose: () => void
         <div className="ds-row-wrap">
           {Object.entries(PLAN_STATUS_CFG).map(([k, v]) => (
             <Pulsable key={k} onClick={() => setStatus(k)}
-              className={`perf-btn-3 performa-sx4 performance-reviews-page-opcion${plan.status === k ? ' performance-reviews-page-opcion--activa' : ''}`}>
+              className={`perf-btn-3 performance-reviews-page-boton-redondeado performance-reviews-page-opcion${plan.status === k ? ' performance-reviews-page-opcion--activa' : ''}`}>
               {t(v.label)}
             </Pulsable>
           ))}
@@ -301,8 +301,8 @@ function DevPlanModal({ planId, onClose }: { planId: string; onClose: () => void
               {plan.goals.map(g => {
                 return (
                   <div key={g.id} className="ds-row-between ds-card ds-card--inset perf-card-3">
-                    <div className="performance-reviews-page-e8">
-                      <div className="performance-reviews-page-e9">
+                    <div className="performance-reviews-page-columna-flexible">
+                      <div className="performance-reviews-page-valor-medio">
                         {g.title}
                       </div>
                       <div className="ds-muted u-xs">

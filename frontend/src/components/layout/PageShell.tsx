@@ -33,7 +33,7 @@ export default function PageShell({ children, maxWidth = 'default', dense = fals
   }
   return (
     <div
-      className={`${`page-content ${className}`.trim() || ''} ${maxWidth === 'full' ? 'page-shell-m1' : ''} ${dense ? 'page-shell-m2' : ''}`}
+      className={`${`page-content ${className}`.trim() || ''} ${maxWidth === 'full' ? 'page-shell-ancho-libre' : ''} ${dense ? 'page-shell-relleno-reducido' : ''}`}
       style={style || {}}
     >
       {children}

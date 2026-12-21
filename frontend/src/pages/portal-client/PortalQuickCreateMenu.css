@@ -54,7 +54,7 @@
 }
 
 /* ── Estilos estaticos extraidos de PortalQuickCreateMenu.tsx (#17) ── */
-.portalqu-sx1 {
+.portal-quick-create-menu-ventana {
   position: fixed;
   top: 52px;
   right: 16px;
@@ -67,12 +67,12 @@
   overflow: hidden;
   font-family: inherit;
 }
-.portalqu-sx2.portalqu-sx2 {
+.portal-quick-create-menu-opcion-redondeada.portal-quick-create-menu-opcion-redondeada {
   border-radius: var(--radius-md);
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.portal-quick-create-menu-e1 {
+.portal-quick-create-menu-tarjeta-dinamica {
   background: var(--portal-quick-create-menu-background);
   border: var(--portal-quick-create-menu-border);
 }

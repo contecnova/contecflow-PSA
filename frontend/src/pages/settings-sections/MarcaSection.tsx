@@ -64,10 +64,10 @@ export default function MarcaSection() {
         </label>
       ))}
       <div aria-hidden className="marcsect-box-3">
-        <div className="marcsect-box-6 marca-section-e1" style={{ '--marca-section-background': form.primary_color || MARCA_POR_DEFECTO.fondo, '--marca-section-color': form.text_color || MARCA_POR_DEFECTO.texto } as CSSProperties}>
+        <div className="marcsect-box-6 marca-section-factura-dinamica" style={{ '--marca-section-background': form.primary_color || MARCA_POR_DEFECTO.fondo, '--marca-section-color': form.text_color || MARCA_POR_DEFECTO.texto } as CSSProperties}>
           {form.app_name || data.app_name} · {t('marca.ejemplo_factura')}
         </div>
-        <div className="marcsect-box-7 marca-section-e2" style={{ '--marca-section-background': form.accent_color || 'var(--accent)' } as CSSProperties} />
+        <div className="marcsect-box-7 marca-section-fondo-dinamico" style={{ '--marca-section-background': form.accent_color || 'var(--accent)' } as CSSProperties} />
       </div>
       <div className="u-row-8">
         <Button icon={<Save />} onClick={guardar}>{t('marca.guardar')}</Button>

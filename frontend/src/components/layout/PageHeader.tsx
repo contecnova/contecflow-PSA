@@ -234,7 +234,7 @@ export default function PageHeader({
   const metas = meta && meta.length > 0 && meta.map((m, i) => (
     <div key={i} className="pagehead-row-5">
       {m.icon && <span className="pagehead-box-3">{m.icon}</span>}
-      <span className="page-header-e7" style={{ '--page-header-color': m.color || 'var(--text-2)' } as CSSProperties}>{m.value}</span>
+      <span className="page-header-icono-coloreado" style={{ '--page-header-color': m.color || 'var(--text-2)' } as CSSProperties}>{m.value}</span>
       {m.label && <span className="u-text3">{m.label}</span>}
     </div>
   ))
@@ -242,7 +242,7 @@ export default function PageHeader({
     if (!actions && !exportar && !metas) return null
     return (
       <div className="pagehead-barra">
-        {metas && <div className="pagehead-row-7 page-header-m6 pagehead-barra__meta">{metas}</div>}
+        {metas && <div className="pagehead-row-7 page-header-descripcion-sin-sangria pagehead-barra__meta">{metas}</div>}
         <div className="pagehead-row-6 pagehead-barra__acciones">
           {actions}
           {exportar}
@@ -256,7 +256,7 @@ export default function PageHeader({
   const migas = incrustacion ? undefined : breadcrumb
   const Titulo = incrustada ? 'h2' : 'h1'
   return (
-    <div className={`${sticky && !incrustada ? 'sticky-top sticky-top--shadow' : ''} pagehead-sx1 ${sticky && !incrustada ? 'page-header-m1' : 'page-header-m2'}${incrustada ? ' pagehead--incrustada' : ''}`}>
+    <div className={`${sticky && !incrustada ? 'sticky-top sticky-top--shadow' : ''} pagehead-cabecera ${sticky && !incrustada ? 'page-header-con-aire-superior' : 'page-header-sin-aire-superior'}${incrustada ? ' pagehead--incrustada' : ''}`}>
       {/* Breadcrumb */}
       {migas && (
         <div className="pagehead-row-2">
@@ -264,9 +264,9 @@ export default function PageHeader({
             <span key={i} className="u-row-center-6">
               {i > 0 && <span className="pagehead-txt-1">›</span>}
               {crumb.onClick ? (
-                <Pulsable className={`pagehead-box-4 ${i === migas.length - 1 ? 'page-header-m3' : 'page-header-m4'}`} onClick={crumb.onClick}>{crumb.label}</Pulsable>
+                <Pulsable className={`pagehead-box-4 ${i === migas.length - 1 ? 'page-header-miga-inactiva' : 'page-header-miga-activa'}`} onClick={crumb.onClick}>{crumb.label}</Pulsable>
               ) : (
-                <span className={`pagehead-txt-2 ${i === migas.length - 1 ? 'page-header-m3' : 'page-header-m4'}`}>{crumb.label}</span>
+                <span className={`pagehead-txt-2 ${i === migas.length - 1 ? 'page-header-miga-inactiva' : 'page-header-miga-activa'}`}>{crumb.label}</span>
               )}
             </span>
           ))}
@@ -289,13 +289,13 @@ export default function PageHeader({
             </Titulo>
           </div>
           {subtitulo && (
-            <p className={`pagehead-box-5 ${icon ? 'page-header-m5' : 'page-header-m6'}`}>
+            <p className={`pagehead-box-5 ${icon ? 'page-header-descripcion-con-sangria' : 'page-header-descripcion-sin-sangria'}`}>
               {subtitulo}
             </p>
           )}
           {/* Meta tags */}
           {metas && (
-            <div className={`pagehead-row-7 ${icon ? 'page-header-m5' : 'page-header-m6'}`}>
+            <div className={`pagehead-row-7 ${icon ? 'page-header-descripcion-con-sangria' : 'page-header-descripcion-sin-sangria'}`}>
               {metas}
             </div>
           )}

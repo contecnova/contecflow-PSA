@@ -172,7 +172,7 @@ export default function PerformanceReviewsPage() {
           {/* Acceso a mi evolución 360° (siempre visible en la pestaña) */}
           <div className="ds-card--inset perf-row-17">
             <div>
-              <div className="performance-reviews-page-e16">
+              <div className="performance-reviews-page-valor-fuerte">
                 {traducir('performancereviews.mi_evolucion_360')}
               </div>
               <div className="ds-muted u-xs">

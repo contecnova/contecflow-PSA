@@ -23,9 +23,9 @@ import './LangSelector.css'
 export default function LangSelector({ dark = false, style = {} }) {
   const { lang, setLang } = useAppLang();
   return (
-    <div className="lang-selector-e4" style={style}>
+    <div className="lang-selector-lista" style={style}>
       {AVAILABLE_LANGUAGES.map(l => (
-        <Pulsable className={`langsele-box-1 langsele-sx1 lang-selector-opcion${lang === l.code ? ' lang-selector-opcion--activa' : ''}${dark ? ' lang-selector-opcion--oscuro' : ''}`}
+        <Pulsable className={`langsele-box-1 lang-selector-boton-redondeado lang-selector-opcion${lang === l.code ? ' lang-selector-opcion--activa' : ''}${dark ? ' lang-selector-opcion--oscuro' : ''}`}
           key={l.code}
           onClick={() => setLang(l.code)}
           title={l.label}

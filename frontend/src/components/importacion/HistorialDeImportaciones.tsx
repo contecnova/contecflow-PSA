@@ -31,7 +31,7 @@ export default function HistorialDeImportaciones({ entidades }: { entidades: Rec
   const entidad = (j: TrabajoDeImportacion) => entidades[j.entity_type] || j.entity_type
   const estado = (j: TrabajoDeImportacion) => <StatusBadge kind={ESTADOS[j.status ?? ''] ?? 'neutral'} caps={false}>{etiquetaCodigo(t, 'import_data.estado', j.status)}</StatusBadge>
   return (
-    <div className="ds-card ds-card--plano import-page-e5">
+    <div className="ds-card ds-card--plano import-page-historial">
       <div className="impt-box-11">{t('import_data.import_history')}</div>
       {isLoading ? <Cargando compacto /> : trabajos.length === 0 ? <EmptyState icon={<History />} title={t('import_data.no_imports')} /> : trabajos.map(j => (
         <Pulsable key={j.id} className="impt-grid-3" onClick={() => setAbierto(j)}>

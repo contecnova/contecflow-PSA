@@ -1,10 +1,13 @@
-from typing import Literal, Optional, List
-from pydantic import BaseModel, Field
+from typing import Annotated, Literal, Optional, List
+from pydantic import BaseModel, Field, StringConstraints
 from app.core.topes_de_texto import TextoCodigo
 
 #: Niveles de riesgo de una regla SoD. Revisión GRC 16-11-2026: era texto libre
 #: y la pantalla pintaba color y nombre sólo para estos cuatro.
 NivelDeRiesgo = Literal["critical", "high", "medium", "low"]
+
+#: Nombre de una regla SoD (PENDIENTE 95a, migración 379): obligatorio y sin espacios sueltos («  » es vacío).
+NombreDeReglaSod = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 
 
 class PermissionUpdate(BaseModel):
@@ -12,6 +15,8 @@ class PermissionUpdate(BaseModel):
 
 
 class SodRuleIn(BaseModel):
+    """Alta de una regla SoD. El código («SOD-001») lo pone la numeración común; no se envía."""
+    name: NombreDeReglaSod = Field(..., description="Nombre de la regla (obligatorio)")
     module_a: str = Field(..., min_length=1, max_length=80, description="Módulo de la primera acción del conflicto SoD")
     action_a: str = Field(..., min_length=1, max_length=30, description="Acción del primer módulo en conflicto")
     module_b: str = Field(..., min_length=1, max_length=80, description="Módulo de la segunda acción del conflicto SoD")
@@ -30,6 +35,7 @@ class SodRuleUpdate(BaseModel):
     `is_active` de cualquier tipo) y los módulos y acciones se ignoraban en
     silencio aunque la pantalla de edición dejaba cambiarlos.
     """
+    name: Optional[NombreDeReglaSod] = None
     module_a: Optional[str] = Field(None, min_length=1, max_length=80)
     action_a: Optional[str] = Field(None, min_length=1, max_length=30)
     module_b: Optional[str] = Field(None, min_length=1, max_length=80)

@@ -253,7 +253,7 @@ function InstanceModal({ id: inicial, onClose }: { id: string; onClose: () => vo
         : isLoading || !data ? <Spinner /> : (
         <div className="u-stack-10">
           <div className="u-sm">
-            <strong className="bpm-run-panel-e1" style={{ '--bpm-run-panel-color': STATUS_COLOR[data.status] } as CSSProperties}>{textoEstado(t, data.status)}</strong>
+            <strong className="bpm-run-panel-valor-coloreado" style={{ '--bpm-run-panel-color': STATUS_COLOR[data.status] } as CSSProperties}>{textoEstado(t, data.status)}</strong>
             {' · '}v{data.version}
             {data.business_key ? ` · ${t('bpm.clave_de_negocio')}: ${data.business_key}` : ''}
             {data.started_by_name ? ` · ${t('bpm.iniciada_por', { name: data.started_by_name })}` : ''}
@@ -270,7 +270,7 @@ function InstanceModal({ id: inicial, onClose }: { id: string; onClose: () => vo
                 <tr key={s.id}>
                   <td>{s.name ? traducirTexto(t, lang, s.name) : t('legible.paso_sin_nombre')}</td>
                   <td className="u-text2-xs">{textoTipo(t, s.element_type)}{s.status === 'active' && s.wait_kind ? ` · ${textoEspera(t, s.wait_kind)}` : ''}</td>
-                  <td><span className="bpm-run-panel-e1" style={{ '--bpm-run-panel-color': STATUS_COLOR[s.status] } as CSSProperties}>{textoEstado(t, s.status)}</span>
+                  <td><span className="bpm-run-panel-valor-coloreado" style={{ '--bpm-run-panel-color': STATUS_COLOR[s.status] } as CSSProperties}>{textoEstado(t, s.status)}</span>
                     {s.overdue && <span className="bpm-vencida"> · {t('bpm.fuera_de_plazo')}</span>}</td>
                   <td className="u-xs">{s.status === 'active' ? (s.human ? textoAsignacion(t, s) : '—') : (s.completed_by_name || '—')}</td>
                   <td className="u-xs">{fmtDateTime(s.completed_at || s.due_at || s.created_at)}</td>
@@ -453,7 +453,7 @@ export default function BpmRunPanel() {
               {instances.map(i => (
                 <tr key={i.id}>
                   <td>{i.process_name}{i.business_key ? <span className="u-text2-xs"> · {i.business_key}</span> : null}</td>
-                  <td className="bpm-run-panel-e1" style={{ '--bpm-run-panel-color': STATUS_COLOR[i.status] } as CSSProperties}>
+                  <td className="bpm-run-panel-valor-coloreado" style={{ '--bpm-run-panel-color': STATUS_COLOR[i.status] } as CSSProperties}>
                     {textoEstado(t, i.status)}{(i.incidents ?? 0) > 0 && <span className="bpm-vencida"> · {t('bpm.n_incidentes', { n: i.incidents })}</span>}
                   </td>
                   <td className="u-xs">{(i.active_steps || []).join(', ') || '—'}</td>

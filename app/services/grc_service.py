@@ -201,7 +201,7 @@ def celdas_vivas(fastapi_app, roles) -> set:
             for a in acciones for r in roles}
 
 
-def _descripcion_de_regla(db: Session, regla: dict, organization_id: Optional[str]) -> str:
+def _descripcion_de_regla(db: Session, regla: dict, organization_id: Optional[str], idioma: Optional[str] = None) -> str:
     """La descripción que se guarda: las de serie son claves `sod.*` de `textos_de_salida` y se escriben
     en el idioma de la empresa (23-11-2026; antes castellano fijo). Una descripción propia se respeta."""
     d = regla["description"]
@@ -209,13 +209,46 @@ def _descripcion_de_regla(db: Session, regla: dict, organization_id: Optional[st
         return d
     from app.services.formato_regional import idioma_de_salida
     from app.services.textos_de_salida import texto
-    return texto(d, idioma_de_salida(db, org_id=organization_id))
+    return texto(d, idioma or idioma_de_salida(db, org_id=organization_id))
 
 
 def _clave_de_regla(regla: dict) -> Optional[str]:
     """La clave `sod.*` de la descripción de serie (migración 200), o None si es propia."""
     d = regla["description"]
     return d if d.startswith("sod.") else None
+
+
+def _clave_de_nombre(regla: dict) -> Optional[str]:
+    """La clave `sod_nombre.*` del nombre de serie (migración 379): la de la descripción con otro prefijo."""
+    clave = _clave_de_regla(regla)
+    return "sod_nombre." + clave[len("sod."):] if clave else None
+
+
+def codigo_de_regla_sod(db: Session, organization_id: Optional[str], existe=None) -> str:
+    """El siguiente código «SOD-001» de la empresa (numeración común, PENDIENTE 95a). `existe`: al sembrar una
+    empresa sin reglas no hay códigos ocupados que buscar en la tabla (una consulta menos por regla)."""
+    from app.services.numbering import PREFIJO_REGLA_SOD, siguiente_codigo
+    return siguiente_codigo(db, "sod_rule", prefijo=PREFIJO_REGLA_SOD, relleno=3, org_id=organization_id,
+                            existe=existe)
+
+
+def _regla_de_serie(db: Session, r: dict, organization_id: str, idioma: Optional[str] = None,
+                    existe=None) -> SodRule:
+    """Una regla de `DEFAULT_SOD_RULES` para esa empresa, con su código y su nombre en el idioma de la empresa.
+    `idioma` y `existe`: al sembrar varias, se resuelven una vez para todas (sin consultas por regla)."""
+    from app.services.formato_regional import idioma_de_salida
+    from app.services.textos_de_salida import texto
+    idioma = idioma or idioma_de_salida(db, org_id=organization_id)
+    clave_nombre = _clave_de_nombre(r)
+    return SodRule(id=str(uuid.uuid4()), organization_id=organization_id,
+                   code=codigo_de_regla_sod(db, organization_id, existe),
+                   name=texto(clave_nombre, idioma) if clave_nombre else r["description"][:200],
+                   nombre_clave=clave_nombre,
+                   module_a=r["module_a"], action_a=r["action_a"],
+                   module_b=r["module_b"], action_b=r["action_b"],
+                   risk=r["risk"], description=_descripcion_de_regla(db, r, organization_id, idioma),
+                   texto_clave=_clave_de_regla(r),
+                   roles_conflict=json.dumps(r["roles_conflict"]))
 
 
 def ensure_sod_seeded(db: Session, default_sod_rules: list, organization_id: Optional[str] = None,
@@ -242,14 +275,16 @@ def ensure_sod_seeded(db: Session, default_sod_rules: list, organization_id: Opt
         if q.count():
             _anadir_reglas_nuevas_una_vez(db, default_sod_rules, organization_id, commit)
             return
-        db.bulk_save_objects([
-            SodRule(id=str(uuid.uuid4()), organization_id=organization_id,
-                    module_a=r["module_a"], action_a=r["action_a"],
-                    module_b=r["module_b"], action_b=r["action_b"],
-                    risk=r["risk"], description=_descripcion_de_regla(db, r, organization_id),
-                    texto_clave=_clave_de_regla(r),
-                    roles_conflict=json.dumps(r["roles_conflict"]))
-            for r in default_sod_rules])
+        # Empresa sin reglas: ningún código está ocupado y el idioma es uno para todas (95a: `/grc/sod-check` llegó
+        # a 133 consultas buscando idioma y código ocupado regla a regla; ahora pasa el tope de 100).
+        from app.services.formato_regional import idioma_de_salida
+        idioma, usados = idioma_de_salida(db, org_id=organization_id), set()
+
+        def _libre(codigo: str) -> bool:
+            ocupado = codigo in usados
+            usados.add(codigo)
+            return ocupado
+        db.bulk_save_objects([_regla_de_serie(db, r, organization_id, idioma, _libre) for r in default_sod_rules])
         if commit:
             db.commit()
         else:
@@ -294,12 +329,7 @@ def _anadir_lote_una_vez(db: Session, default_sod_rules: list, organization_id, 
     for r in default_sod_rules:
         clave = (r["module_a"], r["action_a"], r["module_b"], r["action_b"])
         if clave in nuevas and clave not in existentes:
-            db.add(SodRule(id=str(uuid.uuid4()), organization_id=organization_id,
-                           module_a=r["module_a"], action_a=r["action_a"],
-                           module_b=r["module_b"], action_b=r["action_b"],
-                           risk=r["risk"], description=_descripcion_de_regla(db, r, organization_id),
-                           texto_clave=_clave_de_regla(r),
-                           roles_conflict=json.dumps(r["roles_conflict"])))
+            db.add(_regla_de_serie(db, r, organization_id))
     db.add(AppSetting(key=clave_marca, value="1", organization_id=organization_id))
     db.commit() if commit else db.flush()
 
@@ -411,12 +441,13 @@ def _sod_de(db: Session, organization_id: Optional[str]):
 
 
 def list_sod_rules_db(db: Session, organization_id: Optional[str] = None):
-    """Las reglas SoD de la empresa, por riesgo."""
-    return _sod_de(db, organization_id).order_by(SodRule.risk).all()
+    """Las reglas SoD de la empresa, por código (PENDIENTE 95a; antes por riesgo, que ordenaba por el texto)."""
+    return _sod_de(db, organization_id).order_by(SodRule.code).all()
 
 
 def create_sod_rule_db(
     db: Session,
+    name: str,
     module_a: str, action_a: str,
     module_b: str, action_b: str,
     risk: str, description: Optional[str],
@@ -428,11 +459,12 @@ def create_sod_rule_db(
     """Create and persist a new SodRule. Returns the new rule (before commit).
 
     Revisión GRC 16-11-2026: la empresa se nombra (antes dependía de que la
-    sesión la sellara al hacer flush).
+    sesión la sellara al hacer flush). PENDIENTE 95a: nombre propio y código de la serie común.
     """
     rule = SodRule(
         id=str(uuid.uuid4()),
         organization_id=organization_id,
+        code=codigo_de_regla_sod(db, organization_id), name=name,
         module_a=module_a, action_a=action_a,
         module_b=module_b, action_b=action_b,
         risk=risk, description=description,
@@ -525,24 +557,42 @@ def get_sod_rule_or_404(db: Session, rule_id: str, organization_id: Optional[str
 
 #: Campos de una regla SoD que se pueden cambiar (revisión GRC 16-11-2026:
 #: también los módulos y acciones, que la pantalla de edición deja cambiar).
-CAMPOS_EDITABLES_SOD = ("module_a", "action_a", "module_b", "action_b", "risk", "description", "is_active",
+CAMPOS_EDITABLES_SOD = ("name", "module_a", "action_a", "module_b", "action_b", "risk", "description", "is_active",
                         "roles_conflict", "mitigated_by_workflow_id")
 
 
 def update_sod_rule_db(db: Session, rule, payload: dict) -> None:
     """Apply allowed field updates to a SodRule and commit."""
     for k, v in payload.items():
-        if k in CAMPOS_EDITABLES_SOD:
+        if k in CAMPOS_EDITABLES_SOD and not _sin_cambio(rule, k, v):
             if k == "roles_conflict":
                 v = json.dumps(v or [])
             if k == "mitigated_by_workflow_id":
                 v = v or None
-            if k == "description":
-                # Migración 200: un texto escrito a mano deja de ser el de serie.
-                rule.texto_clave = None
-                rule.texto_params = None
+            _soltar_texto_de_serie(rule, k)
             setattr(rule, k, v)
     db.commit()
+
+
+def _sin_cambio(rule, campo: str, valor) -> bool:
+    """Nombre vacío (no se borra) o texto igual al que se ve: no se toca, y la regla de serie sigue traduciéndose
+    (la pantalla de edición reenvía el nombre y la descripción pintados aunque no se cambien)."""
+    if campo == "name":
+        return not valor or valor == nombre_de_regla_sod(rule)
+    if campo == "description":
+        from app.services.textos_guardados import pintar_campo
+        return bool(rule.texto_clave) and valor == pintar_campo(rule, "description", clave="texto_clave",
+                                                                params="texto_params")
+    return False
+
+
+def _soltar_texto_de_serie(rule, campo: str) -> None:
+    """Migraciones 200 y 379: un texto escrito a mano deja de ser el de serie (y de traducirse)."""
+    if campo == "description":
+        rule.texto_clave = None
+        rule.texto_params = None
+    elif campo == "name":
+        rule.nombre_clave = None
 
 
 def delete_sod_rule_db(db: Session, rule, user_id: Optional[str] = None) -> None:
@@ -570,7 +620,8 @@ def list_violations_db(db: Session, resolved: Optional[bool], limit: int,
                        organization_id: Optional[str] = None):
     """Return SodViolation rows (de esa empresa), optionally filtered by resolved status."""
     from sqlalchemy.orm import joinedload
-    q = _de_la_empresa(db, SodViolation, organization_id).options(joinedload(SodViolation.user))
+    q = _de_la_empresa(db, SodViolation, organization_id).options(joinedload(SodViolation.user),
+                                                                  joinedload(SodViolation.rule))
     if resolved is not None:
         q = q.filter(SodViolation.resolved == resolved)
     return q.order_by(SodViolation.detected_at.desc()).limit(limit).all()
@@ -622,11 +673,17 @@ def list_audit_log_db(
 
 # ── Serialization helpers ───────────────────────────────────────────────────────────
 
+def nombre_de_regla_sod(r) -> Optional[str]:
+    """El nombre de la regla en el idioma de quien mira (las de serie, por `nombre_clave`)."""
+    from app.services.textos_guardados import pintar_campo
+    return pintar_campo(r, "name", clave="nombre_clave") if r is not None else None
+
+
 def serialize_sod_rule(r) -> dict:
     import json as _json
     from app.services.textos_guardados import pintar_campo as _pintar_campo
     return {
-        "id": r.id, "module_a": r.module_a, "action_a": r.action_a,
+        "id": r.id, "code": r.code, "name": nombre_de_regla_sod(r), "module_a": r.module_a, "action_a": r.action_a,
         "module_b": r.module_b, "action_b": r.action_b,
         "risk": r.risk, "description": _pintar_campo(r, "description", clave="texto_clave", params="texto_params"),
         "is_active": r.is_active,
@@ -639,6 +696,8 @@ def serialize_sod_rule(r) -> dict:
 def serialize_violation(v) -> dict:
     return {
         "id": v.id, "rule_id": v.rule_id,
+        # PENDIENTE 95a: la regla incumplida por su código y nombre (nunca su id en pantalla).
+        "rule_code": v.rule.code if v.rule else None, "rule_name": nombre_de_regla_sod(v.rule),
         "user_id": v.user_id,
         "user_name": v.user.full_name if v.user else None,
         "role": v.role,

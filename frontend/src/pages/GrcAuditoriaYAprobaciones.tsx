@@ -59,13 +59,13 @@ export function AuditLogTab() {
           {log.map((e: AuditEvent) => {
             const sc = SEV_COLOR[e.severity || ''] || 'var(--text-2)'
             return (
-              <div key={e.id} className="ds-card ds-card--compacto grc-page-e11" style={{ '--grc-page-border-left': `3px solid ${sc}` } as CSSProperties}>
+              <div key={e.id} className="ds-card ds-card--compacto grc-page-fila-borde-dinamico" style={{ '--grc-page-border-left': `3px solid ${sc}` } as CSSProperties}>
                 <div className="grc-row-15">
                   <div className="u-row-center-8">
                     <span className="grc-label-3" aria-hidden>{ACTION_ICONS[e.action_type || ''] || <ClipboardList size={14} />}</span>
                     <span className="u-text1-sm-600">{t(`grc.evento_${e.action_type}`)}</span>
                     {e.resource_type && <span className="grc-card-10">{etiquetaDeTipo(traducir, e.resource_type)}</span>}
-                    <span className="grc-label-8 grc-page-e12" style={{ '--grc-page-color': sc, '--grc-page-background': alpha(sc, '15') } as CSSProperties}>{t(`grc.severidad_${e.severity}`)}</span>
+                    <span className="grc-label-8 grc-page-etiqueta-dinamica" style={{ '--grc-page-color': sc, '--grc-page-background': alpha(sc, '15') } as CSSProperties}>{t(`grc.severidad_${e.severity}`)}</span>
                   </div>
                   <span className="grc-label-9">{fmtDateTime(e.timestamp)}</span>
                 </div>
@@ -126,7 +126,7 @@ export function ApprovalsTab() {
                     : <span className="grc-label-11">{wf.name}</span>}
                   <span className="grc-card-13">{etiquetaDeTipo(traducir, wf.entity_type)}</span>
                 </div>
-                <span className={`grc-label-12 ${wf.is_active ? 'grcpage-sx10' : 'grcpage-sx12'}`}>
+                <span className={`grc-label-12 ${wf.is_active ? 'grc-page-estado-correcto' : 'grc-page-estado-inactivo'}`}>
                   {wf.is_active ? t('pagina_grc.activo') : t('pagina_grc.inactivo')}
                 </span>
               </div>

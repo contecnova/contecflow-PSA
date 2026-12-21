@@ -34,7 +34,8 @@ const EXCEPCIONES: Record<string, string> = {
 const FIJAS_PERMITIDAS: Record<string, string> = {
   'components/ausencias/ausencias.css::.aus-formulario': 'dos zonas (campos + resumen lateral), no una rejilla de campos',
   'components/horas-extra/horas-extra.css::.hext-formulario': 'dos zonas (campos + resumen lateral), no una rejilla de campos',
-  'components/lecciones/FormularioDeLeccion.css::.formulario-de-leccion-m1': 'dos zonas (campos + lateral de 320px), no una rejilla de campos',
+  'components/lecciones/FormularioDeLeccion.css::.formulario-de-leccion-rejilla-con-panel': 'dos zonas (campos + lateral de 320px), no una rejilla de campos',
+  'pages/JiraIntegrationPage.css::.jira-integration-page-rejilla-doble.jira-integration-page-rejilla-doble': 'dos zonas (configuración y acciones a la izquierda, registro a la derecha), no una rejilla de campos',
 }
 
 /** Columnas fijas: `repeat(N, …)` con N literal ≥ 2, o varias pistas `1fr`/`2fr`/`minmax(..)`/`NNpx` seguidas. */

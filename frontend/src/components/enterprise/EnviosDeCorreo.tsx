@@ -34,7 +34,7 @@ export default function EnviosDeCorreo() {
         <EmptyState icon={<Mail />} title={t('enterprise.sin_historial_de_envios')} description={t('pagina_ent.todavia_no_se_han_enviado_correos')} />
       ) : (
         <Table data={envios} onRowClick={setAbierto} columns={[
-          { key: 'status', label: t('common.status'), render: (_v, l) => <span className={l.status === 'sent' ? 'enterpri-sx3' : 'enterpri-sx4'}>{etiq(t, 'pagina_ent.envio', l.status)}</span> },
+          { key: 'status', label: t('common.status'), render: (_v, l) => <span className={l.status === 'sent' ? 'enterprise-page-texto-exito' : 'enterprise-page-texto-peligro'}>{etiq(t, 'pagina_ent.envio', l.status)}</span> },
           { key: 'to', label: t('enterprise.para') },
           { key: 'subject', label: t('pagina_ent.asunto') },
           { key: 'created_at', label: t('approvals.col_date'), render: (_v, l) => fmtDateTime(l.sent_at || l.created_at) },

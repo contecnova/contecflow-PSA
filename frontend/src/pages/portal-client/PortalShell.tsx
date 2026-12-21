@@ -141,14 +141,14 @@ export function PortalShell({ section, onSection, branding, badges, avisosEnVivo
     <div className="portui-row-1">
       {/* ── Sidebar ─────────────────────────────────────────────────────── */}
       <aside
-        className={`${mobileOpen ? 'portal-sidebar portal-sidebar--open' : 'portal-sidebar'} portalui-sx1 ${collapsed ? 'portal-ui-m1' : 'portal-ui-m2'}`}
+        className={`${mobileOpen ? 'portal-sidebar portal-sidebar--open' : 'portal-sidebar'} portal-ui-barra-lateral ${collapsed ? 'portal-ui-barra-lateral-estrecha' : 'portal-ui-barra-lateral-ancha'}`}
       >
         {/* Brand */}
-        <div className={`portui-row-22 ${collapsed ? 'portal-ui-m3' : 'portal-ui-m4'}`}>
+        <div className={`portui-row-22 ${collapsed ? 'portal-ui-cabecera-estrecha' : 'portal-ui-cabecera-ancha'}`}>
           {branding?.logo_url ? (
             <img src={branding.logo_url} alt={branding.brand_name || 'Portal'} loading="lazy" decoding="async" className="portui-box-1" />
           ) : (
-            <div className="portui-row-23 portal-ui-e5" style={{ '--portal-ui-background': `linear-gradient(135deg, ${branding?.primary_color || 'var(--accent)'}, var(--purple))` } as CSSProperties}>◈</div>
+            <div className="portui-row-23 portal-ui-fondo-dinamico" style={{ '--portal-ui-background': `linear-gradient(135deg, ${branding?.primary_color || 'var(--accent)'}, var(--purple))` } as CSSProperties}>◈</div>
           )}
           {!collapsed && (
             <div className="u-flex1-min0">
@@ -160,7 +160,7 @@ export function PortalShell({ section, onSection, branding, badges, avisosEnVivo
               </div>
             </div>
           )}
-          <Pulsable /* eslint-disable-line contec/sin-boton-de-icono-propio -- excepción: cromo de navegación del portal (plegar menú) */ className={`portui-box-25 ${collapsed ? 'portal-ui-m6' : 'portal-ui-m7'}`}
+          <Pulsable /* eslint-disable-line contec/sin-boton-de-icono-propio -- excepción: cromo de navegación del portal (plegar menú) */ className={`portui-box-25 ${collapsed ? 'portal-ui-boton-oculto' : 'portal-ui-boton-visible'}`}
             onClick={() => setCollapsed(c => !c)}
             aria-label={collapsed ? traducir('portalui.expandir_menu') : tr('sidebar_collapse', 'Contraer menú')}
             title={tr('sidebar_collapse', 'Contraer menú')}
@@ -195,7 +195,7 @@ export function PortalShell({ section, onSection, branding, badges, avisosEnVivo
                   const active = section === it.id
                   const badge = badges?.[it.id]
                   return (
-                    <Pulsable className={`portui-row-24 ${collapsed ? 'portal-ui-m8' : 'portal-ui-m9'} ${active ? 'portal-ui-m10' : 'portal-ui-m11'}`}
+                    <Pulsable className={`portui-row-24 ${collapsed ? 'portal-ui-enlace-centrado' : 'portal-ui-enlace-a-la-izquierda'} ${active ? 'portal-ui-enlace-activo' : 'portal-ui-enlace-inactivo'}`}
                       key={it.id}
                       onClick={() => { onSection(it.id); setMobileOpen(false) }}
                       title={collapsed ? tr(it.labelKey, it.fallback) : undefined}
@@ -286,7 +286,7 @@ export function PortalShell({ section, onSection, branding, badges, avisosEnVivo
 
       {/* Mobile overlay */}
       {mobileOpen && (
-        <div role="presentation" onClick={() => setMobileOpen(false)} className="portalui-sx3" />
+        <div role="presentation" onClick={() => setMobileOpen(false)} className="portal-ui-velo-movil" />
       )}
 
       {/* Asistente único: montado siempre para que la conversación siga al cambiar de sección. */}

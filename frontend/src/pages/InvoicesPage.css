@@ -212,40 +212,24 @@
 }
 
 /* ── Estilos en linea extraidos de InvoicesPage.tsx (#17): estaticos, alternancias por className y valores por variable CSS ── */
-.invoices-sx1 {
+.invoices-page-barra-sin-margen {
   margin-bottom: 0;
 }
-.invoices-sx2.invoices-sx2 {
-  color: var(--text-3);
-  cursor: wait;
-}
-.invoices-sx3.invoices-sx3 {
-  color: var(--success);
-  cursor: pointer;
-}
-.invoices-sx4.invoices-sx4 {
+.invoices-page-sync-pendiente.invoices-page-sync-pendiente {
   color: var(--text-3);
 }
-.invoices-sx5.invoices-sx5 {
+.invoices-page-sync-aviso.invoices-page-sync-aviso {
   color: var(--warning);
 }
-.invoices-sx6.invoices-sx6 {
+.invoices-page-estado-vencida.invoices-page-estado-vencida {
   color: var(--danger);
 }
-.invoices-sx7.invoices-sx7 {
-  color: var(--text-2);
-}
-.invoices-sx8.invoices-sx8 {
-  cursor: wait;
-  color: var(--warning);
-}
-.invoices-sx9.invoices-sx9 {
-  cursor: pointer;
+.invoices-page-estado-normal.invoices-page-estado-normal {
   color: var(--text-2);
 }
 
 
-.invoices-page-e4 {
+.invoices-page-selector-estado {
   background: var(--surface-3);
   border: 1px solid var(--surface-4);
   border-radius: var(--radius-md);
@@ -260,16 +244,16 @@
   min-width: 0;
   max-width: 100%;
 }
-.invoices-page-e7 {
+.invoices-page-tabla-desplazable {
   overflow-x: auto;
 }
-.invoices-page-e8 {
+.invoices-page-rejilla-dinamica {
   grid-template-columns: var(--invoices-page-grid-template-columns);
 }
-.invoices-page-m5 {
+.invoices-page-selector-estado-filtrado {
   color: var(--accent);
 }
-.invoices-page-m6 {
+.invoices-page-selector-estado-todos {
   color: var(--text-1);
 }
 /* <<< estilos-en-linea */

@@ -1,17 +1,17 @@
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.confirm-context-e1 {
+.confirm-context-mensaje {
   color: var(--text-2);
   font-size: var(--text-md);
   line-height: 1.6;
   white-space: pre-line;
 }
-.confirm-context-e4 {
+.confirm-context-bloque-motivo {
   display: flex;
   flex-direction: column;
   gap: var(--space-1-5);
   margin-bottom: var(--space-6);
 }
-.confirm-context-e6 {
+.confirm-context-campo-motivo {
   background: var(--surface-3);
   border: 1px solid var(--surface-4);
   border-radius: var(--radius-md);
@@ -22,10 +22,10 @@
   width: 100%;
   resize: vertical;
 }
-.confirm-context-m2 {
+.confirm-context-mensaje-con-motivo {
   margin-bottom: var(--space-4);
 }
-.confirm-context-m3 {
+.confirm-context-mensaje-sin-motivo {
   margin-bottom: var(--space-6);
 }
 /* <<< estilos-en-linea */

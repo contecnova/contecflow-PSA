@@ -32,12 +32,12 @@
 }
 
 /* ── Estilos estaticos extraidos de LeccionesDeOrigen.tsx (#17) ── */
-.leccione-sx1 {
+.lecciones-de-origen-boton-derecha {
   margin-left: auto;
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.lecciones-de-origen-e1 {
+.lecciones-de-origen-valor-coloreado {
   color: var(--lecciones-de-origen-color);
 }
 

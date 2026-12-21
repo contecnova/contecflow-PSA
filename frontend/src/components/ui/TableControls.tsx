@@ -108,7 +108,7 @@ export function SortableTH({ col, sort, onSort, children, style = {}, align = 'l
       type="button"
       onClick={() => onSort(col)}
       aria-label={etiqueta}
-      className={`table-controls-e3 ${align === 'right' ? 'table-controls-m4' : 'table-controls-m5'} ${isActive ? 'table-controls-m6' : 'table-controls-m7'}`} style={style}
+      className={`table-controls-boton-cabecera ${align === 'right' ? 'table-controls-alineado-derecha' : 'table-controls-alineado-izquierda'} ${isActive ? 'table-controls-orden-activo' : 'table-controls-orden-inactivo'}`} style={style}
     >
       {children}
       <SortArrow active={isActive} dir={dir} />
@@ -120,7 +120,7 @@ export function SortableTH({ col, sort, onSort, children, style = {}, align = 'l
 // PENDIENTE 55 [A4]: la cabecera de una columna que no ordena (Acciones, PDF…) en una tabla hecha con <div> en grid,
 // con la misma letra que `SortableTH` (antes un <span> suelto: «Acciones» en minúsculas junto a «TOTAL»).
 export function CabeceraSinOrden({ children, align = 'left' }: { children: ReactNode; align?: 'left' | 'right' }) {
-  return <span className={`table-controls-cabecera ${align === 'right' ? 'table-controls-m4' : 'table-controls-m5'}`}>{children}</span>
+  return <span className={`table-controls-cabecera ${align === 'right' ? 'table-controls-alineado-derecha' : 'table-controls-alineado-izquierda'}`}>{children}</span>
 }
 
 interface SortArrowProps {
@@ -174,7 +174,7 @@ export function ViewToggle({ view, onChange, views = ['list', 'grid'] }: ViewTog
         const def = icons[v] || { icon: v, label: v }
         const active = view === v
         return (
-          <button type="button" aria-pressed={active} className={`uitablcont-box-7 ${active ? 'table-controls-m1' : 'table-controls-m2'}`} key={v} onClick={() => onChange(v)} title={def.label}>
+          <button type="button" aria-pressed={active} className={`uitablcont-box-7 ${active ? 'table-controls-opcion-activa' : 'table-controls-opcion-inactiva'}`} key={v} onClick={() => onChange(v)} title={def.label}>
             {def.icon} <span className="uitablcont-box-2">{def.label}</span>
           </button>
         )
@@ -202,7 +202,7 @@ export function FilterSelect({ value, onChange, options, placeholder, style = {}
   const active = Boolean(value)
   return (
     <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={placeholder}
-      className={`table-controls-e8 ${active ? 'table-controls-m9' : 'table-controls-m10'}`} style={{ ...style, '--table-controls-border': `1px solid ${active ? 'var(--accent)' : 'var(--surface-4)'}` } as CSSProperties}>
+      className={`table-controls-selector-filtro ${active ? 'table-controls-filtro-activo' : 'table-controls-filtro-inactivo'}`} style={{ ...style, '--table-controls-border': `1px solid ${active ? 'var(--accent)' : 'var(--surface-4)'}` } as CSSProperties}>
       <option value="">{placeholder}</option>
       {options.map((o) => {
         const optValue = typeof o === 'string' ? o : o.value

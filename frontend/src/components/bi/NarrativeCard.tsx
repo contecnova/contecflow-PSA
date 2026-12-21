@@ -35,9 +35,9 @@ export default function NarrativeCard({ lang: langFuera, style = {} }: Narrative
   }
 
   return (
-    <div className="ds-card ds-card--plano narrative-card-e10" style={style}>
+    <div className="ds-card ds-card--plano narrative-card-contenido-recortado" style={style}>
       {/* Header bar */}
-      <div className={`narrcard-row-2 ${expanded ? 'narrative-card-m1' : 'narrative-card-m2'}`}
+      <div className={`narrcard-row-2 ${expanded ? 'narrative-card-bloque-con-separador' : 'narrative-card-bloque-sin-separador'}`}
         role="button"
         tabIndex={0}
         onClick={() => setExpanded(e => !e)}
@@ -49,7 +49,7 @@ export default function NarrativeCard({ lang: langFuera, style = {} }: Narrative
         }}
       >
         <div className="u-row-center-10">
-          <span className="narrcard-row-3 narrative-card-e3">
+          <span className="narrcard-row-3 narrative-card-etiqueta-acento">
             <Sparkles size={14} color={COLOR.accent} />
           </span>
           <div>
@@ -67,7 +67,7 @@ export default function NarrativeCard({ lang: langFuera, style = {} }: Narrative
             disabled={isFetching}
             title={t('narrativecard.regenerar_narrativa')}
           >
-            <RefreshCw className={`${isFetching ? 'narrative-card-m6' : 'narrative-card-m7'}`} />
+            <RefreshCw className={`${isFetching ? 'narrative-card-icono-girando' : 'narrative-card-icono-quieto'}`} />
           </IconButton>
           {expanded ? <ChevronUp size={14} color="var(--text-3)" /> : <ChevronDown size={14} color="var(--text-3)" />}
         </div>
@@ -79,11 +79,11 @@ export default function NarrativeCard({ lang: langFuera, style = {} }: Narrative
           {isLoading || isFetching ? (
             <div className="u-stack-10">
               {[80, 100, 65, 90, 55].map((w, i) => (
-                <div className="narrcard-box-2 narrative-card-e8" key={i} style={{ '--narrative-card-width': `${w}%` } as CSSProperties} />
+                <div className="narrcard-box-2 narrative-card-barra-dinamica" key={i} style={{ '--narrative-card-width': `${w}%` } as CSSProperties} />
               ))}
             </div>
           ) : isError ? (
-            <div className="narrcard-row-5 narrative-card-e9">
+            <div className="narrcard-row-5 narrative-card-error-generar">
               <AlertCircle size={14} />
               {t('narrativecard.error_al_generar_la_narrativa_verifica_la')}
             </div>
@@ -91,7 +91,7 @@ export default function NarrativeCard({ lang: langFuera, style = {} }: Narrative
             <>
               <MarkdownText
                 text={data.narrative}
-                className="narrative-card-e11"
+                className="narrative-card-texto-markdown"
               />
               <div className="narrcard-row-1">
                 {data.source && (

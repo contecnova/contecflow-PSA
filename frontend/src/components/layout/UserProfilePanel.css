@@ -345,18 +345,18 @@
 }
 
 /* ── Estilos estaticos extraidos de UserProfilePanel.tsx (#17) ── */
-.userprof-sx1.userprof-sx1 {
+.user-profile-panel-redondeado.user-profile-panel-redondeado {
   border-radius: var(--radius-md);
 }
-.userprof-sx2.userprof-sx2 {
+.user-profile-panel-redondeado.user-profile-panel-redondeado {
   border-radius: var(--radius-md);
 }
-.userprof-sx3.userprof-sx3 {
+.user-profile-panel-redondeado.user-profile-panel-redondeado {
   border-radius: var(--radius-md);
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.user-profile-panel-e1 {
+.user-profile-panel-cajon {
   inset: auto auto 0 0;
   max-width: 100vw;
   border: none;
@@ -366,58 +366,58 @@
   max-height: 90vh;
   box-shadow: var(--shadow-panel-inferior);
 }
-.user-profile-panel-e2 {
+.user-profile-panel-rejilla-dinamica {
   grid-template-columns: var(--user-profile-panel-grid-template-columns);
 }
-.user-profile-panel-e13 {
+.user-profile-panel-avatar-seleccionado {
   background: var(--user-profile-panel-background);
   outline: var(--user-profile-panel-outline);
   outline-offset: 2px;
 }
-.user-profile-panel-m4 {
+.user-profile-panel-pestana-activa {
   background: var(--accent-muted);
   color: var(--accent);
 }
-.user-profile-panel-m6 {
+.user-profile-panel-boton-ocupado {
   cursor: wait;
   opacity: 0.7;
 }
-.user-profile-panel-m7 {
+.user-profile-panel-boton-libre {
   cursor: pointer;
   opacity: 1;
 }
-.user-profile-panel-m10 {
+.user-profile-panel-valor-acento {
   color: var(--accent);
 }
-.user-profile-panel-m11 {
+.user-profile-panel-valor-normal {
   color: var(--text-1);
 }
-.user-profile-panel-m12 {
+.user-profile-panel-opcion-seleccionada {
   background: var(--surface-3);
   color: var(--text-1);
 }
-.user-profile-panel-m14 {
+.user-profile-panel-muestra-ampliada {
   transform: scale(1.15);
 }
-.user-profile-panel-m15 {
+.user-profile-panel-muestra-normal {
   transform: scale(1);
 }
-.user-profile-panel-m17 {
+.user-profile-panel-boton-inerte {
   cursor: default;
   opacity: 0.5;
 }
-.user-profile-panel-m18 {
+.user-profile-panel-boton-secundario {
   background: var(--surface-4);
   color: var(--text-2);
 }
-.user-profile-panel-m19 {
+.user-profile-panel-boton-primario {
   background: var(--accent);
   color: var(--on-accent-light);
 }
-.user-profile-panel-m20 {
+.user-profile-panel-boton-atenuado {
   opacity: 0.6;
 }
-.user-profile-panel-m21 {
+.user-profile-panel-boton-opaco {
   opacity: 1;
 }
 /* <<< estilos-en-linea */

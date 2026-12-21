@@ -238,54 +238,46 @@
 }
 
 /* ── Estilos en linea extraidos de EpicsPage.tsx (#17): estaticos, alternancias por className y valores por variable CSS ── */
-.epicspag-sx1.epicspag-sx1 {
+.epics-page-muestra-circular.epics-page-muestra-circular {
   border-radius: 50%;
 }
-.epicspag-sx2.epicspag-sx2 {
+.epics-page-muestra-elegida.epics-page-muestra-elegida {
   border: 3px solid var(--on-accent-light);
 }
-.epicspag-sx3.epicspag-sx3 {
+.epics-page-muestra-libre.epics-page-muestra-libre {
   border: 2px solid transparent;
 }
-.epicspag-sx4.epicspag-sx4 {
+.epics-page-estado-hecho.epics-page-estado-hecho {
   color: var(--success);
 }
-.epicspag-sx5.epicspag-sx5 {
+.epics-page-estado-pendiente.epics-page-estado-pendiente {
   color: var(--text-3);
 }
-.epicspag-sx6.epicspag-sx6 {
-  background: var(--accent-muted);
-  color: var(--accent);
-}
-.epicspag-sx7.epicspag-sx7 {
-  background: transparent;
-  color: var(--text-2);
-}
 
-.epics-page-e2 {
+.epics-page-fondo-dinamico {
   background: var(--epics-page-background);
 }
-.epics-page-e3 {
+.epics-page-barra-posicionada-coloreada {
   left: var(--epics-page-left);
   width: var(--epics-page-width);
   background: var(--epics-page-background);
 }
-.epics-page-e4 {
+.epics-page-barra-posicionada {
   left: var(--epics-page-left);
   width: var(--epics-page-width);
 }
-.epics-page-e9 {
+.epics-page-fecha-coloreada {
   color: var(--epics-page-color);
 }
-.epics-page-e10 {
+.epics-page-etiqueta-dinamica {
   background: var(--epics-page-background);
   color: var(--epics-page-color);
 }
-.epics-page-e11 {
+.epics-page-progreso-dinamico {
   width: var(--epics-page-width);
   background: var(--epics-page-background);
 }
-.epics-page-e12 {
+.epics-page-tarjeta-epica {
   background: var(--surface-2);
   border-radius: var(--radius-lg);
   padding: var(--space-4) var(--space-5);
@@ -295,7 +287,7 @@
   text-align: left;
   font-family: inherit;
 }
-.epics-page-e15 {
+.epics-page-bloque {
   display: block;
 }
 
@@ -305,4 +297,4 @@
 .epics-tabs { margin-bottom: var(--space-4); }
 .epics-kpis { margin-bottom: var(--space-5); }
 .epics-dato { display: inline-flex; align-items: center; gap: var(--space-1-5); }
-.epics-page-e12:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.epics-page-tarjeta-epica:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

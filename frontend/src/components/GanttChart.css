@@ -167,86 +167,73 @@
 }
 
 /* ── Estilos estaticos extraidos de GanttChart.tsx (#17) ── */
-.ganttcha-sx1.ganttcha-sx1 {
-  border-radius: var(--radius-sm);
-}
-.ganttcha-sx2 {
+.gantt-chart-leyenda-linea-base {
   width: 10px;
   height: 3px;
   background: var(--on-dark-faint);
   border-radius: var(--radius-xs);
 }
-.ganttcha-sx3 {
+.gantt-chart-asa-redimensionar {
   cursor: ew-resize;
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.gantt-chart-e4 {
+.gantt-chart-fondo-dinamico {
   background: var(--gantt-chart-background);
 }
-.gantt-chart-e7 {
+.gantt-chart-rejilla-dinamica {
   grid-template-columns: var(--gantt-chart-grid-template-columns);
 }
-.gantt-chart-e8 {
+.gantt-chart-fila-alto-dinamico {
   height: var(--gantt-chart-height);
   min-height: var(--gantt-chart-min-height);
 }
-.gantt-chart-e9 {
+.gantt-chart-lienzo-alto-dinamico {
   height: var(--gantt-chart-height);
 }
-.gantt-chart-e16 {
+.gantt-chart-barra-filtro-dinamico {
   filter: var(--gantt-chart-filter);
 }
-.gantt-chart-m2 {
-  background: var(--accent-muted);
-  color: var(--accent);
-  font-weight: 600;
-}
-.gantt-chart-m3 {
-  background: transparent;
-  color: var(--text-2);
-  font-weight: 400;
-}
-.gantt-chart-m5 {
+.gantt-chart-planificada-girada {
   border-radius: var(--radius-xs);
   transform: rotate(45deg);
 }
-.gantt-chart-m6 {
+.gantt-chart-planificada-recta {
   border-radius: var(--radius-xs);
   transform: none;
 }
-.gantt-chart-m10 {
+.gantt-chart-fila-resaltada {
   padding: 0 var(--space-3);
   background: color-mix(in srgb, var(--accent) 4%, transparent);
 }
-.gantt-chart-m11 {
+.gantt-chart-fila-normal {
   padding: 0 var(--space-4);
   background: transparent;
 }
-.gantt-chart-m12 {
+.gantt-chart-hito-rombo {
   border-radius: 0;
   transform: rotate(45deg);
 }
-.gantt-chart-m13 {
+.gantt-chart-hito-circulo {
   border-radius: 50%;
   transform: none;
 }
-.gantt-chart-m14 {
+.gantt-chart-texto-peligro {
   color: var(--danger);
 }
-.gantt-chart-m15 {
+.gantt-chart-texto-claro {
   color: var(--on-dark-text);
 }
-.gantt-chart-m17 {
+.gantt-chart-barra-arrastrable {
   cursor: grab;
 }
-.gantt-chart-m18 {
+.gantt-chart-barra-fija {
   cursor: inherit;
 }
-.gantt-chart-m19 {
+.gantt-chart-barra-atenuada {
   opacity: 0.65;
 }
-.gantt-chart-m20 {
+.gantt-chart-barra-opaca {
   opacity: 1;
 }
 /* <<< estilos-en-linea */

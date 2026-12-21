@@ -445,7 +445,7 @@ export default function GanttChart({
         <div className="gantchar-row-2">
           {([['var(--accent)', t('tasks.status_in_progress'), false], ['var(--success)', t('common.completed'), false], ['var(--danger)', t('tasks.status_blocked'), false], ['var(--orange)', t('ganttchart.ruta_critica'), false], ['var(--purple)', t('gantt.milestone'), true]] as [string, string, boolean][]).map(([c, l, rot]) => (
             <span key={l} className="gantchar-row-3">
-              <div className={`gantchar-box-16 gantt-chart-e4 ${rot ? 'gantt-chart-m5' : 'gantt-chart-m6'}`} style={{ '--gantt-chart-background': c } as CSSProperties} />
+              <div className={`gantchar-box-16 gantt-chart-fondo-dinamico ${rot ? 'gantt-chart-planificada-girada' : 'gantt-chart-planificada-recta'}`} style={{ '--gantt-chart-background': c } as CSSProperties} />
               {l}
             </span>
           ))}
@@ -454,7 +454,7 @@ export default function GanttChart({
           </span>
           {showBaseline && (
             <span className="gantchar-row-3">
-              <div className="ganttcha-sx2" />{t('gantt.baseline')}
+              <div className="gantt-chart-leyenda-linea-base" />{t('gantt.baseline')}
             </span>
           )}
           <span className="gantchar-box-4">
@@ -464,11 +464,11 @@ export default function GanttChart({
       </div>
 
       {/* Main: 2-column CSS grid */}
-      <div className="ds-card ds-card--plano gantchar-grid-1 gantt-chart-e7" style={{ '--gantt-chart-grid-template-columns': `${LABEL_W}px 1fr` } as CSSProperties}>
+      <div className="ds-card ds-card--plano gantchar-grid-1 gantt-chart-rejilla-dinamica" style={{ '--gantt-chart-grid-template-columns': `${LABEL_W}px 1fr` } as CSSProperties}>
 
         {/* Left: label column */}
         <div className="gantchar-stack-1">
-          <div className="gantchar-row-5 gantt-chart-e8" style={{ '--gantt-chart-height': px(HEADER_H), '--gantt-chart-min-height': px(HEADER_H) } as CSSProperties}>
+          <div className="gantchar-row-5 gantt-chart-fila-alto-dinamico" style={{ '--gantt-chart-height': px(HEADER_H), '--gantt-chart-min-height': px(HEADER_H) } as CSSProperties}>
             <span className="gantchar-txt-2">
               {mode === 'portfolio' ? traducir('ganttchart.col_proyecto') : traducir('ganttchart.col_tarea_fase')}
             </span>
@@ -482,7 +482,7 @@ export default function GanttChart({
                 !['done', 'closed', 'cancelled'].includes(item.status || '')
               const dotColor = isOverdue ? 'var(--danger)' : (STATUS_COLOR[item.status || ''] || 'var(--text-3)')
               return (
-                <div className={`gantchar-row-6 gantt-chart-e9 ${isGroup ? 'gantt-chart-m10' : 'gantt-chart-m11'}`} key={item.id} style={{ '--gantt-chart-height': px(h) } as CSSProperties}>
+                <div className={`gantchar-row-6 gantt-chart-lienzo-alto-dinamico ${isGroup ? 'gantt-chart-fila-resaltada' : 'gantt-chart-fila-normal'}`} key={item.id} style={{ '--gantt-chart-height': px(h) } as CSSProperties}>
                   {isGroup ? (
                     <>
                       <Pulsable /* eslint-disable-line contec/sin-boton-de-icono-propio -- excepción: chevron de plegar grupo dentro del lienzo del Gantt */
@@ -497,8 +497,8 @@ export default function GanttChart({
                     </>
                   ) : (
                     <>
-                      <div className={`gantchar-box-17 gantt-chart-e4 ${item.is_milestone ? 'gantt-chart-m12' : 'gantt-chart-m13'}`} style={{ '--gantt-chart-background': dotColor } as CSSProperties} />
-                      <span className={`gantchar-box-18 ${isOverdue ? 'gantt-chart-m14' : 'gantt-chart-m15'}`} title={item.title || item.name}>
+                      <div className={`gantchar-box-17 gantt-chart-fondo-dinamico ${item.is_milestone ? 'gantt-chart-hito-rombo' : 'gantt-chart-hito-circulo'}`} style={{ '--gantt-chart-background': dotColor } as CSSProperties} />
+                      <span className={`gantchar-box-18 ${isOverdue ? 'gantt-chart-texto-peligro' : 'gantt-chart-texto-claro'}`} title={item.title || item.name}>
                         <TituloDeFila item={item} abre={abre} />
                       </span>
                       {(item.story_points ?? 0) > 0 && (
@@ -649,7 +649,7 @@ export default function GanttChart({
                     fill={alpha(barColor, planificada ? '14' : '28')} stroke={barColor} strokeWidth={isDragging ? 2 : 1}
                     strokeDasharray={planificada ? '4 3' : undefined}
                     data-planificada={planificada ? 'true' : undefined}
-                    className={`gantt-chart-e16 ${onTaskUpdate ? 'gantt-chart-m17' : 'gantt-chart-m18'} ${isDragging ? 'gantt-chart-m19' : 'gantt-chart-m20'}`} style={{ '--gantt-chart-filter': isDragging ? `drop-shadow(0 0 6px ${barColor})` : 'none' } as CSSProperties}
+                    className={`gantt-chart-barra-filtro-dinamico ${onTaskUpdate ? 'gantt-chart-barra-arrastrable' : 'gantt-chart-barra-fija'} ${isDragging ? 'gantt-chart-barra-atenuada' : 'gantt-chart-barra-opaca'}`} style={{ '--gantt-chart-filter': isDragging ? `drop-shadow(0 0 6px ${barColor})` : 'none' } as CSSProperties}
                     onMouseDown={e => startDrag(e, item, 'move')}>
                     {planificada && <title>{t('ganttchart.planificada_ayuda')}</title>}
                   </rect>
@@ -686,7 +686,7 @@ export default function GanttChart({
                   {/* Resize handle */}
                   {onTaskUpdate && (
                     <rect x={x1 + bW - 8} y={bY + 2} width={8} height={bH - 4} rx={2}
-                      fill={alpha(barColor, '55')} className="ganttcha-sx3"
+                      fill={alpha(barColor, '55')} className="gantt-chart-asa-redimensionar"
                       {...{ title: onDepCreate ? `${traducir('ganttchart.redimensionar')} · ${traducir('ganttchart.mayus_arrastrar_dependencia')}` : traducir('ganttchart.redimensionar') } as object}
                       onMouseDown={e => { e.stopPropagation(); startDrag(e, item, 'resize') }} />
                   )}

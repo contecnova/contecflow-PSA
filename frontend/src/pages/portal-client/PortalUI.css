@@ -563,7 +563,7 @@
 :where(.portal-card--click:hover) { border-color: var(--accent-border-strong); }
 
 /* ── Estilos estaticos extraidos de PortalUI.tsx (#17) ── */
-.portalui-sx1.portalui-sx1 {
+.portal-ui-barra-lateral.portal-ui-barra-lateral {
   background: var(--surface-1);
   border-right: 1px solid var(--surface-4);
   display: flex;
@@ -575,17 +575,13 @@
   height: 100vh;
   z-index: calc(var(--z-content) + 4);
 }
-.portalui-sx3 {
+.portal-ui-velo-movil {
   position: fixed;
   inset: 0;
   background: var(--overlay-light);
   z-index: calc(var(--z-content) + 3);
 }
-.portalui-sx4 {
-  display: flex;
-  flex-direction: column;
-}
-.portalui-sx5 {
+.portal-ui-fondo-modal {
   position: fixed;
   inset: 0;
   background: var(--overlay-blur-soft);
@@ -597,10 +593,10 @@
   z-index: var(--z-modal);
   overflow-y: auto;
 }
-.portalui-sx6.portalui-sx6 {
+.portal-ui-sombra-dialogo.portal-ui-sombra-dialogo {
   box-shadow: var(--shadow-dialog);
 }
-.portalui-sx7.portalui-sx7 {
+.portal-ui-redondeado-lg.portal-ui-redondeado-lg {
   border-radius: var(--radius-lg);
 }
 
@@ -608,7 +604,7 @@
   flex-shrink: 0;
 }
 /* 16-11-2026 (pasada de diseño): hover por CSS (antes se tocaba el estilo en JS). */
-.portui-row-24.portal-ui-m11:hover {
+.portui-row-24.portal-ui-enlace-inactivo:hover {
   background: var(--surface-2);
   color: var(--text-1);
 }
@@ -634,112 +630,80 @@
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.portal-ui-e5 {
+.portal-ui-fondo-dinamico {
   background: var(--portal-ui-background);
 }
-.portal-ui-e16 {
+.portal-ui-tendencia-coloreada {
   color: var(--portal-ui-color);
 }
-.portal-ui-e19 {
-  background: var(--portal-ui-background);
-  color: var(--portal-ui-color);
-}
-.portal-ui-e27 {
+.portal-ui-alto-dinamico {
   height: var(--portal-ui-height);
 }
-.portal-ui-e28 {
+.portal-ui-barra-dinamica {
   width: var(--portal-ui-width);
   background: var(--portal-ui-background);
 }
-.portal-ui-e29 {
+.portal-ui-ancho-maximo-dinamico {
   max-width: var(--portal-ui-max-width);
 }
-.portal-ui-e30 {
+.portal-ui-aviso-dinamico {
   background: var(--portal-ui-background);
   border: var(--portal-ui-border);
 }
-.portal-ui-e31 {
+.portal-ui-imagen-dinamica {
   width: var(--portal-ui-width);
   height: var(--portal-ui-height);
 }
-.portal-ui-e32 {
+.portal-ui-bloque-separado {
   margin-bottom: var(--space-6);
 }
-.portal-ui-m1 {
+.portal-ui-barra-lateral-estrecha {
   width: 68px;
 }
-.portal-ui-m2 {
+.portal-ui-barra-lateral-ancha {
   width: 240px;
 }
-.portal-ui-m3 {
+.portal-ui-cabecera-estrecha {
   padding: var(--space-4) var(--space-3);
 }
-.portal-ui-m4 {
+.portal-ui-cabecera-ancha {
   padding: var(--space-4) var(--space-5);
 }
-.portal-ui-m6 {
+.portal-ui-boton-oculto {
   display: none;
 }
-.portal-ui-m7 {
+.portal-ui-boton-visible {
   display: inline-flex;
 }
-.portal-ui-m8 {
+.portal-ui-enlace-centrado {
   padding: var(--space-2) var(--space-3);
   justify-content: center;
 }
-.portal-ui-m9 {
+.portal-ui-enlace-a-la-izquierda {
   padding: var(--space-2) var(--space-3);
   justify-content: flex-start;
 }
-.portal-ui-m10 {
+.portal-ui-enlace-activo {
   background: var(--accent-muted);
   color: var(--accent);
   font-weight: 700;
 }
-.portal-ui-m11 {
+.portal-ui-enlace-inactivo {
   background: transparent;
   color: var(--text-2);
   font-weight: 500;
 }
-.portal-ui-m12 {
+.portal-ui-texto-secundario {
   color: var(--text-2);
 }
-.portal-ui-m13 {
+.portal-ui-texto-acento {
   color: var(--accent);
 }
-.portal-ui-m14 {
+.portal-ui-descripcion-con-sangria {
   padding-left: var(--space-12);
 }
-.portal-ui-m15 {
+.portal-ui-descripcion-sin-sangria {
   padding-left: 0;
-}
-.portal-ui-m17 {
-  min-height: 132px;
-}
-.portal-ui-m18 {
-  min-height: 116px;
-}
-.portal-ui-m20 {
-  font-size: var(--text-3xl-em, 28px);
-}
-.portal-ui-m21 {
-  font-size: var(--text-2xl-em);
-}
-.portal-ui-m23 {
-  font-weight: 700;
-  color: var(--accent);
-}
-.portal-ui-m24 {
-  font-weight: 500;
-  color: var(--text-2);
-}
-.portal-ui-m25 {
-  background: var(--accent-muted);
-  color: var(--accent);
-}
-.portal-ui-m26 {
-  background: var(--surface-3);
-  color: var(--text-2);
 }
 /* <<< estilos-en-linea */
 /* PENDIENTE 94 (E, 21-12-2026): foco del campo del portal en la hoja (antes, onFocus/onBlur desde JS): el anillo es

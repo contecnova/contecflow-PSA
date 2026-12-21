@@ -73,7 +73,7 @@ function IndexBadge({ label, value, status, format = fmtIdx }: { label: string; 
   return (
     <div className="evm-card">
       <div className="evm-box">{label}</div>
-      <div className="evm-box-2 evmpage-e1" style={{ '--evmpage-color': color } as CSSProperties}>{format(value)}</div>
+      <div className="evm-box-2 evm-page-valor-coloreado" style={{ '--evmpage-color': color } as CSSProperties}>{format(value)}</div>
     </div>
   );
 }
@@ -86,7 +86,7 @@ function VarianceBadge({ label, value }: { label: string; value?: number | null 
   return (
     <div className="evm-card">
       <div className="evm-box">{label}</div>
-      <div className="u-row-center-6 evmpage-e1" style={{ '--evmpage-color': color } as CSSProperties}>
+      <div className="u-row-center-6 evm-page-valor-coloreado" style={{ '--evmpage-color': color } as CSSProperties}>
         {Icon && <Icon size={14} />}
         <span className="evm-label">{fmtMoneda(value, { decimales: 0 })}</span>
       </div>
@@ -99,7 +99,7 @@ function ProgressBar({ pct, color = 'var(--accent)', label }: { pct?: number | n
     <div>
       {label && <div className="evm-box">{label}</div>}
       <div className="evm-card-2">
-        <div className="evm-box-3 evmpage-e2" style={{ '--evmpage-width': `${Math.min(pct ?? 0, 100)}%`, '--evmpage-background': color } as CSSProperties} />
+        <div className="evm-box-3 evm-page-barra-dinamica" style={{ '--evmpage-width': `${Math.min(pct ?? 0, 100)}%`, '--evmpage-background': color } as CSSProperties} />
       </div>
       <div className="u-text2-xs-mt2">{fmtPct(pct)}</div>
     </div>
@@ -134,7 +134,7 @@ function EVMDetail({ projectId, onClose }: { projectId: IdType | null; onClose: 
         {data && <>
           {/* Salud */}
           <div className="evm-row-2">
-            <div className="evm-row-3 evmpage-e1" style={{ '--evmpage-color': HEALTH_COLOR[data.health ?? 'grey'] } as CSSProperties}>
+            <div className="evm-row-3 evm-page-valor-coloreado" style={{ '--evmpage-color': HEALTH_COLOR[data.health ?? 'grey'] } as CSSProperties}>
               {React.createElement(HEALTH_ICON[data.health || 'grey'], { size: 16 })}
               {t(HEALTH_LABEL[data.health || 'grey'])}
             </div>
@@ -258,7 +258,7 @@ export default function EVMPage(): JSX.Element {
             <thead>
               <tr className="evm-row-6">
                 {[t('pagina_evm.estado'), t('pagina_evm.proyecto'), t('pagina_evm.hecho'), 'BAC', 'EV', 'AC', 'CPI', 'SPI', 'EAC', ''].map((h, i) => (
-                  <th key={i} className={`evm-th ${h === '' ? 'evmpage-sx1' : 'evmpage-sx2'}`}>{h}</th>
+                  <th key={i} className={`evm-th ${h === '' ? 'evm-page-cabecera-centrada' : 'evm-page-cabecera-izquierda'}`}>{h}</th>
                 ))}
               </tr>
             </thead>
@@ -272,7 +272,7 @@ export default function EVMPage(): JSX.Element {
                     onClick={() => p.project_id != null && setSelected(p.project_id)}
                     tabIndex={0}
                     onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ') && p.project_id != null) { e.preventDefault(); setSelected(p.project_id) } }}
-                    className={`evm-row-7 evm-fila ${i > 0 ? 'evmpage-sx3' : 'evmpage-sx4'}`}
+                    className={`evm-row-7 evm-fila ${i > 0 ? 'evm-page-fila-con-borde' : 'evm-page-fila-sin-borde'}`}
                   >
                     <td className="evm-td" title={t(HEALTH_LABEL[health])}>
                       <HIcon size={14} color={hc} />
@@ -281,7 +281,7 @@ export default function EVMPage(): JSX.Element {
                     <td className="evm-td" aria-label={`${p.pct_complete ?? 0}%`}>
                       <div className="u-row-center-8">
                         <div className="evm-card-7">
-                          <div className="evm-box-9 evmpage-e2" style={{ '--evmpage-width': `${p.pct_complete ?? 0}%`, '--evmpage-background': hc } as CSSProperties} />
+                          <div className="evm-box-9 evm-page-barra-dinamica" style={{ '--evmpage-width': `${p.pct_complete ?? 0}%`, '--evmpage-background': hc } as CSSProperties} />
                         </div>
                         <span className="u-text2-xs">{p.pct_complete ?? 0}%</span>
                       </div>
@@ -289,10 +289,10 @@ export default function EVMPage(): JSX.Element {
                     <td className="evm-td-3">{fmtMoneda(p.bac, { decimales: 0 })}</td>
                     <td className="evm-td-3">{fmtMoneda(p.ev, { decimales: 0 })}</td>
                     <td className="evm-td-3">{fmtMoneda(p.ac, { decimales: 0 })}</td>
-                    <td className="evm-td-2 evmpage-e1" style={{ '--evmpage-color': COLOR_DE_ESTADO[p.cpi_status ?? 'grey'] } as CSSProperties}>
+                    <td className="evm-td-2 evm-page-valor-coloreado" style={{ '--evmpage-color': COLOR_DE_ESTADO[p.cpi_status ?? 'grey'] } as CSSProperties}>
                       {fmtIdx(p.cpi)}
                     </td>
-                    <td className="evm-td-2 evmpage-e1" style={{ '--evmpage-color': COLOR_DE_ESTADO[p.spi_status ?? 'grey'] } as CSSProperties}>
+                    <td className="evm-td-2 evm-page-valor-coloreado" style={{ '--evmpage-color': COLOR_DE_ESTADO[p.spi_status ?? 'grey'] } as CSSProperties}>
                       {fmtIdx(p.spi)}
                     </td>
                     <td className="evm-td-3">{fmtMoneda(p.eac, { decimales: 0 })}</td>

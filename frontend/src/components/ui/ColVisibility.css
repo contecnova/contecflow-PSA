@@ -54,23 +54,23 @@
 }
 
 /* ── Estilos estaticos extraidos de ColVisibility.tsx (#17) ── */
-.colvisib-sx1.colvisib-sx1 {
+.col-visibility-boton-columnas.col-visibility-boton-columnas {
   border-radius: var(--radius-sm);
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.col-visibility-m4 {
+.col-visibility-opcion-bloqueada {
   opacity: 0.45;
   cursor: not-allowed;
 }
-.col-visibility-m5 {
+.col-visibility-opcion-libre {
   opacity: 1;
   cursor: pointer;
 }
-.col-visibility-m6 {
+.col-visibility-casilla-bloqueada {
   cursor: not-allowed;
 }
-.col-visibility-m7 {
+.col-visibility-casilla-libre {
   cursor: pointer;
 }
 /* <<< estilos-en-linea */

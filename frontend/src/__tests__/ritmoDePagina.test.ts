@@ -22,7 +22,7 @@ describe('ritmo de página (vigilante `ritmo`)', () => {
   }, 60_000)  // recorre todo src: más de 5 s en un disco lento (01-12-2026)
   it('las tres formas de página son la misma pila: hueco común y márgenes anulados', () => {
     const css = leer('src/index.css')
-    expect(css).toMatch(/\.page-content > :not\(\.pagehead-sx1\),\s*\.ds-page > :not\(\.pagehead-sx1\),\s*\.page-shell--incrustada > :not\(\.pagehead-sx1\) \{ margin-block: 0; \}/)
+    expect(css).toMatch(/\.page-content > :not\(\.pagehead-cabecera\),\s*\.ds-page > :not\(\.pagehead-cabecera\),\s*\.page-shell--incrustada > :not\(\.pagehead-cabecera\) \{ margin-block: 0; \}/)
     expect(css).toMatch(/\.page-shell--incrustada \{\s*display: flex;\s*flex-direction: column;\s*gap: var\(--space-5\);/)
     // Envoltorio sin clase o panel de pestaña sin clase: se apila igual.
     expect(css).toMatch(/:where\(\.page-content, \.ds-page, \.page-shell--incrustada\) > :where\(div:not\(\[class\]\), \[role="tabpanel"\]:not\(\[class\]\)\)/)

@@ -132,7 +132,7 @@
 }
 
 /* ── Estilos estaticos extraidos de GlobalSearch.tsx (#17) ── */
-.globalse-sx1 {
+.global-search-fondo {
   position: fixed;
   inset: 0;
   background: var(--overlay-light);
@@ -142,7 +142,7 @@
   justify-content: center;
   padding-top: 15vh;
 }
-.globalse-sx2 {
+.global-search-caja {
   width: 100%;
   max-width: 620px;
   background: var(--surface-1);
@@ -151,37 +151,37 @@
   overflow: hidden;
   box-shadow: var(--shadow-modal-soft);
 }
-.globalse-sx3.globalse-sx3 {
+.global-search-resultado-redondeado.global-search-resultado-redondeado {
   border-radius: var(--radius-md);
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
 
-.global-search-m1 {
+.global-search-resultado-activo {
   background: var(--accent-muted);
   border: 1px solid var(--accent-glow);
 }
-.global-search-m2 {
+.global-search-resultado-inactivo {
   background: transparent;
   border: 1px solid transparent;
 }
-.global-search-m3 {
+.global-search-icono-activo {
   color: var(--accent);
 }
-.global-search-m4 {
+.global-search-icono-normal {
   color: var(--text-1);
 }
-.global-search-m5 {
+.global-search-fila-activa {
   background: var(--accent-muted);
 }
-.global-search-m6 {
+.global-search-fila-inactiva {
   background: transparent;
 }
-.global-search-m7 {
+.global-search-titulo-activo {
   font-weight: 600;
   color: var(--accent);
 }
-.global-search-m8 {
+.global-search-titulo-normal {
   font-weight: 500;
   color: var(--text-1);
 }
