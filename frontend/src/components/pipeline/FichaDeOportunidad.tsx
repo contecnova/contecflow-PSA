@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Briefcase, ChevronRight, ExternalLink, FileText, Pencil, Send } from 'lucide-react'
 import { pipelineApi } from '../../services/api'
 import type { Oportunidad, OportunidadConvertida, Propuesta } from '../../services/api/tipos-personas'
-import { Button, Cargando, Modal, Select, useErroresDeCampo } from '../ui'
+import { Button, Cargando, Modal, Select, useErroresDeCampo, Aviso } from '../ui'
 import EnlaceAFicha from '../fichas/EnlaceAFicha'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
@@ -108,10 +108,10 @@ export default function FichaDeOportunidad({ opp, onClose, stageLabels, onUpdate
   return (
     <>
       <Modal open onClose={onClose} title={opp.name} size="lg">
-        <div className="pipe-grid-2">
+        <div className="pipe-pila-secciones">
 
           {edicion ? (
-            <div className="pipe-grid-3">
+            <div className="pipe-pila-datos">
               <CamposDeOportunidad form={edicion} setForm={f => setEdicion(c => (c ? f(c) : c))} campos={camposEdicion} />
               <div className="u-actions-8">
                 <Button variant="secondary" onClick={() => setEdicion(null)}>{t('pagina_pipe.cancelar')}</Button>
@@ -127,7 +127,7 @@ export default function FichaDeOportunidad({ opp, onClose, stageLabels, onUpdate
           )}
 
           {/* Info */}
-          <div className="pipe-grid-4">
+          <div className="pipe-rejilla-campos">
             {[
               { label: t('pagina_pipe.cliente'), value: <EnlaceAFicha tipo="cliente" id={opp.client_id} nombre={opp.client_name} /> },
               { label: t('oportunidad88.contacto'), value: opp.contact_name || '—' },
@@ -145,7 +145,7 @@ export default function FichaDeOportunidad({ opp, onClose, stageLabels, onUpdate
               ...(opp.lost_reason ? [{ label: t('oportunidad88.motivo_perdida'), value: opp.lost_reason }] : []),
             ].map(({ label, value }) => (
               <div key={label}>
-                <div className="pipe-box-3">{label}</div>
+                <div className="pipe-rotulo-campo">{label}</div>
                 <div className="u-base-600">{value}</div>
               </div>
             ))}
@@ -161,7 +161,7 @@ export default function FichaDeOportunidad({ opp, onClose, stageLabels, onUpdate
           <ActividadesDeOportunidad oportunidadId={opp.id} />
 
           {/* Propuesta SOW */}
-          <div className="pipe-grid-5">
+          <div className="pipe-caja-borde">
             <div className="pipe-row">
               <div className="u-row-center-10">
                 <FileText size={16} className="u-accent" />
@@ -217,33 +217,31 @@ export default function FichaDeOportunidad({ opp, onClose, stageLabels, onUpdate
           </div>
 
           {/* Conversión a proyecto */}
-          <div className="pipe-grid-5">
+          <div className="pipe-caja-borde">
             <div className="u-row-center-10">
               <Briefcase size={16} className="u-success" />
               <span className="u-md-700">{t('pipeline.conversion_a_proyecto')}</span>
             </div>
 
             {alreadyConverted ? (
-              <div className="pipe-row-2">
-                <Briefcase size={14} />
-                {t('pipeline.vinculada_al_proyecto')} <strong className="pipe-box-4"><EnlaceAFicha tipo="proyecto" id={opp.project_id} nombre={opp.project_label || t('legible.proyecto_no_disponible')} /></strong>
-              </div>
+              <Aviso tono="exito" icono={<Briefcase size={14} aria-hidden="true" />}>
+                {t('pipeline.vinculada_al_proyecto')} <strong className="pipe-enlace-proyecto"><EnlaceAFicha tipo="proyecto" id={opp.project_id} nombre={opp.project_label || t('legible.proyecto_no_disponible')} /></strong>
+              </Aviso>
             ) : convertResult ? (
-              <div className="pipe-card-2">
-                <div className="pipe-box-5">{t('pagina_pipe.proyecto_creado')}{' '}<EnlaceAFicha tipo="proyecto" id={convertResult.project_id} codigo={convertResult.project_code} /></div>
+              <Aviso tono="exito" titulo={<>{t('pagina_pipe.proyecto_creado')}{' '}<EnlaceAFicha tipo="proyecto" id={convertResult.project_id} codigo={convertResult.project_code} /></>}>
                 <div className="u-text2">{convertResult.message}</div>
                 {convertResult.rev_contract_id && (
-                  <div className="pipe-box-6">{t('pipeline.contrato_asc_606_creado_automaticamente')}</div>
+                  <div className="pipe-aviso-contrato">{t('pipeline.contrato_asc_606_creado_automaticamente')}</div>
                 )}
-              </div>
+              </Aviso>
             ) : ETAPAS_SIN_CONVERSION.includes(String(opp.stage)) ? (
               // Una oportunidad perdida o cancelada no se convierte (revisión 2026-11).
-              <div className="pipe-box-7">
+              <div className="pipe-descripcion">
                 {t('pipeline.no_se_convierte_perdida')}
               </div>
             ) : (
               <>
-                <div className="pipe-box-7">
+                <div className="pipe-descripcion">
                   {t('pipeline.convierte_esta_oportunidad_en_un_proyecto_activo')}
                 </div>
                 <div>
@@ -267,7 +265,7 @@ export default function FichaDeOportunidad({ opp, onClose, stageLabels, onUpdate
           {fetchingProposal ? (
             <Cargando />
           ) : (
-            <pre className="pipe-card-3">
+            <pre className="pipe-bloque-texto">
               {proposalData?.proposal_content || t('pagina_pipe.sin_contenido')}
             </pre>
           )}

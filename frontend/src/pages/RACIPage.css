@@ -2,7 +2,6 @@
    16-11-2026: fuera los campos grises, el botón crudo y las filas cebreadas
    en línea; leyenda y tabla con tokens del tema. */
 
-
 .raci-acciones-ficha { display: flex; justify-content: flex-end; }
 
 /* ── Leyenda ─────────────────────────────────────────────────────────────── */
@@ -36,9 +35,9 @@
 .raci-tabla-card { padding: 0; gap: 0; }
 .raci-table { width: 100%; border-collapse: separate; border-spacing: 0; min-width: 600px; }
 .raci-th,
-.raci-th-2,
-.raci-th-3,
-.raci-th-4 {
+.raci-cabecera-rol,
+.raci-cabecera-rol-secundaria,
+.raci-cabecera-estrecha {
   font-size: var(--text-2xs);
   font-weight: 700;
   color: var(--text-3);
@@ -46,20 +45,20 @@
   border-bottom: 1px solid var(--surface-4);
   background: var(--surface-3);
 }
-.raci-th { padding: var(--space-3) var(--space-4); text-align: left; white-space: nowrap; min-width: 180px; }
-.raci-th-2 { padding: var(--space-3) var(--space-3); text-align: center; min-width: 80px; }
-.raci-th-3 { padding: var(--space-3) var(--space-2); text-align: center; min-width: 70px; color: var(--text-2); text-transform: none; letter-spacing: 0; }
-.raci-th-4 { width: 40px; }
+.raci-th { text-align: left; white-space: nowrap; min-width: 180px; }
+.raci-cabecera-rol { text-align: center; min-width: 80px; }
+.raci-cabecera-rol-secundaria { text-align: center; min-width: 70px; color: var(--text-2); text-transform: none; letter-spacing: 0; }
+.raci-cabecera-estrecha { width: 40px; }
 .raci-stack { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); }
 .raci-box { font-size: var(--text-2xs); white-space: nowrap; max-width: 70px; overflow: hidden; text-overflow: ellipsis; }
 .raci-tr:hover { background: var(--surface-3); }
-.raci-td-base { padding: var(--space-3) var(--space-4); font-size: var(--text-sm); font-weight: 600; color: var(--text-1); border-bottom: 1px solid var(--surface-4); }
-.raci-td { padding: var(--space-3) var(--space-3); text-align: center; border-bottom: 1px solid var(--surface-4); }
-.raci-td-2 { padding: var(--space-2); text-align: center; border-bottom: 1px solid var(--surface-4); }
-.raci-td-3 { padding: var(--space-2); border-bottom: 1px solid var(--surface-4); }
+.raci-td-base { font-size: var(--text-sm); font-weight: 600; color: var(--text-1); border-bottom: 1px solid var(--surface-4); }
+.raci-td { text-align: center; border-bottom: 1px solid var(--surface-4); }
+.raci-celda-usuario { text-align: center; border-bottom: 1px solid var(--surface-4); }
+.raci-celda-relleno { border-bottom: 1px solid var(--surface-4); }
 .raci-tr:last-child > td { border-bottom: none; }
-.raci-row-5 { display: flex; justify-content: center; }
-.raci-box-2 { position: relative; }
+.raci-fila-centrada { display: flex; justify-content: center; }
+.raci-contenedor-relativo { position: relative; }
 .raci-btn-3xs {
   position: absolute;
   top: -6px;
@@ -76,7 +75,7 @@
   justify-content: center;
   padding: 0;
 }
-.raci-box-3 { width: 32px; height: 32px; margin: 0 auto; }
+.raci-celda-vacia { width: 32px; height: 32px; margin: 0 auto; }
 
 /* Celda de rol (antes un objeto de estilo en línea). */
 .raci-celda {

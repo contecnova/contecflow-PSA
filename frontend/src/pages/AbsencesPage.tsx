@@ -23,7 +23,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CalendarDays, Grid3x3, Inbox, ListOrdered, Pencil, Plus, Umbrella, X } from 'lucide-react'
 import { ausenciasApi } from '../services/api/ausencias'
 import type { AusenciaServida } from '../services/api/tipos-ausencias'
-import { Button, EmptyState, Page, Spinner, Tabs, Pulsable, TablaSimple } from '../components/ui'
+import { Button, EmptyState, Page, Spinner, Tabs, TablaSimple } from '../components/ui'
 import { useAuth } from '../context/AuthContext'
 import { confirmar } from '../context/ConfirmContext'
 import FormularioDeAusencia from '../components/ausencias/FormularioDeAusencia'
@@ -114,7 +114,7 @@ function MisAusencias({ onAbrir, onEditar, onPedir }: {
             {mias.data.map(a => (
               <tr key={a.id}>
                 <td><TipoChip a={a} /></td>
-                <td><Pulsable type="button" className="aus-enlace" onClick={() => onAbrir(a.id)}>{fecha(a.start_date)} → {fecha(a.end_date)}</Pulsable></td>
+                <td><Button variant="link" onClick={() => onAbrir(a.id)}>{fecha(a.start_date)} → {fecha(a.end_date)}</Button></td>
                 <td>{cantidad(a, ta)}</td>
                 <td><EstadoDeAusenciaChip estado={a.status} />{a.status === 'waitlisted' && <ListOrdered size={14} aria-hidden />}</td>
                 <td className="aus-acciones-fila">

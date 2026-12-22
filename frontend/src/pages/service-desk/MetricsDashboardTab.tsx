@@ -21,7 +21,7 @@ import EnlaceARuta from '../../components/fichas/EnlaceARuta'
 import { AlertTriangle, BarChart3, CheckCircle2, FolderOpen, Star, Ticket, Timer, Users } from 'lucide-react'
 import { sdMetricsApi } from '../../services/api'
 import type { SdRendimientoDeAgente } from '../../services/api/tipos-sd'
-import { Avatar, Card, EmptyState, Section, SelectorDePeriodo, StatusBadge, TablaSimple, useSort, SortableTH, ariaSort, Cargando } from '../../components/ui'
+import { Avatar, Card, EmptyState, Section, SelectorDePeriodo, StatusBadge, TablaSimple, useSort, SortableTH, ariaSort, Cargando, BarraDeProgreso } from '../../components/ui'
 import { BarRow, GaugeCard, GaugeDelCatalogo, KpiDelCatalogo, typePalette } from '../../components/dashboard/DashKit'
 import { usePeriodo } from '../../hooks/usePeriodo'
 import { MOTIVO_SIN_DATOS } from '../../hooks/useCifraDelCatalogo'
@@ -56,11 +56,9 @@ function ResolutionBar({ resolved, total }: { resolved: number; total: number })
   const pct = total > 0 ? Math.round((resolved / total) * 100) : 0
   const color = pct >= 80 ? COLOR.success : pct >= 60 ? COLOR.warning : COLOR.danger
   return (
-    <div className="medata-row-2">
-      <div className="medata-box-7">
-        <div className="medata-box-19 metrics-dashboard-tab-barra-dinamica" style={{ '--metrics-dashboard-tab-width': `${pct}%`, '--metrics-dashboard-tab-background': color } as CSSProperties} />
-      </div>
-      <span className="medata-box-20 metrics-dashboard-tab-valor-coloreado" style={{ '--metrics-dashboard-tab-color': color } as CSSProperties}>{pct}%</span>
+    <div className="medata-barra-resolucion">
+      <BarraDeProgreso className="medata-pista-barra" valor={pct} color={color} />
+      <span className="medata-porcentaje metrics-dashboard-tab-valor-coloreado" style={{ '--metrics-dashboard-tab-color': color } as CSSProperties}>{pct}%</span>
     </div>
   )
 }
@@ -70,8 +68,8 @@ function StarRating({ value }: { value: number | null }) {
   const filled = Math.round(value)
   const color = value >= 4 ? COLOR.success : value >= 3 ? COLOR.warning : COLOR.danger
   return (
-    <div className="medata-row-3">
-      <div className="medata-row-4" aria-hidden>
+    <div className="medata-estrellas-csat">
+      <div className="medata-grupo-estrellas" aria-hidden>
         {Array.from({ length: 5 }, (_, i) => (
           <svg key={i} width="10" height="10" viewBox="0 0 10 10">
             <polygon
@@ -81,7 +79,7 @@ function StarRating({ value }: { value: number | null }) {
           </svg>
         ))}
       </div>
-      <span className="medata-txt-5 metrics-dashboard-tab-valor-coloreado" style={{ '--metrics-dashboard-tab-color': color } as CSSProperties}>{value.toFixed(1)}</span>
+      <span className="medata-valor-coloreado metrics-dashboard-tab-valor-coloreado" style={{ '--metrics-dashboard-tab-color': color } as CSSProperties}>{value.toFixed(1)}</span>
     </div>
   )
 }
@@ -218,7 +216,7 @@ export default function MetricsDashboardTab() {
       </div>
 
       {/* ── SLA + FCR ── */}
-      <div className="medata-grid-2">
+      <div className="medata-rejilla-kpis">
         {/* SLA con la base del panel (resueltos con el SLA de resolución cumplido / resueltos), del catálogo. */}
         <GaugeDelCatalogo label={t('metricsdashboard.cumplimiento_sla')} respaldo={slaPct}
           metrica={{ clave: 'sla_cumplimiento_resueltos', origen: 'service_desk/metricas/sla', ...ventana, activa: !sinTickets,
@@ -232,7 +230,7 @@ export default function MetricsDashboardTab() {
       </div>
 
       {/* ── Distribución ── */}
-      <div className="medata-grid-3">
+      <div className="medata-rejilla-graficos">
         <Card>
           <Section title={t('metricsdashboard.volumen_por_tipo')}>
             {typeEntries.length === 0 ? (
@@ -267,9 +265,9 @@ export default function MetricsDashboardTab() {
             <div className="u-scroll-x">
               <TablaSimple claseTabla="u-table">
                 <thead>
-                  <tr className="medata-box-13">
+                  <tr className="medata-fila-agente-cabecera">
                     {columnas.map(({ col, label }) => (
-                      <th className={`medata-box-21 ${col === 'agent_name' ? 'metrics-dashboard-tab-cabecera-izquierda' : 'metrics-dashboard-tab-cabecera-centrada'}`} aria-sort={ariaSort(agentSort, col)} key={col}>
+                      <th className={`medata-cabecera-columna ${col === 'agent_name' ? 'metrics-dashboard-tab-cabecera-izquierda' : 'metrics-dashboard-tab-cabecera-centrada'}`} aria-sort={ariaSort(agentSort, col)} key={col}>
                         <SortableTH col={col} sort={agentSort} onSort={setAgentSort}>{label}</SortableTH>
                       </th>
                     ))}
@@ -277,22 +275,22 @@ export default function MetricsDashboardTab() {
                 </thead>
                 <tbody>
                   {sortedAgents.map(a => (
-                    <tr className="medata-box-22" key={a.agent_id}>
-                      <td className="medata-sp-1">
+                    <tr className="medata-fila-agente" key={a.agent_id}>
+                      <td className="medata-celda">
                         <div className="u-row-center-10">
                           <Avatar name={a.agent_name} size={32} />
-                          <span className="medata-txt-2"><EnlaceARuta a={`/agent-dashboard?id=${a.agent_id}`}>{a.agent_name}</EnlaceARuta></span>
+                          <span className="medata-nombre-agente"><EnlaceARuta a={`/agent-dashboard?id=${a.agent_id}`}>{a.agent_name}</EnlaceARuta></span>
                         </div>
                       </td>
-                      <td className="medata-box-14"><span className="medata-txt-3"><EnlaceARuta a={aTickets({ assigned_to: a.agent_id })}>{a.total}</EnlaceARuta></span></td>
-                      <td className="medata-box-15">
-                        <div className="medata-row-7"><ResolutionBar resolved={a.resolved} total={a.total} /></div>
+                      <td className="medata-celda-centrada"><span className="medata-total-tickets"><EnlaceARuta a={aTickets({ assigned_to: a.agent_id })}>{a.total}</EnlaceARuta></span></td>
+                      <td className="medata-celda-barra">
+                        <div className="medata-celda-barra-resolucion"><ResolutionBar resolved={a.resolved} total={a.total} /></div>
                       </td>
-                      <td className="medata-box-14"><span className="medata-box-16">{fmtMinutes(a.mttr_minutes)}</span></td>
-                      <td className="medata-sp-1">
-                        <div className="medata-row-8"><StarRating value={a.avg_csat ? Number(a.avg_csat) : null} /></div>
+                      <td className="medata-celda-centrada"><span className="medata-valor-mttr">{fmtMinutes(a.mttr_minutes)}</span></td>
+                      <td className="medata-celda">
+                        <div className="medata-celda-estrellas"><StarRating value={a.avg_csat ? Number(a.avg_csat) : null} /></div>
                       </td>
-                      <td className="medata-box-14">
+                      <td className="medata-celda-centrada">
                         <StatusBadge kind={a.sla_breaches > 0 ? 'danger' : 'success'} caps={false}>{a.sla_breaches > 0 ? <EnlaceARuta a={aTickets({ assigned_to: a.agent_id, incumplido: '1' })}>{a.sla_breaches}</EnlaceARuta> : 0}</StatusBadge>
                       </td>
                     </tr>

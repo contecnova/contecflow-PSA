@@ -312,52 +312,8 @@ export type PermisoDeProyecto = {
   } | null
 }
 
-// ── Importacion masiva (`/billing-reports/import`) ─────────────────────────
-
-/** schemas.billing_reports.ImportTemplateOut. */
-export type PlantillaDeImportacion = {
-  entity_type: string
-  columns: string[]
-  example: string[][]
-  instructions: string
-}
-
-/** ImportValidationErrorOut. */
-export type ErrorDeFilaImportada = { row: number; field?: string; error: string }
-
-/** ImportValidateOut. */
-export type ValidacionDeImportacion = {
-  valid: boolean
-  total_rows: number
-  errors: ErrorDeFilaImportada[]
-  warnings: string[]
-  preview: Array<Record<string, unknown>>
-}
-
-/** ImportExecuteOut (`errors`: las 10 primeras). */
-export type ResultadoDeImportacion = {
-  job_id: string
-  status: string
-  total: number
-  succeeded: number
-  failed: number
-  errors: ErrorDeFilaImportada[]
-}
-
-/** ImportJobHistoryOut. */
-export type TrabajoDeImportacion = {
-  id: string
-  entity_type: string
-  filename: string | null
-  status: string
-  total_rows: number
-  succeeded: number
-  failed_rows: number
-  started_at: string | null
-  completed_at: string | null
-  /** Las filas que no entraron (las primeras 50). */
-  errors?: Array<Partial<ErrorDeFilaImportada> & { error: string }>
-}
+// PENDIENTE 99: fuera los tipos de la importación CSV antigua (`/billing-reports/import`); los de la importación
+// desde Excel y su historial están en `services/api/importar.ts`.
 
 // ── Webhooks salientes (`/enterprise/webhooks`) ────────────────────────────
 

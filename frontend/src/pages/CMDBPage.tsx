@@ -12,6 +12,7 @@ import { Bot, Box, Database, Gauge, History, Layers, Link2, ListTree, Network, P
 import { IconoCi } from '../components/cmdb/iconosCi'
 import { useAppT } from '../i18n/AppLangContext'
 import { useAuth } from '../context/AuthContext'
+import BotonImportar from '../components/importar/BotonImportar'
 // Solo tipos: se borran al compilar y no rompen la carga diferida del grafo.
 import type { RawNode, RawEdge } from '../components/cmdb/CMDBTopologyGraph'
 import { FULL_LIST_SIZE } from '../constants/pagination'
@@ -146,7 +147,7 @@ export default function CMDBPage(): JSX.Element {
   return (
     <PageShell>
       <PageHeader icon={<Database />} title={t('nav.cmdb')} subtitle={t('cmdb.subtitle')}
-        actions={newCiButton} />
+        actions={gestiona && <div className="ds-row"><BotonImportar tipo="cmdb" />{newCiButton}</div>} />
       <div className="ds-page">
 
       <Tabs
@@ -318,7 +319,7 @@ export default function CMDBPage(): JSX.Element {
             <tbody>
               {sortedItems.map(item => (
                   <tr key={item.id} className="u-border-b">
-                    <td className="u-pad-10-12" aria-labelledby={`${idFila}-${item.id}-n ${idFila}-${item.id}-c`}>
+                    <td aria-labelledby={`${idFila}-${item.id}-n ${idFila}-${item.id}-c`}>
                       <div className="u-row-center-8">
                         <span className="cmdb-row-icon"><IconoCi tipo={item.ci_type} size={16} /></span>
                         <div className="u-min0">
@@ -330,16 +331,16 @@ export default function CMDBPage(): JSX.Element {
                       </div>
                     </td>
                     <td className="cmdb-cell">{etiqueta('type_', item.ci_type)}</td>
-                    <td className="u-pad-10-12">
+                    <td>
                       <span className="cmdb-chip" style={chip(STATUS_COLOR[item.status ?? ''] || 'var(--text-2)')}>{etiqueta('st_', item.status)}</span>
                       {item.drift_detected_at && <span className="cmdb-chip cmdb-chip--gap" style={chip('var(--warning)')}>{t('cmdb.drift')}</span>}
                     </td>
-                    <td className="u-pad-10-12">
+                    <td>
                       {item.environment ? <span className="cmdb-chip" style={chip(ENV_COLOR[item.environment] || 'var(--text-2)')}>{etiqueta('env_', item.environment)}</span> : '—'}
                     </td>
                     <td className="cmdb-cell"><Red item={item} /></td>
                     <td className="cmdb-cell cmdb-cell--mono">{item.version||'—'}</td>
-                    <td className="u-pad-10-12">
+                    <td>
                       <div className="u-row-6">
                         <IconButton onClick={() => setHistoryItem(item)} ariaLabel={t('cmdb.ver_historial_de_cambios')}><History size={14} /></IconButton>
                         <IconButton onClick={() => setRelItem(item)} ariaLabel={t('cmdb.relationships')}><Link2 size={14} /></IconButton>

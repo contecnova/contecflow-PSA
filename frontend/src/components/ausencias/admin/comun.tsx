@@ -78,7 +78,7 @@ export function NombresPorIdioma({ valor, onChange }: {
   return (
     <fieldset className="ds-grupo-opciones ausadm-fieldset">
       <legend className="ausadm-etiqueta">{ta('nombre_por_idioma')}</legend>
-      <div className="ausadm-grid-3">
+      <div className="ui-rejilla-campos ausadm-rejilla-campos-ancha">
         {IDIOMAS.map(l => (
           <Input key={l} label={ta(`idioma_${l}`)} aria-label={ta(`idioma_${l}`)} value={valor[l] ?? ''} lang={l} onChange={e => onChange({ ...valor, [l]: e.target.value })} />
         ))}

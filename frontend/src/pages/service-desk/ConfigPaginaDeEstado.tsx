@@ -52,7 +52,7 @@ export default function ConfigPaginaDeEstado() {
     onSuccess: () => { refrescar(); qc.invalidateQueries({ queryKey: ['sd-status-incidents'] }); setDeclarando(null) }, onError: err })
 
   return (
-    <div className="copadees-stack-1">
+    <div className="copadees-envoltorio">
       <div className="copadees-head">
         <div className="copadees-intro">{t('sd_cfg.sp_intro')}</div>
         <Button icon={<Plus />} onClick={() => setNuevo(true)}>{t('sd_cfg.sp_new')}</Button>
@@ -113,7 +113,7 @@ function FormComponente({ inicial, pendiente, onCancelar, onGuardar }: { inicial
     sort_order: inicial?.sort_order ?? 0, is_public: inicial?.is_public ?? true })
   return (
     <div className="u-stack-12">
-      <div className="copadees-grid-1">
+      <div className="ui-rejilla-campos copadees-rejilla-campos">
         <Input label={<>{t('sd_cfg.chg_name')}*</>} id="sp-name" aria-label={t('sd_cfg.chg_name')} value={f.name} onChange={e => setF({ ...f, name: e.target.value })} />
         <Input label={t('sd_cfg.sp_group')} id="sp-group" aria-label={t('sd_cfg.sp_group')} value={f.group_name} onChange={e => setF({ ...f, group_name: e.target.value })} />
         <Input label={t('common.description')} value={f.description} onChange={e => setF({ ...f, description: e.target.value })} />

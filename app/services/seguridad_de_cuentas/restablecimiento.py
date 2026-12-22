@@ -202,7 +202,9 @@ def base_del_portal(db, org_id: Optional[str]) -> str:
 
 def enlace_del_portal(db, cliente, token: str) -> str:
     from urllib.parse import quote
-    idioma = (getattr(cliente, "language", None) or "")[:5]
+    from app.services.idiomas_del_portal import idioma_para_el_cliente
+    # PENDIENTE 97: el suyo solo si su empresa lo ofrece en el portal; si no, el de por defecto del portal.
+    idioma = idioma_para_el_cliente(db, cliente) if getattr(cliente, "language", None) else ""
     sufijo = f"&lang={quote(idioma)}" if idioma else ""
     return f"{base_del_portal(db, getattr(cliente, 'organization_id', None))}/portal/reset-password?token={token}{sufijo}"
 
@@ -214,8 +216,9 @@ def enviar_enlace_al_cliente(db, cliente, *, forzado: bool = False) -> bool:
         return False
     token = emitir_token_del_portal(cliente)
     org = getattr(cliente, "organization_id", None)
+    from app.services.idiomas_del_portal import idioma_para_el_cliente
     encolar(enviar_correo_de_restablecimiento, cliente.email, enlace_del_portal(db, cliente, token),
-            (getattr(cliente, "language", None) or None), forzado, org_id=org, _organizacion=org, _sesion=db)
+            idioma_para_el_cliente(db, cliente), forzado, org_id=org, _organizacion=org, _sesion=db)
     return True
 
 
@@ -239,8 +242,9 @@ def enviar_invitacion_al_cliente(db, cliente) -> bool:
         return False
     org = getattr(cliente, "organization_id", None)
     try:
-        from app.services.formato_regional import idioma as idioma_por_defecto
-        idioma = (getattr(cliente, "language", None) or idioma_por_defecto(org_id=org) or "")[:2] or None
+        # PENDIENTE 97: su idioma si su empresa lo ofrece en el portal; si no, el de por defecto del portal.
+        from app.services.idiomas_del_portal import idioma_para_el_cliente
+        idioma = idioma_para_el_cliente(db, cliente)
         horas = horas_de_invitacion()
         enlace = enlace_del_portal(db, cliente, emitir_token_del_portal(cliente, horas * 3600))
         marca = nombre_de_marca(db, org)

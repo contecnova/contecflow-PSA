@@ -44,13 +44,16 @@ resumen: 从哪里开始部署，以及公司的所有设置：资料、品牌�
 
 下方可以开启 {{settings.cierre_de_sesion_por_inactividad}} 并设定多少分钟后退出。点击即保存，并会在退出前一分钟提醒。
 
-## {{ajustes.s_branding}}：让发票使用您的配色
+## {{ajustes.s_branding}}：您的徽标和配色
 
 1. 打开[{{ajustes.s_branding}}](app:/settings/branding)。
-2. 填写 {{marca.nombre}}，并选择 {{marca.primary_color}}、{{marca.accent_color}} 和 {{marca.text_color}} 的颜色。下方会显示效果。
-3. 点击 {{marca.guardar}}。
+2. 点击 {{marca.logotipo_subir}} 并选择图片：PNG、JPEG 或 WebP，大小不超过下方文字所示的上限。最好使用透明背景且宽度大于高度。
+3. 填写 {{marca.nombre}}，并选择 {{marca.primary_color}}、{{marca.accent_color}} 和 {{marca.text_color}} 的颜色。下方会显示效果。
+4. 点击 {{marca.guardar}}。
 
-此后生成的发票和报表会随之改变。客户门户的外观需单独更改，见[管理门户](manual:gestionar-el-portal)。
+徽标会立即显示在应用页眉、PDF 发票和报表中，以及您客户的门户中（如果其公司没有自己的徽标）。要更换，点击 {{marca.logotipo_cambiar}}；要停用，点击 {{marca.logotipo_quitar}}，一切恢复原样。名称和颜色会改变此后生成的发票和报表；门户的其他外观需单独更改，见[管理门户](manual:gestionar-el-portal)。
+
+> [!ojo] 不支持 SVG：请先导出为 PNG。
 
 ## {{ajustes.s_offices}}：你们在哪里办公
 

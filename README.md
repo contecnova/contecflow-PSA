@@ -1014,7 +1014,10 @@ El superadmin puede entrar como un usuario de una empresa para dar soporte
    un ZIP con un JSON por tabla (`GET /api/v1/organizations/{id}/export`).
 3. **Al vencer**, la tarea diaria `purgar-empresas-caducadas` borra sus filas de todas las tablas en una sola
    transacción: o se borra todo o nada. Es el único borrado permitido del registro de auditoría
-   ([§15.1](#151-registro-de-auditoría-inmutable)).
+   ([§15.1](#151-registro-de-auditoría-inmutable)). Después borra sus ficheros de los almacenes (documentos,
+   adjuntos, logotipo, informes, audio…; también en su S3 propio) y barre sus carpetas (PENDIENTE 99,
+   `app/services/ficheros_de_empresa.py`); un fichero que no se puede borrar queda en el registro y la tarea no
+   termina en SUCCESS. Con un bloqueo legal activo no se borra nada.
 
 Los usuarios cuya ficha es de esa empresa pero pertenecen a otras no se borran: su ficha pasa a otra de sus
 empresas. Todas las acciones quedan auditadas.
@@ -5115,7 +5118,7 @@ Todo queda en el panel «Del ticket al PR» del ticket o la tarea: estado, plan,
 | | `developer` Portal de desarrolladores | Claves y apps OAuth | `integraciones.desarrollo` (Dirección, PM) |
 | | `mcp` Agentes de código (MCP) | [§39](#39-mcp-agentes-de-código-externos) | `mcp.usar` (todos; ajustes, Dirección) |
 | | `ticket-a-pr` Del ticket al PR | [§40](#40-del-ticket-al-pr) | `ticket_pr.config` (Dirección) |
-| | `import` Importar datos | Importación masiva | `integraciones.desarrollo` |
+| | `import` Importar datos | Lanzador de la importación desde Excel (6 tipos) e historial | `integraciones.desarrollo` |
 | Seguridad y GRC | `seguridad-cuentas` Seguridad de cuentas | Contraseñas, bloqueo, MFA, sesiones, campañas de recertificación | `seguridad.administrar` (Dirección) |
 | | `recertificacion` Recertificación de accesos | Lo que revisa cada responsable | `seguridad.recertificar` (gestores) |
 | | `mfa` Mi verificación en dos pasos | Tu MFA | cualquiera |

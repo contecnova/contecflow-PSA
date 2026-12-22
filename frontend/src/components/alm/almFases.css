@@ -58,11 +58,6 @@
 .almf-filtros > * { min-width: 0; }
 .almf-filtro { display: grid; gap: var(--space-1); }
 
-.almf-barra { height: 6px; border-radius: var(--radius-full); background: var(--surface-4); overflow: hidden; }
-.almf-barra__relleno { height: 100%; width: var(--almf-pct, 0%); background: var(--accent); border-radius: inherit; }
-.almf-barra__relleno--aviso { background: var(--warning); }
-.almf-barra__relleno--peligro { background: var(--danger); }
-
 .almf-importe { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .almf-negativo { color: var(--danger); }
 .almf-positivo { color: var(--success); }
@@ -75,10 +70,6 @@
 .almf-galeria__doc { display: grid; place-items: center; height: 100%; padding: var(--space-1-5); text-align: center; overflow-wrap: anywhere; }
 .almf-tabla-scroll { overflow-x: auto; }
 .almf-vacio { color: var(--text-2); font-size: var(--text-sm); padding: var(--space-1-5) 0; }
-.alm-link-btn { background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font: inherit;
-  text-align: left; overflow-wrap: anywhere; }
-.alm-link-btn:hover { text-decoration: underline; }
-.alm-link-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-xs); }
 .almf-grupos { display: grid; gap: var(--space-2); }
 .almf-grupo {
   display: grid;

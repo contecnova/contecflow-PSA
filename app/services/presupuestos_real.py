@@ -32,6 +32,7 @@ from sqlalchemy import Float, func, or_
 from sqlalchemy.orm import Session
 
 from app.models.mfa import Budget, BudgetClose, BudgetCommitment, BudgetTransfer, BudgetVarianceNote
+from app.services import presupuestos_mes
 from app.services.presupuestos_preparar import meses_de
 
 DE_PROYECTO = ("proyecto", "proyecto_previsto")
@@ -477,8 +478,7 @@ class _Suma:
 
     def herramientas(self) -> None:
         """PENDIENTE 77: lo pagado por licencias y contratos de ALM del ámbito en los meses ya pasados."""
-        from app.services.budgets_service import _mes_actual
-        pasados = [m for m in meses_de(self.b) if m < _mes_actual()]
+        pasados = [m for m in meses_de(self.b) if m < presupuestos_mes.mes_actual()]
         defecto = self.lote._ajuste("BUDGET_ALM_LINE_TYPE", self.b.organization_id)
         defecto = defecto if defecto in self.validos else "otros"
         centros = [] if self.proyecto else self.lote.centros_de_coste(self.b)

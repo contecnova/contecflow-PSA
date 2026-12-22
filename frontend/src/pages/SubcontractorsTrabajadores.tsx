@@ -135,9 +135,9 @@ function WorkerModal({ subId, worker, onClose, onSaved }: { subId: string; worke
                   <Input aria-label={t('subcontractors.placeholder_cert')} value={skillForm.cert_name} onChange={e => { campos.limpiar('cert_name'); setSkillForm(f => ({ ...f, cert_name: e.target.value })) }} inputClassName="sub-input sub-input--flex" placeholder={t('subcontractors.placeholder_cert')} />
                 )}
               </div>
-              <div className="sub-row-end-full">
-                <Button size="sm" onClick={() => addSkill(skillForm)} loading={addingSkill} disabled={!skillForm.skill_id || addingSkill}>{t('subcontractors.assign_skill')}</Button>
-              </div>
+              <PieDeModal enLinea className="ui-rejilla-campos__ancho">
+                <Button onClick={() => addSkill(skillForm)} loading={addingSkill} disabled={!skillForm.skill_id || addingSkill}>{t('subcontractors.assign_skill')}</Button>
+              </PieDeModal>
             </div>
           )}
         </div>

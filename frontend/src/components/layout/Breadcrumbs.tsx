@@ -21,7 +21,7 @@ export default function Breadcrumbs({ items = [] }: Props) {
       {items.map((item, idx) => {
         const isLast = idx === items.length - 1
         return (
-          <span key={`${item.to || item.label}-${idx}`} className="brea-row-1">
+          <span key={`${item.to || item.label}-${idx}`} className="brea-miga">
             {isLast || !item.to ? (
               <span className="u-text1-base-600" aria-current={isLast ? 'page' : undefined}>
                 {item.label}

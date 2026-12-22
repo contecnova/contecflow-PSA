@@ -117,7 +117,7 @@ function FormularioDeFestivo({ id, inicial, onCerrar }: { id: string | null; ini
   return (
     <Modal open onClose={onCerrar} title={id ? ta('editar_festivo') : ta('nuevo_festivo')}>
       <form className="ausadm-form" onSubmit={e => { e.preventDefault(); if (d.name && d.date) guardar.mutate() }}>
-        <div className="ausadm-grid-2">
+        <div className="ui-rejilla-campos">
           <div className="ausadm-campo-con-etiqueta">
             <Input label={ta('nombre')} aria-label={ta('nombre')} required value={d.name} onChange={e => cambiar({ name: e.target.value })} />
             <ErrorDeCampo texto={campos.de('name')} />

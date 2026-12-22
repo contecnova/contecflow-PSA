@@ -59,6 +59,16 @@ Las personas trabajan en español, inglés o chino; el portal de clientes tiene 
 - {{settingsadvanced.tab_backoffice}}: cambia una palabra en toda la aplicación. Si en tu empresa los proyectos se llaman «obras», elige el idioma, busca el texto, escríbelo y pulsa {{settingsadvanced.guardar_traduccion}}.
 - {{settingsadvanced.tab_portal}}: lo mismo con lo que leen los clientes.
 
+### Qué idiomas ofrece el portal
+
+Arriba de {{settingsadvanced.tab_portal}}, en {{idiomas_del_portal.titulo}}:
+
+1. Deja marcados solo los idiomas de tus clientes; por ejemplo, español y francés.
+2. En {{idiomas_del_portal.por_defecto}}, elige uno de ellos.
+3. Pulsa {{idiomas_del_portal.guardar}}.
+
+El cliente solo ve esos idiomas al elegir el suyo. Quien no ha elegido o tenía uno que has quitado lo ve en el de por defecto, y sus avisos y correos también. Si vuelves a marcar su idioma, recupera el suyo. Tiene que quedar al menos uno. Los idiomas de las personas de la empresa no cambian.
+
 ## {{ajustes.s_traduccion}}: hablar con un cliente en otro idioma
 
 El cliente escribe en francés, Luis lee en español y contesta en español.

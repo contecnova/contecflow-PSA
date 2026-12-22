@@ -232,8 +232,13 @@ def conciliar_cobro(db: Session, user, invoice_id: str, cobro_id: str, conciliad
     return listar_cobros(db, inv.id)
 
 
-def quitar_cobro(db: Session, user, invoice_id: str, cobro_id: str) -> dict:
-    """Quita un cobro mal apuntado (nunca uno conciliado) y recalcula la factura."""
+def quitar_cobro(db: Session, user, invoice_id: str, cobro_id: str, al_recalcular=None) -> dict:
+    """Quita un cobro mal apuntado (nunca uno conciliado) y recalcula la factura.
+
+    `al_recalcular(db, inv, user)`: lo que haya que hacer con la factura ya recalculada antes de auditar (la
+    compensación con su rectificativa: `rectificativas_service.quitar_cobro`). Así cobros no importa
+    rectificativas, que ya depende de cobros (PENDIENTE 99, `test_ningun_import_dentro_de_una_funcion_esconde_un_ciclo`).
+    """
     inv = _factura(db, invoice_id, bloquear=True)
     c = _cobro(db, inv, cobro_id)
     if c.factura_relacionada_id:
@@ -244,9 +249,8 @@ def quitar_cobro(db: Session, user, invoice_id: str, cobro_id: str) -> dict:
              "referencia": c.referencia}
     db.delete(c)
     recalcular_factura(db, inv)
-    if dinero(inv.importe_rectificado) > 0:   # lo que vuelve a quedar por cobrar se cruza con su rectificativa
-        from app.services.rectificativas_service import compensar
-        compensar(db, inv, user)
+    if al_recalcular:
+        al_recalcular(db, inv, user)
     audit_log(db, user, "DELETE", "cobros", cobro_id, inv.number, old_values=antes,
               new_values={"estado": _estado(inv), "estado_cobro": inv.estado_cobro, "cobrado": inv.importe_cobrado},
               organization_id=inv.organization_id)

@@ -16,7 +16,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Download, ArrowRight } from 'lucide-react'
 import { presupuestosApi } from '../../services/api'
 import type { FichaPresupuesto, MetodoPrevision, PedidoDePresupuesto as Pedido, TraspasoDePresupuesto as Traspaso } from '../../services/api'
-import { Button, Spinner, Select, TablaSimple, Pulsable, EmptyState } from '../ui'
+import { Button, Spinner, Select, TablaSimple, Pulsable, EmptyState, BarraDeProgreso } from '../ui'
 import EnlaceAFicha from '../fichas/EnlaceAFicha'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
@@ -33,7 +33,7 @@ type Accion = (clave: string, f: () => Promise<FichaPresupuesto>) => Promise<voi
 
 
 function Cifra({ k, v, color }: { k: string; v: string; color?: string }) {
-  return <span className="segupres-stack-1">
+  return <span className="segupres-envoltorio">
     <span className="u-text3-2xs">{k}</span>
     <span className="segupres-cifra seguir-presupuesto-valor-coloreado" style={{ '--seguir-presupuesto-color': color } as CSSProperties}>{v}</span>
   </span>
@@ -57,8 +57,8 @@ export function ControlDelPresupuesto({ p, dinero, accion, ocupado }: { p: Ficha
     accion(`prev-${tipo}`, () => presupuestosApi.prevision(p.id, tipo, metodo))
   }
   return (
-    <div className="segupres-stack-2">
-      <div className="segupres-grid-1">
+    <div className="segupres-pila-secciones">
+      <div className="segupres-rejilla-indicadores">
         {([['plan', s.plan], ['real', s.real], ['comprometido', s.comprometido], ['disponible', s.disponible], ['prevision', s.prevision]] as const).map(([k, v]) => (
           <div key={k} className="segupres-caja">
             <div className="u-text3-xs">{t(`pres.${k}`)}</div>
@@ -72,19 +72,16 @@ export function ControlDelPresupuesto({ p, dinero, accion, ocupado }: { p: Ficha
           const pctC = x.plan > 0 ? Math.min(100 - pct, (x.comprometido / x.plan) * 100) : 0
           return (
             <div key={x.tipo} className="segupres-caja">
-              <div className="segupres-row-1">
+              <div className="segupres-fila-ajustable">
                 <strong className="u-sm">{t(`pres.tipo_${x.tipo}`, x.tipo)}</strong>
                 <Select label={t('pres.metodo_prevision')} aria-label={`${t('pres.metodo_prevision')} · ${x.tipo}`} value={manual?.tipo === x.tipo ? 'manual' : x.metodo} disabled={!p.puedo_gestionar || ocupado === `prev-${x.tipo}`}
                     onChange={e => elegir(x.tipo, e.target.value as MetodoPrevision)} placeholder={false}>
                     {(['plan', 'ritmo', 'manual'] as const).map(m => <option key={m} value={m}>{t(`pres.metodo_${m}`)}</option>)}
                   </Select>
               </div>
-              <div role="progressbar" aria-label={`${t('pres.consumo')} · ${x.tipo}`} aria-valuenow={Math.round(x.consumo_pct ?? 0)} aria-valuemin={0} aria-valuemax={100}
-                className="segupres-row-3">
-                <div className={`seguir-presupuesto-barra-ancho-dinamico ${(x.consumo_pct ?? 0) >= 100 ? 'seguir-presupuesto-barra-peligro' : 'seguir-presupuesto-barra-acento'}`} style={{ '--seguir-presupuesto-width': `${pct}%` } as CSSProperties} />
-                <div className="segupres-box-13 seguir-presupuesto-barra-ancho-dinamico" style={{ '--seguir-presupuesto-width': `${pctC}%` } as CSSProperties} />
-              </div>
-              <div className="segupres-row-4">
+              <BarraDeProgreso className="segupres-barra-apilada" alto="grueso" etiqueta={`${t('pres.consumo')} · ${t(`pres.tipo_${x.tipo}`, x.tipo)}`}
+                segmentos={[{ valor: pct, tono: (x.consumo_pct ?? 0) >= 100 ? 'peligro' : 'acento' }, { valor: pctC, tono: 'aviso' }]} />
+              <div className="segupres-fila-leyenda">
                 <Cifra k={t('pres.plan')} v={dinero(x.plan)} />
                 <Cifra k={t('pres.real')} v={dinero(x.real)} />
                 <Cifra k={t('pres.comprometido')} v={dinero(x.comprometido)} />
@@ -136,13 +133,13 @@ export function CierreDelPresupuesto({ p, dinero, accion, ocupado, onVerPedidos 
   }
   const clave = (m: string, tp: string) => `${m}|${tp}`
   return (
-    <div className="segupres-stack-2">
+    <div className="segupres-pila-secciones">
       <div className="segupres-caja">
-        <div className="segupres-box-1">{t('pres.cierre_mensual')}</div>
+        <div className="segupres-titulo-cierre-mensual">{t('pres.cierre_mensual')}</div>
         {s.meses_por_cerrar.length === 0 && s.meses_cerrados.length === 0 && <EmptyState compacto title={t('pres.nada_que_cerrar')} />}
         <div className="u-wrap-8">
           {s.meses_cerrados.map(m => (
-            <span key={m} className="segupres-row-5">
+            <span key={m} className="segupres-elemento-leyenda">
               {m} · {t('pres.cerrado')}
               {p.puedo_decidir_traspasos && <Button size="sm" variant="ghost" loading={ocupado === `reabrir-${m}`} onClick={() => accion(`reabrir-${m}`, () => presupuestosApi.reabrirMes(p.id, m))}>{t('pres.reabrir')}</Button>}
             </span>
@@ -154,14 +151,14 @@ export function CierreDelPresupuesto({ p, dinero, accion, ocupado, onVerPedidos 
       </div>
       {s.desviaciones_sin_explicar.length > 0 && (
         <div className="segupres-caja">
-          <div className="segupres-box-2">{t('pres.desviaciones_a_explicar')}</div>
-          <div className="segupres-box-3">{t('pres.desviaciones_ayuda')}</div>
+          <div className="segupres-titulo-desviaciones">{t('pres.desviaciones_a_explicar')}</div>
+          <div className="segupres-ayuda-desviaciones">{t('pres.desviaciones_ayuda')}</div>
           <div className="segupres-lista">
             {s.desviaciones_sin_explicar.map(d => (
-              <div key={clave(d.mes, d.tipo)} className="segupres-row-6">
-                <div className="segupres-box-4">
+              <div key={clave(d.mes, d.tipo)} className="segupres-fila-pedido">
+                <div className="segupres-columna-concepto">
                   <strong>{d.mes} · {t(`pres.tipo_${d.tipo}`, d.tipo)}</strong>
-                  <div className={`segupres-txt-2 ${d.desviacion > 0 ? 'seguir-presupuesto-plan-excedido' : 'seguir-presupuesto-plan-dentro'}`}>
+                  <div className={`segupres-texto-desviacion ${d.desviacion > 0 ? 'seguir-presupuesto-plan-excedido' : 'seguir-presupuesto-plan-dentro'}`}>
                     {t('pres.plan')} {dinero(d.plan)} · {t('pres.real')} {dinero(d.real)} · {d.desviacion > 0 ? '+' : ''}{dinero(d.desviacion)}{d.desviacion_pct != null ? ` (${d.desviacion_pct.toLocaleString(localeActivo())} %)` : ''}
                   </div>
                 </div>
@@ -174,8 +171,8 @@ export function CierreDelPresupuesto({ p, dinero, accion, ocupado, onVerPedidos 
         </div>
       )}
       <div className="segupres-caja">
-        <div className="segupres-row-7">
-          <div className="segupres-box-5">{t('pres.detalle_del_real')}</div>
+        <div className="segupres-fila-pedidos">
+          <div className="segupres-titulo-detalle-real">{t('pres.detalle_del_real')}</div>
           <Select suelto aria-label={t('pres.mes')} value={mes} onChange={e => setMes(e.target.value)} className={`${CLASE_CAMPO} fodepa-campo--auto`} placeholder={false}>
             {meses.map(m => <option key={m} value={m}>{m}</option>)}
           </Select>
@@ -187,11 +184,11 @@ export function CierreDelPresupuesto({ p, dinero, accion, ocupado, onVerPedidos 
         {detalle.isLoading ? <Spinner /> : detalle.isError ? <div role="alert" className="u-danger">{extractErr(detalle.error, GENERIC_ERROR_FALLBACK)}</div>
           : (detalle.data ?? []).length === 0 ? <EmptyState compacto title={t('pres.sin_apuntes')} /> : (
             // Dos columnas (qué y quién debajo; importe a la derecha): caben a 390 px.
-            <TablaSimple claseTabla="cabe segupres-box-6">
-              <colgroup><col /><col className="segupres-box-7" /></colgroup>
+            <TablaSimple claseTabla="cabe segupres-tabla-fija">
+              <colgroup><col /><col className="segupres-columna-importe" /></colgroup>
               <tbody>{(detalle.data ?? []).map(a => (
                 <tr key={`${a.origen}-${a.id}`}>
-                  <td className="segupres-box-8">
+                  <td className="segupres-celda">
                     {a.origen === 'gasto'
                       ? <EnlaceAFicha tipo="gasto" id={a.id} nombre={a.concepto || t('pres.origen_gasto')} />
                       : a.origen === 'pedido' && onVerPedidos
@@ -201,7 +198,7 @@ export function CierreDelPresupuesto({ p, dinero, accion, ocupado, onVerPedidos 
                   </td>
                   <td className="seguir-presupuesto-celda-cifra">{dinero(a.importe)}</td>
                 </tr>))}</tbody>
-              <tfoot><tr><td className="segupres-box-9">{t('pres.total')}</td>
+              <tfoot><tr><td className="segupres-celda-total">{t('pres.total')}</td>
                 <td className="seguir-presupuesto-celda-cifra-fuerte">{dinero((detalle.data ?? []).reduce((x, a) => x + a.importe, 0))}</td></tr></tfoot>
             </TablaSimple>
           )}
@@ -235,10 +232,10 @@ export function PedidosYTraspasos({ p, dinero, onCambio }: { p: FichaPresupuesto
   const colorPedido = (e: Pedido['estado']) => e === 'facturado' ? 'var(--success)' : e === 'anulado' ? 'var(--text-3)' : 'var(--warning)'
   const colorTraspaso = (e: Traspaso['estado']) => e === 'aprobado' ? 'var(--success)' : e === 'rechazado' ? 'var(--danger)' : 'var(--warning)'
   return (
-    <div className="segupres-stack-2">
+    <div className="segupres-pila-secciones">
       <div className="segupres-caja">
         <div className="u-sm-700">{t('pres.pedidos')}</div>
-        <div className="segupres-box-10">{t('pres.pedidos_ayuda')}</div>
+        <div className="segupres-ayuda-pedidos">{t('pres.pedidos_ayuda')}</div>
         {p.puedo_gestionar && (<>
           <div className="ui-rejilla-campos">
             <Select label={t('pres.tipo')} aria-label={t('pres.tipo')} value={ped.tipo} onChange={e => setPed(v => ({ ...v, tipo: e.target.value }))} placeholder={false}>
@@ -255,14 +252,14 @@ export function PedidosYTraspasos({ p, dinero, onCambio }: { p: FichaPresupuesto
         <div className="segupres-lista2">
           {p.pedidos.length === 0 && <EmptyState compacto title={t('pres.sin_pedidos')} />}
           {p.pedidos.map(x => (
-            <div key={x.id} className="segupres-row-8">
-              <div className="segupres-box-11">
+            <div key={x.id} className="segupres-fila-fase">
+              <div className="segupres-columna-detalle">
                 {x.descripcion}
                 <div className="u-text3-xs">{x.mes} · {t(`pres.tipo_${x.tipo}`, x.tipo)}{x.proveedor ? ` · ${x.proveedor}` : ''}{x.referencia ? ` · ${x.referencia}` : ''}
                   {' · '}<span className="seguir-presupuesto-valor-coloreado" style={{ '--seguir-presupuesto-color': colorPedido(x.estado) } as CSSProperties}>{t(`pres.pedido_${x.estado}`)}{x.fecha_factura ? ` ${x.fecha_factura}` : ''}</span></div>
               </div>
               <span className="segupres-cifra3">{dinero(x.estado === 'facturado' ? x.importe_facturado ?? x.importe : x.importe)}</span>
-              {p.puedo_gestionar && x.estado === 'comprometido' && factura?.id !== x.id && <span className="segupres-row-9">
+              {p.puedo_gestionar && x.estado === 'comprometido' && factura?.id !== x.id && <span className="segupres-grupo-iconos">
                 <Button size="sm" variant="secondary" onClick={() => setFactura({ id: x.id, fecha: new Date().toISOString().slice(0, 10), importe: String(x.importe) })}>{t('pres.facturado')}</Button>
                 <Button size="sm" variant="ghost" loading={ocupado === `anular-${x.id}`} onClick={() => hacer(`anular-${x.id}`, () => presupuestosApi.estadoDePedido(x.id, { estado: 'anulado' }))}>{t('pres.anular')}</Button>
               </span>}
@@ -285,7 +282,7 @@ export function PedidosYTraspasos({ p, dinero, onCambio }: { p: FichaPresupuesto
       </div>
       <div className="segupres-caja">
         <div className="u-sm-700">{t('pres.traspasos')}</div>
-        <div className="segupres-box-10">{t('pres.traspasos_ayuda')}</div>
+        <div className="segupres-ayuda-pedidos">{t('pres.traspasos_ayuda')}</div>
         {p.puedo_gestionar && (<>
           <div className="ui-rejilla-campos">
             <Select label={t('pres.desde_partida')} aria-label={t('pres.desde_partida')} value={tr.desde} onChange={e => setTr(v => ({ ...v, desde: e.target.value }))} placeholder={t('pres.ampliacion')}>
@@ -305,13 +302,13 @@ export function PedidosYTraspasos({ p, dinero, onCambio }: { p: FichaPresupuesto
         <div className="segupres-lista2">
           {p.traspasos.length === 0 && <EmptyState compacto title={t('pres.sin_traspasos')} />}
           {p.traspasos.map(x => (
-            <div key={x.id} className="segupres-row-8">
-              <div className="segupres-box-11">
+            <div key={x.id} className="segupres-fila-fase">
+              <div className="segupres-columna-detalle">
                 {x.desde_linea_id ? linea(x.desde_linea_id) : t('pres.ampliacion')} <ArrowRight size={12} aria-hidden="true" className="segupres-flecha" /> {x.hacia_linea_id ? linea(x.hacia_linea_id) : `${t('pres.partida_nueva')} (${t(`pres.tipo_${x.hacia_tipo}`, x.hacia_tipo ?? '')})`}
                 <div className="u-text3-xs">{x.motivo} · <span className="seguir-presupuesto-valor-coloreado" style={{ '--seguir-presupuesto-color': colorTraspaso(x.estado) } as CSSProperties}>{t(`pres.traspaso_${x.estado}`)}</span>{x.motivo_rechazo ? ` · ${x.motivo_rechazo}` : ''}</div>
               </div>
               <span className="segupres-cifra3">{dinero(x.importe)}</span>
-              {p.puedo_decidir_traspasos && x.estado === 'pendiente' && <span className="segupres-row-10">
+              {p.puedo_decidir_traspasos && x.estado === 'pendiente' && <span className="segupres-grupo-compacto">
                 <Input aria-label={`${t('pres.motivo_rechazo')} · ${x.desde_linea_id ? linea(x.desde_linea_id) : t('pres.ampliacion')} · ${dinero(x.importe)}`} placeholder={t('pres.motivo_rechazo')} value={rechazo[x.id] ?? ''} onChange={e => setRechazo(v => ({ ...v, [x.id]: e.target.value }))} className="fodepa-campo--w160 fodepa-campo--compacto" />
                 <Button size="sm" variant="danger" disabled={!(rechazo[x.id] ?? '').trim()} loading={ocupado === `rech-${x.id}`} onClick={() => hacer(`rech-${x.id}`, () => presupuestosApi.decidirTraspaso(x.id, false, rechazo[x.id]))}>{t('pres.rechazar')}</Button>
                 <Button size="sm" loading={ocupado === `apr-${x.id}`} onClick={() => hacer(`apr-${x.id}`, () => presupuestosApi.decidirTraspaso(x.id, true))}>{t('pres.aprobar')}</Button>
@@ -339,28 +336,25 @@ export function CuadroDeControl({ year, onAbrir }: { year: number; onAbrir: (id:
   const filas = q.data ?? []
   const cuenta = (s: keyof typeof SEMAFORO) => filas.filter(f => f.semaforo === s).length
   return (
-    <div className="segupres-stack-3">
-      <div className="segupres-row-11">
+    <div className="segupres-pila-bloques">
+      <div className="segupres-fila-resumen">
         {(['rojo', 'ambar', 'verde'] as const).map(s => (
-          <span key={s} className="segupres-row-12">
-            <span className="segupres-box-14 seguir-presupuesto-leyenda-fondo-dinamico" aria-hidden style={{ '--seguir-presupuesto-background': SEMAFORO[s] } as CSSProperties} />{t(`pres.semaforo_${s}`)}: <strong>{cuenta(s)}</strong>
+          <span key={s} className="segupres-elemento-estado">
+            <span className="segupres-punto-leyenda seguir-presupuesto-leyenda-fondo-dinamico" aria-hidden style={{ '--seguir-presupuesto-background': SEMAFORO[s] } as CSSProperties} />{t(`pres.semaforo_${s}`)}: <strong>{cuenta(s)}</strong>
           </span>
         ))}
       </div>
       {filas.length === 0 && <EmptyState compacto title={t('pres.cuadro_vacio')} />}
       {filas.map(f => (
         <Pulsable className="segupres-caja2 seguir-presupuesto-fila-borde-dinamico" key={f.id} onClick={() => onAbrir(f.id)} style={{ '--seguir-presupuesto-border-left': `4px solid ${SEMAFORO[f.semaforo]}` } as CSSProperties}>
-          <span className="segupres-row-13">
-            <strong className="segupres-box-12">{f.name}</strong>
+          <span className="segupres-fila-base">
+            <strong className="segupres-nombre-fila">{f.name}</strong>
             <span className="u-text3-xs">{t(`pres.ambito_${f.ambito}`)} · v{f.version} · <span className="seguir-presupuesto-valor-coloreado" style={{ '--seguir-presupuesto-color': SEMAFORO[f.semaforo] } as CSSProperties}>{t(`pres.semaforo_${f.semaforo}`)}</span></span>
           </span>
           {f.estado === 'aprobado' ? <>
-            <span role="progressbar" aria-label={t('pres.consumo')} aria-valuenow={Math.round(f.consumo_pct ?? 0)} aria-valuemin={0} aria-valuemax={100}
-              className="segupres-row-14">
-              <span className="seguir-presupuesto-barra-relleno" style={{ '--seguir-presupuesto-width': `${Math.min(100, f.plan ? (f.real / f.plan) * 100 : 0)}%`, '--seguir-presupuesto-background': SEMAFORO[f.semaforo] } as CSSProperties} />
-              <span className="segupres-box-15 seguir-presupuesto-barra-ancho-dinamico" style={{ '--seguir-presupuesto-width': `${Math.min(100, f.plan ? (f.comprometido / f.plan) * 100 : 0)}%` } as CSSProperties} />
-            </span>
-            <span className="segupres-row-4">
+            <BarraDeProgreso etiqueta={t('pres.consumo')} max={f.plan || 1}
+              segmentos={[{ valor: f.plan ? f.real : 0, color: SEMAFORO[f.semaforo] }, { valor: f.plan ? f.comprometido : 0, tono: 'neutro' }]} />
+            <span className="segupres-fila-leyenda">
               <Cifra k={t('pres.plan')} v={dinero(f.plan, f.currency)} />
               <Cifra k={t('pres.real')} v={dinero(f.real, f.currency)} />
               <Cifra k={t('pres.comprometido')} v={dinero(f.comprometido, f.currency)} />
@@ -369,7 +363,7 @@ export function CuadroDeControl({ year, onAbrir }: { year: number; onAbrir: (id:
               <Cifra k={t('pres.consumo')} v={f.consumo_pct == null ? '—' : `${f.consumo_pct.toLocaleString(localeActivo())} %`} />
             </span>
             {(f.meses_por_cerrar > 0 || f.desviaciones_sin_explicar > 0 || f.traspasos_pendientes > 0) && (
-              <span className="segupres-txt-1">
+              <span className="segupres-aviso-advertencia">
                 {[f.meses_por_cerrar && t('pres.n_meses_por_cerrar', { n: f.meses_por_cerrar }),
                   f.desviaciones_sin_explicar && t('pres.n_desviaciones', { n: f.desviaciones_sin_explicar }),
                   f.traspasos_pendientes && t('pres.n_traspasos', { n: f.traspasos_pendientes })].filter(Boolean).join(' · ')}

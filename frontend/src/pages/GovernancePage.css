@@ -3,20 +3,20 @@
    componentes comunes; aquí sólo queda la rejilla de módulos, el interruptor y
    las tablas de uso y auditoría. */
 
-.gov-grid-2 {
+.gov-rejilla-paquetes {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
   gap: var(--space-3);
 }
 
-.gov-row-2 {
+.gov-cabecera-paquete {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
   gap: var(--space-3);
 }
 
-.gov-row-3 {
+.gov-fila-detalle {
   display: flex;
   gap: var(--space-3);
   align-items: flex-start;
@@ -34,21 +34,21 @@
   color: var(--accent);
 }
 
-.gov-box-3 {
+.gov-descripcion-paquete {
   font-size: var(--text-xs);
   color: var(--text-2);
   margin-top: var(--space-0-5);
   line-height: 1.4;
 }
 
-.gov-row-4 {
+.gov-fila-etiquetas {
   display: flex;
   gap: var(--space-2);
   align-items: center;
   flex-shrink: 0;
 }
 
-.gov-box-6 {
+.gov-titulo-grafico {
   font-size: var(--text-base);
   font-weight: 700;
   margin-bottom: var(--space-4);
@@ -61,7 +61,7 @@
   overflow: hidden;
 }
 
-.gov-grid-3 {
+.gov-fila-uso {
   padding: var(--space-3) var(--space-5);
   border-bottom: 1px solid var(--surface-4);
   display: grid;
@@ -72,7 +72,7 @@
   color: var(--text-2);
 }
 
-.gov-grid-4 {
+.gov-fila-uso-alt {
   padding: var(--space-3) var(--space-5);
   border-bottom: 1px solid color-mix(in srgb, var(--surface-4) 50%, transparent);
   display: grid;
@@ -81,16 +81,16 @@
   font-size: var(--text-base);
 }
 
-.gov-label-2 {
+.gov-numero-llamadas {
   color: var(--accent);
   font-weight: 600;
 }
 
-.gov-box-7 {
+.gov-tabla-ancho-minimo {
   min-width: 560px;
 }
 
-.gov-grid-5 {
+.gov-fila-registro {
   padding: var(--space-3) var(--space-5);
   border-bottom: 1px solid var(--surface-4);
   display: grid;
@@ -101,7 +101,7 @@
   color: var(--text-2);
 }
 
-.gov-grid-6 {
+.gov-fila-registro-alt {
   padding: var(--space-3) var(--space-5);
   border-bottom: 1px solid color-mix(in srgb, var(--surface-4) 50%, transparent);
   display: grid;
@@ -111,7 +111,7 @@
   align-items: center;
 }
 
-.gov-label-3 {
+.gov-tipo-accion {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

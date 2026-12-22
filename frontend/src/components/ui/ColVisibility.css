@@ -1,15 +1,15 @@
 /* ColVisibility.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
-.uicolvisi-box-1 {
+.uicolvisi-envoltorio {
   position: relative;
   display: inline-block;
 }
-.uicolvisi-box-2 {
+.uicolvisi-panel {
   position: absolute;
   right: 0;
   top: calc(100% + 6px);
   z-index: var(--z-dropdown);
 }
-.uicolvisi-row-1 {
+.uicolvisi-cabecera-panel {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -17,30 +17,20 @@
   padding-bottom: var(--space-2);
   border-bottom: 1px solid var(--surface-4);
 }
-.uicolvisi-txt-1 {
+.uicolvisi-titulo-panel {
   font-size: var(--text-xs);
   font-weight: 700;
   color: var(--text-2);
   text-transform: uppercase;
   letter-spacing: 0.07em;
 }
-.uicolvisi-box-3 {
-  font-size: var(--text-2xs);
-  color: var(--text-3);
-  background: none;
-  border: none;
-  cursor: pointer;
-  font-family: inherit;
-  padding: 0;
-  transition: color 0.1s;
-}
-.uicolvisi-box-4 {
+.uicolvisi-contador {
   font-size: var(--text-2xs);
   color: var(--text-3);
   margin-left: auto;
 }
 
-.uicolvisi-row-2 {
+.uicolvisi-fila-columna {
   padding: var(--space-1) var(--space-2);
   cursor: pointer;
   font-size: var(--text-sm);
@@ -49,7 +39,7 @@
   align-items: center;
   gap: var(--space-1);
 }
-.uicolvisi-box-5 {
+.uicolvisi-casilla {
   accent-color: var(--accent);
 }
 
@@ -79,4 +69,3 @@
 .col-visibility-boton--abierto { border-color: var(--surface-5); background: var(--surface-4); color: var(--text-1); }
 /* PENDIENTE 94 (E, 21-12-2026): el paso del ratón va en la hoja (antes, onMouseEnter/onMouseLeave tocaban el estilo). */
 .col-visibility-boton:not(.col-visibility-boton--abierto):hover { background: var(--surface-3); color: var(--text-2); }
-.uicolvisi-box-3:hover { color: var(--text-1); }

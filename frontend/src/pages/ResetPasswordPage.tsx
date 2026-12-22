@@ -88,7 +88,7 @@ export default function ResetPasswordPage() {
       <div className="rpw-card">
         {/* Logo */}
         <div className="rpw-row">
-          <div className="rpw-row-2">
+          <div className="rpw-icono-marca">
             <svg viewBox="0 0 32 32" width="22" height="22" fill="none">
               <circle cx="16" cy="16" r="14" fill="color-mix(in srgb, var(--text-1) 12%, transparent)" />
               <path d="M8 16C8 11.58 11.58 8 16 8C20.42 8 24 11.58 24 16C24 20.42 20.42 24 16 24C11.58 24 8 20.42 8 16Z" fill="white" />
@@ -122,7 +122,7 @@ export default function ResetPasswordPage() {
             <label className="uiinde-estiloetiqueta" id={`${idCampo}-etpwd`} htmlFor={`${idCampo}-pwd`}>
               {t('reset_password.new_password_placeholder')}
             </label>
-            <div className="rpw-box-2">
+            <div className="rpw-contenedor-relativo">
               <Input inputClassName="rpw-input rpw-campo-foco"
                 id={`${idCampo}-pwd`}
                 aria-labelledby={`${idCampo}-etpwd`}
@@ -151,12 +151,12 @@ export default function ResetPasswordPage() {
             {/* Strength bar */}
             {password && (
               <div className="rpw-text">
-                <div className="rpw-row-3">
+                <div className="rpw-barra-fuerza">
                   {[1, 2, 3, 4, 5].map(i => (
-                    <div className="rpw-box-3 rpw-box-5" key={i} style={{ '--rpw-box-5-background': i <= score ? STRENGTH_COLORS[score] : 'var(--surface-4)' } as CSSProperties} />
+                    <div className="rpw-segmento-fuerza rpw-color-segmento" key={i} style={{ '--rpw-color-segmento-background': i <= score ? STRENGTH_COLORS[score] : 'var(--surface-4)' } as CSSProperties} />
                   ))}
                 </div>
-                <span className="rpw-text-2 rpw-text-3" style={{ '--rpw-text-3-color': STRENGTH_COLORS[score] } as CSSProperties}>{strengthLabels[score]}</span>
+                <span className="rpw-texto-fuerza rpw-color-texto-fuerza" style={{ '--rpw-color-texto-fuerza-color': STRENGTH_COLORS[score] } as CSSProperties}>{strengthLabels[score]}</span>
               </div>
             )}
           </div>
@@ -185,7 +185,7 @@ export default function ResetPasswordPage() {
           </Link>
         </div>
 
-        <div className="rpw-box-4">
+        <div className="rpw-pie-formulario">
           {t('login.footer')}
         </div>
       </div>

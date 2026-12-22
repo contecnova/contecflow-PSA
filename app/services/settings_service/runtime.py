@@ -331,6 +331,10 @@ def _validar_valor(db: Session, key: str, stored: str, org_id: Optional[str]) ->
     from app.services import lecturas_de_superadmin as _lecturas_sa
     if key in _lecturas_sa.AJUSTES:
         stored = _lecturas_sa.validar_ajuste(key, stored)
+    # PENDIENTE 97: idiomas del portal; al menos uno activo y el de por defecto entre ellos (422 con código).
+    from app.services import idiomas_del_portal as _idiomas_portal
+    if key in _idiomas_portal.CLAVES:
+        stored = _idiomas_portal.validar_clave(db, key, stored, org_id)
     return stored
 
 

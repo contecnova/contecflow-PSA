@@ -5,10 +5,9 @@
  * umbral `sla` de la empresa. `GET /suppliers/{id}/scorecard?desde&hasta`.
  */
 import { useState } from 'react'
-import type { CSSProperties } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Gauge } from 'lucide-react'
-import { Card, EmptyState, Input, Spinner } from '../../components/ui'
+import { Card, EmptyState, Input, Spinner, BarraDeProgreso } from '../../components/ui'
 import StatusBadge from '../../components/ui/StatusBadge'
 import { proveedoresApi } from '../../services/api/proveedores'
 import type { Subcontratista } from '../../services/api/tipos-alm'
@@ -51,13 +50,11 @@ export default function PestanaRendimiento({ sub }: { sub: Subcontratista }) {
           <div className="u-stack-8">
             {data.dimensions.map(d => {
               const v = d.value == null ? null : Math.max(0, Math.min(100, d.value))
-              const nivel = v == null ? '' : v < 60 ? ' prv-barra-progreso-relleno--bajo' : v < 85 ? ' prv-barra-progreso-relleno--medio' : ''
+              const nivel = v == null ? 'acento' : v < 60 ? 'peligro' : v < 85 ? 'aviso' : 'acento'
               return (
                 <div key={d.key} className="prv-dimension">
                   <span>{etiquetaDe(t, 'dimension_', d.key)} <span className="u-text3-xs">({t('proveedores.peso_n', { pct: fmtNumber(d.weight * (d.weight <= 1 ? 100 : 1), 0) })})</span></span>
-                  <div className="prv-barra-progreso" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={v ?? undefined} aria-label={etiquetaDe(t, 'dimension_', d.key)}>
-                    <div className={`prv-barra-progreso-relleno${nivel}`} style={{ '--prv-pct': `${v ?? 0}%` } as CSSProperties} />
-                  </div>
+                  <BarraDeProgreso alto="grueso" valor={v ?? 0} tono={nivel} etiqueta={etiquetaDe(t, 'dimension_', d.key)} />
                   <span className="prv-numero">{v == null ? t('proveedores.sin_datos') : fmtNumber(v, 0)}</span>
                 </div>
               )

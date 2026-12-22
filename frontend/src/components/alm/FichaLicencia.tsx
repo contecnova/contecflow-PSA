@@ -4,10 +4,9 @@
  * a petición y queda en el historial) e historial inmutable.
  */
 import { useState } from 'react'
-import type { CSSProperties } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Eye, Pencil, Plus, Split, X, UserMinus, Activity } from 'lucide-react'
-import { Button, Drawer, Spinner, Tabs, Input, IconButton, EmptyState, Aviso } from '../ui'
+import { Button, Drawer, Spinner, Tabs, Input, IconButton, EmptyState, Aviso, BarraDeProgreso, type TonoDeBarra } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { licensesApi } from '../../services/api'
@@ -95,7 +94,7 @@ export default function FichaLicencia({ licenseId, onClose, onEditar }: { licens
   const concurrente = lic?.metric === 'concurrent'
   const ocupados = concurrente ? (lic?.concurrent_peak ?? 0) : (lic?.used_seats ?? 0)
   const pct = lic?.total_seats ? Math.min(100, (ocupados / lic.total_seats) * 100) : 0
-  const tono = pct > 100 || (lic?.total_seats && ocupados > lic.total_seats) ? ' almf-barra__relleno--peligro' : pct > 85 ? ' almf-barra__relleno--aviso' : ''
+  const tono: TonoDeBarra = pct > 100 || (lic?.total_seats && ocupados > lic.total_seats) ? 'peligro' : pct > 85 ? 'aviso' : 'acento'
 
   return (
     <Drawer onClose={onClose} ariaLabel={lic?.name ?? t('alm.license')} variant="borde" size="lg">
@@ -135,10 +134,7 @@ export default function FichaLicencia({ licenseId, onClose, onEditar }: { licens
                 <span>{lic.total_seats ? `${ocupados}/${lic.total_seats}` : t('alm.seats_unlimited', { n: lic.used_seats })}</span>
               </div>
               {lic.total_seats ? (
-                <div className="almf-barra" role="progressbar" aria-valuemin={0} aria-valuemax={lic.total_seats} aria-valuenow={ocupados}
-                  aria-label={t('alm.licenses_seats_used')}>
-                  <div className={`almf-barra__relleno${tono}`} style={{ '--almf-pct': `${pct}%` } as CSSProperties} />
-                </div>
+                <BarraDeProgreso className="almf-barra" valor={ocupados} max={lic.total_seats} tono={tono} etiqueta={t('alm.licenses_seats_used')} />
               ) : null}
               {concurrente && <p className="alm-hint">{t('alm.concurrent_hint', { n: lic.used_seats })}</p>}
             </div>

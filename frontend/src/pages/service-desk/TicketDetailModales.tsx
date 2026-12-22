@@ -53,7 +53,7 @@ export function CannedResponsePicker({ onSelect, onClose }: { onSelect: (body: s
         })}
       </div>
       <div className="tkd-canned__foot">
-        <Pulsable onClick={onClose} className="tkd-canned__cancel">{t('service_desk.canned_cancel_esc')}</Pulsable>
+        <Button variant="link" onClick={onClose}>{t('service_desk.canned_cancel_esc')}</Button>
       </div>
     </div>
   )
@@ -164,7 +164,7 @@ export function TicketEditModal({ ticket, onClose, onSaved }: { ticket: TicketSh
           <Textarea className="ui-rejilla-campos__ancho" label={t('service_desk.edit_resolution')} id={`${idCampo}-7`} value={form.resolution} onChange={set('resolution')} rows={3} />
         )}
         <Input className="ui-rejilla-campos__ancho" label={t('service_desk.edit_tags')} id={`${idCampo}-8`} value={form.tags} onChange={set('tags')} />
-        <div className="tkd-full-actions">
+        <PieDeModal className="ui-rejilla-campos__ancho">
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={() => {
             let parsedDynamic = {}
@@ -182,7 +182,7 @@ export function TicketEditModal({ ticket, onClose, onSaved }: { ticket: TicketSh
           }} disabled={isPending || !form.title.trim() || !form.description.trim()} loading={isPending}>
             {t('common.save')}
           </Button>
-        </div>
+        </PieDeModal>
         <Textarea className="ui-rejilla-campos__ancho" label={t('ticketdetail.campos_dinamicos_json')} id={`${idCampo}-9`} value={dynamicFieldsText} onChange={e => setDynamicFieldsText(e.target.value)} rows={6} inputClassName="tkd-input--mono ds-campo-codigo" />
       </div>
     </Modal>

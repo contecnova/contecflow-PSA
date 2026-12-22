@@ -177,7 +177,12 @@ def marca(db, cliente) -> dict:
         return {}
     campos = ("app_name", "logo_url", "favicon_url", "primary_color", "secondary_color", "accent_color",
               "welcome_message", "footer_text", "support_email", "hide_powered_by", "custom_domain")
-    return {c: getattr(b, c, None) for c in campos}
+    datos = {c: getattr(b, c, None) for c in campos}
+    # PENDIENTE 96: el logotipo subido en Ajustes › Marca manda sobre el enlace externo; se sirve por la ruta del
+    # portal (la empresa sale de la sesión del cliente).
+    from app.services.logotipo_de_empresa import url_del_portal
+    datos["logo_url"] = url_del_portal(getattr(b, "logo_clave", None)) or datos["logo_url"]
+    return datos
 
 
 # ── Modo demostración ──────────────────────────────────────────────────────────────────────────────────────────────

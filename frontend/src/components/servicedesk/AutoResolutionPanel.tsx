@@ -21,12 +21,12 @@
  * de «Ejecutar» se sigue leyendo de la configuración guardada.
  */
 import { useState } from 'react'
-import type { CSSProperties, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, History, Lock, MessageSquareText, Play, ShieldCheck, ThumbsDown, ThumbsUp, Activity, Layers, Gauge } from 'lucide-react'
 import { autoResolutionApi, ticketsApi } from '../../services/api'
 import type { ConfigDeAutoResolucion, EstadisticasDeAutoResolucion } from '../../services/api/tipos-analitica'
-import { Card, Button, Pulsable, Modal, PieDeModal, KpiCard, Input, Section, EmptyState, Cargando } from '../ui'
+import { Card, Button, Pulsable, Modal, PieDeModal, KpiCard, Input, Section, EmptyState, Cargando, BarraDeProgreso, tonoDeToken } from '../ui'
 import { useAuth } from '../../context/AuthContext'
 import StatusBadge from '../ui/StatusBadge'
 import type { StatusBadgeKind } from '../ui/StatusBadge'
@@ -199,9 +199,7 @@ export default function AutoResolutionPanel() {
                         <span className="u-text3-xs">{b.success}/{b.total}</span>
                         <StatusBadge kind={kindDeTasa(b.success_rate)} caps={false}>{b.success_rate != null ? `${b.success_rate} %` : '—'}</StatusBadge>
                       </div>
-                      <div className="arp-barra" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={nombreDeGrupo(b.bucket)}>
-                        <span className={`arp-barra__relleno arp-barra__relleno--${kindDeTasa(b.success_rate)}`} style={{ '--arp-w': `${pct}%` } as CSSProperties} />
-                      </div>
+                      <BarraDeProgreso valor={pct} tono={tonoDeToken(kindDeTasa(b.success_rate))} etiqueta={nombreDeGrupo(b.bucket)} />
                     </li>
                   )
                 })}

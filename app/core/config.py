@@ -144,6 +144,12 @@ class Settings(
     DB_APPLICATION_NAME: str = Field(default="contecflow", env="DB_APPLICATION_NAME")
     #: Tareas que devuelve como mucho `GET /planning/gantt` (la pantalla avisa si hay más).
     GANTT_MAX_TASKS: int = Field(default=5000, env="GANTT_MAX_TASKS")
+    # PENDIENTE 98 (21-12-2026): importar desde Excel (clientes, personas, proyectos, CMDB y, desde el 99, imputaciones
+    # y gastos); filas y MB por fichero.
+    IMPORTAR_MAX_FILAS: int = Field(default=2000, env="IMPORTAR_MAX_FILAS")
+    IMPORTAR_MAX_MB: int = Field(default=5, env="IMPORTAR_MAX_MB")
+    # PENDIENTE 99: errores que se guardan como mucho en el historial de cada importación (`import_jobs.errors`).
+    IMPORTAR_ERRORES_EN_HISTORIAL: int = Field(default=50, env="IMPORTAR_ERRORES_EN_HISTORIAL")
     # PENDIENTE 55: proyectos por petición en `POST /predictions/overrun-risk` con `project_ids` (antes la lista de
     # proyectos hacía una petición por tarjeta: 40 en una página de 40).
     PREDICTIONS_BATCH_MAX: int = Field(default=100, env="PREDICTIONS_BATCH_MAX")
@@ -435,6 +441,11 @@ class Settings(
     ALMACEN_MIGRACION_LOTE: int = Field(default=50, env="ALMACEN_MIGRACION_LOTE")
     ALMACEN_CACHE_SEGUNDOS: int = Field(default=60, env="ALMACEN_CACHE_SEGUNDOS")
     MAX_FILE_SIZE_MB: int = Field(default=100, env="MAX_FILE_SIZE_MB")
+    # PENDIENTE 96 (21-12-2026): logotipo de cada empresa (Ajustes › Marca). Tamaño máximo del fichero (MB; también
+    # por empresa en Configuración, grupo `ui_branding`) y segundos que el navegador guarda la imagen servida (la URL
+    # cambia con cada subida, así que no hay desfase).
+    MARCA_LOGOTIPO_MAX_MB: int = Field(default=1, ge=1, env="MARCA_LOGOTIPO_MAX_MB")
+    MARCA_LOGOTIPO_CACHE_S: int = Field(default=86400, ge=0, env="MARCA_LOGOTIPO_CACHE_S")
     # Revisión 2026-11: una reserva de documento (check-out) caduca sola pasado este tiempo.
     DOCUMENT_CHECKOUT_HOURS: int = Field(default=24, env="DOCUMENT_CHECKOUT_HOURS")
     # Gestor documental F1 (30-11-2026, docs/DOCUMENTOS.md): días en la papelera antes de la purga

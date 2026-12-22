@@ -2,7 +2,7 @@
  * Simulador de flujos y análisis de cuellos de botella.
  * Troceado de ApprovalsPage.tsx sin cambio de comportamiento (23-11-2026).
  */
-import { type CSSProperties, useId, useState } from 'react'
+import { useId, useState } from 'react'
 import { extractErr } from '../../utils/helpers'
 import { aCsv, descargarCsv } from '../../utils/csv'
 import { useTono } from '../../hooks/useOrgSettings'
@@ -11,7 +11,7 @@ import { useQuery, useMutation } from '@tanstack/react-query'
 import { approvalsApi } from '../../services/api'
 import { settingsApi } from '../../services/api/settings'
 import { Clock as ClockIcon, BarChart3, Layers, RefreshCw, AlertTriangle, Download } from 'lucide-react'
-import { Button, EmptyState, FormField, KpiCard, SelectorDePeriodo, Select, Input, Cargando, Pulsable } from '../../components/ui'
+import { Button, EmptyState, FormField, KpiCard, SelectorDePeriodo, Select, Input, Cargando, Pulsable, BarraDeProgreso, tonoDeToken } from '../../components/ui'
 import { usePeriodo } from '../../hooks/usePeriodo'
 import { CON_HORA, codigoDeErrorDePeriodo, formatearTramo } from '../../utils/periodo'
 import { useAppT } from '../../i18n/AppLangContext'
@@ -71,7 +71,7 @@ export function WorkflowSimulatorTab() {
           <Input label={t('approvals.importe')} id={id('imp')} value={amount} onChange={e => setAmount(e.target.value)} type="number" />
           <FormField label={t('approvals.solicitante_opcional')}><UserSelect value={requestedByUserId} onChange={setRequestedByUserId} placeholder={t('approvals.elige_a_quien')} /></FormField>
         </div>
-        <div className="apv-mt-8">
+        <div className="apv-bloque-margen-superior">
           <Button onClick={() => simulate({ entity_type: entityType, context: { category, department, amount: amount ? Number(amount) : undefined, requested_by_user_id: requestedByUserId || undefined } })} loading={isPending}>{t('approvals.simular_flujo')}</Button>
         </div>
       </div>
@@ -226,10 +226,8 @@ export function WorkflowBottlenecksTab({ onAbrirFlujo }: { onAbrirFlujo: (id: st
                     {weeklyTrend.slice(-8).map(row => (
                       <div key={row.t} className="apv-tendencia">
                         <span className="u-text2-mono-xs">{formatearTramo(row.t, periodo.granularidad)}</span>
-                        <div className="apv-tendencia__pista" role="img" aria-label={t('approvals.cb_rechazo_semana', { semana: formatearTramo(row.t, periodo.granularidad, true), pct: row.rejection_rate_pct })}>
-                          <div className={`apv-tendencia__barra ${nivel(tono('aprobacion_rechazo', row.rejection_rate_pct))}`}
-                            style={{ '--apv-pct': `${Math.min(100, row.rejection_rate_pct)}%` } as CSSProperties} />
-                        </div>
+                        <BarraDeProgreso alto="grueso" valor={Math.min(100, row.rejection_rate_pct)} tono={tonoDeToken(tono('aprobacion_rechazo', row.rejection_rate_pct) ?? 'success')}
+                          etiqueta={t('approvals.cb_rechazo_semana', { semana: formatearTramo(row.t, periodo.granularidad, true), pct: row.rejection_rate_pct })} />
                         <span className="u-text2-xs">{row.rejection_rate_pct}%</span>
                       </div>
                     ))}

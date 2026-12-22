@@ -5,7 +5,7 @@
   align-items: center;
   gap: var(--space-3);
 }
-.cambplan-box-1 {
+.cambplan-titulo-mes {
   font-weight: 700;
   min-width: 160px;
   text-align: center;
@@ -28,41 +28,41 @@
 .cambplan-aviso__icono { flex-shrink: 0; color: var(--danger); }
 .cambplan-aviso__icono--accent { color: var(--accent); }
 
-.cambplan-box-3 {
+.cambplan-tarjeta-sin-relleno {
   padding: 0;
   overflow: hidden;
 }
-.cambplan-box-4 {
+.cambplan-fecha-cambio {
   color: var(--text-2);
   font-size: var(--text-sm);
   min-width: 110px;
 }
-.cambplan-txt-1 {
+.cambplan-numero-cambio {
   font-weight: 700;
   color: var(--accent);
 }
-.cambplan-box-5 {
+.cambplan-titulo-cambio {
   flex: 1;
   min-width: 160px;
   overflow-wrap: anywhere;
 }
-.cambplan-row-1 {
+.cambplan-cabecera-calendario {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: var(--space-3);
   flex-wrap: wrap;
 }
-.cambplan-box-6 {
+.cambplan-nombre-congelacion {
   flex: 1 1 200px;
   min-width: 0;
 }
-.cambplan-stack-1 {
+.cambplan-pila-calendario {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
 }
-.cambplan-row-2 {
+.cambplan-fila-cambio {
   display: flex;
   gap: var(--space-3);
   align-items: center;
@@ -73,7 +73,7 @@
   min-width: 0;
   color: var(--text-1);
 }
-.cambplan-box-7 {
+.cambplan-caja-cambio {
   border: 1px solid var(--surface-4);
   border-radius: var(--radius-full);
   padding: var(--space-1) var(--space-3);
@@ -83,14 +83,14 @@
   font-size: var(--text-xs);
   color: var(--text-1);
 }
-.cambplan-box-7:hover { border-color: var(--accent); }
-.cambplan-stack-2 {
+.cambplan-caja-cambio:hover { border-color: var(--accent); }
+.cambplan-pila-calendario-margen {
   margin-bottom: var(--space-4);
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
 }
-.cambplan-row-3 {
+.cambplan-fila-guardia {
   display: flex;
   gap: var(--space-3);
   align-items: center;
@@ -102,7 +102,7 @@
   min-width: 0;
   color: var(--text-1);
 }
-.cambplan-stack-3 {
+.cambplan-pila-simple {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -110,7 +110,7 @@
 }
 
 /* Filas del calendario y de congelaciones */
-.cambplan-row-4 {
+.cambplan-fila-calendario {
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -125,9 +125,9 @@
   font-family: inherit;
   flex-wrap: wrap;
 }
-.cambplan-row-4:first-child { border-top: none; }
-.cambplan-row-4:hover { background: var(--surface-2); }
-.cambplan-row-5 {
+.cambplan-fila-calendario:first-child { border-top: none; }
+.cambplan-fila-calendario:hover { background: var(--surface-2); }
+.cambplan-fila-congelacion {
   display: flex;
   gap: var(--space-3);
   align-items: center;
@@ -135,7 +135,7 @@
   flex-wrap: wrap;
   border-top: 1px solid var(--surface-4);
 }
-.cambplan-row-5:first-child { border-top: none; }
+.cambplan-fila-congelacion:first-child { border-top: none; }
 
 .cambplan-ls {
   font-size: var(--text-xs);

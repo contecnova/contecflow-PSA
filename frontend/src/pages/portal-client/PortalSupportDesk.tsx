@@ -31,7 +31,7 @@ import { DYNAMIC_FORM_OPTIONS_LIMIT } from '../../constants/pagination'
 import './PortalSupportDesk.css'
 import { CampoFecha } from '../../components/ui/SelectorDeFecha'
 import { textosDeFechaDelPortal } from '../../i18n/fechaPortal'
-import { Buscador, useErroresDeCampo, Cargando } from '../../components/ui'
+import { Buscador, useErroresDeCampo, Cargando, Aviso } from '../../components/ui'
 import { type Announcement, type CatalogGroup, type ContextItem, type ContextOptions, type DynamicField, type DynamicRules, type KbArticle, pendienteDeValorar, PRIORITY_COLORS, PRIORITY_TONE, STATUS_TONE, TYPE_ICON, type Ticket, type TicketDetail } from './PortalSupportDeskComun'
 import { SugerenciasDeLaKb } from './PortalSugerenciasDeLaKb'
 
@@ -273,44 +273,44 @@ export function PortalSupportDesk() {
           <Cargando texto={traducir('portalsupportdesk.cargando_ticket')} />
         ) : (
           <>
-            <div className="posude-row-1">
+            <div className="posude-envoltorio">
               <PortalBadge tone={ticketDetail.approval_status === 'pending' ? 'warning' : (STATUS_TONE[ticketDetail.status || ""] || 'default')}>{ticketDetail.approval_status === 'pending' ? traducir('sd_cfg.apr_portal_pending') : etiquetaEstado(ticketDetail.status)}</PortalBadge>
               <PortalBadge tone={PRIORITY_TONE[ticketDetail.priority || ""] || 'default'}>{etiquetaPrioridad(ticketDetail.priority, ticketDetail.priority_label)}</PortalBadge>
             </div>
 
             <PortalCard className="portal-support-desk-tarjeta-separada">
-              <div className="posude-box-2">{traducir('portalsupportdesk.objetos_vinculados')}</div>
-              <div className="posude-grid-1">
+              <div className="posude-rotulo-dato">{traducir('portalsupportdesk.objetos_vinculados')}</div>
+              <div className="posude-rejilla-datos">
                 <div className="ds-card ds-card--inset">
-                  <div className="posude-txt-1">{traducir('chat.client')}</div>
-                  <div className="posude-box-4">{ticketDetail.client_name || '—'}</div>
+                  <div className="posude-rotulo-pequeno">{traducir('chat.client')}</div>
+                  <div className="posude-valor-dato">{ticketDetail.client_name || '—'}</div>
                 </div>
                 <div className="ds-card ds-card--inset">
-                  <div className="posude-txt-1">{traducir('cmdb.type_service')}</div>
-                  <div className="posude-box-4">{ticketDetail.service_item_name || '—'}</div>
+                  <div className="posude-rotulo-pequeno">{traducir('cmdb.type_service')}</div>
+                  <div className="posude-valor-dato">{ticketDetail.service_item_name || '—'}</div>
                 </div>
-                <div className="ds-card ds-card--inset posude-box-5">
-                  <div className="posude-txt-1">{traducir('portalsupportdesk.ci_vinculado')}</div>
-                  <div className="posude-box-4">{ticketDetail.ci_name || '—'}</div>
+                <div className="ds-card ds-card--inset posude-caja-ancho-completo">
+                  <div className="posude-rotulo-pequeno">{traducir('portalsupportdesk.ci_vinculado')}</div>
+                  <div className="posude-valor-dato">{ticketDetail.ci_name || '—'}</div>
                 </div>
               </div>
             </PortalCard>
 
               <PortalCard className="portal-support-desk-tarjeta-separada">
-              <div className="posude-box-2">{traducir('portalsupportdesk.descripcion_original')}</div>
-              <p className="posude-box-6">{ticketDetail.description}</p>
+              <div className="posude-rotulo-dato">{traducir('portalsupportdesk.descripcion_original')}</div>
+              <p className="posude-descripcion-ticket">{ticketDetail.description}</p>
             </PortalCard>
 
             {ticketDetail.dynamic_fields && Object.keys(ticketDetail.dynamic_fields).length > 0 && (
               <PortalCard className="portal-support-desk-tarjeta-separada">
-                <div className="posude-box-2">
+                <div className="posude-rotulo-dato">
                   {traducir('portalsupportdesk.campos_adicionales')}
                 </div>
-                <div className="posude-grid-1">
+                <div className="posude-rejilla-datos">
                   {Object.entries(ticketDetail.dynamic_fields).map(([k, v]) => (
                     <div key={k} className="ds-card ds-card--inset">
-                      <div className="posude-txt-1">{nombreDeCampo(k)}</div>
-                      <div className="posude-box-7">{String(v ?? '—')}</div>
+                      <div className="posude-rotulo-pequeno">{nombreDeCampo(k)}</div>
+                      <div className="posude-valor-campo-personalizado">{String(v ?? '—')}</div>
                     </div>
                   ))}
                 </div>
@@ -319,16 +319,16 @@ export function PortalSupportDesk() {
 
             {ticketDetail.resolution && (
               <PortalCard className="portal-support-desk-tarjeta-resuelta">
-                <div className="posude-row-2">
+                <div className="posude-rotulo-resolucion">
                   <CheckCircle2 size={14} /> {traducir('portalsupportdesk.resolucion_del_equipo')}
                 </div>
-                <p className="posude-box-8">{ticketDetail.resolution}</p>
+                <p className="posude-resolucion-ticket">{ticketDetail.resolution}</p>
               </PortalCard>
             )}
 
             {pendienteDeValorar(ticketDetail) && (
               <PortalCard className="portal-support-desk-tarjeta-resuelta">
-                <div className="posude-row-3">
+                <div className="posude-titulo-bloque">
                   <Star size={14} className="portal-support-desk-icono-estrella" /> {traducir('portalsupportdesk.como_valorarias_la_atencion_recibida')}
                 </div>
                 <div className="u-row-8">
@@ -345,12 +345,12 @@ export function PortalSupportDesk() {
 
             {Array.isArray(ticketDetail.history) && ticketDetail.history.length > 0 && (
               <PortalCard className="portal-support-desk-tarjeta-separada">
-                <div className="posude-box-2">{traducir('portalsupportdesk.actividad_del_ticket')}</div>
+                <div className="posude-rotulo-dato">{traducir('portalsupportdesk.actividad_del_ticket')}</div>
                 <div className="u-stack-8">
                   {ticketDetail.history.slice(-8).reverse().map((h, idx) => (
                     <div key={`${h.changed_at}-${idx}`} className="ds-card ds-card--inset">
                       <div className="u-text3-2xs">{fmtDateTime(h.changed_at)} · {h.changed_by || _t('psd_system')}</div>
-                      <div className="posude-box-4 posude-cambio">
+                      <div className="posude-valor-dato posude-cambio">
                         <span>{nombreDeCampo(h.field)}:</span> <span>{valorDeCampo(h.field, h.old_value)}</span>
                         <ArrowRight size={12} aria-hidden="true" />
                         <span>{valorDeCampo(h.field, h.new_value)}</span>
@@ -363,11 +363,11 @@ export function PortalSupportDesk() {
 
             {upcomingEvents.length > 0 && (
               <PortalCard className="portal-support-desk-tarjeta-separada">
-                <div className="posude-box-2">{traducir('portalsupportdesk.calendario_de_eventos')}</div>
+                <div className="posude-rotulo-dato">{traducir('portalsupportdesk.calendario_de_eventos')}</div>
                 <div className="u-stack-8">
                   {upcomingEvents.map((ev) => (
                     <div key={ev.id} className="ds-card ds-card--inset">
-                      <div className="posude-txt-2">{ev.title}</div>
+                      <div className="posude-titulo-evento">{ev.title}</div>
                       <div className="u-text3-xs-mt2">{fmtDateTime(ev.starts_at)}{ev.ends_at ? ` – ${fmtDateTime(ev.ends_at)}` : ''}</div>
                     </div>
                   ))}
@@ -376,23 +376,23 @@ export function PortalSupportDesk() {
             )}
 
             <div className="u-mb-16">
-              <div className="posude-box-10">{traducir('portalsupportdesk.conversacion')}</div>
+              <div className="posude-titulo-seccion">{traducir('portalsupportdesk.conversacion')}</div>
               {ticketDetail.comments?.filter(c => c.is_public).map(c => {
                 // 16-11-2026: los comentarios del sistema (plantilla del servidor,
                 // ya en el idioma del cliente) van del lado del equipo y sin nombre técnico.
                 const delEquipo = c.author_type === 'agent' || c.author_type === 'system'
                 const autor = c.author_type === 'system' ? traducir('ticket_autor_sistema') : c.author_name
                 return (
-                <div key={c.id} className="posude-row-4">
-                  <div className={`posude-row-13 ${delEquipo ? 'portal-support-desk-avatar-agente' : 'portal-support-desk-avatar-cliente'}`}>{autor?.split(' ').map(w => w[0]).join('').slice(0, 2)}</div>
+                <div key={c.id} className="posude-comentario">
+                  <div className={`posude-avatar-comentario ${delEquipo ? 'portal-support-desk-avatar-agente' : 'portal-support-desk-avatar-cliente'}`}>{autor?.split(' ').map(w => w[0]).join('').slice(0, 2)}</div>
                   <div className="u-flex1-min0">
-                    <div className="posude-row-5">
+                    <div className="posude-fila-autor">
                       <span className="u-sm-700">{autor}</span>
                       <span className="u-text3-xs">{fmtDateTime(c.created_at)}</span>
                       {c.author_type === 'agent' && <PortalBadge tone="accent">{traducir('agent_dashboard.agent')}</PortalBadge>}
                       {c.edited_at && !c.retracted_at && <span className="u-text3-xs">({traducir('ticket_comentario_editado')})</span>}
                     </div>
-                    <div className={`posude-box-18 portal-support-desk-bloque-redondeado portal-support-desk-comentario${delEquipo ? ' portal-support-desk-comentario--equipo' : ''}`}>{c.retracted_at ? <em>{traducir('ticket_comentario_retirado')}</em> : c.body}</div>
+                    <div className={`posude-contenido-articulo portal-support-desk-bloque-redondeado portal-support-desk-comentario${delEquipo ? ' portal-support-desk-comentario--equipo' : ''}`}>{c.retracted_at ? <em>{traducir('ticket_comentario_retirado')}</em> : c.body}</div>
                   </div>
                 </div>
                 )
@@ -404,7 +404,7 @@ export function PortalSupportDesk() {
                 <PortalField label={traducir('portalsupportdesk.tu_respuesta')}>
                   <PortalTextarea rows={4} value={newComment} onChange={(e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setNewComment(e.target.value)} placeholder={traducir('portalsupportdesk.escribe_tu_respuesta')} />
                 </PortalField>
-                <div className="posude-row-6">
+                <div className="posude-acciones-derecha">
                   <PortalButton icon={<Send />} disabled={!newComment.trim()} loading={enviandoRespuesta}
                     onClick={() => addComment({ body: newComment, is_public: true })}>
                     {traducir('clientstabs.enviar_respuesta')}
@@ -470,28 +470,28 @@ export function PortalSupportDesk() {
               const TypeIcon = TYPE_ICON[tk.ticket_type || ""] || Headphones
               return (
                 <PortalCard key={tk.id} onClick={() => setSelectedId(tk.id)}>
-                  <div className="posude-row-8">
+                  <div className="posude-cabecera-aviso">
                     <div className="u-flex1-min0">
-                      <div className="posude-row-9">
+                      <div className="posude-fila-etiquetas">
                         <span className="u-text3-mono-xs">{tk.number}</span>
                         <TypeIcon size={13} className="u-text2" />
                         <span className="u-sm-700">{tk.title}</span>
                       </div>
-                      <div className="posude-row-10">
+                      <div className="posude-pie-comentario">
                         <span>{traducir('portalsupportdesk.creado')} {fmtDate(tk.created_at)}</span>
                         {tk.assigned_to_name && <span>{traducir('portalsupportdesk.asignado')} {tk.assigned_to_name}</span>}
                       </div>
                     </div>
                     <div className="u-row-center-6">
-                      <span className="posude-txt-4 portal-support-desk-valor-coloreado" style={{ '--portal-support-desk-color': PRIORITY_COLORS[tk.priority || ""] || 'var(--text-2)' } as CSSProperties}>{etiquetaPrioridad(tk.priority, tk.priority_label)}</span>
+                      <span className="posude-autor-comentario portal-support-desk-valor-coloreado" style={{ '--portal-support-desk-color': PRIORITY_COLORS[tk.priority || ""] || 'var(--text-2)' } as CSSProperties}>{etiquetaPrioridad(tk.priority, tk.priority_label)}</span>
                       <PortalBadge tone={tk.approval_status === 'pending' ? 'warning' : (STATUS_TONE[tk.status || ""] || 'default')}>{tk.approval_status === 'pending' ? traducir('sd_cfg.apr_portal_pending') : etiquetaEstado(tk.status)}</PortalBadge>
                     </div>
                   </div>
                   {tk.status === 'pending_client' && (
-                    <div className="posude-row-17"><Clock size={12} /> {traducir('portalsupportdesk.esperan_tu_respuesta_clic_para_abrir')}</div>
+                    <Aviso tono="aviso" className="posude-aviso-plazo" icono={<Clock size={14} aria-hidden="true" />}>{traducir('portalsupportdesk.esperan_tu_respuesta_clic_para_abrir')}</Aviso>
                   )}
                   {pendienteDeValorar(tk) && (
-                    <div className="posude-row-18"><Star size={12} /> {traducir('portalsupportdesk.valora_la_atencion_recibida')}</div>
+                    <div className="posude-valoracion"><Star size={12} /> {traducir('portalsupportdesk.valora_la_atencion_recibida')}</div>
                   )}
                 </PortalCard>
               )
@@ -506,18 +506,18 @@ export function PortalSupportDesk() {
       )}
       {tab === 'kb' && !articuloAbierto && (
         <>
-          <Buscador className="posude-box-11" value={searchKB} onChange={setSearchKB} placeholder={traducir('portalsupportdesk.buscar_articulo')} />
+          <Buscador className="posude-buscador-articulos" value={searchKB} onChange={setSearchKB} placeholder={traducir('portalsupportdesk.buscar_articulo')} />
           {kbArticles.length === 0 ? (
             <PortalEmpty icon={searchKB ? Search : BookOpen} title={searchKB ? rellenar(_t('support_kb_no_results'), { q: searchKB }) : _t('wiki_kb_empty')} />
           ) : (
             <div className="u-stack-10">
               {kbArticles.map(a => (
                 <PortalCard key={a.id} onClick={() => setArticuloAbierto(a.id as string)}>
-                  <div className="posude-row-11">
+                  <div className="posude-cabecera-comentario">
                     <div className="u-sm-700">{a.title}</div>
                     <div className="u-text3-xs posude-con-icono"><Eye size={12} aria-label={_t('pas_views')} />{a.view_count ?? 0}<ThumbsUp size={12} aria-label={_t('pas_helpful')} />{a.helpful_count ?? 0}</div>
                   </div>
-                  {a.summary && <p className="posude-box-12">{a.summary}</p>}
+                  {a.summary && <p className="posude-resumen-articulo">{a.summary}</p>}
                   {a.tags && <div className="u-text3-xs posude-con-icono"><Tag size={12} aria-hidden="true" />{a.tags}</div>}
                 </PortalCard>
               ))}
@@ -538,20 +538,20 @@ export function PortalSupportDesk() {
               const color = tone === 'danger' ? 'var(--danger)' : tone === 'warning' ? 'var(--warning)' : tone === 'success' ? 'var(--success)' : 'var(--accent)'
               return (
                 <PortalCard key={a.id}>
-                  <div className="posude-row-12">
-                    <div className="posude-row-15 portal-support-desk-valor-coloreado" style={{ '--portal-support-desk-color': color } as CSSProperties}>
+                  <div className="posude-fila-comentario">
+                    <div className="posude-icono-evento portal-support-desk-valor-coloreado" style={{ '--portal-support-desk-color': color } as CSSProperties}>
                       <Icon size={15} />
                     </div>
                     <div className="u-flex1-min0">
                       <TraduccionAutomatica item={a}>
                         {texto => (
                           <>
-                            <div className="posude-box-13">{texto('title', a.title)}</div>
-                            <p className="posude-box-14">{texto('body', a.body)}</p>
+                            <div className="posude-titulo-articulo">{texto('title', a.title)}</div>
+                            <p className="posude-cuerpo-aviso">{texto('body', a.body)}</p>
                           </>
                         )}
                       </TraduccionAutomatica>
-                      {a.starts_at && <div className="posude-box-15">{fmtDateTime(a.starts_at)}{a.ends_at && ` – ${fmtDateTime(a.ends_at)}`}</div>}
+                      {a.starts_at && <div className="posude-fecha-aviso">{fmtDateTime(a.starts_at)}{a.ends_at && ` – ${fmtDateTime(a.ends_at)}`}</div>}
                     </div>
                   </div>
                 </PortalCard>
@@ -604,7 +604,7 @@ export function PortalSupportDesk() {
             </PortalSelect>
           </PortalField>
         )}
-        <div className="posude-stack-1">
+        <div className="posude-pila-comentarios">
           <PortalField label={traducir('portalsupportdesk.tipo_de_ticket')} error={campos.de('ticket_type')}>
             <div className="u-wrap-8">
               {([

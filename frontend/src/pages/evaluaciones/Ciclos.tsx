@@ -6,7 +6,7 @@ import { useAppLang, useAppT } from '../../i18n/AppLangContext'
 import { type CSSProperties, useState, useMemo, useId } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { performanceApi } from '../../services/api'
-import { Button, IconButton, KpiCard, Modal, Pulsable, Select, Spinner, useErroresDeCampo, Input, PieDeModal } from '../../components/ui'
+import { Button, IconButton, KpiCard, Modal, Pulsable, Select, Spinner, useErroresDeCampo, Input, PieDeModal, StatusBadge } from '../../components/ui'
 import { Pencil, Plus, ChevronRight, ChevronDown, Clock, CheckCircle2, UserPlus, Lock, History, Activity, Bell, AlertTriangle } from 'lucide-react'
 import EnlaceAFicha from '../../components/fichas/EnlaceAFicha'
 import { useAuth } from '../../context/AuthContext'
@@ -47,16 +47,16 @@ export function CycleCard({ cycle, isManager, abierto = false, onEditar, onVerEv
   const ChevronIcon = expanded ? ChevronDown : ChevronRight
 
   return (
-    <div className="ds-card perf-box-3">
-      <div className="ds-row perf-box-3">
-        <Pulsable onClick={() => setExpanded(s => !s)}
-          aria-label={expanded ? t('pagina_perf.contraer') : t('pagina_perf.expandir')}
-          className="perf-btn-4">
-          <ChevronIcon size={16} />
-        </Pulsable>
+    <div className="ds-card perf-pila-separada">
+      <div className="ds-row perf-pila-separada">
+        <IconButton onClick={() => setExpanded(s => !s)}
+          ariaLabel={expanded ? t('pagina_perf.contraer') : t('pagina_perf.expandir')}
+          aria-expanded={expanded}>
+          <ChevronIcon size={16} aria-hidden="true" />
+        </IconButton>
         <div className="u-flex1-min0">
           <div className="performance-reviews-page-cifra-grande">{cycle.name}</div>
-          <div className="ds-row-wrap perf-box-4">
+          <div className="ds-row-wrap perf-fila-ajustable-margen">
             <span className={`ds-pill ds-pill--${statusCfg.kind === 'neutral' ? '' : statusCfg.kind}`}>
               {t(statusCfg.label)}
             </span>
@@ -69,13 +69,13 @@ export function CycleCard({ cycle, isManager, abierto = false, onEditar, onVerEv
               {t('pagina_perf.ciclo_resumen', { total: cycle.total_reviews || 0, pendientes: cycle.pending, enviadas: cycle.submitted })}
             </span>
             {avgScore && (
-              <span className="perf-label-10">
+              <span className="perf-texto-acento-destacado">
                 {t('pagina_perf.media')}{' '}{avgScore}/5
               </span>
             )}
           </div>
         </div>
-        <div className="perf-row-6">
+        <div className="perf-fila-simple">
           {cycle.status !== 'closed' && isManager && (
             <IconButton variante="caja" ariaLabel={t('pagina_perf.editar_ciclo')} title={t('pagina_perf.editar_ciclo')} onClick={() => onEditar(cycle)}><Pencil /></IconButton>
           )}
@@ -112,38 +112,38 @@ export function CycleCard({ cycle, isManager, abierto = false, onEditar, onVerEv
           {/* Evaluaciones — solo en ciclos activos/cerrados */}
           {(cycle.status === 'active' || cycle.status === 'closed') && (
             isLoading ? <Spinner /> : reviews.length === 0 ? (
-              <div className="ds-card--inset perf-box-14">
+              <div className="ds-card--inset perf-tarjeta-interior-bloque">
                 <div className="ds-muted u-sm">
                   {traducir('performancereviews.sin_evaluaciones_aun')} {cycle.status === 'active' && isManager && t('pagina_perf.pulsa_asignar_para_crear_la_primera')}
                   {cycle.status === 'active' && !isManager && t('pagina_perf.rr_hh_asignara_las_evaluaciones_cuando')}
                 </div>
               </div>
             ) : (
-              <div className="ds-grid-cards perf-box-25">
+              <div className="ds-grid-cards perf-rejilla-ciclos">
                 {reviews.map(r => {
                   const tipo = TYPE_BY_ID[r.review_type] || TYPE_BY_ID.peer
                   const TypeIcon = tipo.Icon
                   const submitted = r.status === 'submitted'
                   const rellenable = !submitted && cycle.status === 'active' && r.reviewer_id === user?.id
                   return (
-                    <Pulsable key={r.id} type="button" className="ds-card--inset perf-box-14 perf-evaluacion" onClick={() => onVerEvaluacion(r, !rellenable)}>
-                      <div className="ds-row-between perf-box-26">
+                    <Pulsable key={r.id} type="button" className="ds-card--inset perf-tarjeta-interior-bloque perf-evaluacion" onClick={() => onVerEvaluacion(r, !rellenable)}>
+                      <div className="ds-row-between perf-cabecera-ciclo">
                         <div className="performance-reviews-page-columna-flexible">
                           <div className="performance-reviews-page-valor-fuerte">
                             {r.reviewee_name}
                           </div>
-                          <div className="ds-muted perf-row-13">
+                          <div className="ds-muted perf-fila-nota">
                             <TypeIcon size={11} /> {t(tipo.label)}
                           </div>
                         </div>
-                        <span className={`perf-row-14 ${submitted ? 'performance-reviews-page-estado-enviado' : 'performance-reviews-page-estado-pendiente'}`}>
+                        <span className={`perf-insignia-envio ${submitted ? 'performance-reviews-page-estado-enviado' : 'performance-reviews-page-estado-pendiente'}`}>
                           {submitted
                             ? <><CheckCircle2 size={12} /> {t('pagina_perf.enviado')}</>
                             : <><Clock size={12} /> {t('pagina_perf.pendiente')}</>}
                         </span>
                       </div>
                       {r.score_overall != null && <ScoreBar value={r.score_overall} />}
-                      <div className="ds-muted perf-box-27">
+                      <div className="ds-muted perf-descripcion-ciclo">
                         {r.reviewer_name ? `${traducir('performancereviews.por')} ${r.reviewer_name}` : t('pagina_perf.evaluacion_anonima')}
                       </div>
                     </Pulsable>
@@ -228,14 +228,14 @@ export function NewCycleModal({ existingCycles, cycle, onClose }: { existingCycl
                 <Pulsable key={opt.id}
                   disabled={opt.disabled}
                   onClick={() => setForm(f => ({ ...f, template_mode: opt.id }))}
-                  className={`perf-btn-5 performance-reviews-page-boton-redondeado ${opt.disabled ? 'performance-reviews-page-boton-bloqueado' : 'performance-reviews-page-boton-libre'} performance-reviews-page-opcion${active ? ' performance-reviews-page-opcion--activa' : ''}`}>
+                  className={`perf-boton-accion performance-reviews-page-boton-redondeado ${opt.disabled ? 'performance-reviews-page-boton-bloqueado' : 'performance-reviews-page-boton-libre'} performance-reviews-page-opcion${active ? ' performance-reviews-page-opcion--activa' : ''}`}>
                   {opt.label}
                 </Pulsable>
               )
             })}
           </div>
           {form.template_mode === 'clone' && (
-            <div className="perf-box-28">
+            <div className="perf-bloque-ciclo">
               <Select suelto placeholder={false} value={form.clone_from}
                 onChange={e => { camposB.limpiar('clone_from'); setForm(f => ({ ...f, clone_from: e.target.value })) }}>
                 <option value="">{t('pagina_perf.selecciona_ciclo_origen')}</option>
@@ -281,7 +281,7 @@ export function KPIDashboardTab({ cycles, onVerCiclos, onVerCiclo }: { cycles: C
   if (isLoading || !kpis) return <Spinner />
 
   return (
-    <div className="ds-stack perf-box-2">
+    <div className="ds-stack perf-pila-separada-grande">
       <div className="ds-row-between">
         <div className="ds-eyebrow performance-reviews-page-grupo-en-linea">
           <Activity size={12} />{' '}{t('pagina_perf.panel_operativo')}
@@ -308,8 +308,8 @@ export function KPIDashboardTab({ cycles, onVerCiclos, onVerCiclo }: { cycles: C
 
       {/* Ciclos atascados */}
       {kpis.stalled_cycles?.length > 0 && (
-        <div className="ds-card--inset perf-box-14">
-          <div className="ds-row perf-box-31">
+        <div className="ds-card--inset perf-tarjeta-interior-bloque">
+          <div className="ds-row perf-aviso-pendiente">
             <AlertTriangle size={14} />
             {kpis.stalled_cycles.length}{' '}{t('pagina_perf.ciclo_s_atascado_s')}
           </div>
@@ -334,8 +334,8 @@ export function KPIDashboardTab({ cycles, onVerCiclos, onVerCiclo }: { cycles: C
 
       {/* Drill-down por ciclo */}
       {(cycles?.filter(c => c.status === 'active').length ?? 0) > 0 && (
-        <div className="ds-card--inset perf-box-14">
-          <div className="ds-eyebrow perf-box-26">{t('pagina_perf.ciclos_activos_en_detalle')}</div>
+        <div className="ds-card--inset perf-tarjeta-interior-bloque">
+          <div className="ds-eyebrow perf-cabecera-ciclo">{t('pagina_perf.ciclos_activos_en_detalle')}</div>
           <div className="ds-stack-sm">
             {cycles.filter(c => c.status === 'active').map(c => (
               <CycleKpiRow key={c.id} cycle={c} onVer={() => onVerCiclo(c.id)} />
@@ -370,18 +370,18 @@ function CycleKpiRow({ cycle, onVer }: { cycle: Cycle; onVer: () => void }) {
           {k.avg_days_to_submit != null && t('pagina_perf.media_d', { avg_days_to_submit: k.avg_days_to_submit })}
         </div>
         {k.top_stalled_reviewers?.length > 0 && (
-          <div className="ds-row-wrap perf-box-16">
+          <div className="ds-row-wrap perf-elemento-con-margen">
             {k.top_stalled_reviewers.map(s => (
-              <span key={s.user_id} className="perf-card-2">
+              <StatusBadge caps={false} key={s.user_id}>
                 <EnlaceAFicha tipo="persona" id={s.user_id} nombre={s.user_name} /> · {s.pending}
-              </span>
+              </StatusBadge>
             ))}
           </div>
         )}
       </div>
-      <div className="perf-box-32">
+      <div className="perf-columna-ancha-fija">
         <ScoreBar value={rate / 20} max={5} />
-        <div className="perf-box-33 performance-reviews-page-valor-coloreado" style={{ '--performance-reviews-page-color': color } as CSSProperties}>
+        <div className="perf-valor-derecha performance-reviews-page-valor-coloreado" style={{ '--performance-reviews-page-color': color } as CSSProperties}>
           {rate}%
         </div>
       </div>

@@ -248,7 +248,7 @@ function InvoicesTab() {
             </Select>
             {cobro && <Button size="sm" variant="ghost" icon={<X />} onClick={() => setCobro(null)}>{t(ETIQUETA_DE_COBRO[cobro])}</Button>}
         </div>
-        <div className="invs-row-2">
+        <div className="invs-fila-filtros">
             <Select suelto placeholder={false} value={syncProvider} onChange={e => setSyncProvider(e.target.value)}
               className="invs-input">
               <option value="xero">{t('invoices.sync_provider_xero')}</option>
@@ -293,8 +293,8 @@ function InvoicesTab() {
           action={<Button icon={<Plus />} onClick={() => abrirAlta('1')}>{t('invoices.new_invoice')}</Button>} />
       ) : (
         <div data-export-table="invoices-list" className="ds-card ds-card--plano invoices-page-tabla-desplazable">
-          <div className="invs-box-5">
-          <div className="invs-grid-2 invoices-page-rejilla-dinamica" style={{ '--invoices-page-grid-template-columns': COLUMNAS } as CSSProperties}>
+          <div className="invs-tabla-ancho-minimo">
+          <div className="invs-rejilla-cabecera invoices-page-rejilla-dinamica" style={{ '--invoices-page-grid-template-columns': COLUMNAS } as CSSProperties}>
             <SortableTH col="number" sort={invSort} onSort={setInvSort}>{t('invoices.number')}</SortableTH>
             <SortableTH col="project_code" sort={invSort} onSort={setInvSort}>{t('invoices.project')}</SortableTH>
             <SortableTH col="client_name" sort={invSort} onSort={setInvSort}>{t('invoices.client')}</SortableTH>
@@ -309,8 +309,8 @@ function InvoicesTab() {
             const cfg = STATUS_CFG[(inv.status as InvoiceStatus) || 'draft'] || {label:inv.status || '—',color:'var(--text-2)'}
             const isOverdue = inv.status === 'sent' && inv.due_date && new Date(inv.due_date) < new Date()
             return (
-              <div key={inv.id} className="invs-grid-3 invoices-page-rejilla-dinamica" style={{ '--invoices-page-grid-template-columns': COLUMNAS } as CSSProperties}>
-                <Pulsable type="button" onClick={() => setAbierta(String(inv.id))} title={t('invoices.ficha_abrir')} className="invs-btn-2">
+              <div key={inv.id} className="invs-rejilla-factura invoices-page-rejilla-dinamica" style={{ '--invoices-page-grid-template-columns': COLUMNAS } as CSSProperties}>
+                <Pulsable type="button" onClick={() => setAbierta(String(inv.id))} title={t('invoices.ficha_abrir')} className="invs-boton-numero">
                   {inv.number}
                   {inv.rectifica_numero && <span className="u-text3-xs invs-rectifica">{t('rectificativas.rectifica_a')} {inv.rectifica_numero}</span>}
                 </Pulsable>
@@ -321,7 +321,7 @@ function InvoicesTab() {
                 </div>
                 <span className="u-text2-sm">{fmtDate(inv.issue_date)}</span>
                 <span className={`u-sm invs-vence ${isOverdue ? 'invoices-page-estado-vencida' : 'invoices-page-estado-normal'}`}>{fmtDate(inv.due_date)}{isOverdue && <AlertTriangle size={12} aria-label={t('invoices.status_overdue')} />}</span>
-                <span className="invs-label-2">{fmtMoneda(inv.total||0, { moneda: inv.currency })}</span>
+                <span className="invs-total-factura">{fmtMoneda(inv.total||0, { moneda: inv.currency })}</span>
                 <span>
                   <StatusBadge color={cfg.color} caps={false}>{rectificadaEntera(inv) ? t('rectificativas.estado_rectificada') : inv.motivo_rectificacion && inv.status === 'paid' ? t('rectificativas.estado_saldada') : cfg.label}</StatusBadge>
                   {/* PENDIENTE 74: cobrada en parte (vencida o no): cuánto lleva cobrado. */}
@@ -348,8 +348,8 @@ function InvoicesTab() {
         <Modal open title={t('invoices.new_invoice')} onClose={cerrarAlta}>
           <div className="u-stack-14">
             <div className="invs-card">
-              <div className="invs-box-6">{t('invoices.generate_from_timesheets')}</div>
-              <div className="invs-grid-4">
+              <div className="invs-titulo-generacion">{t('invoices.generate_from_timesheets')}</div>
+              <div className="ui-rejilla-campos invs-rejilla-resumen">
                 <div>
                   <Select label={t('invoices.project_label')} placeholder={false} id={`${idCampo}-1`} value={form.project_id} onChange={e => {
                     campos.limpiar('project_id')
@@ -370,7 +370,7 @@ function InvoicesTab() {
                   {t('invoices.generate_lines')}
                 </Button>
               </div>
-              {previewData && <div className="invs-box-7">{t('invoices.preview_success', { count: previewData.imputation_count, subtotal: fmtMoneda(previewData.subtotal ?? 0, { moneda: previewData.currency }), total: fmtMoneda(previewData.total ?? 0, { moneda: previewData.currency }) })}</div>}
+              {previewData && <div className="invs-mensaje-exito">{t('invoices.preview_success', { count: previewData.imputation_count, subtotal: fmtMoneda(previewData.subtotal ?? 0, { moneda: previewData.currency }), total: fmtMoneda(previewData.total ?? 0, { moneda: previewData.currency }) })}</div>}
             </div>
 
             <div className="ui-rejilla-campos">
@@ -391,14 +391,14 @@ function InvoicesTab() {
 
             {/* Lines preview */}
             {form.lines.length > 0 && (
-              <div className="invs-card-2">
-                <div className="invs-box-8">{t('invoices.invoice_lines')}</div>
+              <div className="invs-caja-resumen">
+                <div className="invs-titulo-lineas">{t('invoices.invoice_lines')}</div>
                 {form.lines.map((l,i) => (
-                  <div key={i} className="invs-grid-5">
+                  <div key={i} className="invs-rejilla-linea">
                     <span>{l.description}</span>
-                    <span className="invs-label-4">{l.quantity} h</span>
-                    <span className="invs-label-4">{fmtMoneda(l.unit_price, { moneda: previewData?.currency||summary?.currency })}/h</span>
-                    <span className="invs-label-5">{fmtMoneda(l.amount, { moneda: previewData?.currency||summary?.currency })}</span>
+                    <span className="invs-cantidad-linea">{l.quantity} h</span>
+                    <span className="invs-cantidad-linea">{fmtMoneda(l.unit_price, { moneda: previewData?.currency||summary?.currency })}/h</span>
+                    <span className="invs-importe-linea">{fmtMoneda(l.amount, { moneda: previewData?.currency||summary?.currency })}</span>
                   </div>
                 ))}
               </div>

@@ -4,7 +4,7 @@ import type { CSSProperties, FormEvent } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   Settings2, RefreshCw, ArrowDownToLine,
-  ArrowUpFromLine, Link2, Eye, EyeOff, AlertTriangle, ListChecks, Search, Unplug,
+  ArrowUpFromLine, Link2, Eye, EyeOff, ListChecks, Search, Unplug,
 } from 'lucide-react'
 import { jiraApi } from '../services/api'
 import type { ConfigJira, IssueDeJira, TareaVinculadaAJira } from '../services/api/tipos-plataforma'
@@ -12,7 +12,7 @@ import { apiUrlAbsoluta, sinPrefijoDelServidor } from '../services/api/urls'
 import { useAuth } from '../context/AuthContext'
 import { useConfirm } from '../context/ConfirmContext'
 import { useToast } from '../context/ToastContext'
-import { Card, Button, EmptyState, Table, StatusBadge as DsBadge, ProjectSelect, Page, IconButton, Input, Cargando, SelectorDeContexto } from '../components/ui'
+import { Card, Button, EmptyState, Table, StatusBadge as DsBadge, ProjectSelect, Page, IconButton, Input, Cargando, SelectorDeContexto, StatusBadge, Aviso } from '../components/ui'
 import { extractErr, fmtDateTime } from '../utils/helpers'
 import { etiquetaCodigo } from '../i18n/etiquetaCodigo'
 import { useAppT } from '../i18n/AppLangContext'
@@ -99,7 +99,7 @@ function SecretoDelWebhook() {
   }
 
   return (
-    <div className="jira-box-2">
+    <div className="jira-bloque-margen">
       <Button variant="secondary" size="sm" onClick={() => void generar()} loading={rotar.isPending}>
         {t('pagina_jira.generar_secreto_del_webhook')}
       </Button>
@@ -107,7 +107,7 @@ function SecretoDelWebhook() {
         <div role="status" className="jira-card">
           <div className="u-text2-xs">{t('pagina_jira.url_del_webhook_a_configurar_en')}</div>
           <div className="jira-integration-page-fila-copiar"><code className="ds-codigo jira-integration-page-valor-copiable">{datos.url}</code><Button size="sm" variant="ghost" onClick={() => copiar(datos.url)}>{t('pagina_jira.copiar')}</Button></div>
-          <div className="u-text2-xs jira-box-3">{t('pagina_jira.secreto_cabecera')}{' '}<code>{datos.header}</code>{t('pagina_jira.solo_se_muestra_ahora')}</div>
+          <div className="u-text2-xs jira-nota-secreto">{t('pagina_jira.secreto_cabecera')}{' '}<code>{datos.header}</code>{t('pagina_jira.solo_se_muestra_ahora')}</div>
           <div className="jira-integration-page-fila-copiar"><code className="ds-codigo jira-integration-page-valor-copiable">{datos.secret}</code><Button size="sm" variant="ghost" onClick={() => copiar(datos.secret)}>{t('pagina_jira.copiar')}</Button></div>
         </div>
       )}
@@ -247,7 +247,7 @@ export default function JiraIntegrationPage(): JSX.Element {
                 <Input label={t('jira_integration.email_label')} id={`${idCampo}-2`} type="email" autoComplete="email" placeholder={t('jira_integration.email_placeholder')} value={form.jira_email} onChange={e => setForm(p => ({ ...p, jira_email: e.target.value }))} />
                 <div>
                   <label id={`${idCampo}-et3`} htmlFor={`${idCampo}-3`} className="uiinde-estiloetiqueta">{t('jira_integration.token_label')}</label>
-                  <div className="jira-box-4">
+                  <div className="jira-contenedor-relativo">
                     {/* 23-11-2026 (04b B3): es un token de API, no la contraseña de la cuenta: `off` para que el
                         gestor de contraseñas del navegador no lo guarde ni lo rellene como tal. */}
                     <Input id={`${idCampo}-3`} aria-labelledby={`${idCampo}-et3`}
@@ -270,7 +270,7 @@ export default function JiraIntegrationPage(): JSX.Element {
                   </div>
                 </div>
                 <Input label={t('jira_integration.project_key_label')} id={`${idCampo}-4`} type="text" placeholder={t('jira_integration.project_key_placeholder')} value={form.jira_project_key} onChange={e => setForm(p => ({ ...p, jira_project_key: e.target.value.toUpperCase() }))} />
-                <div className="jira-row-2">
+                <div className="jira-fila-etiquetas">
                   <Button type="submit" loading={saveConfig.isPending} icon={<Settings2 />} className="jira-integration-page-boton-expandido">
                     {t('jira_integration.save_button')}
                   </Button>
@@ -311,14 +311,11 @@ export default function JiraIntegrationPage(): JSX.Element {
                 <span className="u-text2-xs">{t('jira_integration.export_button_subtitle')}</span>
               </div>
             </div>
-            <div className="jira-row-3">
-              <AlertTriangle size={14} className="jira-box-8" />
-              <p className="jira-text">
-                {t('jira_integration.webhook_note')}{' '}
-                <code className="ds-codigo jira-box-5">/jira/webhook</code>{' '}
-                {t('jira_integration.webhook_note_end')}
-              </p>
-            </div>
+            <Aviso tono="aviso" className="jira-bloque-aviso">
+              {t('jira_integration.webhook_note')}{' '}
+              <code className="ds-codigo jira-codigo-webhook">/jira/webhook</code>{' '}
+              {t('jira_integration.webhook_note_end')}
+            </Aviso>
             <SecretoDelWebhook />
           </Card>
         </div>
@@ -341,15 +338,15 @@ export default function JiraIntegrationPage(): JSX.Element {
                   data={issueList}
                   columns={[
                     { key: 'key', label: t('jira_integration.col_key'), render: (_v, issue) => <EnlaceAJira clave={issue.key} url={config?.jira_url ? `${config.jira_url.replace(/\/+$/, '')}/browse/${encodeURIComponent(issue.key)}` : null} /> },
-                    { key: 'summary', label: t('jira_integration.col_summary'), render: (_v, issue) => <span className="jira-label-2">{issue.summary}</span> },
+                    { key: 'summary', label: t('jira_integration.col_summary'), render: (_v, issue) => <span className="jira-resumen-incidencia">{issue.summary}</span> },
                     { key: 'status', label: t('jira_integration.col_status'), render: (_v, issue) => (
-                      <span className="jira-card-2">
+                      <StatusBadge caps={false}>
                         {issue.status}{/* sin-enum-ok: nombre del estado tal como lo define Jira */}
-                      </span>
+                      </StatusBadge>
                     ) },
                     { key: 'priority', label: t('jira_integration.col_priority'), render: (_v, issue) => (
-                      <span className="jira-row-5">
-                        <span className="jira-label-3 jira-integration-page-etiqueta-dinamica" style={{ '--jira-integration-page-background': PRIORITY_COLORS[issue.priority?.toLowerCase() as keyof typeof PRIORITY_COLORS] || 'var(--surface-5)' } as CSSProperties} />
+                      <span className="jira-elemento-en-linea">
+                        <span className="jira-punto-estado jira-integration-page-etiqueta-dinamica" style={{ '--jira-integration-page-background': PRIORITY_COLORS[issue.priority?.toLowerCase() as keyof typeof PRIORITY_COLORS] || 'var(--surface-5)' } as CSSProperties} />
                         {issue.priority}{/* sin-enum-ok: nombre de la prioridad tal como lo define Jira */}
                       </span>
                     ) },
@@ -374,9 +371,9 @@ export default function JiraIntegrationPage(): JSX.Element {
                     { key: 'title', label: t('jira_integration.col_task'), render: (_v, row) => <EnlaceAFicha tipo="tarea" id={row.id} nombre={row.title} /> },
                     { key: 'jira_issue_key', label: t('jira_integration.col_jira_key'), render: (_v, row) => <EnlaceAJira clave={row.jira_issue_key} url={row.jira_issue_url} /> },
                     { key: 'status', label: t('jira_integration.col_status'), render: (_v, row) => (
-                      <span className="jira-card-2">
+                      <StatusBadge caps={false}>
                         {etiquetaCodigo(t, 'estado', row.status)}
-                      </span>
+                      </StatusBadge>
                     ) },
                     { key: 'jira_synced_at', label: t('jira_integration.col_synced'), render: (_v, row) => (
                       <span className="u-text3-sm">

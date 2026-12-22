@@ -166,16 +166,18 @@ A repository already added can be edited in the list; there is no need to remove
 
 ## {{ajustes.s_import}}: bringing in your data
 
-1. Open [{{ajustes.s_import}}](app:/settings/import) and choose the {{import_data.type_label}}: projects, tasks, users, hours or expenses.
-2. Press {{import_data.download_template}} and fill it in without changing the column titles.
-3. Press {{import_data.elegir_fichero}} and then {{import_data.validate_btn}}. Nothing is saved yet.
-4. If you see {{import_data.file_valid}}, press {{import_data.import_btn}}.
+From here you import from Excel, all in one place, what you can create by hand: clients and contacts, people, projects and tasks, inventory items, hours and expenses.
 
-You see {{import_data.import_completed}} with how many rows came in. Start with users and projects: tasks and hours need them.
+1. Open [{{ajustes.s_import}}](app:/settings/import). In {{importar.lanzador_titulo}} press {{importar.boton}} on the row of what you want to bring in.
+2. Press {{importar.descargar_plantilla}}, fill it in without changing the column titles and upload it with {{importar.elegir_fichero}}.
+3. Press {{importar.revisar}}. Nothing is saved yet: each row shows as {{importar.estado_nueva}}, {{importar.estado_repetida}} or {{importar.estado_error}}.
+4. With no errors, press the import button.
+
+Start with people and projects: tasks, hours and expenses need them. The detailed steps are in [Import from Excel](manual:importar-desde-excel).
 
 ![Importing data from a file](captura:admin-integraciones-importar)
 
-In the history, open an import to see how many rows went in and why the others failed.
+In the {{importar.historial}}, open an import to see what was created and why the rows with errors failed. The old CSV import no longer exists.
 
 ## {{ajustes.s_bi_incrustacion}}
 
@@ -195,6 +197,6 @@ The secret is not shown again: when you come back, it shows {{dataplatform.incr_
 |---|---|
 | {{settingsadvanced.conexion_fallo}} | Copy the key again, without spaces. Check whether it has expired on the other service |
 | {{pagina_ent.configuracion_incompleta}} | A detail from the provider is missing: the window says which |
-| {{import_data.validation_errors}} | Correct the rows indicated in your file and validate it again |
+| {{importar.corrige_y_vuelve}} | Correct the rows indicated in your Excel file and upload it again |
 | Code changes don't show in the task | The task's code isn't in the branch or in the title |
 | {{pagina_m365.no_configurado}} in Microsoft 365 | Ask whoever runs the server to follow the {{m365.guia_de_configuracion}} |

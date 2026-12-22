@@ -62,14 +62,27 @@ def _validar_fecha_imputable(payload, current_user: User, db: Session) -> None:
                 pass
         return
 
+    regla_de_fecha(current_user, db)(payload.date)
+
+
+def regla_de_fecha(current_user: User, db: Session):
+    """La regla de fecha del alta (cierre de periodo y fecha futura) con el cierre leído UNA vez: devuelve una
+    función `fecha → None` que lanza el mismo error que el alta. La usa el alta y la vista previa de la importación
+    desde Excel (PENDIENTE 99), que la aplica a cada fila sin una consulta por fila. Admin: sin regla (ver arriba).
+    """
+    if current_user.role == UserRole.admin:
+        return lambda _fecha: None
     earliest_allowed = get_lockout_cutoff(current_user, db)
-    if payload.date < earliest_allowed:
-        lockout_days = (today_for_user(current_user) - earliest_allowed).days
-        raise error(400, "imputar_fecha_bloqueada", dias=lockout_days, fecha=earliest_allowed)
     # Auditoría 22-11-2026 (A46): «hoy» en la zona de la persona (antes UTC: en
     # UTC+8 no se podía imputar el día en curso hasta las 08:00).
-    if payload.date > today_for_user(current_user):
-        raise error(400, "imputar_fecha_futura")
+    hoy = today_for_user(current_user)
+
+    def comprobar(fecha) -> None:
+        if fecha < earliest_allowed:
+            raise error(400, "imputar_fecha_bloqueada", dias=(hoy - earliest_allowed).days, fecha=earliest_allowed)
+        if fecha > hoy:
+            raise error(400, "imputar_fecha_futura")
+    return comprobar
 
 
 def _buscar_proyecto_del_usuario(payload, current_user: User, db: Session) -> Project:
@@ -122,7 +135,7 @@ def _validar_tarifa_horaria(payload, current_user: User, db: Session) -> None:
 
 
 # D-06 (DUPLICADOS.md, 30-11-2026): el tope diario es UNO. Antes el cronómetro
-# tenía su propia copia del cálculo; ahora alta, cronómetro, importador CSV,
+# tenía su propia copia del cálculo; ahora alta, cronómetro, importación desde Excel,
 # Slack, bots y voz pasan por `comprobar_tope_diario`.
 TOPE_DIARIO_HORAS = 24
 
@@ -234,7 +247,7 @@ def _crear_imputacion(payload, current_user: User, db: Session) -> Imputation:
         hours=payload.hours,
         description=payload.description,
         is_billable=payload.is_billable,
-        # D-06: el importador CSV trae el tipo de trabajo; el formulario no (None).
+        # D-06: la importación desde Excel puede traer el tipo de trabajo; el formulario no (None).
         work_type=getattr(payload, "work_type", None) or None,
         hourly_rate_snapshot=rate,   # M7: en la moneda de la empresa (cost_per_hour ya convierte)
         # Revisión 2026-11: el coste, siempre en la moneda de la empresa (con el tipo de la fecha).
@@ -327,7 +340,7 @@ def crear_imputacion_validada(current_user: User, db: Session, *, project_id: st
                               is_billable: Optional[bool] = None, force_duplicate: bool = False,
                               antes_de_confirmar=None, work_type: Optional[str] = None) -> Imputation:
     """Alta de imputación desde cualquier vía que no sea el formulario (cronómetro,
-    Slack, bots, voz, importador CSV): construye el payload y pasa por
+    Slack, bots, voz, importación desde Excel): construye el payload y pasa por
     `validate_and_create_imputation`.
 
     Las horas se validan como en el esquema de la API (> 0 y <= 24, en medias horas
@@ -344,6 +357,16 @@ def crear_imputacion_validada(current_user: User, db: Session, *, project_id: st
                               description=description, is_billable=is_billable,
                               force_duplicate=bool(force_duplicate), work_type=work_type)
     return validate_and_create_imputation(payload, current_user, db, antes_de_confirmar=antes_de_confirmar)
+
+
+def comprobar_proyecto_y_tarea(current_user: User, db: Session, project: Project, task: Optional[Task]) -> None:
+    """Las reglas del alta que dependen solo del proyecto y la tarea (pertenencia, estado del proyecto y de la
+    tarea), en el mismo orden que `validate_and_create_imputation`. La vista previa de la importación desde Excel
+    (PENDIENTE 99) las aplica una vez por pareja proyecto-tarea; al confirmar, cada fila pasa además por el alta
+    entera (`crear_imputacion_validada`)."""
+    _assert_project_membership(project, task, current_user, db)
+    _validar_estado_del_proyecto(project)
+    _validar_estado_de_la_tarea(task)
 
 
 def validate_imputation_edit_allowed(imp, current_user: User, db: Session) -> None:

@@ -1,6 +1,6 @@
 /* Cmdb3dGraph.tsx (#17). Solo tokens de index.css.
    16-11-2026: campos con ds-input; aviso de error sin colores de respaldo fijos. */
-.cmdb3d-row-1 {
+.cmdb3d-envoltorio {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -8,72 +8,54 @@
   gap: var(--space-3);
   flex-wrap: wrap;
 }
-.cmdb3d-box-1 {
+.cmdb3d-titulo-panel {
   font-size: var(--text-md);
   font-weight: 700;
   color: var(--text-1);
   margin: 0;
 }
-.cmdb3d-row-2 {
+.cmdb3d-leyenda {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-4);
   margin-bottom: var(--space-4);
 }
-.cmdb3d-row-3 {
+.cmdb3d-elemento-leyenda {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1-5);
   font-size: var(--text-xs);
   color: var(--text-2);
 }
-.cmdb3d-box-2 {
+.cmdb3d-tarjeta-plana {
   overflow: hidden;
 }
-.cmdb3d-box-3 {
+.cmdb3d-lienzo {
   width: 100%;
   height: 420px;
   cursor: grab;
   display: block;
 }
-.cmdb3d-box-4 {
+.cmdb3d-tarjeta-impacto {
   display: block;
   margin-top: var(--space-5);
 }
-.cmdb3d-row-6 {
-  display: flex;
-  gap: var(--space-2);
-  align-items: stretch;
-}
-.cmdb3d-box-5 {
+.cmdb3d-texto-impacto {
   margin-top: var(--space-3);
   font-size: var(--text-sm);
   color: var(--text-2);
 }
-.cmdb3d-sp-1 {
+.cmdb3d-margen-inferior {
   margin-bottom: var(--space-2);
 }
-.cmdb3d-box-7 {
-  font-size: var(--text-xs);
-  color: var(--text-2);
-  align-self: center;
-}
 
-.cmdb3d-box-8 {
+.cmdb3d-punto-leyenda {
   width: 9px;
   height: 9px;
   border-radius: 50%;
 }
 
-.cmdb3d-box-9 {
-  margin-top: var(--space-3);
-  color: var(--danger);
-  background: var(--danger-bg);
-  border: 1px solid var(--danger-border);
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-md);
-  font-size: var(--text-sm);
-}
+.cmdb3d-mensaje-error { margin-top: var(--space-3); }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
 .cmdb3d-graph-fondo-dinamico {

@@ -56,7 +56,7 @@ export function GuardiasConfig() {
   const quitar = useMutation({ mutationFn: (id: string) => sdOnCallApi.deleteShift(id), onSuccess: refrescar, onError: err })
 
   return (
-    <div className="coguym-stack-1">
+    <div className="coguym-envoltorio">
       <div className="coguym-head">
         <div className="coguym-intro">{t('sd_cfg.oc_help')}</div>
         <Button icon={<Plus />} onClick={() => setNuevo(true)}>{t('sd_cfg.oc_new')}</Button>
@@ -65,7 +65,7 @@ export function GuardiasConfig() {
         <div className="coguym-ls">{t('sd_cfg.oc_now')}</div>
         {ahora.length === 0 ? <div><StatusBadge kind="warning" caps={false}>{t('sd_cfg.oc_none_now')}</StatusBadge></div>
           : ahora.map(a => (
-            <div key={`${a.schedule_id}-${a.user_name}`} className="coguym-row-1">
+            <div key={`${a.schedule_id}-${a.user_name}`} className="coguym-fila-guardia">
               <strong>{a.user_name}</strong><span className="u-text2">{a.group_name}</span>
               <span className="u-text2">{t('sd_cfg.oc_until', { when: fecha(a.until) })}</span>
             </div>
@@ -73,7 +73,7 @@ export function GuardiasConfig() {
       </div>
       {isLoading ? <Spinner /> : calendarios.length === 0 ? <EmptyState icon={<CalendarClock />} title={t('sd_cfg.oc_empty')} description={t('sd_cfg.cfg_oc_empty_desc')} /> : calendarios.map(c => (
         <div key={c.id} className="ds-card">
-          <div className="coguym-row-2">
+          <div className="coguym-fila-filtros">
             <strong className="u-flex1-min0">{c.name}</strong>
             <StatusBadge caps={false}>{c.group_name}</StatusBadge>
             <Button size="sm" variant="ghost" icon={<Pencil />} onClick={() => setEditando(c)}>{t('common.edit')}</Button>
@@ -83,7 +83,7 @@ export function GuardiasConfig() {
           </div>
           {c.description && <p className="u-text2-sm">{c.description}</p>}
           {c.entries.length === 0 ? <EmptyState compacto title={t('sd_cfg.oc_no_shifts')} /> : [...c.entries].sort((a, b) => a.start_dt.localeCompare(b.start_dt)).map(e => (
-              <div key={e.id} className="coguym-row-3">
+              <div key={e.id} className="coguym-fila-monitor">
                 <span className="coguym-persona">{e.user_name}</span>
                 <span className="coguym-tramo">{fecha(e.start_dt)} – {fecha(e.end_dt)}</span>
                 <IconButton variante="caja" tono="peligro" ariaLabel={t('common.delete')} onClick={() => openConfirmGlobal({ message: t('sd_cfg.oc_confirmar_quitar_turno', { name: e.user_name }), confirmLabel: t('common.delete'), onConfirm: () => quitar.mutate(e.id), danger: true })}><X /></IconButton>
@@ -163,7 +163,7 @@ export function MonitorizacionConfig() {
     queryKey: ['sd-monitoring-alerts'], queryFn: () => sdMonitoringApi.alerts(MONITORING_ALERTS_LIMIT).then(r => r.data), refetchInterval: POLL_DEFAULT_MS,
   })
   return (
-    <div className="coguym-stack-1">
+    <div className="coguym-envoltorio">
       <div className="coguym-intro">{t('sd_cfg.mon_intro')}</div>
       <div className="ds-card">
         <span className="coguym-ls">{t('sd_cfg.mon_url')}</span>

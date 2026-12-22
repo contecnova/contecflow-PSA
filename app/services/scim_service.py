@@ -300,8 +300,8 @@ def create_scim_user(org_id: str, payload: dict, db: Session) -> User:
         scim_external_id=payload.get("externalId"),
         scim_last_synced_at=datetime.now(timezone.utc),
     )
-    db.add(user)
-    db.flush()
+    from app.services.user_service import guardar_usuario
+    guardar_usuario(db, user)
     if user.is_active:
         # Fase 4 de licencias y hardware: el kit de alta, para que su responsable lo confirme.
         from app.services.alm_integracion import personas as alm_personas
@@ -457,6 +457,14 @@ def deactivate_scim_user(user: User, db: Session) -> None:
         alm_personas.al_desactivar(db, user, "scim", tolerante=True)
 
 
+def _en_el_lote(funcion, *args):
+    """Un `ErrorDeDominio` dentro de una operación del lote SCIM sale como error de esa operación (`ErrorConCodigo`)."""
+    try:
+        return funcion(*args)
+    except ErrorDeDominio as e:
+        raise ErrorConCodigo(e.code or "error_interno", detail=str(e.detail), **(e.params or {})) from e
+
+
 def process_bulk_operation(
     org_id: str,
     op: dict,
@@ -485,10 +493,7 @@ def process_bulk_operation(
         if existing:
             raise ErrorConCodigo("usuario_ya_existe", detail=f"User '{user_name}' already exists")
         from app.services.organizations_service import exigir_cupo
-        try:
-            exigir_cupo(db, org_id, "users")
-        except ErrorDeDominio as e:
-            raise ErrorConCodigo(e.code or "error_interno", detail=str(e.detail), **(e.params or {})) from e
+        _en_el_lote(exigir_cupo, db, org_id, "users")
         role = parse_role(((data.get("roles") or [{}])[0] or {}).get("value"))
         new_user = User(
             username=user_name,
@@ -501,8 +506,8 @@ def process_bulk_operation(
             scim_external_id=data.get("externalId"),
             scim_last_synced_at=datetime.now(timezone.utc),
         )
-        db.add(new_user)
-        db.flush()
+        from app.services.user_service import guardar_usuario
+        _en_el_lote(guardar_usuario, db, new_user)  # correo de otra empresa → error del lote, no 500 (PENDIENTE 99)
         if new_user.is_active:
             from app.services.alm_integracion import personas as alm_personas
             alm_personas.al_crear(db, new_user)

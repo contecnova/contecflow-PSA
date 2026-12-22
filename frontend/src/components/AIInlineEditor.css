@@ -1,9 +1,9 @@
 /* AIInlineEditor.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
-.aiinedit-box-1 {
+.aiinedit-envoltorio {
   position: relative;
   width: 100%;
 }
-.aiinedit-box-2 {
+.aiinedit-indicador-estado {
   position: absolute;
   top: 8px;
   right: 12px;
@@ -11,7 +11,7 @@
   font-size: var(--text-base);
   pointer-events: none;
 }
-.aiinedit-row-1 {
+.aiinedit-pista-pie {
   font-size: var(--text-xs);
   color: var(--text-3);
   margin-top: var(--space-1);
@@ -19,23 +19,14 @@
   gap: var(--space-2);
   align-items: center;
 }
-.aiinedit-box-3 {
-  background: none;
-  border: none;
-  color: var(--accent);
-  cursor: pointer;
-  font-size: var(--text-xs);
-  padding: 0;
-  font-family: inherit;
-}
-.aiinedit-row-2 {
+.aiinedit-mensaje-error {
   font-size: var(--text-sm);
   color: var(--danger);
   margin-top: var(--space-1);
   display: flex;
   justify-content: space-between;
 }
-.aiinedit-box-4 {
+.aiinedit-boton-peligro {
   background: none;
   border: none;
   color: var(--danger);
@@ -46,7 +37,7 @@
   padding: 0 var(--space-0-5);
   flex-shrink: 0;
 }
-.aiinedit-row-3 {
+.aiinedit-cabecera-comandos {
   padding: var(--space-1-5) var(--space-3);
   font-size: var(--text-xs);
   color: var(--text-2);
@@ -55,14 +46,14 @@
   align-items: center;
   gap: var(--space-1-5);
 }
-.aiinedit-txt-1 {
+.aiinedit-titulo-comandos {
   color: var(--info);
 }
-.aiinedit-box-5 {
+.aiinedit-atajo-cancelar {
   margin-left: auto;
   font-size: var(--text-2xs);
 }
-.aiinedit-row-4 {
+.aiinedit-fila-comando {
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -76,7 +67,7 @@
   text-align: left;
   transition: background 0.15s;
 }
-.aiinedit-box-6 {
+.aiinedit-icono-comando {
   font-size: var(--text-md-em);
   min-width: 22px;
   display: inline-flex;
@@ -84,11 +75,11 @@
   justify-content: center;
   color: var(--accent);
 }
-.aiinedit-txt-2 {
+.aiinedit-nombre-comando {
   font-size: var(--text-base);
   font-weight: 500;
 }
-.aiinedit-box-7 {
+.aiinedit-pista-comando {
   font-size: var(--text-xs);
   color: var(--text-2);
   margin-top: 1px;
@@ -126,8 +117,8 @@
 }
 
 /* Traducción en tiempo real (16-11-2026): iconos lucide, avisos y submenú de idiomas. */
-.aiinedit-row-4:hover, .aiinedit-row-4:focus-visible { background: var(--surface-4); }
-.aiinedit-row-4:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.aiinedit-fila-comando:hover, .aiinedit-fila-comando:focus-visible { background: var(--surface-4); }
+.aiinedit-fila-comando:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .aiinedit-msg { display: inline-flex; align-items: flex-start; gap: var(--space-1-5); min-width: 0; overflow-wrap: anywhere; }
 .aiinedit-row-aviso {
   font-size: var(--text-sm);
@@ -137,7 +128,7 @@
   justify-content: space-between;
   gap: var(--space-2);
 }
-.aiinedit-box-4--neutro { color: var(--text-2); }
+.aiinedit-boton-peligro--neutro { color: var(--text-2); }
 .aiinedit-volver {
   display: inline-flex;
   align-items: center;
@@ -154,4 +145,4 @@
 .aiinedit-idioma { justify-content: space-between; padding: var(--space-2) var(--space-4); }
 
 /* Elementos de menú pintados con IconButton (role="menuitem", onMouseDown): sin el centrado, el relleno ni el line-height: 0 del botón de icono. */
-.icon-button.aiinedit-row-4 { justify-content: flex-start; line-height: inherit; padding: var(--space-3) var(--space-4); border-radius: 0; border: none; border-bottom: 1px solid var(--surface-4); }
+.icon-button.aiinedit-fila-comando { justify-content: flex-start; line-height: inherit; padding: var(--space-3) var(--space-4); border-radius: 0; border: none; border-bottom: 1px solid var(--surface-4); }

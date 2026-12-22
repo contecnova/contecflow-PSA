@@ -18,7 +18,7 @@
   flex-wrap: wrap;
 }
 
-.pcl-row-2 {
+.pcl-avatar-cliente {
   width: 64px;
   height: 64px;
   border-radius: var(--radius-xl);
@@ -37,21 +37,7 @@
   font-weight: 800;
 }
 
-.pcl-row-3 {
-  display: flex;
-  gap: var(--space-1);
-  border-bottom: 1px solid var(--surface-4);
-  margin-bottom: var(--space-5);
-  flex-wrap: wrap;
-}
-
-
-.pcl-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: var(--space-4);
-  margin-bottom: var(--space-4);
-}
+.pcl-grid { --ancho-min-campo: 240px; margin-bottom: var(--space-4); }
 
 .pcl-box {
   margin-top: var(--space-6);
@@ -59,20 +45,20 @@
   border-top: 1px solid var(--surface-4);
 }
 
-.pcl-grid-2 {
+.pcl-rejilla-indicadores {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: var(--space-2);
 }
 
-.pcl-row-4 {
+.pcl-tarjeta-permiso {
   display: flex;
   flex-direction: row;
   justify-content: space-between;
   align-items: center;
 }
 
-.pcl-grid-3 {
+.pcl-rejilla-proyectos {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: var(--space-3);
@@ -102,13 +88,7 @@
   vertical-align: -2px;
 }
 
-.pcl-text-2 {
-  margin-top: var(--space-3);
-}
-
-.pcl-row-5 {
-  display: flex;
-  justify-content: flex-end;
+.pcl-bloque-margen-superior {
   margin-top: var(--space-3);
 }
 

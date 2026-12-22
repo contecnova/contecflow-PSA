@@ -1168,21 +1168,15 @@ input::placeholder, textarea::placeholder { color: var(--texto-campo-vacio); opa
   grid-template-columns: repeat(6, 1fr);
   gap: var(--space-3);
 }
-.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
-.grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: var(--space-4); }
-.grid-4 { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: var(--space-4); }
 
 @media (width <= 1200px) {
   .grid-kpi { grid-template-columns: repeat(3, 1fr); }
-  .grid-4   { grid-template-columns: 1fr 1fr; }
 }
 @media (width <= 900px) {
   .grid-kpi { grid-template-columns: repeat(2, 1fr); }
-  .grid-3   { grid-template-columns: 1fr 1fr; }
 }
 @media (width <= 600px) {
   .grid-kpi { grid-template-columns: 1fr 1fr; }
-  .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
   .page-content { padding: var(--space-4); }
 }
 
@@ -1855,9 +1849,6 @@ input::placeholder, textarea::placeholder { color: var(--texto-campo-vacio); opa
   margin: 0;
 }
 .ds-muted { color: var(--text-3); font-size: var(--text-sm); }
-.ds-text-1 { color: var(--text-1); }
-.ds-text-2 { color: var(--text-2); }
-.ds-text-3 { color: var(--text-3); }
 
 /* Status dot — foreground bullet to indicate state */
 .ds-status-dot {

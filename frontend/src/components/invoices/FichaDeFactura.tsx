@@ -90,11 +90,26 @@ export default function FichaDeFactura({ id, onClose, onAbrir, onPdf, onEstado, 
   const total = editando ? redondear2(subtotal + impuestos) : (f.total ?? 0)
   return (
     <Modal open onClose={onClose} size="xl"
+      /* 22-12-2026: las acciones van en el pie del kit (PieDeModal vía `footer`): Borrar sola a la izquierda,
+         secundarias a la izquierda de la principal y todo a la derecha (antes, una fila propia de botones). */
+      footer={editando ? (<>
+        <Button variant="secondary" onClick={() => { setEditando(false); setLineas((f.lines || []).map(l => ({ ...l }))) }}>{t('invoices.cancel')}</Button>
+        <Button onClick={guardar} loading={guardando}>{t('invoices.ficha_guardar')}</Button>
+      </>) : (<>
+        {borrador && <Button variant="danger" icon={<Trash2 />} onClick={borrar} className="modal-pie__izquierda">{t('invoices.ficha_borrar')}</Button>}
+        {['draft', 'sent', 'overdue'].includes(f.status ?? '') && !(Number(f.importe_cobrado) > 0) && !(rectificativa && !borrador) && <Button variant="ghost" onClick={() => onEstado('cancelled')}>{t('invoices.ficha_anular')}</Button>}
+        {f.rectificable && <Button variant="secondary" onClick={() => setRectificando(true)}>{t('rectificativas.rectificar')}</Button>}
+        {(f.status === 'sent' || f.status === 'overdue') && !rectificativa && <Button variant="secondary" icon={<Link2 />} onClick={() => void enlaceDePago()}>{t('facturas88.enlace_de_pago')}</Button>}
+        <Button variant="secondary" icon={<Download />} onClick={() => onPdf(f)}>{t('invoices.download_pdf')}</Button>
+        {(f.status === 'sent' || f.status === 'overdue') && <Button variant="secondary" onClick={() => onEstado('paid')}>{t(rectificativa ? 'rectificativas.marcar_devuelta' : 'invoices.paid')}</Button>}
+        {borrador && <Button variant="secondary" onClick={() => onEstado('sent')}>{t('invoices.send')}</Button>}
+        {borrador && <Button onClick={() => setEditando(true)}>{t('invoices.ficha_editar')}</Button>}
+      </>)}
       title={<span className="u-row-center-10">
         <span className="u-mono">{f.number}</span>
         <StatusBadge color={estado.color} caps={false}>{estado.label}</StatusBadge>
       </span>}>
-      <div className="fidefa-grid-1">
+      <div className="fidefa-envoltorio">
         {!borrador && <div role="status" className="u-text2-sm">{t(rectificativa ? 'rectificativas.emitida' : 'invoices.ficha_emitida')}</div>}
         {rectificativa && (
           <div className="u-sm">
@@ -111,7 +126,7 @@ export default function FichaDeFactura({ id, onClose, onAbrir, onPdf, onEstado, 
             ))}
           </div>
         )}
-        <div className="fidefa-grid-2">
+        <div className="fidefa-rejilla-datos">
           {CABECERA.filter(c => c !== 'notes' && c !== 'client_address' && !(rectificativa && c === 'due_date')).map(c => (
             <label key={c}>
               <div className="fidefa-etiqueta">{t(`invoices.campo_${c}`)}</div>
@@ -136,30 +151,30 @@ export default function FichaDeFactura({ id, onClose, onAbrir, onPdf, onEstado, 
         <label>
           <div className="fidefa-etiqueta">{t('invoices.campo_client_address')}</div>
           {editando ? <Textarea aria-label={t('invoices.campo_client_address')} value={String(form.client_address ?? '')} onChange={e => setForm(v => ({ ...v, client_address: e.target.value }))} rows={2} inputClassName="fidefa-campo" />
-            : <div className="fidefa-txt-1">{f.client_address || '—'}</div>}
+            : <div className="fidefa-direccion-cliente">{f.client_address || '—'}</div>}
         </label>
 
         <TablaSimple claseTabla="u-table-sm">
-          <thead><tr className="fidefa-txt-2">
-            <th className="fidefa-sp-1">{t('invoices.ficha_concepto')}</th><th className="fidefa-box-1">{t('invoices.ficha_cantidad')}</th>
-            <th className="fidefa-box-2">{t('invoices.ficha_unidad')}</th><th className="fidefa-box-3">{t('invoices.ficha_precio')}</th>
-            <th className="fidefa-box-1">{t('invoices.ficha_descuento')}</th><th className="fidefa-box-4">{t('invoices.ficha_importe')}</th>
-            {editando && <th className="fidefa-box-5" aria-label={t('invoices.ficha_quitar_linea')} />}
+          <thead><tr className="fidefa-fila-cabecera">
+            <th className="fidefa-cabecera-concepto">{t('invoices.ficha_concepto')}</th><th className="fidefa-columna-cantidad">{t('invoices.ficha_cantidad')}</th>
+            <th className="fidefa-columna-unidad">{t('invoices.ficha_unidad')}</th><th className="fidefa-columna-precio">{t('invoices.ficha_precio')}</th>
+            <th className="fidefa-columna-cantidad">{t('invoices.ficha_descuento')}</th><th className="fidefa-columna-importe">{t('invoices.ficha_importe')}</th>
+            {editando && <th className="fidefa-columna-acciones" aria-label={t('invoices.ficha_quitar_linea')} />}
           </tr></thead>
           <tbody>
             {(editando ? lineas : f.lines || []).map((l, i) => (
-              <tr key={i} className="fidefa-box-6">
+              <tr key={i} className="fidefa-fila-linea">
                 {editando ? (<>
-                  <td className="fidefa-sp-2"><Input aria-label={t('invoices.ficha_concepto')} value={l.description} onChange={e => setLineas(v => v.map((x, j) => j === i ? { ...x, description: e.target.value } : x))} inputClassName="fidefa-campo" /></td>
+                  <td className="fidefa-celda-editable"><Input aria-label={t('invoices.ficha_concepto')} value={l.description} onChange={e => setLineas(v => v.map((x, j) => j === i ? { ...x, description: e.target.value } : x))} inputClassName="fidefa-campo" /></td>
                   {(['quantity', 'unit', 'unit_price', 'discount_pct'] as const).map(k => (
-                    <td key={k} className="fidefa-sp-2"><Input aria-label={t(`invoices.ficha_${k === 'quantity' ? 'cantidad' : k === 'unit' ? 'unidad' : k === 'unit_price' ? 'precio' : 'descuento'}`)} type={k === 'unit' ? 'text' : 'number'} value={String(l[k] ?? '')} onChange={e => setLineas(v => v.map((x, j) => j === i ? { ...x, [k]: e.target.value } : x))} /></td>
+                    <td key={k} className="fidefa-celda-editable"><Input aria-label={t(`invoices.ficha_${k === 'quantity' ? 'cantidad' : k === 'unit' ? 'unidad' : k === 'unit_price' ? 'precio' : 'descuento'}`)} type={k === 'unit' ? 'text' : 'number'} value={String(l[k] ?? '')} onChange={e => setLineas(v => v.map((x, j) => j === i ? { ...x, [k]: e.target.value } : x))} /></td>
                   ))}
-                  <td className="fidefa-box-7">{dinero(importe(l), f.currency || fmtMoneda.moneda)}</td>
+                  <td className="fidefa-celda-importe">{dinero(importe(l), f.currency || fmtMoneda.moneda)}</td>
                   <td><IconButton variante="caja" tono="peligro" ariaLabel={t('invoices.ficha_quitar_linea')} onClick={() => setLineas(v => v.filter((_, j) => j !== i))}><Trash2 /></IconButton></td>
                 </>) : (<>
-                  <td className="fidefa-sp-1">{l.description}</td><td className="fidefa-sp-1">{l.quantity}</td><td className="fidefa-sp-1">{l.unit}</td>
-                  <td className="fidefa-box-9">{dinero(l.unit_price, f.currency || fmtMoneda.moneda)}</td><td className="fidefa-sp-1">{l.discount_pct ? `${l.discount_pct}%` : '—'}</td>
-                  <td className="fidefa-box-7">{dinero(l.amount, f.currency || fmtMoneda.moneda)}</td>
+                  <td className="fidefa-cabecera-concepto">{l.description}</td><td className="fidefa-cabecera-concepto">{l.quantity}</td><td className="fidefa-cabecera-concepto">{l.unit}</td>
+                  <td className="fidefa-celda-precio">{dinero(l.unit_price, f.currency || fmtMoneda.moneda)}</td><td className="fidefa-cabecera-concepto">{l.discount_pct ? `${l.discount_pct}%` : '—'}</td>
+                  <td className="fidefa-celda-importe">{dinero(l.amount, f.currency || fmtMoneda.moneda)}</td>
                 </>)}
               </tr>
             ))}
@@ -172,38 +187,23 @@ export default function FichaDeFactura({ id, onClose, onAbrir, onPdf, onEstado, 
             </Button>
           </div>
         )}
-        <div className="fidefa-grid-3">
-          <span className="u-text3">{t('invoices.ficha_subtotal')}</span><span className="fidefa-txt-3">{dinero(subtotal, f.currency || fmtMoneda.moneda)}</span>
+        <div className="fidefa-rejilla-totales">
+          <span className="u-text3">{t('invoices.ficha_subtotal')}</span><span className="fidefa-importe-total">{dinero(subtotal, f.currency || fmtMoneda.moneda)}</span>
           <span className="u-text3">
             {t('invoices.ficha_impuestos')} {editando && !rectificativa
               ? <Input aria-label={t('invoices.ficha_impuestos')} type="number" value={String(form.tax_rate ?? 0)} onChange={e => setForm(v => ({ ...v, tax_rate: e.target.value }))} />
               : `(${f.tax_rate ?? 0}%)`}
-          </span><span className="fidefa-txt-3">{dinero(impuestos, f.currency || fmtMoneda.moneda)}</span>
-          <strong>{t('invoices.total')}</strong><strong className="fidefa-txt-3">{dinero(total, f.currency || fmtMoneda.moneda)}</strong>
+          </span><span className="fidefa-importe-total">{dinero(impuestos, f.currency || fmtMoneda.moneda)}</span>
+          <strong>{t('invoices.total')}</strong><strong className="fidefa-importe-total">{dinero(total, f.currency || fmtMoneda.moneda)}</strong>
         </div>
         {/* PENDIENTE 74: cobros (totales o parciales), saldo y conciliación de una factura emitida. */}
         {!borrador && f.status !== 'cancelled' && <CobrosDeFactura id={id} onCambio={refrescar} />}
         <label>
           <div className="fidefa-etiqueta">{t('invoices.campo_notes')}</div>
           {editando ? <Textarea aria-label={t('invoices.campo_notes')} value={String(form.notes ?? '')} onChange={e => setForm(v => ({ ...v, notes: e.target.value }))} rows={2} inputClassName="fidefa-campo" />
-            : <div className="fidefa-txt-4">{f.notes || '—'}</div>}
+            : <div className="fidefa-notas">{f.notes || '—'}</div>}
         </label>
         {enlace && <p className="u-text2-sm">{t('facturas88.enlace_copiado')} <a className="ficha-enlace" href={enlace} target="_blank" rel="noopener noreferrer">{t('facturas88.abrir_enlace')}</a></p>}
-        <div className="fidefa-row-2">
-          {editando ? (<>
-            <Button onClick={guardar} loading={guardando}>{t('invoices.ficha_guardar')}</Button>
-            <Button variant="secondary" onClick={() => { setEditando(false); setLineas((f.lines || []).map(l => ({ ...l }))) }}>{t('invoices.cancel')}</Button>
-          </>) : (<>
-            {borrador && <Button onClick={() => setEditando(true)}>{t('invoices.ficha_editar')}</Button>}
-            {borrador && <Button variant="secondary" onClick={() => onEstado('sent')}>{t('invoices.send')}</Button>}
-            {(f.status === 'sent' || f.status === 'overdue') && <Button variant="secondary" onClick={() => onEstado('paid')}>{t(rectificativa ? 'rectificativas.marcar_devuelta' : 'invoices.paid')}</Button>}
-            {f.rectificable && <Button variant="secondary" onClick={() => setRectificando(true)}>{t('rectificativas.rectificar')}</Button>}
-            {['draft', 'sent', 'overdue'].includes(f.status ?? '') && !(Number(f.importe_cobrado) > 0) && !(rectificativa && !borrador) && <Button variant="ghost" onClick={() => onEstado('cancelled')}>{t('invoices.ficha_anular')}</Button>}
-            {(f.status === 'sent' || f.status === 'overdue') && !rectificativa && <Button variant="secondary" icon={<Link2 />} onClick={() => void enlaceDePago()}>{t('facturas88.enlace_de_pago')}</Button>}
-            <Button variant="secondary" icon={<Download />} onClick={() => onPdf(f)}>{t('invoices.download_pdf')}</Button>
-            {borrador && <Button variant="danger" icon={<Trash2 />} onClick={borrar}>{t('invoices.ficha_borrar')}</Button>}
-          </>)}
-        </div>
       </div>
     </Modal>
   )

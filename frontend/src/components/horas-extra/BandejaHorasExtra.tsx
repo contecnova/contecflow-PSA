@@ -8,7 +8,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Inbox, X } from 'lucide-react'
 import { horasExtraApi, type ElementoBandejaHe } from '../../services/api/horas-extra'
-import { Button, Chip, EmptyState, Input, Pulsable, Spinner } from '../ui'
+import { Button, Chip, EmptyState, Input, Spinner } from '../ui'
 import { useToast } from '../../context/ToastContext'
 import { Aviso, AvisoDeError, Datos, fecha, franja, horas, useTh } from './comun'
 
@@ -41,7 +41,7 @@ function Elemento({ x, onAbrir }: { x: ElementoBandejaHe; onAbrir: (id: string) 
   return (
     <li className="ds-card ds-card--compacto">
       <header className="hext-tarjeta-cabecera">
-        <Pulsable className="hext-enlace" onClick={() => onAbrir(p.id)}>{p.persona}</Pulsable>
+        <Button variant="link" onClick={() => onAbrir(p.id)}>{p.persona}</Button>
         <span>{fecha(p.fecha)} · {franja(p)} · {horas(p.horas)}</span>
         <Chip>{th(`tipo_${p.tipo}`)}</Chip>
         <Chip>{th(`origen_${p.origen}`)}</Chip>

@@ -10,12 +10,7 @@
   flex-direction: column;
   gap: var(--space-4);
 }
-.segc-campos {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: var(--space-3) var(--space-4);
-  margin-bottom: var(--space-3);
-}
+.segc-campos { --ancho-min-campo: 280px; margin-bottom: var(--space-3); }
 .segc-campo {
   min-width: 0;
 }

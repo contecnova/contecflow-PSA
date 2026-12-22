@@ -10,6 +10,8 @@ import type { CSSProperties, ReactNode } from 'react'
 import { BarChartHorizontal, Columns3, LayoutGrid, List, Table2 } from 'lucide-react'
 import './TableControls.css'
 import { useTextoUi } from './useTextoUi'
+import { Chip } from './Controles'
+import { Button } from './index'
 
 export type SortDir = 'asc' | 'desc'
 
@@ -130,7 +132,7 @@ interface SortArrowProps {
 
 function SortArrow({ active, dir }: SortArrowProps) {
   if (!active) return (
-    <svg width="8" height="10" viewBox="0 0 8 10" fill="none" className="uitablcont-box-1">
+    <svg width="8" height="10" viewBox="0 0 8 10" fill="none" className="uitablcont-envoltorio">
       <path d="M4 0L7 3.5H1L4 0Z" fill="currentColor"/>
       <path d="M4 10L1 6.5H7L4 10Z" fill="currentColor"/>
     </svg>
@@ -169,13 +171,13 @@ export function ViewToggle({ view, onChange, views = ['list', 'grid'] }: ViewTog
     table:  { icon: <Table2 size={14} aria-hidden />, label: t('uikit.vista_tabla') },
   }
   return (
-    <div className="uitablcont-row-1">
+    <div className="uitablcont-grupo-botones">
       {views.map((v) => {
         const def = icons[v] || { icon: v, label: v }
         const active = view === v
         return (
-          <button type="button" aria-pressed={active} className={`uitablcont-box-7 ${active ? 'table-controls-opcion-activa' : 'table-controls-opcion-inactiva'}`} key={v} onClick={() => onChange(v)} title={def.label}>
-            {def.icon} <span className="uitablcont-box-2">{def.label}</span>
+          <button type="button" aria-pressed={active} className={`uitablcont-boton-filtro ${active ? 'table-controls-opcion-activa' : 'table-controls-opcion-inactiva'}`} key={v} onClick={() => onChange(v)} title={def.label}>
+            {def.icon} <span className="uitablcont-etiqueta-columna">{def.label}</span>
           </button>
         )
       })}
@@ -230,17 +232,16 @@ export function ActiveFilters({ filters, onClear, onClearAll }: ActiveFiltersPro
   const active = Object.entries(filters).filter(([, v]) => v)
   if (active.length === 0) return null
   return (
-    <div className="uitablcont-row-2">
-      <span className="uitablcont-txt-1">{t('uikit.filtros')}</span>
+    <div className="uitablcont-barra-filtros-activos">
+      <span className="uitablcont-rotulo-filtros">{t('uikit.filtros')}</span>
       {active.map(([key, val]) => (
-        <span key={key} className="uitablcont-row-3">
+        <Chip key={key} activo onQuitar={() => onClear(key)} etiquetaQuitar={t('uikit.quitar_filtro', { valor: String(val) })}>
           {String(val)}
-          <button type="button" onClick={() => onClear(key)} className="uitablcont-box-5" aria-label={t('uikit.quitar_filtro', { valor: String(val) })}>×</button>
-        </span>
+        </Chip>
       ))}
-      <button type="button" onClick={onClearAll} className="uitablcont-box-6">
+      <Button variant="link" onClick={onClearAll}>
         {t('uikit.limpiar_todo')}
-      </button>
+      </Button>
     </div>
   )
 }

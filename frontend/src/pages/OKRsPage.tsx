@@ -266,7 +266,7 @@ function ObjModal({ obj, onClose }: { obj: Objective | null; onClose: () => void
         </div>
 
         {/* Asignaciones */}
-        <div className="okr-grid">
+        <div className="ui-rejilla-campos okr-grid">
           <div className="ds-field">
             <Select label={t('pagina_okr.responsable')} placeholder={false} id={`${idCampo}-3`} value={form.owner_id} onChange={e => { camposB.limpiar('owner_id'); setForm(f => ({ ...f, owner_id: e.target.value })) }}>
               <option value="">{t('okrs.sin_asignar')}</option>
@@ -295,7 +295,7 @@ function ObjModal({ obj, onClose }: { obj: Objective | null; onClose: () => void
         </div>
 
         {/* Período + estado */}
-        <div className="okr-grid-3">
+        <div className="ui-rejilla-campos okr-rejilla-objetivos">
           <div className="ds-field">
             <Select label={t('okrs.periodo')} placeholder={false} id={`${idCampo}-6`} value={form.period} onChange={e => { camposB.limpiar('period'); setForm(f => ({ ...f, period: e.target.value as PeriodoDeObjetivo })) }}>
               {PERIOD_OPTS.map(p => <option key={p} value={p}>{etiquetaPeriodo(p, t)}</option>)}
@@ -367,7 +367,7 @@ function KRModal({ objective, kr, onClose }: { objective: Objective; kr?: KeyRes
         <div className="ds-field">
           <Input label={t('okrs.descripcion_del_resultado')} id={`${idCampo}-1`} value={form.title} onChange={e => { campos.limpiar('title'); setForm(f => ({ ...f, title: e.target.value })) }} placeholder={t('pagina_okr.ej_aumentar_nps_a_60')} autoFocus />{msg('title')}
         </div>
-        <div className="okr-grid-3">
+        <div className="ui-rejilla-campos okr-rejilla-objetivos">
           <div className="ds-field">
             <Select label={t('pagina_okr.tipo')} placeholder={false} id={`${idCampo}-2`} value={form.kr_type} onChange={e => { campos.limpiar('kr_type'); setForm(f => ({ ...f, kr_type: e.target.value as KeyResult['kr_type'] })) }}>
               {Object.entries(KR_TYPE_CFG).map(([v, c]) => <option key={v} value={v}>{t(c.label)}</option>)}
@@ -380,7 +380,7 @@ function KRModal({ objective, kr, onClose }: { objective: Objective; kr?: KeyRes
             <Input label={t('pagina_okr.unidad')} id={`${idCampo}-4`} value={form.unit} onChange={e => { campos.limpiar('unit'); setForm(f => ({ ...f, unit: e.target.value })) }} placeholder={t('pagina_okr.puntos_nps')} />{msg('unit')}
           </div>
         </div>
-        <div className="okr-grid">
+        <div className="ui-rejilla-campos okr-grid">
           <div className="ds-field">
             <Select label={t('okrs.responsable_del_kr')} placeholder={false} id={`${idCampo}-5`} value={form.owner_id} onChange={e => { campos.limpiar('owner_id'); setForm(f => ({ ...f, owner_id: e.target.value })) }}>
               <option value="">{t('okrs.hereda_del_objetivo')}</option>

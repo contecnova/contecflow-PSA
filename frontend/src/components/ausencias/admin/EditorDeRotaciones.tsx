@@ -81,7 +81,7 @@ function Formulario({ id, inicial, turnos, onCerrar }: { id: string | null; inic
   return (
     <Modal open onClose={onCerrar} title={id ? ta('editar_rotacion') : ta('nueva_rotacion')} size="lg">
       <form className="ausadm-form" onSubmit={e => { e.preventDefault(); guardar.mutate() }}>
-        <div className="ausadm-grid-2">
+        <div className="ui-rejilla-campos">
           <div className="ausadm-campo-con-etiqueta">
             <Input label={ta('nombre')} aria-label={ta('nombre')} required value={d.nombre} onChange={e => setD({ ...d, nombre: e.target.value })} />
             <ErrorDeCampo texto={campos.de('nombre')} />

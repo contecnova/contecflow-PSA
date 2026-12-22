@@ -19,7 +19,7 @@ import { Boxes, CalendarClock, ClipboardCheck, KeyRound, Laptop, ListChecks, Pac
 import { almIntegracionApi } from '../services/api/almIntegracion'
 import type { Baja, Devolucion, ElementoDeKit, ItemDeCatalogoAlm, Kit, Peticion, PropuestaDeKit } from '../services/api/almIntegracion'
 import { licensesApi, sdCatalogApi, usersApi } from '../services/api'
-import { Button, DataTable, EmptyState, KpiCard, Modal, PieDeModal, Page, Select, Spinner, Tabs, Pulsable, Checkbox, useErroresDeCampo, Textarea, Input } from '../components/ui'
+import { Button, DataTable, EmptyState, KpiCard, Modal, PieDeModal, Page, Select, Spinner, Tabs, Checkbox, useErroresDeCampo, Textarea, Input } from '../components/ui'
 import DateInput from '../components/ui/DateInput'
 import Pagination from '../components/ui/Pagination'
 import { DEFAULT_PAGE_SIZE } from '../constants/pagination'
@@ -93,7 +93,7 @@ function Bajas() {
       <Button icon={<CalendarClock />} onClick={() => setProgramar(true)}>{t('almint.programar_baja')}</Button>
     </div>
     {q.isLoading ? <Spinner /> : <DataTable<Baja> data={filas} emptyIcon={<UserMinus size={28} />} emptyTitle={t('almint.sin_bajas')} columns={[
-      { key: 'user_name', label: t('almint.persona'), render: (_v, f) => <Pulsable type="button" className="almint-boton-enlace" onClick={() => setAbierta(f.id)}>{f.user_name}</Pulsable> },
+      { key: 'user_name', label: t('almint.persona'), render: (_v, f) => <Button variant="link" onClick={() => setAbierta(f.id)}>{f.user_name}</Button> },
       { key: 'motivo', label: t('almint.col_motivo'), render: (_v, f) => etiqueta(t, 'motivo_baja', f.motivo) },
       { key: 'estado', label: t('almint.col_estado'), render: (_v, f) => <Estado t={t} codigo={f.estado} /> },
       { key: 'fecha_efectiva', label: t('almint.col_fecha_baja'), render: (_v, f) => fmtDate(f.fecha_efectiva) },
@@ -355,14 +355,14 @@ function EditorDeKit({ kit, onClose }: { kit: Kit | null; onClose: () => void })
   return <Modal open onClose={onClose} size="lg" title={kit ? kit.nombre : t('almint.nuevo_kit')} subtitle={t('almint.kit_sub')}>
     <div className="almint-form">
       <div className="almint-campo"><Input label={t('almint.col_nombre')} value={f.nombre} onChange={e => setF({ ...f, nombre: e.target.value })} />{msg('nombre')}</div>
-      <div className="almint-fila">
+      <div className="ui-rejilla-campos almint-fila">
         <Select error={campos.de('criterio')} label={t('almint.col_aplica_a')} value={f.criterio} onChange={e => setF({ ...f, criterio: e.target.value })}
           options={CRITERIOS.map(c => ({ value: c, label: etiqueta(t, 'criterio', c) }))} />
         {f.criterio !== 'todos' && <div className="almint-campo"><Input label={t('almint.valor_del_criterio')} value={f.valor} onChange={e => setF({ ...f, valor: e.target.value })} />{msg('valor')}</div>}
       </div>
       <div className="almint-campo"><Textarea label={t('common.description')} rows={2} value={f.descripcion} onChange={e => setF({ ...f, descripcion: e.target.value })} />{msg('descripcion')}</div>
       <h3 className="almint-subtitulo">{t('almint.col_contenido')}</h3>
-      {elementos.map((e, i) => <div key={i} className="almint-fila">
+      {elementos.map((e, i) => <div key={i} className="ui-rejilla-campos almint-fila">
         <Select label={t('almint.tipo')} value={e.tipo} onChange={ev => cambiar(i, { tipo: ev.target.value as 'licencia' | 'equipo', license_id: null, asset_type: null })}
           options={[{ value: 'licencia', label: t('almint.una_licencia') }, { value: 'equipo', label: t('almint.un_equipo') }]} />
         {e.tipo === 'licencia'
@@ -474,7 +474,7 @@ function Catalogo({ puedeEditar }: { puedeEditar: boolean }) {
     ]} />}
     {puedeEditar && <>
       <h3 ref={formulario} tabIndex={-1} className="almint-subtitulo">{editando ? t('alm88.editar_item', { nombre: editando }) : t('almint.marcar_item')}</h3>
-      <div className="almint-fila">
+      <div className="ui-rejilla-campos almint-fila">
         <Select label={t('almint.col_item')} disabled={!!editando} value={nuevo.service_item_id} onChange={e => setNuevo({ ...nuevo, service_item_id: e.target.value })} options={servicios} />
         <Select label={t('almint.tipo')} value={nuevo.tipo} onChange={e => setNuevo({ ...nuevo, tipo: e.target.value, license_id: '', asset_type: '' })}
           options={[{ value: 'licencia', label: t('almint.una_licencia') }, { value: 'equipo', label: t('almint.un_equipo') }]} />

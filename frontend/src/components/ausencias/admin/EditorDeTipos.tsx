@@ -139,7 +139,7 @@ function FormularioDeTipo({ id, inicial, deSistema, onCerrar }: {
   return (
     <Modal open onClose={onCerrar} title={id ? ta('editar_tipo') : ta('nuevo_tipo')} size="lg">
       <form className="ausadm-form" onSubmit={e => { e.preventDefault(); guardar.mutate() }}>
-        <div className="ausadm-grid-2">
+        <div className="ui-rejilla-campos">
           <div className="ausadm-campo-con-etiqueta">
             <Input label={ta('clave')} aria-label={ta('clave')} required pattern="[a-z0-9_]{2,50}" value={d.clave} disabled={deSistema} aria-describedby="ausadm-clave-ayuda" onChange={e => cambiar({ clave: e.target.value.toLowerCase() })} />
             <span id="ausadm-clave-ayuda" className="ausadm-ayuda">{ta('clave_ayuda')}</span>
@@ -151,7 +151,7 @@ function FormularioDeTipo({ id, inicial, deSistema, onCerrar }: {
           </div>
         </div>
         <NombresPorIdioma valor={d.nombres} onChange={nombres => cambiar({ nombres })} />
-        <div className="ausadm-grid-2">
+        <div className="ui-rejilla-campos">
           <label className="ausadm-campo-con-etiqueta">
             <span className="uiinde-estiloetiqueta">{ta('color')}</span>
             <input aria-label={ta('color')} type="color" className="ausadm-color" value={d.color} onChange={e => cambiar({ color: e.target.value })} />
@@ -167,7 +167,7 @@ function FormularioDeTipo({ id, inicial, deSistema, onCerrar }: {
             </div>
           </fieldset>
         </div>
-        <div className="ausadm-grid-2">
+        <div className="ui-rejilla-campos">
           <Select label={ta('unidad')} value={d.unidad} onChange={e => cambiar({ unidad: e.target.value as TipoDeAusenciaIn['unidad'] })} placeholder={false}>
               {(['dias', 'medios_dias', 'horas'] as const).map(u => <option key={u} value={u}>{ta(`unidad_${u}`)}</option>)}
             </Select>
@@ -209,7 +209,7 @@ function FormularioDeTipo({ id, inicial, deSistema, onCerrar }: {
                 )}
               </div>
               <span className="ausadm-ayuda">{ta(`saldo_${d.saldo ?? 'vacaciones'}_ayuda`)}</span>
-              <div className="ausadm-grid-2">
+              <div className="ui-rejilla-campos">
                 <Select label={ta('periodo_saldo')} value={d.periodo_saldo} placeholder={false}
                     onChange={e => cambiar({ periodo_saldo: e.target.value as PeriodoDeSaldo })}>
                     {PERIODOS.map(x => <option key={x} value={x}>{ta(`periodo_${x}`)}</option>)}
@@ -286,7 +286,7 @@ function ReglasDeLaBolsa({ valor, onChange }: { valor: ReglasDeBolsa; onChange: 
     <div className="ds-card ds-card--compacto ausadm-tarjeta" role="group" aria-label={ta('bolsa_reglas')}>
       <span className="ausadm-etiqueta">{ta('bolsa_reglas')}</span>
       <span className="ausadm-ayuda">{ta('bolsa_reglas_ayuda')}</span>
-      <div className="ausadm-grid-3">
+      <div className="ui-rejilla-campos ausadm-rejilla-campos-ancha">
         {numero('factor')}
         {numero('factor_festivo')}
         {numero('factor_no_laborable')}

@@ -1,0 +1,69 @@
+{
+ "codigos": {
+  "importar_ambiguo": {
+   "es": "Hay varios con «{valor}»: usa uno que sea único (el NIF, por ejemplo)",
+   "en": "There are several matching «{valor}»: use a unique one (the tax ID, for example)",
+   "zh": "有多个与「{valor}」匹配：请使用唯一的值（例如税号）"
+  },
+  "importar_correo_no_valido": {
+   "es": "Correo no válido: {valor}",
+   "en": "Invalid email: {valor}",
+   "zh": "电子邮件无效：{valor}"
+  },
+  "importar_demasiado_largo": {
+   "es": "Demasiado largo: como mucho {max} caracteres",
+   "en": "Too long: at most {max} characters",
+   "zh": "过长：最多 {max} 个字符"
+  },
+  "importar_faltan_columnas": {
+   "es": "Faltan columnas obligatorias: {columnas}. Descarga la plantilla y usa sus cabeceras",
+   "en": "Required columns are missing: {columnas}. Download the template and use its headers",
+   "zh": "缺少必填列：{columnas}。请下载模板并使用其表头"
+  },
+  "importar_fecha_no_valida": {
+   "es": "Fecha no válida: {valor} (usa AAAA-MM-DD o DD/MM/AAAA)",
+   "en": "Invalid date: {valor} (use YYYY-MM-DD or DD/MM/YYYY)",
+   "zh": "日期无效：{valor}（请使用 YYYY-MM-DD 或 DD/MM/YYYY）"
+  },
+  "importar_fila_fallida": {
+   "es": "No se ha importado nada: la fila {fila} no se pudo dar de alta ({motivo})",
+   "en": "Nothing was imported: row {fila} could not be created ({motivo})",
+   "zh": "未导入任何内容：第 {fila} 行无法创建（{motivo}）"
+  },
+  "importar_hay_errores": {
+   "es": "Hay {n} filas con errores: corrígelas y vuelve a subir el fichero. No se ha importado nada",
+   "en": "{n} rows have errors: fix them and upload the file again. Nothing was imported",
+   "zh": "有 {n} 行存在错误：请更正后重新上传文件。未导入任何内容"
+  },
+  "importar_nada_que_importar": {
+   "es": "No hay filas nuevas que importar: todas ya existen",
+   "en": "There are no new rows to import: they all already exist",
+   "zh": "没有可导入的新行：全部已存在"
+  },
+  "importar_no_encontrado": {
+   "es": "No hay ninguno con «{valor}»",
+   "en": "Nothing found with «{valor}»",
+   "zh": "未找到「{valor}」"
+  },
+  "importar_numero_no_valido": {
+   "es": "Número no válido: {valor}",
+   "en": "Invalid number: {valor}",
+   "zh": "数字无效：{valor}"
+  },
+  "importar_obligatorio": {
+   "es": "Falta este dato, que es obligatorio",
+   "en": "This value is required",
+   "zh": "此项为必填"
+  },
+  "importar_responsable_propio": {
+   "es": "Una persona no puede ser su propio responsable",
+   "en": "A person cannot be their own manager",
+   "zh": "人员不能是自己的上级"
+  },
+  "importar_valor_no_permitido": {
+   "es": "Valor no permitido: {valor}. Válidos: {validos}",
+   "en": "Value not allowed: {valor}. Valid: {validos}",
+   "zh": "不允许的值：{valor}。有效值：{validos}"
+  }
+ }
+}

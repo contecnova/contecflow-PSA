@@ -1,5 +1,5 @@
 /* AlertsDrawer.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
-.alerdraw-row-1 {
+.alerdraw-envoltorio {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -7,51 +7,42 @@
   border-bottom: 1px solid var(--surface-4);
   flex-shrink: 0;
 }
-.alerdraw-txt-1 {
+.alerdraw-titulo-panel {
   font-size: var(--text-md-em);
   font-weight: 700;
   color: var(--text-1);
 }
-.alerdraw-box-1 {
-  font-size: var(--text-xs);
-  font-weight: 700;
-  padding: var(--space-0-5) var(--space-2);
-  background: var(--danger-bg);
-  color: var(--danger);
-  border: 1px solid var(--danger-border);
-  border-radius: var(--radius-xl);
-}
-.alerdraw-row-3 {
+.alerdraw-fila-pestanas {
   display: flex;
   gap: var(--space-2);
   padding: var(--space-3) var(--space-5);
   border-bottom: 1px solid var(--surface-4);
   flex-shrink: 0;
 }
-.alerdraw-box-2 {
+.alerdraw-pestana {
   flex: 1;
   text-align: center;
   padding: var(--space-2) var(--space-1);
   background: var(--surface-3);
   border-radius: var(--radius-md);
 }
-.alerdraw-txt-2 {
+.alerdraw-rotulo-pestana {
   font-size: var(--text-2xs);
   color: var(--text-3);
 
   letter-spacing: 0.06em;
 }
-.alerdraw-box-3 {
+.alerdraw-lista-alertas {
   flex: 1;
   overflow-y: auto;
   padding: var(--space-2) var(--space-3);
 }
-.alerdraw-row-4 {
+.alerdraw-carga-centrada {
   display: flex;
   justify-content: center;
   padding: var(--space-10);
 }
-.alerdraw-box-4 {
+.alerdraw-rueda-carga {
   width: 24px;
   height: 24px;
   border: 3px solid var(--surface-4);
@@ -59,102 +50,81 @@
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
 }
-.alerdraw-box-5 {
+.alerdraw-estado-vacio {
   text-align: center;
   padding: var(--space-12);
   color: var(--text-3);
 }
-.alerdraw-box-6 {
+.alerdraw-icono-vacio {
   font-size: var(--text-5xl);
   margin-bottom: var(--space-3);
 }
-.alerdraw-txt-3 {
+.alerdraw-titulo-vacio {
   font-size: var(--text-md);
   font-weight: 600;
   color: var(--text-2);
 }
-.alerdraw-box-7 {
+.alerdraw-texto-vacio {
   font-size: var(--text-sm);
   margin-top: var(--space-1);
 }
-.alerdraw-row-5 {
+.alerdraw-fila-alerta {
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
 }
-.alerdraw-row-6 {
+.alerdraw-fila-titulo-alerta {
   display: flex;
   align-items: center;
   gap: var(--space-1-5);
   margin-bottom: var(--space-1);
 }
-.alerdraw-txt-4 {
+.alerdraw-icono-tipo {
   font-size: var(--text-md);
 }
-.alerdraw-txt-5 {
+.alerdraw-titulo-alerta {
   font-size: var(--text-base);
   font-weight: 700;
   color: var(--text-1);
 }
-.alerdraw-box-8 {
+.alerdraw-descripcion-alerta {
   font-size: var(--text-sm);
   color: var(--text-2);
   margin: 0 0 var(--space-1-5);
   line-height: 1.4;
 }
-.alerdraw-row-7 {
+.alerdraw-cabecera-alerta {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-1-5);
 }
-.alerdraw-txt-6 {
+.alerdraw-rotulo-metadato {
   font-size: var(--text-2xs);
   color: var(--text-3);
 
   letter-spacing: 0.05em;
 }
-.alerdraw-row-8 {
+.alerdraw-acciones-alerta {
   display: flex;
   gap: var(--space-1-5);
 }
-.alerdraw-box-9 {
-  background: transparent;
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-sm);
-  padding: var(--space-1) var(--space-2);
-  color: var(--text-2);
-  cursor: pointer;
-  font-size: var(--text-2xs);
-  font-family: inherit;
-}
-.alerdraw-box-10 {
-  background: var(--success-bg);
-  border: 1px solid var(--success-border);
-  border-radius: var(--radius-sm);
-  padding: var(--space-1) var(--space-2);
-  color: var(--success);
-  cursor: pointer;
-  font-size: var(--text-2xs);
-  font-weight: 600;
-  font-family: inherit;
-}
-.alerdraw-box-11 {
+.alerdraw-pie-panel {
   padding: var(--space-3) var(--space-5);
   border-top: 1px solid var(--surface-4);
   flex-shrink: 0;
 }
 
-.alerdraw-txt-7 {
+.alerdraw-cifra-resumen {
   font-size: var(--text-xl);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
-.alerdraw-sp-1 {
+.alerdraw-tarjeta-resumen {
   margin-bottom: var(--space-2);
   padding: var(--space-3) var(--space-4);
 }
-.alerdraw-box-12 {
+.alerdraw-punto-severidad {
   width: 8px;
   height: 8px;
   border-radius: 50%;

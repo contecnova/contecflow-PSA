@@ -103,17 +103,17 @@ function NotifItem({ notif, onElegir }: { notif: NotificationItem; onElegir: (n:
   const sinLeer = !notif.is_read
   const contenido = (
     <>
-      <div className={`${sinLeer ? 'notif-box' : 'notif-box-6'} notifications-page-insignia-dinamica`} style={{ '--notifications-page-background': sinLeer ? cfg.color : 'transparent' } as CSSProperties} />
+      <div className={`${sinLeer ? 'notif-box' : 'notif-punto-leida'} notifications-page-insignia-dinamica`} style={{ '--notifications-page-background': sinLeer ? cfg.color : 'transparent' } as CSSProperties} />
       <div className="notif-row notifications-page-fila-redondeada notifications-page-tarjeta-dinamica notifications-page-texto-dinamico" aria-hidden style={{ '--notifications-page-background': alpha(cfg.color, '20'), '--notifications-page-border': `1px solid ${alpha(cfg.color, '30')}`, '--notifications-page-color': cfg.color } as CSSProperties}>
         <Icono size={16} />
       </div>
       <div className="u-flex1-min0">
-        <div className="notif-row-2">
-          <div className={`notif-box-7 ${sinLeer ? 'notifications-page-titulo-no-leido' : 'notifications-page-titulo-leido'}`}>{sinEmojis(notif.title)}</div>
-          <div className="notif-box-8">{notif.created_at?.slice(0, 16).replace('T', ' ') || ''}</div>
+        <div className="notif-cabecera-pagina">
+          <div className={`notif-titulo-notificacion ${sinLeer ? 'notifications-page-titulo-no-leido' : 'notifications-page-titulo-leido'}`}>{sinEmojis(notif.title)}</div>
+          <div className="notif-fecha-notificacion">{notif.created_at?.slice(0, 16).replace('T', ' ') || ''}</div>
         </div>
-        {notif.body && <div className="notif-box-9">{notif.body}</div>}
-        <div className="notif-box-10 notifications-page-texto-dinamico" style={{ '--notifications-page-color': cfg.color } as CSSProperties}>
+        {notif.body && <div className="notif-cuerpo-notificacion">{notif.body}</div>}
+        <div className="notif-texto-discreto notifications-page-texto-dinamico" style={{ '--notifications-page-color': cfg.color } as CSSProperties}>
           {t(cfg.label)}{notif.destino ? ` · ${t('pagina_notif.abrir')}` : ''}
         </div>
       </div>
@@ -121,7 +121,7 @@ function NotifItem({ notif, onElegir }: { notif: NotificationItem; onElegir: (n:
   )
   // Sin destino y ya leída no hay nada que hacer con ella: no parece pulsable.
   if (!sinLeer && !notif.destino) {
-    return <div className="notif-row-3 notifications-page-fila-redondeada notifications-page-fila-inerte notif-row-3--leida">{contenido}</div>
+    return <div className="notif-fila-notificacion notifications-page-fila-redondeada notifications-page-fila-inerte notif-fila-notificacion--leida">{contenido}</div>
   }
   return (
     <Pulsable onClick={() => onElegir(notif)} className={`notif-btn notifications-page-fila-redondeada notifications-page-fila-borde-dinamico${sinLeer ? ' notif-btn--sin-leer' : ''}`}
@@ -156,13 +156,13 @@ function GroupedNotifList({ notifications, onElegir }: { notifications: Notifica
         const unread = notifs.filter(n => !n.is_read).length
         return (
           <div key={type} className="u-mb-20">
-            <div className="notif-row-4">
+            <div className="notif-fila-titulo">
               <span className="notif-label notifications-page-texto-dinamico" aria-hidden style={{ '--notifications-page-color': cfg.color } as CSSProperties}><Icono size={14} /></span>
-              <span className="notif-label-2">{t(cfg.label)}</span>
+              <span className="notif-etiqueta-categoria">{t(cfg.label)}</span>
               {unread > 0 && (
-                <span className="notif-label-3 notifications-page-insignia-dinamica" style={{ '--notifications-page-background': cfg.color } as CSSProperties}>{unread}</span>
+                <span className="notif-insignia-contador notifications-page-insignia-dinamica" style={{ '--notifications-page-background': cfg.color } as CSSProperties}>{unread}</span>
               )}
-              <div className="notif-box-11" />
+              <div className="notif-linea-separadora" />
             </div>
             {notifs.map(n => (
               <NotifItem key={n.id} notif={n} onElegir={onElegir} />
@@ -278,8 +278,8 @@ export default function NotificationsPage({ embedded = false }: { embedded?: boo
 
   const acciones = (
           <div className="u-row-center-8">
-            <div className={`notif-row-5 ${wsConnected ? 'notifications-page-tiempo-real-activo' : 'notifications-page-tiempo-real-inactivo'}`}>
-              <div className={`notif-box-12 ${wsConnected ? 'notifications-page-punto-conectado' : 'notifications-page-punto-desconectado'}`} />
+            <div className={`notif-estado-conexion ${wsConnected ? 'notifications-page-tiempo-real-activo' : 'notifications-page-tiempo-real-inactivo'}`}>
+              <div className={`notif-punto-conexion ${wsConnected ? 'notifications-page-punto-conectado' : 'notifications-page-punto-desconectado'}`} />
               {wsConnected ? t('pagina_notif.tiempo_real_activo') : t('pagina_notif.desconectado')}
             </div>
             {unreadCount > 0 && (

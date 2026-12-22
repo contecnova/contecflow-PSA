@@ -26,8 +26,8 @@ export default function LeccionesDeOrigen({ id, origen = 'project', cerrado = fa
   return (
     <div className="u-stack-12">
       <LeccionesQueAplican contexto={origen} id={id} />
-      <section aria-label={t(`lec.de_este_${origen}`)} className="ds-card ds-card--compacto ledeor-box-1">
-        <div className="ledeor-row-1">
+      <section aria-label={t(`lec.de_este_${origen}`)} className="ds-card ds-card--compacto ledeor-envoltorio">
+        <div className="ledeor-fila-cabecera">
           <strong className="u-sm">{t(`lec.de_este_${origen}`)}</strong>
           <Button size="sm" variant={cerrado && !lista.length ? 'primary' : 'secondary'} icon={<Plus />} className="lecciones-de-origen-boton-derecha" onClick={() => setNueva(true)}>
             {t('lec.registrar')}
@@ -37,10 +37,10 @@ export default function LeccionesDeOrigen({ id, origen = 'project', cerrado = fa
           <Aviso tono="aviso">{t(`lec.cerrado_sin_leccion_${origen}`)}</Aviso>
         )}
         {lista.length === 0 ? <EmptyState compacto title={t('lec.ninguna_registrada')} /> : lista.map(l => (
-            <Pulsable key={l.id} onClick={() => setAbierta(l.id)} className="ledeor-row-2">
-              <span className="ledeor-txt-1">{l.codigo}</span>
+            <Pulsable key={l.id} onClick={() => setAbierta(l.id)} className="ledeor-boton-leccion">
+              <span className="ledeor-codigo-leccion">{l.codigo}</span>
               <span className="u-flex1">{l.titulo}</span>
-              <span className="ledeor-txt-2 lecciones-de-origen-valor-coloreado" style={{ '--lecciones-de-origen-color': ColorDeEstado(l.estado) } as CSSProperties}>{t(`lec.estado_${l.estado}`)}</span>
+              <span className="ledeor-estado-leccion lecciones-de-origen-valor-coloreado" style={{ '--lecciones-de-origen-color': ColorDeEstado(l.estado) } as CSSProperties}>{t(`lec.estado_${l.estado}`)}</span>
             </Pulsable>
           ))}
       </section>

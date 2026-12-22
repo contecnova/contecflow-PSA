@@ -1,5 +1,5 @@
 /* Breadcrumbs.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
-.brea-row-1 {
+.brea-miga {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1-5);
@@ -10,8 +10,8 @@
    ocupando casi todo el ancho, la ruta partía en líneas y se pintaba DEBAJO del buscador. Ahora no se parte ni se
    sale de su hueco: el último tramo se recorta con puntos suspensivos (el título completo está en la página). */
 .app-topbar-breadcrumb { overflow: hidden; }
-.brea-row-1:last-child { flex: 1 1 auto; }
-.brea-row-1 > span, .brea-row-1 > a { overflow: hidden; text-overflow: ellipsis; }
+.brea-miga:last-child { flex: 1 1 auto; }
+.brea-miga > span, .brea-miga > a { overflow: hidden; text-overflow: ellipsis; }
 
 /* ── Estilos estaticos extraidos de Breadcrumbs.tsx (#17) ── */
 .breadcrumbs-enlace {

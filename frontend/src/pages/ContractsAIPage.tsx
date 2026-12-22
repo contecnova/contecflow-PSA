@@ -122,14 +122,14 @@ function ContractDetailPanel({ contractId, onClose }: { contractId: string | num
               <IconButton onClick={onClose} ariaLabel={t('contractsaipage.cerrar')} data-cierra-dialogo=""><X size={16} /></IconButton>
             </div>
 
-            <div className="cai-mb-16">
+            <div className="cai-bloque-margen-inferior">
               <FormField label={t('contractsaipage.contrato')} hint={t('contractsaipage.contrato_ayuda')}>
                 <ContractSelect value={data.contract_id ?? ''} placeholder={t('contractsaipage.sin_contrato')} onChange={id => enlazar.mutate(id)} />
               </FormField>
             </div>
 
             {data.scope_summary && (
-              <Card className="cai-mb-16">
+              <Card className="cai-bloque-margen-inferior">
                 <h4 className="cai-subheading">
                   {t('contractsai.resumen_del_alcance')}
                 </h4>
@@ -140,7 +140,7 @@ function ContractDetailPanel({ contractId, onClose }: { contractId: string | num
             )}
 
             {data.total_value != null && (
-              <Card className="cai-mb-16 cai-kpis">
+              <Card className="cai-bloque-margen-inferior cai-kpis">
                 <div>
                   <div className="cai-kpi__label">{t('contractsaipage.valor_total')}</div>
                   <div className="cai-kpi__value">{fmtMoneda(data.total_value)}</div>

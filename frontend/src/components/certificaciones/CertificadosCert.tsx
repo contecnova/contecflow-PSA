@@ -77,7 +77,7 @@ function FichaCertificado({ certificado: c, programaId, onClose }: { certificado
     <Modal open title={c ? c.numero : t('cert.certificado_nuevo')} subtitle={t('cert.certificado_ayuda')} onClose={onClose} size="lg">
       <div className="u-stack-12">
         <SoloLectura si={!editable} className="u-stack-12">
-          <div className="cert-rejilla">
+          <div className="ui-rejilla-campos">
             <Input label={t('cert.numero')} value={f.numero} onChange={e => set('numero', e.target.value)} required />
             <SelectRico label={t('cert.marco')} valor={f.marco} onChange={v => set('marco', v)} opciones={[
               { valor: '', etiqueta: t('cert.ninguno') }, ...marcos.filter(m => m.activo || m.clave === f.marco).map(m => ({ valor: m.clave, etiqueta: m.nombre }))]} />

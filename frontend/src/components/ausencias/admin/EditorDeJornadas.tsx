@@ -16,7 +16,7 @@ import { ausenciasApi } from '../../../services/api/ausencias'
 import type {
   AmbitoDeJornada, AsignacionDeJornada, AsignacionDeJornadaIn, DiaDeSemana, Jornada, JornadaIn, Tramo,
 } from '../../../services/api/tipos-ausencias'
-import { Button, EmptyState, Modal, Spinner, Select, Pulsable, useErroresDeCampo, Input, StatusBadge } from '../../ui'
+import { Button, EmptyState, Modal, Spinner, Select, Pulsable, useErroresDeCampo, Input, StatusBadge, PieDeModal } from '../../ui'
 import DateInput from '../../ui/DateInput'
 import { UserSelect } from '../../ui/EntitySelect'
 import { confirmar } from '../../../context/ConfirmContext'
@@ -124,7 +124,7 @@ function FormularioDeJornada({ id, inicial, asignaciones, puedeEditar, onGuardad
       <form className="ausadm-form" onSubmit={e => { e.preventDefault(); if (puedeEditar) guardar.mutate() }}>
         <fieldset className="ds-grupo-opciones ausadm-fieldset" disabled={!puedeEditar}>
           <legend className="u-sr-only">{ta('jornada')}</legend>
-          <div className="ausadm-grid-2">
+          <div className="ui-rejilla-campos">
             <div className="ausadm-campo-con-etiqueta">
               <Input label={ta('nombre')} aria-label={ta('nombre')} required value={d.nombre} onChange={e => cambiar({ nombre: e.target.value })} />
               <ErrorDeCampo texto={campos.de('nombre')} />
@@ -148,7 +148,7 @@ function FormularioDeJornada({ id, inicial, asignaciones, puedeEditar, onGuardad
               </div>
             ))}
           </div>
-          <div className="ausadm-grid-2">
+          <div className="ui-rejilla-campos">
             <div className="ausadm-campo-con-etiqueta">
               <Input label={ta('pausa_minutos')} aria-label={ta('pausa_minutos')} type="number" min={0} step={5} value={d.pausa_minutos} onChange={e => cambiar({ pausa_minutos: Math.max(0, Number(e.target.value) || 0) })} />
               <span className="ausadm-ayuda">{ta('pausa_jornada_ayuda')}</span>
@@ -160,13 +160,13 @@ function FormularioDeJornada({ id, inicial, asignaciones, puedeEditar, onGuardad
         </fieldset>
         <AvisoDeError error={hayDeCampo(campos) ? null : guardar.error} defecto={ta('error_guardar')} />
         {puedeEditar && (
-          <div className="ausadm-acciones">
-            {id && <Button variant="danger" icon={<Trash2 />} loading={borrar.isPending}
+          <PieDeModal>
+            {id && <Button variant="danger" className="modal-pie__izquierda" icon={<Trash2 />} loading={borrar.isPending}
               onClick={async () => { if (await confirmar({ title: ta('borrar'), danger: true, message: ta('borrar_jornada_confirmar') })) borrar.mutate() }}>
               {ta('borrar')}</Button>}
             <Button variant="secondary" onClick={onCerrar}>{ta('cerrar')}</Button>
             <Button type="submit" loading={guardar.isPending}>{ta('guardar')}</Button>
-          </div>
+          </PieDeModal>
         )}
       </form>
       {id ? <Asignaciones jornadaId={id} asignaciones={asignaciones} puedeEditar={puedeEditar} />

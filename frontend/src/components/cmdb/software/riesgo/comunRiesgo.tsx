@@ -5,9 +5,8 @@
  *
  * Diseño: docs/CMDB_SOFTWARE_Y_VULNERABILIDADES.md §11.
  */
-import type { CSSProperties } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { StatusBadge } from '../../../ui'
+import { StatusBadge, BarraDeProgreso } from '../../../ui'
 import type { StatusBadgeKind } from '../../../ui'
 import { useAppT } from '../../../../i18n/AppLangContext'
 import { etiquetaCodigo } from '../../../../i18n/etiquetaCodigo'
@@ -35,12 +34,13 @@ export function NivelBadge({ nivel }: { nivel: NivelDeRiesgo | string | null | u
 }
 
 /** Barra horizontal 0-100 con el color del nivel (sin nivel, el acento). */
+/** Color de la barra por nivel de riesgo (crítico, alto, medio, bajo); sin nivel, el acento. */
+const COLOR_DE_NIVEL: Record<string, string> = { critical: 'var(--danger)', high: 'var(--orange)', medium: 'var(--warning)', low: 'var(--success)' }
+
 export function BarraPct({ pct, nivel, etiqueta }: { pct: number; nivel?: string | null; etiqueta?: string }) {
   const w = Math.max(0, Math.min(100, pct))
   return (
-    <span className="sdm-bar" role="img" aria-label={etiqueta ?? `${Math.round(w)} %`}>
-      <span className={`sdm-bar__fill${nivel ? ` swr-fill--${nivel}` : ''}`} style={{ '--sdm-w': `${w}%` } as CSSProperties} />
-    </span>
+    <BarraDeProgreso className="swr-barra" valor={w} etiqueta={etiqueta} color={nivel ? COLOR_DE_NIVEL[nivel] : undefined} />
   )
 }
 

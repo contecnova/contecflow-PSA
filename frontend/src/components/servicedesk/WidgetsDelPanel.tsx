@@ -12,7 +12,7 @@
  * enseña un id interno: número/código, título, estado traducido, fechas
  * formateadas.
  */
-import type { CSSProperties, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import {
   AlertTriangle, Bot, CheckCircle2, ClipboardCheck, Flame, FolderOpen, GitPullRequestArrow, Inbox, ShieldAlert,
   Star, Ticket, Timer, Users,
@@ -20,7 +20,7 @@ import {
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useAppT } from '../../i18n/AppLangContext'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
-import { Avatar, EmptyState, KpiCard, Pulsable, StatusBadge, TablaSimple } from '../ui'
+import { Avatar, EmptyState, KpiCard, Pulsable, StatusBadge, TablaSimple, Button, BarraDeProgreso } from '../ui'
 import type { StatusBadgeKind } from '../ui'
 import { BarRow, GaugeCard, KpiDelCatalogo, typePalette } from '../dashboard/DashKit'
 import { COLOR } from '../../constants/theme'
@@ -144,8 +144,8 @@ function Enlace({ numero, titulo, sub, onClick }: { numero?: string | null; titu
 export function Barra({ pct, color, etiqueta }: { pct: number; color: string; etiqueta: string }) {
   const v = Math.max(0, Math.min(100, Math.round(pct)))
   return (
-    <span className="sdp-barra" role="img" aria-label={etiqueta}>
-      <span className="sdp-barra__pista"><span className="sdp-barra__relleno" style={{ '--sdp-w': `${v}%`, '--sdp-c': color } as CSSProperties} /></span>
+    <span className="sdp-barra">
+      <BarraDeProgreso className="sdp-barra__pista" valor={v} color={color} etiqueta={etiqueta} />
       <span className="sdp-barra__valor">{v}</span>
     </span>
   )
@@ -196,7 +196,7 @@ export function WidgetMiCola({ datos, onAbrir, onIrA }: PropsDeWidget<TicketDeCo
         </tbody>
       </TablaSimple>
       <p className="u-hint">{t('sd_mercado.panel.puntuacion_ayuda')}</p>
-      {onIrA && <div className="u-row-end"><Pulsable className="sdp-mas" onClick={() => onIrA('queue')}>{t('sd_mercado.panel.ver_cola')}</Pulsable></div>}
+      {onIrA && <div className="u-row-end"><Button variant="link" onClick={() => onIrA('queue')}>{t('sd_mercado.panel.ver_cola')}</Button></div>}
     </div>
   )
 }

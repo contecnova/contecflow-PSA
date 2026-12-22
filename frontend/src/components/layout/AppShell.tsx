@@ -7,7 +7,7 @@ interface Props {
 
 export default function AppShell({ children }: Props) {
   return (
-    <div className="app-main-shell appshel-box-1">
+    <div className="app-main-shell appshel-contenido-principal">
       {children}
     </div>
   )

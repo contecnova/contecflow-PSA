@@ -479,7 +479,7 @@ export default function OrganizationsPage() {
 
       {altaHecha && (
         <Modal open title={t('pagina_orgs.empresa_creada')} onClose={() => setAltaHecha(null)} size="sm">
-          <div className="orgs-stack-2">
+          <div className="orgs-pila-datos">
             <div>{t('pagina_orgs.primer_administrador')}{' '}<strong>{altaHecha.email}</strong></div>
             <div>{t('pagina_orgs.contrasena_inicial_solo_se_ensena_ahora')}</div>
             <code className="ds-card ds-card--compacto orgs-clave">{altaHecha.password}</code>

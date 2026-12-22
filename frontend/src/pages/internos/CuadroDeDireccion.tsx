@@ -6,7 +6,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Building2 } from 'lucide-react'
-import { EmptyState, Input, KpiCard, Pulsable, Spinner, TablaSimple } from '../../components/ui'
+import { EmptyState, Input, KpiCard, Spinner, TablaSimple, Button } from '../../components/ui'
 import { clientesInternosApi } from '../../services/api/clientesInternos'
 import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
 import { AvisosInternos, Semaforo, useT } from './comunes'
@@ -63,7 +63,7 @@ export default function CuadroDeDireccion({ onAbrirUnidad }: { onAbrirUnidad: (i
                   {data.units.map(u => (
                     <tr key={u.id}>
                       <td className="int-td">
-                        <Pulsable type="button" className="int-enlace" onClick={() => onAbrirUnidad(u.id)}>{u.name}</Pulsable>
+                        <Button variant="link" onClick={() => onAbrirUnidad(u.id)}>{u.name}</Button>
                         <div className="int-sub">{etiquetaInterna(t, 'subtipo_', u.internal_type)}</div>
                         <AvisosInternos avisos={u.warnings} />
                       </td>

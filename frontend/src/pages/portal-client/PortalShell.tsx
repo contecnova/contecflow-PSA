@@ -10,7 +10,7 @@ import { PortalAsistente } from './PortalAsistente'
 // PENDIENTE 76, bloques 5-7: alertas (y su banner), mi formación, documentación viva y reuniones.
 import { BookOpenText, CalendarClock, GraduationCap, ShieldAlert } from 'lucide-react'
 import { BannerDeAlertas } from './BannerDeAlertas'
-import { Buscador, Contador, EnlaceBoton, IconButton, Pulsable } from '../../components/ui'
+import { Button, Buscador, Contador, EnlaceBoton, IconButton, Pulsable } from '../../components/ui'
 import { paginaDelPortal } from '../../manual/indice'
 
 // ── Section configuration (grouped like the backoffice) ──────────────────────
@@ -138,29 +138,29 @@ export function PortalShell({ section, onSection, branding, badges, avisosEnVivo
   }
 
   return (
-    <div className="portui-row-1">
+    <div className="portui-envoltorio">
       {/* ── Sidebar ─────────────────────────────────────────────────────── */}
       <aside
         className={`${mobileOpen ? 'portal-sidebar portal-sidebar--open' : 'portal-sidebar'} portal-ui-barra-lateral ${collapsed ? 'portal-ui-barra-lateral-estrecha' : 'portal-ui-barra-lateral-ancha'}`}
       >
         {/* Brand */}
-        <div className={`portui-row-22 ${collapsed ? 'portal-ui-cabecera-estrecha' : 'portal-ui-cabecera-ancha'}`}>
+        <div className={`portui-cabecera-menu ${collapsed ? 'portal-ui-cabecera-estrecha' : 'portal-ui-cabecera-ancha'}`}>
           {branding?.logo_url ? (
-            <img src={branding.logo_url} alt={branding.brand_name || 'Portal'} loading="lazy" decoding="async" className="portui-box-1" />
+            <img src={branding.logo_url} alt={branding.brand_name || 'Portal'} loading="lazy" decoding="async" className="portui-logo-cabecera" />
           ) : (
-            <div className="portui-row-23 portal-ui-fondo-dinamico" style={{ '--portal-ui-background': `linear-gradient(135deg, ${branding?.primary_color || 'var(--accent)'}, var(--purple))` } as CSSProperties}>◈</div>
+            <div className="portui-icono-elemento-menu portal-ui-fondo-dinamico" style={{ '--portal-ui-background': `linear-gradient(135deg, ${branding?.primary_color || 'var(--accent)'}, var(--purple))` } as CSSProperties}>◈</div>
           )}
           {!collapsed && (
             <div className="u-flex1-min0">
-              <div className="portui-box-2">
+              <div className="portui-nombre-marca">
                 {branding?.brand_name || tr('portal', 'Portal cliente')}
               </div>
-              <div className="portui-box-3">
+              <div className="portui-lema-marca">
                 {client?.organization_name || client?.company || ''}
               </div>
             </div>
           )}
-          <Pulsable /* eslint-disable-line contec/sin-boton-de-icono-propio -- excepción: cromo de navegación del portal (plegar menú) */ className={`portui-box-25 ${collapsed ? 'portal-ui-boton-oculto' : 'portal-ui-boton-visible'}`}
+          <Pulsable /* eslint-disable-line contec/sin-boton-de-icono-propio -- excepción: cromo de navegación del portal (plegar menú) */ className={`portui-boton-colapsar ${collapsed ? 'portal-ui-boton-oculto' : 'portal-ui-boton-visible'}`}
             onClick={() => setCollapsed(c => !c)}
             aria-label={collapsed ? traducir('portalui.expandir_menu') : tr('sidebar_collapse', 'Contraer menú')}
             title={tr('sidebar_collapse', 'Contraer menú')}
@@ -169,13 +169,13 @@ export function PortalShell({ section, onSection, branding, badges, avisosEnVivo
 
         {/* Filter */}
         {!collapsed && (
-          <div className="portui-sp-1">
-            <Buscador className="portui-box-4" value={filter} onChange={setFilter} placeholder={traducir('portalui.buscar')} aria-label={traducir('portalui.filtrar_menu')} />
+          <div className="portui-cabecera-menu-espaciada">
+            <Buscador className="portui-buscador-menu" value={filter} onChange={setFilter} placeholder={traducir('portalui.buscar')} aria-label={traducir('portalui.filtrar_menu')} />
           </div>
         )}
 
         {/* Nav */}
-        <nav className="portui-box-6">
+        <nav className="portui-navegacion">
           {PORTAL_NAV_GROUPS.map(group => {
             const items = group.items.filter(it => {
               if (!filter) return true
@@ -186,7 +186,7 @@ export function PortalShell({ section, onSection, branding, badges, avisosEnVivo
             return (
               <div key={group.label} className="u-mb-14">
                 {!collapsed && (
-                  <div className="portui-box-7">
+                  <div className="portui-titulo-grupo-menu">
                     {tr(group.labelKey, group.label)}
                   </div>
                 )}
@@ -195,17 +195,17 @@ export function PortalShell({ section, onSection, branding, badges, avisosEnVivo
                   const active = section === it.id
                   const badge = badges?.[it.id]
                   return (
-                    <Pulsable className={`portui-row-24 ${collapsed ? 'portal-ui-enlace-centrado' : 'portal-ui-enlace-a-la-izquierda'} ${active ? 'portal-ui-enlace-activo' : 'portal-ui-enlace-inactivo'}`}
+                    <Pulsable className={`portui-elemento-menu ${collapsed ? 'portal-ui-enlace-centrado' : 'portal-ui-enlace-a-la-izquierda'} ${active ? 'portal-ui-enlace-activo' : 'portal-ui-enlace-inactivo'}`}
                       key={it.id}
                       onClick={() => { onSection(it.id); setMobileOpen(false) }}
                       title={collapsed ? tr(it.labelKey, it.fallback) : undefined}
                       aria-current={active ? 'page' : undefined}
                     >
                       <Icon size={16} aria-hidden="true" className="portal-ui-icono-fijo" />
-                      {!collapsed && <span className="portui-box-8">{tr(it.labelKey, it.fallback)}</span>}
+                      {!collapsed && <span className="portui-etiqueta-elemento-menu">{tr(it.labelKey, it.fallback)}</span>}
                       {/* 24-11-2026: el contador del kit (mismo que el menú del operador). */}
                       {!collapsed && <Contador n={badge ?? 0} tono="aviso" />}
-                      {collapsed && <Contador n={badge ?? 0} tono="aviso" punto className="portui-box-35" />}
+                      {collapsed && <Contador n={badge ?? 0} tono="aviso" punto className="portui-marca-punto" />}
                     </Pulsable>
                   )
                 })}
@@ -215,56 +215,55 @@ export function PortalShell({ section, onSection, branding, badges, avisosEnVivo
         </nav>
 
         {/* User block */}
-        <div className="portui-box-9">
+        <div className="portui-pie-menu">
           {!collapsed ? (
             <>
-              <div className="portui-row-2">
-                <div className="portui-row-30">{client?.full_name?.charAt(0)?.toUpperCase() || '?'}</div>
-                <div className="portui-box-10">
-                  <div className="portui-box-11">{client?.full_name || client?.email}</div>
-                  <div className="portui-box-12">{(projectsCount === 1 ? tr('sidebar_projects_one', '{{n}} proyecto') : tr('sidebar_projects_other', '{{n}} proyectos')).replace('{{n}}', String(projectsCount))}</div>
+              <div className="portui-fila-marca">
+                <div className="portui-avatar-cliente">{client?.full_name?.charAt(0)?.toUpperCase() || '?'}</div>
+                <div className="portui-bloque-nombre-cliente">
+                  <div className="portui-nombre-cliente">{client?.full_name || client?.email}</div>
+                  <div className="portui-resumen-proyectos">{(projectsCount === 1 ? tr('sidebar_projects_one', '{{n}} proyecto') : tr('sidebar_projects_other', '{{n}} proyectos')).replace('{{n}}', String(projectsCount))}</div>
                 </div>
               </div>
-              <Pulsable
-                onClick={logout}
-                className="portui-row-3"
-              ><LogOut size={14} /> {tr('logout', 'Cerrar sesión')}</Pulsable>
+              <Button variant="secondary" size="sm" icon={<LogOut />} onClick={logout} className="portui-salir">
+                {tr('logout', 'Cerrar sesión')}
+              </Button>
             </>
           ) : (
-            <Pulsable /* eslint-disable-line contec/sin-boton-de-icono-propio -- excepción: cromo de navegación del portal (desplegar menú) */ onClick={() => setCollapsed(false)}
-              aria-label={traducir('portalui.expandir_menu')}
-              className="portui-row-4"><Menu size={14} /></Pulsable>
+            <IconButton variante="caja" tamano="md" onClick={() => setCollapsed(false)}
+              ariaLabel={traducir('portalui.expandir_menu')}
+              className="portui-desplegar-menu"><Menu /></IconButton>
           )}
         </div>
       </aside>
 
       {/* ── Main column ─────────────────────────────────────────────────── */}
-      <main className="portui-stack-1">
+      <main className="portui-columna-principal">
         {/* Topbar */}
-        <header className="portui-row-5">
+        <header className="portui-barra-superior">
           <Pulsable /* eslint-disable-line contec/sin-boton-de-icono-propio -- excepción: cromo de navegación del portal (menú móvil) */ onClick={() => setMobileOpen(true)}
-            className="portal-mobile-toggle portui-box-13"
+            className="portal-mobile-toggle portui-boton-menu-movil"
             aria-label={traducir('portalui.abrir_menu')}
             ><Menu size={18} /></Pulsable>
 
           <div className="u-flex1-min0">
-            <div className="portui-txt-1">
+            <div className="portui-lema-menu">
               {tr(sectionCfg.groupKey, sectionCfg.group)}
             </div>
-            <div className="portui-box-14">
+            <div className="portui-titulo-marca">
               {tr(sectionCfg.labelKey, sectionCfg.fallback)}
             </div>
           </div>
 
           <div className="u-row-center-10">
-            <Pulsable /* eslint-disable-line contec/sin-boton-de-icono-propio -- excepción: cromo de navegación del portal (crear) */
+            <IconButton variante="caja"
               onClick={() => setQuickOpen(true)}
               title={traducir('portalui.crear_nuevo')}
-              aria-label={traducir('portalui.crear_nuevo_2')}
-              className="portui-row-6"
+              ariaLabel={traducir('portalui.crear_nuevo_2')}
+              className="portui-crear"
             >
-              <Plus size={16} />
-            </Pulsable>
+              <Plus />
+            </IconButton>
             {/* PENDIENTE 91: el asistente único (cuenta, proyectos, soporte y base de conocimiento). */}
             <IconButton variante="caja" tono={asistenteAbierto ? 'acento' : 'neutro'} ariaLabel={t('asis.abrir')}
               aria-pressed={asistenteAbierto} aria-haspopup="dialog" onClick={() => setAsistenteAbierto(a => !a)}>
@@ -273,12 +272,12 @@ export function PortalShell({ section, onSection, branding, badges, avisosEnVivo
             <EnlaceBoton variant="secondary" icon={<CircleHelp />} externo href={`/portal/ayuda/${paginaDelPortal(section) ?? ''}`} title={t('ayuda.abrir_titulo')}>{t('ayuda.abrir')}</EnlaceBoton>
             {/* Campana de avisos del cliente (16-11-2026): contador y panel. */}
             <CampanaDelPortal onSection={onSection} enVivo={avisosEnVivo} />
-            <div className="portui-row-32">{client?.full_name?.charAt(0)?.toUpperCase() || '?'}</div>
+            <div className="portui-avatar-cliente-degradado">{client?.full_name?.charAt(0)?.toUpperCase() || '?'}</div>
           </div>
         </header>
 
         {/* Content */}
-        <div className="page-content portui-box-15">
+        <div className="page-content portui-contenido-principal">
           <BannerDeAlertas section={section} onSection={onSection} />
           {children}
         </div>

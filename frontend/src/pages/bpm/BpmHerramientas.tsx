@@ -93,7 +93,7 @@ export function BpmSimulacionModal({ processId, xml, onClose }: { processId: str
         </div>
         {res && (
           <div className="u-stack-10" aria-live="polite">
-            <div role={res.completed ? 'status' : 'alert'} className={res.completed ? 'u-sm' : 'bprupa-box-2'}>
+            <div role={res.completed ? 'status' : 'alert'} className={res.completed ? 'u-sm' : 'bprupa-mensaje-error'}>
               {res.problems.length ? t('bpm.no_ejecutable_titulo')
                 : res.completed ? t('bpm.simulacion_llega_al_final', { n: res.path.length })
                   : res.error ? t('bpm.simulacion_error', { error: res.error }) : t('bpm.simulacion_se_queda')}

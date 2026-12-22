@@ -25,7 +25,6 @@ from app.services.billing_reports_service import (
     serialize_workflow,
     serialize_scheduled_report,
     update_invoice_status,
-    validate_import_csv,
 )
 from app.core.errores import ErrorDeDominio
 
@@ -337,63 +336,9 @@ class TestSerializeWorkflow:
         assert result["trigger_conditions"] is None
 
 
-# ─────────────────────────────────────────────────────────────────────────────
-# validate_import_csv — pure validation logic
-# ─────────────────────────────────────────────────────────────────────────────
-
-class TestValidateImportCsv:
-    """Unit tests for CSV validation (no DB needed)."""
-
-    def test_valid_projects_csv_passes(self):
-        content = b"name,code,status,project_type\nProyecto A,PA01,planning,consulting\n"
-        result = validate_import_csv("projects", content)
-        assert result["valid"] is True
-        assert result["total_rows"] == 1
-        assert result["errors"] == []
-
-    def test_empty_rows_returns_error(self):
-        content = b"name,code,status,project_type\n"
-        with pytest.raises(Exception):  # noqa: B017
-            validate_import_csv("projects", content)
-
-    def test_unknown_entity_type_raises(self):
-        content = b"col1\nval1\n"
-        with pytest.raises(Exception):  # noqa: B017
-            validate_import_csv("unknown_type", content)
-
-    def test_preview_contains_first_row(self):
-        content = b"name,code,status,project_type\nProyecto A,PA01,planning,consulting\nProyecto B,PB01,active,consulting\n"
-        result = validate_import_csv("projects", content)
-        assert len(result["preview"]) >= 1
-        assert result["preview"][0]["name"] == "Proyecto A"
-
-    def test_tasks_entity_type_accepted(self):
-        content = b"title,task_type,status\nTarea 1,development,todo\n"
-        result = validate_import_csv("tasks", content)
-        assert "total_rows" in result
-
-    def test_users_entity_type_accepted(self):
-        content = b"email,full_name,role\ntest@test.com,Test User,developer\n"
-        result = validate_import_csv("users", content)
-        assert "total_rows" in result
-
-    def test_imputations_entity_type_accepted(self):
-        content = b"date,hours,description\n2026-01-01,8,Trabajo\n"
-        result = validate_import_csv("imputations", content)
-        assert "total_rows" in result
-
-    def test_expenses_entity_type_accepted(self):
-        content = b"amount,category,description\n100,travel,Viaje\n"
-        result = validate_import_csv("expenses", content)
-        assert "total_rows" in result
-
-    def test_multiple_rows_counted_correctly(self):
-        rows = "\n".join(
-            [f"Proyecto {i},P{i:03d},planning,consulting" for i in range(5)]
-        )
-        content = f"name,code,status,project_type\n{rows}\n".encode()
-        result = validate_import_csv("projects", content)
-        assert result["total_rows"] == 5
+# PENDIENTE 99 (21-12-2026): fuera `TestValidateImportCsv` (la validación de la importación CSV antigua, retirada).
+# La importación desde Excel se prueba en tests/test_importar_desde_excel_98.py y
+# tests/test_importar_imputaciones_y_gastos_99.py.
 
 
 # ─────────────────────────────────────────────────────────────────────────────

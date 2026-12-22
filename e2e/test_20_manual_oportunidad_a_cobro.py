@@ -113,7 +113,7 @@ def test_manual_de_la_oportunidad_al_cobro(como, recorrido):
     expect(pm.get_by_role("dialog")).to_have_count(0)
     # La lista, solo con las de este proyecto: la factura recién hecha.
     r.elegir(pm.locator("select").filter(has=pm.locator("option", has_text=nombre)).first, nombre)
-    fila = pm.locator(".invs-grid-3")
+    fila = pm.locator(".invs-rejilla-factura")
     expect(fila).to_have_count(1)
     r.boton(fila, "invoices.send").click()
     expect(fila.get_by_text(r.t("invoices.status_sent")).first).to_be_visible()

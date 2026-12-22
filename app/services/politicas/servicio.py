@@ -586,21 +586,11 @@ def _filas_de_xlsx(contenido: bytes, tope: int) -> list[list[str]]:
 
     PENDIENTE 94 D (21-12-2026): un .xlsx dañado o que no es un Excel (zip roto, partes que faltan)
     reventaba en openpyxl con un 500 (`BadZipFile`); ahora es 422 `fichero_ilegible`, traducido.
+    PENDIENTE 98: la lectura es la común de las importaciones (`importacion/lector.py`).
     """
-    import zipfile
-    from itertools import islice
-    from openpyxl import load_workbook
-    from openpyxl.utils.exceptions import InvalidFileException
-    try:
-        libro = load_workbook(io.BytesIO(contenido), read_only=True, data_only=True)
-        try:
-            return [["" if c is None else (c.isoformat() if isinstance(c, (date, datetime)) else str(c))
-                     for c in fila[:MAX_COLUMNAS_IMPORTACION]]
-                    for fila in islice(libro.active.iter_rows(values_only=True), tope)]
-        finally:
-            libro.close()
-    except (zipfile.BadZipFile, InvalidFileException, KeyError, ValueError, OSError, EOFError) as e:
-        raise error(422, "fichero_ilegible") from e
+    from app.services.importacion.lector import leer_xlsx
+    return [["" if c is None else (c.isoformat() if isinstance(c, (date, datetime)) else str(c)) for c in fila]
+            for fila in leer_xlsx(contenido, tope, MAX_COLUMNAS_IMPORTACION)]
 
 
 def importar(db: Session, usuario, tabla_id: str, contenido: bytes, nombre: str) -> dict:

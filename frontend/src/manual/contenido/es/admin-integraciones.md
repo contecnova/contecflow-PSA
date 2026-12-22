@@ -166,16 +166,18 @@ Un repositorio ya añadido se edita en la lista; no hay que quitarlo para cambia
 
 ## {{ajustes.s_import}}: traer tus datos
 
-1. Abre [{{ajustes.s_import}}](app:/settings/import) y elige el {{import_data.type_label}}: proyectos, tareas, usuarios, horas o gastos.
-2. Pulsa {{import_data.download_template}} y rellénala sin cambiar los títulos de las columnas.
-3. Pulsa {{import_data.elegir_fichero}} y después {{import_data.validate_btn}}. Todavía no se guarda nada.
-4. Si sale {{import_data.file_valid}}, pulsa {{import_data.import_btn}}.
+Desde aquí se importan desde Excel, todas en un sitio, las altas que puedes hacer a mano: clientes y contactos, personas, proyectos y tareas, elementos del inventario, horas y gastos.
 
-Sale {{import_data.import_completed}} con cuántas filas han entrado. Empieza por los usuarios y los proyectos: las tareas y las horas los necesitan.
+1. Abre [{{ajustes.s_import}}](app:/settings/import). En {{importar.lanzador_titulo}} pulsa {{importar.boton}} en la fila de lo que quieras traer.
+2. Pulsa {{importar.descargar_plantilla}}, rellénala sin cambiar los títulos de las columnas y súbela con {{importar.elegir_fichero}}.
+3. Pulsa {{importar.revisar}}. Todavía no se guarda nada: cada fila sale como {{importar.estado_nueva}}, {{importar.estado_repetida}} o {{importar.estado_error}}.
+4. Sin errores, pulsa el botón de importar.
+
+Empieza por las personas y los proyectos: las tareas, las horas y los gastos los necesitan. Los pasos con detalle están en [Importar desde Excel](manual:importar-desde-excel).
 
 ![Importar datos desde un fichero](captura:admin-integraciones-importar)
 
-En el historial, abre una importación para ver cuántas filas entraron y por qué fallaron las demás.
+En el {{importar.historial}}, abre una importación para ver qué se dio de alta y por qué fallaron las filas con errores. La importación antigua por CSV ya no existe.
 
 ## {{ajustes.s_bi_incrustacion}}
 
@@ -195,6 +197,6 @@ El secreto no se vuelve a mostrar: al volver, sale {{dataplatform.incr_secreto_p
 |---|---|
 | {{settingsadvanced.conexion_fallo}} | Vuelve a copiar la clave, sin espacios. Mira si ha caducado en el otro servicio |
 | {{pagina_ent.configuracion_incompleta}} | Falta un dato del proveedor: la ventana dice cuál |
-| {{import_data.validation_errors}} | Corrige en tu fichero las filas que se indican y vuelve a validarlo |
+| {{importar.corrige_y_vuelve}} | Corrige en tu Excel las filas que se indican y vuelve a subirlo |
 | Los cambios de código no salen en la tarea | El código de la tarea no está en la rama ni en el título |
 | {{pagina_m365.no_configurado}} en Microsoft 365 | Pide a quien lleva el servidor que siga la {{m365.guia_de_configuracion}} |

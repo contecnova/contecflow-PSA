@@ -10,7 +10,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Trash2 } from 'lucide-react'
-import { Button, FormField, IconButton, Modal, Segmentado, Select, Spinner, Switch, UserSelect, EmptyState, Aviso } from '../ui'
+import { Button, FormField, IconButton, Modal, Segmentado, Select, Spinner, Switch, UserSelect, EmptyState, Aviso, PieDeModal } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { useAuth } from '../../context/AuthContext'
@@ -85,9 +85,9 @@ export default function ModalCompartir({ cuaderno, seccionId, permitido, onClose
                   options={[{ value: 'read', label: t('cuaderno.permiso_read') }, { value: 'edit', label: t('cuaderno.permiso_edit') }]} />
               </FormField>
             </div>
-            <div className="cdn-form__acciones">
+            <PieDeModal enLinea>
               <Button onClick={() => anadir.mutate()} disabled={!destino} loading={anadir.isPending}>{t('cuaderno.compartir')}</Button>
-            </div>
+            </PieDeModal>
           </>
         )}
         {!cuaderno.is_quick && (

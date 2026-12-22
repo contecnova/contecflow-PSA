@@ -146,7 +146,7 @@ export function NuevaSolicitud({ onClose, onCreada, mia }: { onClose: () => void
             {!mia && puedeGestionar && catalogo.users.length > 0 && (
               <Select label={t('demanda.en_nombre_de')} hint={t('demanda.en_nombre_de_ayuda')} value={enNombreDe} onChange={e => setEnNombreDe(e.target.value)} options={catalogo.users} />
             )}
-            <div className="dem-campos">
+            <div className="ui-rejilla-campos dem-campos">
               {elegido.fields.map(c => (
                 <div key={c.key} className={c.type === 'textarea' ? 'dem-campo--ancho' : ''}>
                   <EntradaDeCampo campo={{ key: c.key, label: c.label, type: c.type, options: c.options, critical: !!c.critical, owner: 'client', editable: true, required_now: elegido.submit_required.includes(c.key) }}

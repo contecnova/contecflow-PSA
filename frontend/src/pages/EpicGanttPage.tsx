@@ -9,7 +9,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { epicsApi, epicDependenciesApi } from '../services/api'
 import { useListaDeProyectos } from '../hooks/useListas'
 import type { DependenciaDeEpica, EpicaDelRoadmap } from '../services/api/tipos-proyectos'
-import { Button, Spinner, EmptyState, Modal, IconButton, Pulsable, Select, useErroresDeCampo, Input, EstadoDeError, SelectorDeContexto } from '../components/ui'
+import { Button, Spinner, EmptyState, Modal, IconButton, Pulsable, Select, useErroresDeCampo, Input, EstadoDeError, SelectorDeContexto, PieDeModal } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import GanttChart from '../components/GanttChart'
@@ -101,9 +101,9 @@ function EpicDepForm({ projectId, epics, dep, onClose }: { projectId: string; ep
             {DEP_TYPES.map(dt => (
               <Pulsable type="button" key={dt.value} aria-pressed={form.dep_type===dt.value} onClick={() => set('dep_type')(dt.value)}
                 className="egantt-btn epic-gantt-page-boton-redondeado epic-gantt-page-boton-dinamico" style={{ '--epic-gantt-page-border': `1px solid ${form.dep_type===dt.value ? alpha(dt.color, '50') : 'var(--surface-4)'}`, '--epic-gantt-page-background': form.dep_type===dt.value ? alpha(dt.color, '15') : 'transparent' } as CSSProperties}>
-                <span className="egantt-label-2 epic-gantt-page-etiqueta-dinamica" style={{ '--epic-gantt-page-background': alpha(dt.color, '30'), '--epic-gantt-page-color': dt.color } as CSSProperties}>{dt.symbol}</span>
+                <span className="egantt-etiqueta-tipo-grande epic-gantt-page-etiqueta-dinamica" style={{ '--epic-gantt-page-background': alpha(dt.color, '30'), '--epic-gantt-page-color': dt.color } as CSSProperties}>{dt.symbol}</span>
                 <div className="u-flex1">
-                  <div className={`egantt-box-6 ${form.dep_type===dt.value ? 'epic-gantt-page-texto-fuerte' : 'epic-gantt-page-texto-normal'} epic-gantt-page-valor-coloreado`} style={{ '--epic-gantt-page-color': form.dep_type===dt.value ? dt.color : 'var(--text-1)' } as CSSProperties}>{t(dt.label)}</div>
+                  <div className={`egantt-opcion-tipo ${form.dep_type===dt.value ? 'epic-gantt-page-texto-fuerte' : 'epic-gantt-page-texto-normal'} epic-gantt-page-valor-coloreado`} style={{ '--epic-gantt-page-color': form.dep_type===dt.value ? dt.color : 'var(--text-1)' } as CSSProperties}>{t(dt.label)}</div>
                   <div className="u-text2-xs">{t(dt.desc)}</div>
                 </div>
               </Pulsable>
@@ -115,12 +115,12 @@ function EpicDepForm({ projectId, epics, dep, onClose }: { projectId: string; ep
           <Input label={t('epicgantt.lag_dias_de_retraso_adicional')} id={`${idCampo}-3`} type="number" value={form.lag_days} min={0} onChange={e => set('lag_days')(+e.target.value)} />{msg('lag_days')}
         </div>
 
-        <div className="egantt-row-5">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('pagina_egantt.cancelar')}</Button>
           <Button onClick={() => mutate()} disabled={isPending || !form.epic_id || !form.depends_on_id} loading={isPending}>
             {dep ? t('common.save') : isPending ? t('pagina_egantt.creando') : t('pagina_egantt.crear_dependencia')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -189,7 +189,7 @@ export default function EpicGanttPage(): JSX.Element {
         <div>
           {/* Gantt visual */}
           <div className="ds-card epic-gantt-page-bloque">
-            <div className="egantt-box-8">
+            <div className="egantt-titulo-seccion">
               {t('epicgantt.roadmap_con_dependencias')} {projects.find(p => p.id === project)?.name}
             </div>
             <GanttWithDeps epics={epics} deps={epicDeps} />
@@ -210,16 +210,16 @@ export default function EpicGanttPage(): JSX.Element {
                 {epicDeps.map(dep => {
                   const dt = DEP_TYPES.find(d => d.value === dep.dep_type)
                   return (
-                    <div key={dep.id} className="ds-card ds-card--compacto egantt-row-6">
-                      <span className="egantt-label-3 epic-gantt-page-etiqueta-dinamica" style={{ '--epic-gantt-page-background': alpha(dt?.color, '30'), '--epic-gantt-page-color': dt?.color } as CSSProperties}>
+                    <div key={dep.id} className="ds-card ds-card--compacto egantt-tarjeta-dependencia">
+                      <span className="egantt-etiqueta-tipo epic-gantt-page-etiqueta-dinamica" style={{ '--epic-gantt-page-background': alpha(dt?.color, '30'), '--epic-gantt-page-color': dt?.color } as CSSProperties}>
                         {dt?.symbol}
                       </span>
                       <div className="u-flex1">
-                        <span className="egantt-label-4"><EnlaceAFicha tipo="epica" id={dep.depends_on_id} nombre={dep.depends_on_title} /></span>
-                        <span className="egantt-label-5" aria-hidden><ArrowRight size={12} /></span>
-                        <span className="egantt-label-6"><EnlaceAFicha tipo="epica" id={dep.epic_id} nombre={dep.epic_title} /></span>
-                        <span className="egantt-label-7">{dt && t(dt.label)}</span>
-                        {dep.lag_days > 0 && <span className="egantt-label-8">+{dep.lag_days}d</span>}
+                        <span className="egantt-epica-origen"><EnlaceAFicha tipo="epica" id={dep.depends_on_id} nombre={dep.depends_on_title} /></span>
+                        <span className="egantt-flecha-dependencia" aria-hidden><ArrowRight size={12} /></span>
+                        <span className="egantt-epica-destino"><EnlaceAFicha tipo="epica" id={dep.epic_id} nombre={dep.epic_title} /></span>
+                        <span className="egantt-tipo-dependencia">{dt && t(dt.label)}</span>
+                        {dep.lag_days > 0 && <span className="egantt-retraso">+{dep.lag_days}d</span>}
                       </div>
                       {dirige && <IconButton variante="caja" ariaLabel={t('epicgantt.editar_dependencia')} onClick={() => setEditando(dep)}><Pencil aria-hidden /></IconButton>}
                       {dirige && <IconButton variante="caja" tono="peligro" ariaLabel={t('pagina_egantt.eliminar_dependencia')}
@@ -231,10 +231,10 @@ export default function EpicGanttPage(): JSX.Element {
             )}
 
             {/* Leyenda tipos */}
-            <div className="ds-card ds-card--compacto egantt-row-7">
+            <div className="ds-card ds-card--compacto egantt-tarjeta-formulario">
               {DEP_TYPES.map(dt => (
-                <div key={dt.value} className="egantt-row-8">
-                  <span className="egantt-label-9 epic-gantt-page-etiqueta-dinamica" style={{ '--epic-gantt-page-background': alpha(dt.color, '30'), '--epic-gantt-page-color': dt.color } as CSSProperties}>{dt.symbol}</span>
+                <div key={dt.value} className="egantt-fila-opcion">
+                  <span className="egantt-etiqueta-tipo-pequena epic-gantt-page-etiqueta-dinamica" style={{ '--epic-gantt-page-background': alpha(dt.color, '30'), '--epic-gantt-page-color': dt.color } as CSSProperties}>{dt.symbol}</span>
                   <span className="u-text2">{t(dt.label)}</span>
                 </div>
               ))}

@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react'
 import './ColVisibility.css'
 import { useTextoUi } from './useTextoUi'
+import { Button } from './index'
 
 /**
  * ColVisibility — gear button + dropdown to show/hide table columns.
@@ -69,8 +70,8 @@ export function useColVisibility(allCols: ColumnDef[], storageKey: string): UseC
     }, [open])
 
     return (
-      <div ref={ref} className="uicolvisi-box-1">
-        <button className={`uicolvisi-row-2 col-visibility-boton-columnas col-visibility-boton${open ? ' col-visibility-boton--abierto' : ''}`}
+      <div ref={ref} className="uicolvisi-envoltorio">
+        <button className={`uicolvisi-fila-columna col-visibility-boton-columnas col-visibility-boton${open ? ' col-visibility-boton--abierto' : ''}`}
           onClick={() => setOpen((o) => !o)}
           type="button"
           title={t('uikit.mostrar_ocultar_columnas')}
@@ -83,20 +84,20 @@ export function useColVisibility(allCols: ColumnDef[], storageKey: string): UseC
         </button>
 
         {open && (
-          <div className="col-toggle-panel uicolvisi-box-2"
+          <div className="col-toggle-panel uicolvisi-panel"
             >
-            <div className="uicolvisi-row-1">
-              <span className="uicolvisi-txt-1">{t('uikit.columnas')}</span>
-              <button type="button" onClick={reset} className="uicolvisi-box-3">
+            <div className="uicolvisi-cabecera-panel">
+              <span className="uicolvisi-titulo-panel">{t('uikit.columnas')}</span>
+              <Button variant="link" onClick={reset}>
                 {t('uikit.restablecer')}
-              </button>
+              </Button>
             </div>
             {allCols.map((col) => {
               const isChecked = visible.includes(col.id)
               const isFirst = col.id === allCols[0].id
               return (
                 <label key={col.id} className={`col-toggle-item ${isFirst ? 'col-visibility-opcion-bloqueada' : 'col-visibility-opcion-libre'}`}>
-                  <input className={`uicolvisi-box-5 ${isFirst ? 'col-visibility-casilla-bloqueada' : 'col-visibility-casilla-libre'}`}
+                  <input className={`uicolvisi-casilla ${isFirst ? 'col-visibility-casilla-bloqueada' : 'col-visibility-casilla-libre'}`}
                     type="checkbox"
                     checked={isChecked}
                     aria-label={col.label}
@@ -104,7 +105,7 @@ export function useColVisibility(allCols: ColumnDef[], storageKey: string): UseC
                     onChange={() => toggle(col.id)}
                   />
                   <span className="u-text2-sm">{col.label}</span>
-                  {isFirst && <span className="uicolvisi-box-4">{t('colvisibility.fijo')}</span>}
+                  {isFirst && <span className="uicolvisi-contador">{t('colvisibility.fijo')}</span>}
                 </label>
               )
             })}

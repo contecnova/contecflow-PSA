@@ -17,7 +17,7 @@
   margin-top: 0;
 }
 
-.ppv-card-2 {
+.ppv-pagina-completa {
   min-height: 100vh;
   background: var(--surface-0);
   color: var(--text-1);
@@ -42,7 +42,7 @@
   font-weight: 700;
 }
 
-.ppv-title-34 {
+.ppv-titulo-principal {
   margin: var(--space-2) 0 var(--space-1-5);
   font-size: var(--text-34);
 }
@@ -52,7 +52,7 @@
   font-size: var(--text-md);
 }
 
-.ppv-grid-2 {
+.ppv-rejilla-dos-columnas {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-4);

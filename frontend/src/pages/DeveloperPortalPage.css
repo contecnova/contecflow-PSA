@@ -24,20 +24,13 @@
   font-family: inherit;
 }
 
-.devp-row {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-3);
-  margin-top: var(--space-1);
-}
-
-.devp-text-2 {
+.devp-nota-secreto {
   font-size: var(--text-sm);
   color: var(--text-3);
   margin-bottom: var(--space-2);
 }
 
-.devp-card-2 {
+.devp-caja-credenciales {
   background: var(--surface-3);
   border-radius: var(--radius-md);
   padding: var(--space-3);
@@ -60,8 +53,7 @@
   margin-top: var(--space-2);
 }
 
-
-.devp-row-2 {
+.devp-cabecera-aplicacion {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -69,7 +61,7 @@
   margin-bottom: var(--space-2);
 }
 
-.devp-box-2 {
+.devp-nombre-aplicacion {
   min-width: 0;
   overflow-wrap: anywhere;
   font-weight: 700;
@@ -83,52 +75,25 @@
   border-radius: var(--radius-xl);
 }
 
-.devp-text-3 {
+.devp-descripcion-aplicacion {
   font-size: var(--text-sm);
   color: var(--text-2);
   margin-bottom: var(--space-3);
   line-height: 1.4;
 }
 
-.devp-box-3 {
+.devp-rotulo-cliente {
   font-size: var(--text-xs);
   color: var(--text-3);
   margin-bottom: var(--space-1);
 }
 
-.devp-row-3 {
+.devp-fila-ambitos {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
   margin-bottom: var(--space-3);
 }
-
-.devp-card-4 {
-  font-size: var(--text-2xs);
-  padding: var(--space-0-5) var(--space-2);
-  border-radius: var(--radius-xl);
-  background: var(--surface-3);
-  color: var(--text-2);
-  border: 1px solid var(--surface-4);
-}
-
-.devp-card-5 {
-  background: var(--warning-bg);
-  border: 1px solid var(--warning-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-4);
-}
-
-.devp-text-4 {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--warning);
-  font-size: var(--text-base);
-  margin-bottom: var(--space-3);
-  font-weight: 600;
-}
-
 
 /* ── Estilos estaticos extraidos de DeveloperPortalPage.tsx (#17) ── */
 .developer-portal-page-icono-copiar {

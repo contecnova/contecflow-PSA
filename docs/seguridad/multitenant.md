@@ -550,8 +550,10 @@ en el mismo fichero:
 | `enterprise_service/subcontratas.next_sub_code` (siembra, `sesion_de_siembra`) | Los callbacks `_maximo`/`_existe` leían los códigos `SUB-*` de todas las empresas | Filtro explícito por `org_id` cuando llega |
 
 Anotado sin arreglo (no cruza filas; el cambio del correo propio ya da 400 desde el 17-12-2026): la unicidad de `users.email`/`username` se mira solo entre miembros de la empresa
-(`user_service`, `scim_service`, `subcontratas._sincronizar_usuario_enlazado`, `externos/ciclo.py`): un correo de otra
-empresa acaba en `IntegrityError` (500) en vez de 409; `olap/query_engine._pg_*` con `org_id=None` declararía sistema
+(`user_service`, `scim_service`, `subcontratas._sincronizar_usuario_enlazado`, `externos/ciclo.py`); desde el 21-12-2026
+(PENDIENTE 99) un correo o usuario de otra empresa lo frena el índice único dentro de un punto de guardado
+(`user_service.guardar_usuario`) y da **409** `email_ya_registrado`/`usuario_ya_existe` sin decir de quién es (antes
+`IntegrityError`, 500); en el trabajador subcontratado el correo simplemente no cambia, como si fuera de esta empresa; `olap/query_engine._pg_*` con `org_id=None` declararía sistema
 (ningún llamador lo pasa); `cost_service.get_active_profile` y `horas_extra/config.fila` dependen del filtro de sesión
 (siempre con empresa hoy). Código sin llamadores visto (para el punto 55; los de `absence_service` se borraron el 21-12-2026, PENDIENTE 94, y
 `advanced_config_service.list_rate_tables/create_rate_table/delete_rate_table` sí tienen uso en `rate_cards`):

@@ -1,14 +1,14 @@
 /* ProjectRiskBadge.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
-.uiprriba-box-1 {
+.uiprriba-envoltorio {
   position: relative;
   display: inline-block;
 }
-.uiprriba-box-2 {
+.uiprriba-simbolo-aproximado {
   font-size: var(--text-3xs);
   opacity: 0.7;
   font-weight: 400;
 }
-.uiprriba-box-3 {
+.uiprriba-flecha-globo {
   position: absolute;
   top: 100%;
   left: 50%;
@@ -19,36 +19,36 @@
   border-right: 5px solid transparent;
   border-top: 5px solid var(--surface-4);
 }
-.uiprriba-grid-1 {
+.uiprriba-rejilla-senales {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-1);
   margin-bottom: var(--space-2);
 }
-.uiprriba-txt-1 {
+.uiprriba-valor-senal {
   font-weight: 500;
 }
-.uiprriba-box-4 {
+.uiprriba-titulo-senales {
   color: var(--text-3);
   margin-bottom: var(--space-1);
 }
-.uiprriba-box-5 {
+.uiprriba-senal {
   color: var(--text-2);
   margin-bottom: var(--space-0-5);
 }
-.uiprriba-box-6 {
+.uiprriba-pie-detalle {
   margin-top: var(--space-1-5);
   color: var(--text-2);
   border-top: 1px solid var(--surface-4);
   padding-top: var(--space-1-5);
 }
-.uiprriba-box-7 {
+.uiprriba-nota-pie {
   margin-top: var(--space-1-5);
   font-size: var(--text-2xs);
   color: var(--text-3);
 }
 
-.uiprriba-row-1 {
+.uiprriba-insignia-fila {
   display: flex;
   align-items: center;
   gap: var(--space-1-5);
@@ -58,13 +58,13 @@
   cursor: default;
   user-select: none;
 }
-.uiprriba-box-8 {
+.uiprriba-punto-nivel {
   width: 6px;
   height: 6px;
   border-radius: 50%;
   flex-shrink: 0;
 }
-.uiprriba-box-9 {
+.uiprriba-nivel-riesgo {
   font-weight: 600;
   margin-bottom: var(--space-1-5);
 }

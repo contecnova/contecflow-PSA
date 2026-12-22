@@ -61,17 +61,17 @@ export function TemplatesTab() {
 
   return (
     <div>
-      <div className="prj-row-12">
+      <div className="prj-barra-acciones">
         {crea && <Button icon={<Plus />} onClick={() => setShowCreate(true)}>{traducir('projects.nueva_plantilla')}</Button>}
       </div>
 
       {isLoading ? <Spinner /> : templates.length === 0 ? (
         <EmptyState svgIcon={<ClipboardList />} title={traducir('projects.sin_plantillas')} description={traducir('proyectos_ui.sin_plantillas_desc')} />
       ) : (
-        <div className="prj-grid-4">
+        <div className="prj-rejilla-plantillas">
           {templates.map(t => (
-            <div className="ds-card prj-box-7" key={t.id}>
-              <div className="prj-row-13">
+            <div className="ds-card" key={t.id}>
+              <div className="prj-fila-plantilla">
                 {(() => { const IconoTipo = TPL_ICONS[t.project_type ?? ''] || ClipboardList; return <IconoTipo size={22} className="prj-icono-plantilla" aria-hidden /> })()}
                 <div className="u-flex1">
                   <Pulsable type="button" className="u-md-700 ficha-enlace" onClick={() => setAbierta(t)}>{t.name}</Pulsable>
@@ -79,14 +79,14 @@ export function TemplatesTab() {
                 </div>
               </div>
 
-              <div className="prj-row-muted-2">
+              <div className="prj-fila-metadatos">
                 <span className="prj-dato-icono"><CalendarDays size={12} aria-hidden /> {traducir('proyectos_ui.n_semanas', { n: t.estimated_weeks || '?' })}</span>
                 <span className="prj-dato-icono"><Clock size={12} aria-hidden /> {traducir('proyectos_ui.n_horas_estimadas', { n: t.estimated_hours || '?' })}</span>
                 <span className="prj-dato-icono"><Layers size={12} aria-hidden /> {traducir('proyectos_ui.n_fases', { n: t.phases?.length || 0 })}</span>
               </div>
 
               {t.phases?.slice(0,3).map((ph, i) => (
-                <div className="prj-box-8" key={ph.id}>
+                <div className="prj-fila-fase" key={ph.id}>
                   <span className="u-text2">{i+1}.</span> <span className="u-text1">{ph.name}</span>
                   <span className="prj-text-muted">{traducir('proyectos_ui.n_semanas_abrev', { n: ph.estimated_weeks ?? '?' })} · {traducir('proyectos_ui.n_tareas', { n: ph.tasks.length })}</span>
                 </div>
@@ -104,7 +104,7 @@ export function TemplatesTab() {
       {instantiating && (
         <Modal open title={traducir('proyectos_ui.crear_proyecto_titulo', { nombre: instantiating.name })} onClose={() => setInstantiating(null)}>
           <div className="u-stack-14">
-            <div className="prj-card-muted-2">
+            <div className="prj-aviso-plantilla">
               {traducir('projects.esta_plantilla_creara')} <strong className="u-text1">{traducir('proyectos_ui.n_fases', { n: instantiating.phases?.length || 0 })}</strong> {traducir('proyectos_ui.y_aproximadamente')} <strong className="u-text1">{traducir('proyectos_ui.n_tareas', { n: instantiating.phases?.reduce((s: number, p) => s + (p.tasks?.length || 0), 0) || 0 })}</strong> {traducir('projects.automaticamente')}
             </div>
             <Input label={traducir('projects.nombre_del_proyecto_2')} id={`${idCampo}-1`} value={instForm.name} onChange={e => setInstForm(f=>({...f,name:e.target.value}))} />

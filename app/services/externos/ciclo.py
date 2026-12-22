@@ -117,8 +117,8 @@ def crear_usuario(db: Session, sub, datos: dict, actor, con_acceso: bool):
         # alta de cuentas: la que viaja en la respuesta no sirve más que una vez).
         password_must_change=bool(temporal),
     )
-    db.add(user)
-    db.flush()
+    from app.services.user_service import guardar_usuario
+    guardar_usuario(db, user)  # correo de otra empresa → 409 (PENDIENTE 99)
     return user, temporal
 
 

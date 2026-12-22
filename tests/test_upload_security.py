@@ -95,9 +95,10 @@ def test_perfil_receipt_acepta_imagen_y_pdf():
     validate_upload("ticket.pdf", "application/pdf", PDF, UploadProfile.RECEIPT)
 
 
-def test_perfil_csv_rechaza_un_pdf():
+def test_perfil_de_importacion_de_datos_rechaza_un_pdf():
+    # PENDIENTE 99: antes con `CSV_IMPORT` (retirado con la importación CSV antigua); la de Excel usa `DATA_IMPORT`.
     with pytest.raises((HTTPException, ErrorDeDominio)):
-        validate_upload("datos.pdf", "application/pdf", PDF, UploadProfile.CSV_IMPORT)
+        validate_upload("datos.pdf", "application/pdf", PDF, UploadProfile.DATA_IMPORT)
 
 
 # ── Topes de tamaño ───────────────────────────────────────────────────────────
@@ -105,7 +106,7 @@ def test_perfil_csv_rechaza_un_pdf():
 def test_los_topes_por_perfil_son_los_esperados():
     assert max_bytes_for(UploadProfile.RECEIPT) == 10 * 1024 * 1024
     assert max_bytes_for(UploadProfile.PDF_ONLY) == 10 * 1024 * 1024
-    assert max_bytes_for(UploadProfile.CSV_IMPORT) == 5 * 1024 * 1024
+    assert max_bytes_for(UploadProfile.DATA_IMPORT) == 25 * 1024 * 1024
 
 
 def test_el_tope_global_sale_de_settings_no_de_una_constante_local():

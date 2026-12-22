@@ -22,13 +22,12 @@ import type { CSSProperties, ReactNode, MouseEvent as ReactMouseEvent, KeyboardE
 import { X, Inbox } from 'lucide-react'
 import { useLang } from './portalClientContext'
 import Tabs from '../../components/ui/Tabs'
-import { Button, EmptyState, Pulsable, Select, Input, Textarea, useDialogoEditable, IconButton, PieDeModal, ZonaDeBotones } from '../../components/ui'
+import { Button, EmptyState, Pulsable, Select, Input, Textarea, useDialogoEditable, IconButton, PieDeModal, ZonaDeBotones, BarraDeProgreso } from '../../components/ui'
 import { SinGuardarContext } from '../../components/ui/useCambiosSinGuardar'
 import { tonoDe, UMBRALES_POR_DEFECTO } from '../../utils/umbrales'
 import type { Umbrales } from '../../utils/umbrales'
 import StatusBadge, { type StatusBadgeKind } from '../../components/ui/StatusBadge'
 import './PortalUI.css'
-import { px } from '../../utils/estilos'
 import { type PortalIcon } from './PortalShell'
 export { PORTAL_NAV_GROUPS } from './PortalShell'
 export type { PortalIcon } from './PortalShell'
@@ -73,37 +72,37 @@ interface PortalPageHeaderProps {
 
 export function PortalPageHeader({ title, subtitle, icon: Icon, actions, meta, breadcrumb }: PortalPageHeaderProps) {
   return (
-    <div className="portui-box-16">
+    <div className="portui-cabecera-pagina">
       {breadcrumb && (
-        <div className="portui-row-8">
+        <div className="portui-fila-titulo">
           {breadcrumb.map((c, i) => (
             <span key={i} className="u-row-center-6">
-              {i > 0 && <span className="portui-txt-2">›</span>}
+              {i > 0 && <span className="portui-separador-miga">›</span>}
               {c.onClick ? (
-                <Pulsable className={`portui-box-26 ${i === breadcrumb.length - 1 ? 'portal-ui-texto-secundario' : 'portal-ui-texto-acento'}`} onClick={c.onClick}>{c.label}</Pulsable>
+                <Pulsable className={`portui-migas-etiqueta ${i === breadcrumb.length - 1 ? 'portal-ui-texto-secundario' : 'portal-ui-texto-acento'}`} onClick={c.onClick}>{c.label}</Pulsable>
               ) : (
-                <span className={`portui-txt-8 ${i === breadcrumb.length - 1 ? 'portal-ui-texto-secundario' : 'portal-ui-texto-acento'}`}>{c.label}</span>
+                <span className={`portui-miga-texto ${i === breadcrumb.length - 1 ? 'portal-ui-texto-secundario' : 'portal-ui-texto-acento'}`}>{c.label}</span>
               )}
             </span>
           ))}
         </div>
       )}
-      <div className="portui-row-9">
+      <div className="portui-cabecera-pagina-fila">
         <div className="u-min0">
           <div className="u-row-center-10">
             {Icon && (
-              <div className="portui-row-10"><Icon size={18} /></div>
+              <div className="portui-icono-tarjeta"><Icon size={18} /></div>
             )}
-            <h1 className="portui-box-17">{title}</h1>
+            <h1 className="portui-titulo-pagina">{title}</h1>
           </div>
           {subtitle && (
-            <p className={`portui-box-27 ${Icon ? 'portal-ui-descripcion-con-sangria' : 'portal-ui-descripcion-sin-sangria'}`}>{subtitle}</p>
+            <p className={`portui-descripcion-pagina ${Icon ? 'portal-ui-descripcion-con-sangria' : 'portal-ui-descripcion-sin-sangria'}`}>{subtitle}</p>
           )}
           {meta && meta.length > 0 && (
-            <div className={`portui-row-25 ${Icon ? 'portal-ui-descripcion-con-sangria' : 'portal-ui-descripcion-sin-sangria'}`}>
+            <div className={`portui-meta-pagina ${Icon ? 'portal-ui-descripcion-con-sangria' : 'portal-ui-descripcion-sin-sangria'}`}>
               {meta.map((m, i) => (
-                <div key={i} className="portui-row-11">
-                  {m.icon && <span className="portui-row-12">{m.icon}</span>}
+                <div key={i} className="portui-fila-miga">
+                  {m.icon && <span className="portui-icono-miga">{m.icon}</span>}
                   <span className="portal-ui-tendencia-coloreada" style={{ '--portal-ui-color': m.color || 'var(--text-2)' } as CSSProperties}>{m.value}</span>
                   {m.label && <span className="u-text3">{m.label}</span>}
                 </div>
@@ -112,7 +111,7 @@ export function PortalPageHeader({ title, subtitle, icon: Icon, actions, meta, b
           )}
         </div>
         {actions && (
-          <div className="portui-row-13">
+          <div className="portui-acciones-cabecera">
             {actions}
           </div>
         )}
@@ -187,7 +186,7 @@ export function PortalKpi({ icon: Icon, label, value, sub, tone = 'default', tre
         {(Icon || hayTrend) && (
           <div className="ui-kpi__extra">
             {trend !== undefined && trend !== null && (
-              <span className="portui-txt-9 portal-ui-tendencia-coloreada" style={{ '--portal-ui-color': trendColor } as CSSProperties}>
+              <span className="portui-valor-tendencia-pequeno portal-ui-tendencia-coloreada" style={{ '--portal-ui-color': trendColor } as CSSProperties}>
                 {trend > 0 ? '↑' : trend < 0 ? '↓' : '—'} {Math.abs(trend)}%
               </span>
             )}
@@ -197,7 +196,7 @@ export function PortalKpi({ icon: Icon, label, value, sub, tone = 'default', tre
       </div>
       <div className="ds-eyebrow">{label}</div>
       {sub && <div className="ui-kpi__sub">{sub}</div>}
-      {footer && <div className="portui-sp-2">{footer}</div>}
+      {footer && <div className="portui-pie-pagina">{footer}</div>}
   </>
   return onClick
     ? <PortalCard className="ui-kpi portal-ui-kpi" onClick={onClick}>{contenido}</PortalCard>
@@ -216,9 +215,9 @@ interface PortalSectionProps {
 export function PortalSection({ title, hint, action, children, style = {} }: PortalSectionProps) {
   return (
     <div className="portal-ui-bloque-separado" style={style}>
-      <div className="portui-row-15">
+      <div className="portui-cabecera-seccion">
         <div>
-          <div className="portui-txt-4">{title}</div>
+          <div className="portui-titulo-tarjeta">{title}</div>
           {hint && <div className="u-text3-xs-mt2">{hint}</div>}
         </div>
         {action}
@@ -299,11 +298,9 @@ export function PortalProgress({ value, max = 100, color, height = 6, showLabel 
   const c = color || `var(--${tonoDe('presupuesto', pct, umbrales) ?? 'success'})`
   return (
     <div>
-      <div className="portui-box-30 portal-ui-alto-dinamico" style={{ '--portal-ui-height': px(height) } as CSSProperties}>
-        <div className="portui-box-31 portal-ui-barra-dinamica" style={{ '--portal-ui-width': `${pct}%`, '--portal-ui-background': c } as CSSProperties} />
-      </div>
+      <BarraDeProgreso valor={pct} color={c} alto={height <= 4 ? 'fino' : height <= 6 ? 'normal' : 'grueso'} />
       {showLabel && (
-        <div className="portui-box-20">
+        <div className="portui-pie-grafico">
           {Math.round(pct)}%
         </div>
       )}
@@ -438,11 +435,11 @@ export function PortalModal({ open, onClose, title, subtitle, size = 'md', child
   return (
     <div role="presentation" onMouseDown={e => { e.preventDefault(); pedirCierre() }} className="portal-ui-fondo-modal">
       <SinGuardarContext.Provider value={sinGuardar}>
-      <div ref={ref} className="portui-box-32 portal-ui-sombra-dialogo portal-ui-ancho-maximo-dinamico" role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined} tabIndex={-1} onMouseDown={e => e.stopPropagation()} style={{ '--portal-ui-max-width': `var(--ancho-modal-${size})` } as CSSProperties}>
-        <div className="portui-row-18">
+      <div ref={ref} className="portui-dialogo portal-ui-sombra-dialogo portal-ui-ancho-maximo-dinamico" role="dialog" aria-modal="true" aria-label={typeof title === 'string' ? title : undefined} tabIndex={-1} onMouseDown={e => e.stopPropagation()} style={{ '--portal-ui-max-width': `var(--ancho-modal-${size})` } as CSSProperties}>
+        <div className="portui-cabecera-tarjeta">
           <div>
-            <h2 className="portui-box-22">{title}</h2>
-            {subtitle && <p className="portui-box-23">{subtitle}</p>}
+            <h2 className="portui-titulo-seccion">{title}</h2>
+            {subtitle && <p className="portui-subtitulo-seccion">{subtitle}</p>}
           </div>
           <IconButton variante="caja" onClick={pedirCierre} ariaLabel={traducir('common.close')}><X /></IconButton>
         </div>
@@ -477,10 +474,10 @@ export function PortalBanner({ tone = 'info', icon, title, body, action }: Porta
   }
   const c = tones[tone] || tones.info
   return (
-    <div className="portui-row-28 portal-ui-redondeado-lg portal-ui-aviso-dinamico" style={{ '--portal-ui-background': c.bg, '--portal-ui-border': `1px solid ${c.bd}` } as CSSProperties}>
-      {icon && <div className="portui-row-29 portal-ui-tendencia-coloreada" style={{ '--portal-ui-color': c.fg } as CSSProperties}>{icon}</div>}
+    <div className="portui-tarjeta-kpi portal-ui-redondeado-lg portal-ui-aviso-dinamico" style={{ '--portal-ui-background': c.bg, '--portal-ui-border': `1px solid ${c.bd}` } as CSSProperties}>
+      {icon && <div className="portui-tendencia portal-ui-tendencia-coloreada" style={{ '--portal-ui-color': c.fg } as CSSProperties}>{icon}</div>}
       <div className="u-flex1-min0">
-        <div className="portui-txt-10 portal-ui-tendencia-coloreada" style={{ '--portal-ui-color': c.fg } as CSSProperties}>{title}</div>
+        <div className="portui-valor-tendencia portal-ui-tendencia-coloreada" style={{ '--portal-ui-color': c.fg } as CSSProperties}>{title}</div>
         {body && <div className="u-text2-sm-mt2">{body}</div>}
       </div>
       {action}

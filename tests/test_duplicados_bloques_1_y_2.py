@@ -29,9 +29,11 @@ def _ficheros_py():
 # ═══ D-06: una sola puerta de alta de imputaciones ═══════════════════════════
 
 def test_d06_el_importador_no_construye_imputaciones_a_mano():
-    s = _fuente("app/services/billing_reports_service/importacion.py")
-    assert "Imputation(" not in s.replace("`Imputation(...)`", "")
+    # PENDIENTE 99: el importador es el de Excel (la importación CSV antigua se retiró).
+    s = _fuente("app/services/importacion/imputaciones.py")
+    assert "Imputation(" not in s
     assert "crear_imputacion_validada" in s
+    assert not (APP / "services" / "billing_reports_service" / "importacion.py").exists()
 
 
 def test_d06_el_cronometro_usa_el_tope_diario_comun():
@@ -40,11 +42,6 @@ def test_d06_el_cronometro_usa_el_tope_diario_comun():
     assert "comprobar_tope_diario" in s
     from app.services.imputation_service import alta
     assert alta.TOPE_DIARIO_HORAS == 24
-
-
-def _csv_de_imputacion(email: str, fecha: str, horas: str) -> bytes:
-    return (f"user_email,project_code,date,hours,description,is_billable,work_type\n"
-            f"{email},PRJ-NO-EXISTE,{fecha},{horas},x,true,development\n").encode()
 
 
 def _proyecto_d06(db):
@@ -61,33 +58,47 @@ def _proyecto_d06(db):
     return proyecto
 
 
+def _xlsx_de_imputacion(proyecto: str, fecha: str, horas) -> bytes:
+    """PENDIENTE 99: la importación es desde Excel; cabeceras por su clave (el motor también acepta los títulos)."""
+    from io import BytesIO
+    from openpyxl import Workbook
+    libro = Workbook()
+    libro.active.append(["fecha", "proyecto", "horas", "descripcion"])
+    libro.active.append([fecha, proyecto, horas, "x"])
+    salida = BytesIO()
+    libro.save(salida)
+    return salida.getvalue()
+
+
+def _errores_de_la_fila(r) -> set[str]:
+    return {e["code"] for e in r.json()["data"]["filas"][0]["errores"]}
+
+
 def test_d06_el_importador_rechaza_la_fila_por_las_reglas_del_alta(client, admin_token, db):
-    """Una fila con más de 24 h ya no entra: la rechaza la validación común."""
+    """Una fila con más de 24 h no entra: la vista previa aplica el tope del alta y confirmar no guarda nada."""
     from datetime import date
     proyecto = _proyecto_d06(db)
-    assert proyecto is not None
-    contenido = (f"user_email,project_code,date,hours,description,is_billable,work_type\n"
-                 f"admin@contecflow.com,{proyecto.code},{date.today().isoformat()},30,x,true,development\n").encode()
-    r = client.post("/api/v1/billing-reports/import/execute", params={"entity_type": "imputations"},
-                    files={"file": ("imp.csv", contenido, "text/csv")}, headers=auth(admin_token))
+    contenido = _xlsx_de_imputacion(proyecto.code, date.today().isoformat(), 30)
+    xlsx = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    r = client.post("/api/v1/imputations/import/preview", files={"file": ("imp.xlsx", contenido, xlsx)},
+                    headers=auth(admin_token))
     assert r.status_code == 200, r.text
-    datos = r.json()["data"]
-    assert datos["succeeded"] == 0 and datos["failed"] == 1
-    assert datos["errors"][0].get("code") == "imputar_mas_de_24h"
+    assert "imputar_mas_de_24h" in _errores_de_la_fila(r)
+    r = client.post("/api/v1/imputations/import/confirm", files={"file": ("imp.xlsx", contenido, xlsx)},
+                    headers=auth(admin_token))
+    assert r.status_code == 422 and r.json().get("code") == "importar_hay_errores", r.text
 
 
-def test_d06_el_importador_rechaza_fecha_futura_de_quien_no_es_admin(client, admin_token, db):
+def test_d06_el_importador_rechaza_fecha_futura_de_quien_no_es_admin(client, dev_token, db):
     from datetime import date, timedelta
     proyecto = _proyecto_d06(db)
     futura = (date.today() + timedelta(days=30)).isoformat()
-    contenido = (f"user_email,project_code,date,hours,description,is_billable,work_type\n"
-                 f"dev@contecflow.com,{proyecto.code},{futura},2,x,true,\n").encode()
-    r = client.post("/api/v1/billing-reports/import/execute", params={"entity_type": "imputations"},
-                    files={"file": ("imp.csv", contenido, "text/csv")}, headers=auth(admin_token))
+    r = client.post("/api/v1/imputations/import/preview",
+                    files={"file": ("imp.xlsx", _xlsx_de_imputacion(proyecto.code, futura, 2),
+                                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")},
+                    headers=auth(dev_token))
     assert r.status_code == 200, r.text
-    datos = r.json()["data"]
-    assert datos["failed"] == 1
-    assert datos["errors"][0].get("code") == "imputar_fecha_futura"
+    assert "imputar_fecha_futura" in _errores_de_la_fila(r)
 
 
 # ═══ D-21: coste anual de ALM con conversión de moneda ═══════════════════════

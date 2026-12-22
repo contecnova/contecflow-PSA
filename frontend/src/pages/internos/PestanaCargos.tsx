@@ -10,7 +10,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, Plus, Receipt } from 'lucide-react'
-import { Button, EmptyState, Input, Modal, PieDeModal, Pulsable, Select, Spinner, TablaSimple, Textarea } from '../../components/ui'
+import { Button, EmptyState, Input, Modal, PieDeModal, Select, Spinner, TablaSimple, Textarea } from '../../components/ui'
 import StatusBadge from '../../components/ui/StatusBadge'
 import { useToast } from '../../context/ToastContext'
 import { usePermiso } from '../../permisos/usePermiso'
@@ -205,7 +205,7 @@ export default function PestanaCargos({ unidades }: { unidades: Unidad[] }) {
               {cargos.map((c: Cargo) => (
                 <tr key={c.id}>
                   <td className="int-td">
-                    <Pulsable type="button" className="int-enlace" onClick={() => setAbierto(c.id)}>{c.number || t('internos.borrador')}</Pulsable>
+                    <Button variant="link" onClick={() => setAbierto(c.id)}>{c.number || t('internos.borrador')}</Button>
                   </td>
                   <td className="int-td">{c.client_name}</td>
                   <td className="int-td int-td--muted">{c.period}</td>

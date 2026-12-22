@@ -59,7 +59,7 @@ export default function BpmDiagrama({ xml, activos = [], hechos = [], incidentes
   if (!xml) return <></>
   return (
     <div className="bpm-diagrama">
-      {fallo && <div role="alert" className="bprupa-box-2">{t('bpm.error_diagrama')}</div>}
+      {fallo && <div role="alert" className="bprupa-mensaje-error">{t('bpm.error_diagrama')}</div>}
       <div ref={ref} className={`bpm-diagrama__lienzo${alto === 'bajo' ? ' bpm-diagrama__lienzo--bajo' : ''}`}
         role="img" aria-label={t('bpm.diagrama_de_la_instancia')} />
       <div className="bpm-diagrama__leyenda" aria-hidden="true">

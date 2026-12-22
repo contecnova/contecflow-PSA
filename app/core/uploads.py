@@ -85,7 +85,8 @@ class UploadProfile(enum.Enum):
     DOCUMENT = "document"          # gestor documental: todo el catálogo aprobado
     RECEIPT = "receipt"            # OCR de gastos: imágenes y PDF
     PDF_ONLY = "pdf_only"          # análisis de contratos
-    CSV_IMPORT = "csv_import"      # importación de datos
+    # PENDIENTE 99 (21-12-2026): fuera `CSV_IMPORT` (la importación CSV antigua de /billing-reports/import); la
+    # importación desde Excel usa `DATA_IMPORT`.
     # Importaciones de datos de terceros (SIEM/EDR, escáneres, avisos, SBOM):
     # CSV, JSON, XML y hojas de cálculo. Sin comprimidos.
     DATA_IMPORT = "data_import"
@@ -97,6 +98,9 @@ class UploadProfile(enum.Enum):
     # Importación de textos (PENDIENTE 39, 09-12-2026: texto oficial de una norma): solo texto plano,
     # CSV o JSON. Se leen como datos (nunca se ejecuta nada del fichero) y sin hojas de cálculo ni XML.
     TEXT_IMPORT = "text_import"
+    # Logotipo de la empresa (PENDIENTE 96, `app/services/logotipo_de_empresa.py`): PNG, JPEG o WebP. Sin SVG (puede
+    # llevar script) ni GIF/TIFF; el tamaño lo pone el ajuste `MARCA_LOGOTIPO_MAX_MB` de la empresa.
+    LOGO = "logo"
 
 
 _CHANNEL_MIME = (ALLOWED_MIME_TYPES - {"image/svg+xml"}) | {
@@ -110,12 +114,12 @@ _PROFILE_MIME: dict[UploadProfile, set[str]] = {
     UploadProfile.ATTACHMENT: ALLOWED_MIME_TYPES,
     UploadProfile.RECEIPT: _IMAGE_MIME | {"application/pdf"},
     UploadProfile.PDF_ONLY: {"application/pdf"},
-    UploadProfile.CSV_IMPORT: {"text/csv", "text/plain", "application/vnd.ms-excel"},
     UploadProfile.DATA_IMPORT: {
         "text/csv", "text/plain", "application/vnd.ms-excel", "application/json", "application/xml", "text/xml",
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     },
     UploadProfile.TEXT_IMPORT: {"text/csv", "text/plain", "application/json", "application/vnd.ms-excel"},
+    UploadProfile.LOGO: {"image/png", "image/jpeg", "image/webp"},
 }
 
 _PROFILE_EXT: dict[UploadProfile, set[str]] = {
@@ -124,9 +128,9 @@ _PROFILE_EXT: dict[UploadProfile, set[str]] = {
     UploadProfile.ATTACHMENT: ALLOWED_EXTENSIONS,
     UploadProfile.RECEIPT: _IMAGE_EXT | {".pdf"},
     UploadProfile.PDF_ONLY: {".pdf"},
-    UploadProfile.CSV_IMPORT: {".csv", ".txt"},
     UploadProfile.DATA_IMPORT: {".csv", ".txt", ".json", ".xml", ".xlsx", ".xls"},
     UploadProfile.TEXT_IMPORT: {".csv", ".txt", ".json"},
+    UploadProfile.LOGO: {".png", ".jpg", ".jpeg", ".webp"},
 }
 
 # Topes por perfil, en MB. El global sale de settings.MAX_FILE_SIZE_MB para que
@@ -137,7 +141,6 @@ _PROFILE_MAX_MB: dict[UploadProfile, int] = {
     UploadProfile.CHANNEL: 0,
     UploadProfile.RECEIPT: 10,
     UploadProfile.PDF_ONLY: 10,
-    UploadProfile.CSV_IMPORT: 5,
     UploadProfile.DATA_IMPORT: 25,
 }
 

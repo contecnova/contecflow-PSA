@@ -10,7 +10,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Sparkles } from 'lucide-react'
 import { leccionesApi } from '../../services/api'
 import type { Hecho, Leccion } from '../../services/api'
-import { Button, Modal, Spinner, Select, TablaSimple, Input, Textarea } from '../ui'
+import { Button, Modal, Spinner, Select, TablaSimple, Input, Textarea, PieDeModal } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
 import { extractErr } from '../../utils/helpers'
@@ -35,9 +35,9 @@ export function TablaDeHechos({ hechos }: { hechos: Hecho[] }) {
   return (
     <TablaSimple claseTabla="u-table-sm">
       <tbody>{hechos.map(h => (
-        <tr key={h.etiqueta} className="fodele-box-1">
-          <td className="fodele-box-2">{h.etiqueta}</td>
-          <td className="fodele-box-3">{valorDeHecho(h.valor)}</td>
+        <tr key={h.etiqueta} className="fodele-envoltorio">
+          <td className="fodele-celda-etiqueta-hecho">{h.etiqueta}</td>
+          <td className="fodele-celda-valor-hecho">{valorDeHecho(h.valor)}</td>
         </tr>))}
       </tbody>
     </TablaSimple>
@@ -90,12 +90,12 @@ export default function FormularioDeLeccion({ origen, leccion, onClose, onGuarda
     <Modal open onClose={onClose} size="lg" title={leccion ? `${leccion.codigo} — ${t('lec.editar')}` : t('lec.nueva')}
       subtitle={origen ? (borrador.data?.origen_ref ?? '…') : leccion?.origen_ref ?? undefined}>
       {origen && borrador.isLoading ? <Spinner /> : borrador.isError ? (
-        <div role="alert" className="fodele-txt-1">{extractErr(borrador.error, GENERIC_ERROR_FALLBACK)}</div>
+        <div role="alert" className="fodele-mensaje-error">{extractErr(borrador.error, GENERIC_ERROR_FALLBACK)}</div>
       ) : (
-        <div className={`fodele-grid-2 ${hechos.length ? 'formulario-de-leccion-rejilla-con-panel' : 'formulario-de-leccion-rejilla-simple'}`}>
+        <div className={`fodele-rejilla-formulario ${hechos.length ? 'formulario-de-leccion-rejilla-con-panel' : 'formulario-de-leccion-rejilla-simple'}`}>
           <div className="u-stack-12">
             {borrador.data && (
-              <div className={`fodele-row-2 ${borrador.data.ia ? 'formulario-de-leccion-propuesta-ia-activa' : 'formulario-de-leccion-propuesta-ia-inactiva'}`}>
+              <div className={`fodele-fila-ia ${borrador.data.ia ? 'formulario-de-leccion-propuesta-ia-activa' : 'formulario-de-leccion-propuesta-ia-inactiva'}`}>
                 <Sparkles size={14} />{borrador.data.ia ? t('lec.propuesta_ia') : (borrador.data.aviso || t('lec.propuesta_hechos'))}
               </div>
             )}
@@ -116,15 +116,15 @@ export default function FormularioDeLeccion({ origen, leccion, onClose, onGuarda
             <Textarea label={t('lec.impacto')} rows={2} aria-label={t('lec.impacto')} value={form.impacto} onChange={set('impacto')} />
             <Textarea label={t('lec.recomendacion')} rows={3} aria-label={t('lec.recomendacion')} value={form.recomendacion} onChange={set('recomendacion')} placeholder={t('lec.recomendacion_ayuda')} />
             <Input label={t('lec.etiquetas')} aria-label={t('lec.etiquetas')} value={form.etiquetas} onChange={set('etiquetas')} placeholder="erp, migracion" />
-            <div className="fodele-row-1">
+            <PieDeModal>
               <Button variant="secondary" onClick={onClose}>{t('lec.cancelar')}</Button>
               <Button variant="secondary" disabled={!listo} loading={guardando} onClick={() => guardar(false)}>{t('lec.guardar_borrador')}</Button>
               {(!leccion || leccion.estado === 'borrador') && <Button disabled={!listo} loading={guardando} onClick={() => guardar(true)}>{t('lec.enviar_revision')}</Button>}
-            </div>
+            </PieDeModal>
           </div>
           {hechos.length > 0 && (
-            <aside aria-label={t('lec.hechos')} className="fodele-box-4">
-              <div className="fodele-box-5">{t('lec.hechos')}</div>
+            <aside aria-label={t('lec.hechos')} className="fodele-panel-hechos">
+              <div className="fodele-titulo-hechos">{t('lec.hechos')}</div>
               <TablaDeHechos hechos={hechos} />
             </aside>
           )}

@@ -6,7 +6,7 @@ import { PRODUCT_FULL_NAME, PRODUCT_NAME } from '../../constants/brand'
 import React, { createContext, useContext, useState, useEffect, useId } from 'react'
 import { type AxiosResponse } from 'axios'
 import { useQuery } from '@tanstack/react-query'
-import { PORTAL_TRANSLATIONS as T, PORTAL_LANGUAGES as LANGUAGES, IDIOMA_FUENTE } from '../../i18n/portalTranslations'
+import { PORTAL_TRANSLATIONS as T, IDIOMA_FUENTE, idiomasActivosDelPortal } from '../../i18n/portalTranslations'
 import { STATUS_CFG } from '../../constants/sharedStatus'
 import { useIdleTimeout } from '../../hooks/useIdleTimeout'
 import { crearClienteDeApi, desenvolverSobre } from '../../services/api/clienteBase'
@@ -14,7 +14,7 @@ import StatusBadge from '../../components/ui/StatusBadge'
 import { useDialogo } from '../../components/ui/useDialogo'
 import { TextosDeInterfazProvider, type TraductorDeCodigos } from '../../components/ui/useTextoUi'
 import { mensajeDeError } from '../../utils/mensajeDeError'
-import { Button, EnlaceBoton, Pulsable, Input } from '../../components/ui'
+import { Button, EnlaceBoton, Pulsable, Input, Aviso } from '../../components/ui'
 import { Timer, Map as MapIcon, Headphones, FlaskConical, Receipt } from 'lucide-react'
 import { OlvideMiContrasena } from './RecuperarContrasena'  // 23-11-2026: «¿Olvidaste tu contraseña?»
 import { borrarCachesDeApi, CLAVES_DE_SESION_DEL_PORTAL, vaciarCacheDeConsultas } from '../../utils/limpiezaDeSesion'
@@ -57,6 +57,9 @@ export interface ClienteDelPortal {
   /** Eslabones (3) y (4) de la cadena del idioma: su empresa y la instalación. */
   idioma_de_la_empresa?: string | null
   idioma_de_la_instalacion?: string | null
+  /** PENDIENTE 97: los idiomas que ofrece el portal de su empresa y el de por defecto. */
+  idiomas_activos?: string[] | null
+  idioma_por_defecto?: string | null
   organization_name?: string
   company?: string
   project_id?: string | number | null
@@ -223,6 +226,8 @@ function _pickClientUiFields(client: ClienteDelPortal | null) {
     language,
     idioma_de_la_empresa,
     idioma_de_la_instalacion,
+    idiomas_activos,
+    idioma_por_defecto,
     organization_name,
     company,
     project_id,
@@ -244,6 +249,8 @@ function _pickClientUiFields(client: ClienteDelPortal | null) {
     language,
     idioma_de_la_empresa,
     idioma_de_la_instalacion,
+    idiomas_activos: Array.isArray(idiomas_activos) ? idiomas_activos : null,
+    idioma_por_defecto: idioma_por_defecto ?? null,
     organization_name,
     company,
     project_id,
@@ -389,17 +396,17 @@ export function ClientAuthProvider({ children }: { children?: React.ReactNode })
       {showWarning && (
         <div role="presentation" className="portal-client-context-fondo-modal">
           <div ref={avisoRef} role="alertdialog" aria-modal="true" aria-labelledby="aviso-portal-titulo" aria-describedby="aviso-portal-texto" tabIndex={-1} className="portal-client-context-tarjeta">
-            <div aria-hidden="true" className="poclco-box-1"><Timer size={28} /></div>
-            <h3 id="aviso-portal-titulo" className="poclco-box-2">
+            <div aria-hidden="true" className="poclco-icono-temporizador"><Timer size={28} /></div>
+            <h3 id="aviso-portal-titulo" className="poclco-titulo-modal">
               {traducir('portalclientcontext.sesion_a_punto_de_expirar')}
             </h3>
-            <p id="aviso-portal-texto" className="poclco-box-3">
+            <p id="aviso-portal-texto" className="poclco-texto-modal">
               {traducir('portalclientcontext.tu_sesion_del_portal_se_cerrara_por')}{' '}
               <strong className={`${secondsLeft <= 15 ? 'portal-client-context-cuenta-atras-urgente' : 'portal-client-context-cuenta-atras-normal'}`}>
                 {secondsLeft}s
               </strong>.
             </p>
-            <div className="poclco-row-1">
+            <div className="poclco-fila-centrada">
               <Button onClick={dismiss}>
                 {traducir('portalclientcontext.continuar_sesion')}
               </Button>
@@ -455,10 +462,12 @@ interface LangSelectorProps {
 }
 
 export function LangSelector({ onChange, current, dark = false }: LangSelectorProps) {
+  // PENDIENTE 97: solo los idiomas que ofrece el portal de la empresa del cliente (sin sesión, los 8).
+  const idiomas = idiomasActivosDelPortal(useClientAuth()?.client as ClienteDelPortal | null | undefined)
   return (
     <div className="u-row-6">
-      {LANGUAGES.map(l => (
-        <Pulsable className={`poclco-box-12 portal-client-context-boton-redondeado portal-client-context-idioma${current === l.code ? ' portal-client-context-idioma--activo' : ''}${dark ? ' portal-client-context-idioma--oscuro' : ''}`} key={l.code} onClick={() => onChange(l.code)}
+      {idiomas.map(l => (
+        <Pulsable className={`poclco-boton-empresa portal-client-context-boton-redondeado portal-client-context-idioma${current === l.code ? ' portal-client-context-idioma--activo' : ''}${dark ? ' portal-client-context-idioma--oscuro' : ''}`} key={l.code} onClick={() => onChange(l.code)}
           title={l.label}>
           {l.code.toUpperCase()}
         </Pulsable>
@@ -499,24 +508,24 @@ export function LoginScreen({ _changeLang, _currentLang }: { _changeLang?: (code
 
 
   return (
-    <div className="poclco-row-2">
+    <div className="poclco-pagina-completa">
       {/* Brand panel (oculto en pantallas pequeñas) */}
-      <div className="portal-login-brand poclco-stack-1">
-        <div className="poclco-row-3">
-          <div className="poclco-row-5">◈</div>
+      <div className="portal-login-brand poclco-panel-marca">
+        <div className="poclco-fila-marca">
+          <div className="poclco-logo-marca">◈</div>
           <div>
-            <div className="poclco-txt-1">{PRODUCT_NAME}</div>
-            <div className="poclco-txt-2">{traducir('wiki.vis_portal_cliente')}</div>
+            <div className="poclco-nombre-producto">{PRODUCT_NAME}</div>
+            <div className="poclco-lema-producto">{traducir('wiki.vis_portal_cliente')}</div>
           </div>
         </div>
         <div>
-          <h1 className="poclco-box-6">
+          <h1 className="poclco-titulo-bienvenida">
             {t('login_title')}
           </h1>
-          <p className="poclco-box-7">
+          <p className="poclco-descripcion-bienvenida">
             {t('login_subtitle')}
           </p>
-          <div className="poclco-grid-1">
+          <div className="poclco-rejilla-dos-columnas">
             {[
               { n: 1, Icono: MapIcon },
               { n: 2, Icono: Headphones },
@@ -536,27 +545,27 @@ export function LoginScreen({ _changeLang, _currentLang }: { _changeLang?: (code
       </div>
 
       {/* Form panel */}
-      <div className="poclco-row-4">
-        <div className="poclco-box-9">
+      <div className="poclco-columna-formulario">
+        <div className="poclco-contenedor-formulario">
           {olvido ? <OlvideMiContrasena onVolver={() => setOlvido(false)} /> : empresas ? (
             <div className="u-stack-14">
-              <h2 className="poclco-box-10">{t('portal_empresa.elegir_titulo')}</h2>
-              <p className="poclco-box-11">{t('portal_empresa.elegir_explicacion')}</p>
+              <h2 className="poclco-titulo-seleccion">{t('portal_empresa.elegir_titulo')}</h2>
+              <p className="poclco-descripcion-seleccion">{t('portal_empresa.elegir_explicacion')}</p>
               <div className="u-stack-12" role="group" aria-label={t('portal_empresa.elegir_titulo')}>
                 {empresas.map(e => (
                   <div key={e.id}>
-                    <Button className="poclco-box-13" size="lg" loading={loading} onClick={() => handleLogin(e.id)}>
+                    <Button className="poclco-boton-ancho-completo" size="lg" loading={loading} onClick={() => handleLogin(e.id)}>
                       {e.name}
                     </Button>
                   </div>
                 ))}
               </div>
-              {error && <div className="poclco-box-14">{error}</div>}
+              {error && <Aviso tono="peligro">{error}</Aviso>}
               <Button variant="ghost" onClick={volverDeEmpresas}>{t('portal_empresa.volver')}</Button>
             </div>
           ) : (<>
-          <h2 className="poclco-box-10">{traducir('portalclientcontext.acceder_al_portal')}</h2>
-          <p className="poclco-box-11">
+          <h2 className="poclco-titulo-seleccion">{traducir('portalclientcontext.acceder_al_portal')}</h2>
+          <p className="poclco-descripcion-seleccion">
             {traducir('portalclientcontext.usa_tu_correo_corporativo_para_acceder')}
           </p>
           <form onSubmit={e => { e.preventDefault(); void handleLogin() }} className="u-stack-14">
@@ -567,9 +576,9 @@ export function LoginScreen({ _changeLang, _currentLang }: { _changeLang?: (code
               <Input label={t('login_password')} id={`${idPrefix}-password`} type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" />
             </div>
             {error && (
-              <div className="poclco-box-14">{error}</div>
+              <Aviso tono="peligro">{error}</Aviso>
             )}
-            <Button className="poclco-box-13" size="lg" type="submit" loading={loading} disabled={!email || !password}>
+            <Button className="poclco-boton-ancho-completo" size="lg" type="submit" loading={loading} disabled={!email || !password}>
               {loading ? t('login_loading') : t('login_btn')}
             </Button>
           </form>

@@ -9,7 +9,7 @@ from app.schemas._enlaces import EnlaceSeguro
 import json
 from typing import Dict, Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, File, UploadFile
 from pydantic import BaseModel, field_validator
 from sqlalchemy.orm import Session
 
@@ -19,6 +19,7 @@ from app.core.responses import APIResponse
 from app.models.user import User
 from app.core.abac_enforce import enforce_abac
 from app.services import branding_service as svc
+from app.services import logotipo_de_empresa as logotipo
 from app.core.codigos_de_error import ErrorConCodigo
 from app.core.topes_de_texto import TextoCodigo, TextoEmail, TextoLargo, TextoNombre
 
@@ -97,7 +98,18 @@ def _branding_out(b) -> dict:
         "enable_ai": b.enable_ai,
         "custom_css_vars": _variables_css(b.custom_css_vars),
         "updated_at": str(b.updated_at) if b.updated_at else None,
+        # PENDIENTE 96: el logotipo subido, por la API (nunca la clave del almacén). Sin él, None: todo como antes.
+        "tiene_logotipo": bool(getattr(b, "logo_clave", None)),
+        "logotipo_url": logotipo.url_interna(b.organization_id, getattr(b, "logo_clave", None)),
     }
+
+
+def _con_limites_del_logotipo(db: Session, org_id: str, datos: dict) -> dict:
+    """Lo que la pantalla de Marca enseña junto al botón de subir: tamaño máximo (ajuste de la empresa, ya en la foto
+    de ajustes en memoria: sin consulta nueva) y tipos admitidos."""
+    datos["logotipo_max_mb"] = logotipo.tope_en_bytes(db, org_id) // (1024 * 1024)
+    datos["logotipo_tipos"] = logotipo.ACEPTA
+    return datos
 
 
 def _variables_css(crudo: Optional[str]) -> dict:
@@ -165,6 +177,8 @@ def _marca_por_defecto(org_id: str) -> dict:
         "app_name": settings.PROJECT_NAME,
         "custom_css_vars": {},
         "is_default": True,
+        "tiene_logotipo": False,
+        "logotipo_url": None,
     }
     for campo in _CAMPOS_CON_DEFECTO_DEL_MODELO:
         datos[campo] = _defecto_declarado(campo)
@@ -179,8 +193,8 @@ def get_branding(
 ):
     branding = svc.marca_de_la_organizacion(db, current_user, org_id)
     if not branding:
-        return APIResponse.ok(data=_marca_por_defecto(org_id))
-    return APIResponse.ok(data=_branding_out(branding))
+        return APIResponse.ok(data=_con_limites_del_logotipo(db, org_id, _marca_por_defecto(org_id)))
+    return APIResponse.ok(data=_con_limites_del_logotipo(db, org_id, _branding_out(branding)))
 
 
 @router.put("/orgs/{org_id}/branding", summary="Update tenant branding (admin)")
@@ -203,4 +217,45 @@ def reset_branding(
 ):
     enforce_abac(db, current_user, "org_branding", org_id, action="delete")
     svc.restablecer_marca(db, current_user, org_id)
+    return None
+
+
+# ── Logotipo de la empresa (PENDIENTE 96, `app/services/logotipo_de_empresa.py`) ─────────────────────────────────
+
+@router.get("/orgs/{org_id}/branding/logotipo", summary="Logotipo de la empresa (imagen; solo su gente)")
+def ver_logotipo(
+    org_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    # Con sesión de la empresa (`assert_org_id_is_own` dentro): otra empresa recibe 404, igual que sin logotipo.
+    return logotipo.respuesta(logotipo.de_mi_empresa(db, current_user, org_id))
+
+
+@router.post("/orgs/{org_id}/branding/logotipo", summary="Subir el logotipo de la empresa (admin)")
+async def subir_logotipo(
+    org_id: str,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(requiere_capacidad("org.administrar")),
+):
+    from app.core.async_db import run_db
+    from app.core.tenancy import assert_org_id_is_own
+    from app.core.uploads import read_upload_within_limit
+    # La empresa antes de leer el fichero: a otra empresa ni se le lee la subida.
+    assert_org_id_is_own(current_user, org_id, detail="Organization not found")
+    tope = await run_db(logotipo.tope_en_bytes, db, org_id)
+    contenido = await read_upload_within_limit(file, tope)
+    fila = await run_db(logotipo.subir, db, current_user, org_id, contenido, file.filename or "", file.content_type)
+    return APIResponse.ok(data=await run_db(lambda: _con_limites_del_logotipo(db, org_id, _branding_out(fila))))
+
+
+@router.delete("/orgs/{org_id}/branding/logotipo", summary="Quitar el logotipo de la empresa (admin)",
+               status_code=204)
+def quitar_logotipo(
+    org_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(requiere_capacidad("org.administrar")),
+):
+    logotipo.quitar(db, current_user, org_id)
     return None

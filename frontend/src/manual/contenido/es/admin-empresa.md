@@ -44,13 +44,16 @@ Desde ese momento, los días de trabajo se calculan con esa jornada y las horas 
 
 Debajo puedes encender el {{settings.cierre_de_sesion_por_inactividad}} y elegir a los cuántos minutos. Se guarda al pulsar, y avisa un minuto antes de cerrar.
 
-## {{ajustes.s_branding}}: tus facturas con tus colores
+## {{ajustes.s_branding}}: tu logotipo y tus colores
 
 1. Abre [{{ajustes.s_branding}}](app:/settings/branding).
-2. Escribe el {{marca.nombre}} y elige los colores de {{marca.primary_color}}, {{marca.accent_color}} y {{marca.text_color}}. Debajo ves cómo queda.
-3. Pulsa {{marca.guardar}}.
+2. Pulsa {{marca.logotipo_subir}} y elige la imagen: PNG, JPEG o WebP, con el tamaño máximo que dice el texto de debajo. Mejor con fondo transparente y más ancha que alta.
+3. Escribe el {{marca.nombre}} y elige los colores de {{marca.primary_color}}, {{marca.accent_color}} y {{marca.text_color}}. Debajo ves cómo queda.
+4. Pulsa {{marca.guardar}}.
 
-Cambia las facturas e informes que se generen desde ahora. El aspecto del portal de clientes se cambia aparte, en [Gestionar el portal](manual:gestionar-el-portal).
+El logotipo sale enseguida en la cabecera de la aplicación, en las facturas e informes en PDF y en el portal de tus clientes (si su empresa no tiene logotipo propio). Para cambiarlo, {{marca.logotipo_cambiar}}; para dejar de usarlo, {{marca.logotipo_quitar}} y todo vuelve a salir como antes. El nombre y los colores cambian las facturas e informes que se generen desde ahora; el resto del aspecto del portal se cambia aparte, en [Gestionar el portal](manual:gestionar-el-portal).
+
+> [!ojo] Un SVG no se admite: expórtalo antes a PNG.
 
 ## {{ajustes.s_offices}}: dónde trabajáis
 

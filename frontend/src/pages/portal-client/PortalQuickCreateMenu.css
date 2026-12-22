@@ -1,10 +1,10 @@
 /* PortalQuickCreateMenu.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
-.poqucrme-box-1 {
+.poqucrme-envoltorio {
   position: fixed;
   inset: 0;
   z-index: calc(var(--z-popover) + 100);
 }
-.poqucrme-row-1 {
+.poqucrme-cabecera-seccion {
   padding: var(--space-3) var(--space-4) var(--space-2);
   font-size: var(--text-xs);
   font-weight: 700;
@@ -16,7 +16,7 @@
   align-items: center;
   justify-content: space-between;
 }
-.poqucrme-row-2 {
+.poqucrme-boton-cerrar {
   background: none;
   border: none;
   cursor: pointer;
@@ -24,13 +24,13 @@
   display: flex;
   padding: var(--space-0-5);
 }
-.poqucrme-stack-1 {
+.poqucrme-pila-opciones {
   padding: var(--space-1-5) var(--space-2) var(--space-2);
   display: flex;
   flex-direction: column;
   gap: var(--space-0-5);
 }
-.poqucrme-row-3 {
+.poqucrme-fila-opcion {
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -44,7 +44,7 @@
   width: 100%;
 }
 
-.poqucrme-row-4 {
+.poqucrme-icono-opcion {
   width: 32px;
   height: 32px;
   flex-shrink: 0;
@@ -80,4 +80,4 @@
 /* <<< estilos-en-linea */
 
 /* 16-11-2026: hover por CSS (antes en JS). */
-.poqucrme-row-3:hover { background: var(--surface-3); }
+.poqucrme-fila-opcion:hover { background: var(--surface-3); }

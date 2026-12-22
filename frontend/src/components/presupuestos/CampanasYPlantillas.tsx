@@ -46,7 +46,7 @@ export function CampanasDePresupuesto() {
     } catch (e) { toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) } finally { setOcupado(false) }
   }
   return (
-    <div className="campypla-stack-1">
+    <div className="campypla-envoltorio">
       <div className="campanas-yplantillas-tarjeta">
         <div className="ui-rejilla-campos">
         <Input label={t('pres.campana_nombre')} aria-label={t('pres.campana_nombre')} value={f.nombre} onChange={e => setF(v => ({ ...v, nombre: e.target.value }))} />
@@ -62,14 +62,14 @@ export function CampanasDePresupuesto() {
         : (q.data ?? []).length === 0 ? <EmptyState icon={<CalendarRange />} title={t('pres.sin_campanas')} description={t('pres.campanas_ayuda')} />
         : (q.data ?? []).map(c => (
           <div key={c.id} className="campypla-caja">
-            <div className="campypla-box-1">
+            <div className="campypla-columna-flexible">
               <strong>{c.nombre}</strong> · {c.year}
-              <div className={`campypla-txt-1 ${c.abierta && c.dias_restantes < 0 ? 'campanas-yplantillas-plazo-vencido' : 'campanas-yplantillas-plazo-vigente'}`}>
+              <div className={`campypla-plazo-campana ${c.abierta && c.dias_restantes < 0 ? 'campanas-yplantillas-plazo-vencido' : 'campanas-yplantillas-plazo-vigente'}`}>
                 {t('pres.fecha_limite')}: {fmtDate(c.fecha_limite)}{c.abierta ? ` · ${c.dias_restantes >= 0 ? t('pres.quedan_dias', { n: c.dias_restantes }) : t('pres.vencida')}` : ` · ${t('pres.cerrada')}`}
               </div>
-              {c.instrucciones && <div className="campypla-box-2 u-prewrap">{c.instrucciones}</div>}
+              {c.instrucciones && <div className="campypla-nota-campana u-prewrap">{c.instrucciones}</div>}
             </div>
-            <div className="campypla-row-1">
+            <div className="campypla-fila-metadatos">
               <span>{t('pres.presupuestos')}: <strong>{c.presupuestos}</strong></span>
               {Object.entries(c.por_estado).map(([e, n]) => <span key={e}>{t(`pres.estado_${e}`)}: <strong>{n}</strong></span>)}
             </div>
@@ -104,7 +104,7 @@ export function PlantillasDePresupuesto() {
     catch (e) { toast.error(extractErr(e, GENERIC_ERROR_FALLBACK)) }
   }
   return (
-    <div className="campypla-stack-1">
+    <div className="campypla-envoltorio">
       <div className="campanas-yplantillas-tarjeta">
         <div className="ui-rejilla-campos">
         <Input label={t('pres.plantilla_nombre')} aria-label={t('pres.plantilla_nombre')} value={nombre} onChange={e => setNombre(e.target.value)} />
@@ -117,9 +117,9 @@ export function PlantillasDePresupuesto() {
       {q.isLoading ? <Spinner /> : (q.data ?? []).length === 0 ? <EmptyState icon={<LayoutTemplate />} title={t('pres.sin_plantillas')} description={t('pres.plantillas_ayuda')} />
         : (q.data ?? []).map(pl => (
           <div key={pl.id} className="campypla-caja">
-            <div className="campypla-box-1">
+            <div className="campypla-columna-flexible">
               <Pulsable className="ficha-enlace" onClick={() => setAbierta(pl)}><strong>{pl.nombre}</strong></Pulsable>
-              <div className="campypla-box-3">
+              <div className="campypla-detalle-truncado">
                 {pl.partidas.map(x => x.descripcion).filter(Boolean).join(' · ')}
               </div>
             </div>

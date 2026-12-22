@@ -5,7 +5,7 @@ Casos de aceptación del grupo «Proyectos y planificación» del menú lateral:
 | Pantalla | Ruta | Casos |
 |---|---|---|
 | Panel de proyectos | `/projects-dashboard` | UAT-PRY-001 a 003, 085 a 090 (9) |
-| Proyectos: lista, tarjetas y plantillas | `/projects` | UAT-PRY-004 a 013, 016, 021, 091 a 105 (27) |
+| Proyectos: lista, tarjetas y plantillas | `/projects` | UAT-PRY-004 a 013, 016, 021, 091 a 105, 357 a 358 (29) |
 | Ficha de proyecto: cabecera, resumen y edición | `/projects/:id` | UAT-PRY-014 a 015, 017 a 019, 106 a 113 (13) |
 | Ficha de proyecto: tareas, Gantt, planificación, sprints, RACI, UAT e IA | `/projects/:id` | UAT-PRY-022 a 023, 027, 114 a 128 (18) |
 | Ficha de proyecto: presupuesto, valor ganado e hitos | `/projects/:id` | UAT-PRY-024 a 026, 129 a 132 (7) |
@@ -4608,4 +4608,26 @@ La dirección de un proyecto concreto lleva su identificador interno; en pantall
 - **Esperado:**
   - El primero no se crea y sale «Ya hay un proyecto con el código ALPHA» (409) en el idioma de la persona; antes se creaba con otro código sin avisar.
   - El segundo recibe el siguiente código de la numeración y queda en la empresa de quien lo crea.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-PRY-357 · Importar proyectos y tareas desde Excel
+- **Ruta:** `/projects` (botón «Importar») · **Rol:** pm (ana.torres) · **Tipo:** funcional
+- **Precondición:** cliente «Acme Industries SA» y persona luis.vega en la empresa; existe el proyecto «ALPHA». PENDIENTE 98.
+- **Pasos:**
+  1. Pulsar «Importar», «Descargar plantilla» y rellenar: fila 2 código «IMP-01», nombre «Implantación del ERP», cliente «Acme Industries SA», jefe de proyecto ana.torres, tarea «Toma de requisitos» para luis.vega; fila 3 «IMP-01» con la tarea «Diseño»; fila 4 «ALPHA» con una tarea nueva; fila 5 «ALPHA» con el título de una tarea que ya tiene.
+  2. Subirlo, revisar e importar.
+- **Esperado:**
+  - Revisión: filas 2 a 4 «Nueva» (alta del proyecto y de la tarea; alta de la tarea; alta de la tarea), fila 5 «Ya existe».
+  - Resultado «Proyectos: 1 · Tareas: 3». «IMP-01» sale con su cliente, su jefe de proyecto y sus dos tareas con código TSK; «ALPHA» no se duplica.
+  - Un cliente o un correo que no existen en la empresa salen como error de su fila y columna («No hay ninguno con…»); un cliente con nombre repetido pide el NIF.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-PRY-358 · Importar proyectos: todo o nada
+- **Ruta:** `/projects` (botón «Importar») · **Rol:** admin · **Tipo:** negativo
+- **Precondición:** la empresa tiene un límite de proyectos en su plan al que le queda uno libre. PENDIENTE 98.
+- **Pasos:**
+  1. Importar un Excel con tres proyectos nuevos y sin errores en la revisión.
+- **Esperado:**
+  - Sale «Fila 3: …límite… de su plan» y no se crea ninguno de los tres (tampoco el primero): todo o nada.
+  - Auditoría: no queda ningún «CREATE» ni «IMPORT» de ese intento.
 - **Resultado:** ☐ OK ☐ KO — notas:

@@ -1,7 +1,7 @@
 /** Plantillas de correo: se abren, y las propias se editan con el mismo formulario del alta (PENDIENTE 88: una vez creadas no se podían tocar). */
 import { useId, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Button, Input, Modal, PieDeModal, Pulsable, Select, Textarea } from '../ui'
+import { Button, Input, Modal, PieDeModal, Pulsable, Select, Textarea, StatusBadge } from '../ui'
 import SoloLectura from '../fichas/SoloLectura'
 import { useConfirm } from '../../context/ConfirmContext'
 import { useToast } from '../../context/ToastContext'
@@ -67,12 +67,12 @@ export default function PlantillasDeCorreo({ plantillas }: { plantillas: Plantil
     <>
       {plantillas.map(p => (
         <Pulsable key={p.id} className="ds-card ds-card--compacto enterprise-page-boton-separado ent-plantilla" onClick={() => setAbierta(p)}>
-          <div className="ent-row-5">
-            <span className="ent-card-5">{etiq(t, 'pagina_ent.tpl_cat', p.category)}</span>
-            {p.is_system && <span className="ent-card-6">{t('pagina_ent.sistema')}</span>}
+          <div className="ent-fila-etiquetas">
+            <StatusBadge kind="accent" caps={false}>{etiq(t, 'pagina_ent.tpl_cat', p.category)}</StatusBadge>
+            {p.is_system && <StatusBadge caps={false}>{t('pagina_ent.sistema')}</StatusBadge>}
           </div>
-          <div className="ent-box-3">{p.name}</div>
-          <div className="ent-box-5">{p.subject}</div>
+          <div className="ent-nombre-plantilla">{p.name}</div>
+          <div className="ent-asunto-plantilla">{p.subject}</div>
         </Pulsable>
       ))}
       {abierta && <FormularioDePlantillaDeCorreo plantilla={abierta} onClose={() => setAbierta(null)} />}

@@ -170,7 +170,7 @@ export default function PerformanceReviewsPage() {
       {tab === 'pending' && (
         <>
           {/* Acceso a mi evolución 360° (siempre visible en la pestaña) */}
-          <div className="ds-card--inset perf-row-17">
+          <div className="ds-card--inset perf-tarjeta-resumen-fila">
             <div>
               <div className="performance-reviews-page-valor-fuerte">
                 {traducir('performancereviews.mi_evolucion_360')}
@@ -195,12 +195,12 @@ export default function PerformanceReviewsPage() {
               const tipo = TYPE_BY_ID[r.review_type] || TYPE_BY_ID.peer
               const TypeIcon = tipo.Icon
               return (
-                <div key={r.id} className="ds-card ds-card--compacto perf-box-36">
-                  <div className="perf-row-18">
+                <div key={r.id} className="ds-card ds-card--compacto perf-tarjeta-plan-fila">
+                  <div className="perf-icono-cuadrado">
                     <TypeIcon size={16} />
                   </div>
                   <div className="u-flex1-min0">
-                    <div className="perf-box-37">
+                    <div className="perf-titulo-plan">
                       {t('pagina_perf.evaluar_a')} {r.reviewee_name}
                     </div>
                     <div className="ds-muted">{t(tipo.label)} · {t(tipo.help)}</div>

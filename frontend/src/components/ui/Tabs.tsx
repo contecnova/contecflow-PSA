@@ -112,7 +112,7 @@ export default function Tabs({
         const isActive = it.id === active
         return (
           <button
-            className={`uitabs-row-2 uitabs-row-2--${size} uitabs-row-2--${variant}${isActive ? ' is-active' : ''}`}
+            className={`uitabs-pestana uitabs-pestana--${size} uitabs-pestana--${variant}${isActive ? ' is-active' : ''}`}
             key={it.id}
             type="button"
             role="tab"
@@ -122,10 +122,10 @@ export default function Tabs({
             disabled={it.disabled}
             onClick={() => !it.disabled && onChange?.(it.id)}
           >
-            {it.icon && typeof it.icon !== 'string' && <span aria-hidden="true" className="uitabs-row-1">{it.icon}</span>}
+            {it.icon && typeof it.icon !== 'string' && <span aria-hidden="true" className="uitabs-icono-pestana">{it.icon}</span>}
             <span>{sinPictogramas(it.label)}</span>
             {typeof it.count === 'number' && (
-              <span className="uitabs-box-1">{it.count}</span>
+              <span className="uitabs-contador-pestana">{it.count}</span>
             )}
           </button>
         )

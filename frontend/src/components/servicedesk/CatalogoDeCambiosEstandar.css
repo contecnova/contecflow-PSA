@@ -6,11 +6,6 @@
   gap: var(--space-3);
   flex-wrap: wrap;
 }
-.cce-dos {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: var(--space-3);
-}
 .cce-alcance {
   border: 1px solid var(--surface-4);
   border-radius: var(--radius-md);

@@ -1526,6 +1526,166 @@ escrituras y procesos de módulo.
 - **Privilegios y RGPD:** sin cambios (mismas guardas `gobierno.gestionar` / `gobierno.administrar`; sin datos
   personales). **BPM:** sin procesos nuevos ni cambiados.
 
+## 7.49 Idiomas del portal por empresa (PENDIENTE 97, 21-12-2026; sin migración)
+
+Cada empresa elige cuáles de los 8 idiomas del portal de clientes ofrece (al menos uno) y el de por defecto (uno de los
+activos), en Configuración › Idiomas › Portal (docs/DECISIONES.md §14). Los idiomas de operador (es/en/zh) no se tocan.
+Servicio: `app/services/idiomas_del_portal.py`.
+
+- **Datos:** dos ajustes por empresa en `app_settings` (grupo `portal_idiomas`): `PORTAL_LANGUAGES` (CSV; vacío = los
+  8) y `PORTAL_DEFAULT_LANGUAGE` (vacío = el `DEFAULT_LANGUAGE` de la empresa si está activo; si no, el primero
+  activo). Sin migración ni tablas nuevas.
+- **Privilegios:** `GET` y `PUT /settings/portal-languages` con `org.administrar`, la misma guarda que el resto de
+  ajustes de la empresa (`/settings/runtime/*`) y que la sección Idiomas. Solo la empresa de quien guarda
+  (`current_user.organization_id`); otra empresa no se ve ni se toca.
+- **Controles:** el servidor valida los dos juntos: ninguno activo → 422 `portal_idiomas_sin_activos`; el de por
+  defecto fuera de los activos → 422 `portal_idioma_por_defecto_inactivo`; un idioma que el portal no tiene → 422
+  `portal_idioma_no_admitido`. La ruta genérica de un ajuste suelto aplica la misma regla contra el otro.
+- **Auditoría (cadena HMAC, `audit_log`):** `UPDATE` sobre el recurso `portal_idiomas`, con los activos y el de por
+  defecto de antes y de después, quién, IP y agente. Los dos ajustes se guardan en la misma transacción que el rastro.
+- **RGPD:** sin datos personales nuevos. El idioma que eligió cada usuario del portal (`client_users.language`) no se
+  borra al desactivarlo: se sigue guardando y, mientras esté inactivo, se usa el de por defecto (si se reactiva, vuelve
+  el suyo). Sin cambios de retención ni de bloqueo legal.
+- **Rendimiento:** la ficha de idiomas sale de la caché de ajustes (foto por empresa, 60 s): ninguna consulta extra por
+  petición del portal; el eslabón de la empresa ya no consulta `organizations.locale`.
+- **BPM:** sin procesos nuevos. Los avisos del portal (campana), la invitación y el restablecimiento de contraseña del
+  portal salen en el idioma del cliente si está activo; si no, en el de por defecto.
+
+## 7.50 Logotipo de cada empresa (PENDIENTE 96, 21-12-2026; migración 380)
+
+Cada empresa sube su logotipo en Configuración › Empresa › Marca y sale en la cabecera de la aplicación, en los PDF y
+en el portal de clientes (docs/DECISIONES.md §14). Servicio: `app/services/logotipo_de_empresa.py`.
+
+- **Datos:** `org_brandings.logo_clave` (migración 380): la clave del fichero en el almacén de la empresa
+  (`documents/<empresa>/marca/v1/<uuid>.<ext>`, `clave_de_documento`, destino activo de la empresa). La clave nunca
+  sale en las respuestas: la API da una ruta con versión (`?v=`). `logo_url` (enlace externo) no cambia; si hay los
+  dos, manda el subido. Al cambiarlo o quitarlo, y al restablecer la marca, el fichero anterior se borra del almacén.
+- **Privilegios:** subir y quitar con `org.administrar` (la misma guarda que el resto de la marca) y
+  `assert_org_id_is_own` antes de leer el fichero; ver la imagen, con sesión de la empresa (`/orgs/{org}/branding/
+  logotipo`; otra empresa: 404, igual que sin logotipo) o con la del portal (`/portal/servicio/marca/logotipo`: la
+  empresa sale de la sesión del cliente, nunca de la URL). Inventario de rutas con `org_id` y recuento de guardas al día.
+- **Controles:** tipo real por bytes (PNG, JPEG o WebP) y la imagen se abre con Pillow (rota o bomba de
+  descompresión: fuera); SVG rechazado (XSS) igual que un SVG renombrado; tamaño máximo `MARCA_LOGOTIPO_MAX_MB` por
+  empresa, nunca por encima de `MAX_FILE_SIZE_MB`, leído por trozos (corta al pasarse). La imagen se sirve con
+  `X-Content-Type-Options: nosniff` y caché privada.
+- **Auditoría (cadena HMAC, `audit_log`):** `UPDATE` (subir o cambiar) y `DELETE` (quitar) sobre `org_branding`,
+  nombre «logotipo», con nombre del fichero, tipo, tamaño y huella SHA-256; quién, IP y agente.
+- **RGPD y retención:** el logotipo es un dato de empresa, no personal: sin plazo de retención propio ni bloqueo legal.
+  Se borra del almacén al quitarlo, al cambiarlo o al restablecer la marca. En la baja de una empresa se borra con el
+  resto de sus ficheros (PENDIENTE 99, §7.52: `org_brandings.logo_clave` está en `COLUMNAS_CON_FICHERO`).
+- **Rendimiento:** la ruta del logotipo viaja en la marca que la cabecera ya pedía (misma consulta de React Query): 0
+  peticiones y 0 consultas más por pantalla. Los bytes, en la caché común (Redis o memoria, por empresa y clave) para
+  los PDF y la imagen; el navegador la guarda `MARCA_LOGOTIPO_CACHE_S`.
+- **BPM:** sin procesos nuevos. Los documentos que se mandan al cliente (factura, informes, certificados) llevan el
+  logotipo de la empresa emisora cuando lo tiene.
+
+## 7.51 Importar desde Excel (PENDIENTE 98 y 99, 21-12-2026; sin migración)
+
+Clientes y contactos, personas, proyectos y tareas y activos de la CMDB se dan de alta desde un Excel
+(docs/DECISIONES.md §14). Motor común y cuatro definiciones en `app/services/importacion/`; rutas en
+`app/api/v1/endpoints/importar.py`; detalle en docs/IMPORTAR_DESDE_EXCEL.md.
+
+- **Datos:** sin tablas ni columnas nuevas. Las altas van por los servicios de siempre (`create_client_record`,
+  `add_contact`, `create_user_record` + `set_manager_record`, `save_new_project`, `create_task_record`,
+  `enforce_ci_org_constraints` + `build_ci`): mismas validaciones, numeración (PRJ, TSK, CI), cupos del plan
+  (`exigir_cupo` de usuarios y proyectos) y efectos (ficha del portal, kit de alta de ALM, equipo y canal del proyecto,
+  planificador, historial del CI). Nada se inserta por debajo.
+- **Privilegios:** cada tipo exige la misma capacidad que su alta a mano: `clientes.dirigir` (admin y PM; hasta el 99,
+  `clientes.gestionar`), `personas.administrar` (+ `enforce_abac` `user`/`create`, como `POST /users`), `proyectos.dirigir` (la tarea,
+  además, la pertenencia al proyecto de `create_task_record`) y `cmdb.gestionar`. La plantilla, con la misma capacidad.
+  Recuento de guardas de escritura: +8 (`RUTAS_ESPERADAS`).
+- **Multiempresa:** la sesión filtra por empresa (RLS); las referencias (cliente por nombre o NIF, personas por correo,
+  proyecto por código) y las repetidas solo ven la empresa de la sesión: lo de otra empresa «no existe». Un correo de
+  persona que ya usa otra empresa sale al confirmar como 409 `email_ya_registrado` sin decir de quién (PENDIENTE 99).
+- **Controles:** tamaño (`IMPORTAR_MAX_MB`, leído por trozos) y filas (`IMPORTAR_MAX_FILAS`); solo .xlsx y el control
+  de tipo de las importaciones de datos (`UploadProfile.DATA_IMPORT`); fichero dañado → 422 `fichero_ilegible` (lector
+  común con las tablas de las políticas, `importacion/lector.py`); columnas obligatorias que faltan → 422
+  `importar_faltan_columnas`. Cada celda se valida (correo, fecha, número, opción, largo de la columna) y cada error
+  sale con su código traducible y su columna. Fórmulas: se lee su resultado, nunca se evalúa nada.
+- **Transacción:** confirmar rehace la vista previa; con alguna fila con errores no se importa nada (422
+  `importar_hay_errores`). Las altas se hacen en UNA transacción (los `commit` de los servicios pasan a `flush`): si
+  una falla, se deshace todo y el error lleva su fila (`params.fila`).
+- **Auditoría (cadena HMAC, `audit_log`):** `CREATE` por cada cliente, persona, proyecto y tarea con
+  `metadata.origen = "importacion"` y su fila; los contactos y los activos dejan el suyo en su servicio (contacto y
+  historial del CI); y un `IMPORT` sobre `importacion` con el tipo, las filas nuevas, repetidas y con errores y lo
+  creado de cada clase. Sin el fichero ni su nombre.
+- **RGPD:** el fichero de personas lleva datos personales (nombre, correo, departamento, puesto, responsable). **No se
+  guarda**: se lee en la memoria de la petición y se descarta (ni disco, ni base de datos, ni registro). Lo dado de alta
+  sigue la retención y el bloqueo legal de cada ficha, como si se hubiera dado de alta a mano. La pantalla lo avisa.
+- **Rendimiento:** las referencias y las repetidas se resuelven en lote: una consulta por tipo de referencia para todo
+  el fichero (clientes, personas, proyectos, tareas, contactos, activos), nunca una por fila.
+- **BPM:** proceso nuevo «Importación desde Excel» (docs/BPM.md): plantilla → vista previa → confirmación todo o nada.
+- **Ampliación (PENDIENTE 99 del encargo de importación, 21-12-2026):**
+  - **Imputaciones y gastos** (`importacion/imputaciones.py`, `importacion/gastos.py`; rutas `/imputations/import/*` y
+    `/expenses/import/*`). Siempre de quien importa, como el alta a mano. Imputaciones: la vista previa aplica
+    `regla_de_fecha` (periodo cerrado, fecha futura) y `comprobar_proyecto_y_tarea` (pertenencia, estado), extraídas de
+    `imputation_service/alta.py` sin cambiar su comportamiento; al confirmar, `crear_imputacion_validada` (topes diario y
+    semanal). Gastos: en borrador por `create_expense_record`, con `acotar_gasto_del_externo` y
+    `comprobar_proyecto_del_gasto` (extraída de `expense_service`); políticas y aprobación al enviarlos. Auditoría:
+    `CREATE` de `imputation`/`expense` con origen importación y el `IMPORT`.
+  - **Privilegios:** imputaciones solo con sesión (como `POST /imputations`; `EXENTAS_REVISADAS` de
+    `tests/test_guardas_de_rol.py` y `scripts/privilegios_clasificados.py`); gastos `gastos.trabajar`. **Clientes pasa
+    de `clientes.gestionar` a `clientes.dirigir`** (admin y pm, lo mismo que exige el alta): hr y team_lead veían el
+    botón y fallaban al confirmar; no se amplía ni se recorta a nadie lo que podía dar de alta. Botones con la misma
+    capacidad (`frontend/src/components/importar/permisos.ts`).
+  - **Historial:** cada importación confirmada deja una fila en `import_jobs` (tipo, filas, altas por tipo, repetidas,
+    quién y cuándo) en la misma transacción; las rechazadas, aparte, como `failed` con hasta
+    `IMPORTAR_ERRORES_EN_HISTORIAL` errores (fila, columna, motivo). Sin nombre de fichero (RGPD: el historial no lleva
+    datos personales de las filas, solo códigos y motivos). Lo ven quienes tienen `integraciones.importar`
+    (`GET /billing-reports/import/jobs`). Retención: la de `import_jobs`, la de siempre.
+  - **Retirada la importación CSV antigua** (`/billing-reports/import/template|validate|execute`,
+    `billing_reports_service/importacion.py`, perfil `CSV_IMPORT`): insertaba por debajo de los servicios de alta, sin
+    sus validaciones ni su auditoría. Recuento de guardas de escritura −2 (`RUTAS_ESPERADAS` 1714).
+  - `/settings/import` pasa a ser el lanzador de los seis tipos y el historial; misma ruta y capacidad en el catálogo.
+
+## 7.52 La baja de una empresa borra también sus ficheros (PENDIENTE 99, 21-12-2026; sin migración)
+
+La purga tras la cuarentena (`baja_de_empresa_service.purgar`) borraba todas las filas de la empresa pero no sus
+ficheros: documentos y versiones, adjuntos del chat, logotipo, actas, justificantes de gastos, informes y certificados
+del portal y audio de reuniones se quedaban en los almacenes de una empresa ya borrada. Código:
+`app/services/ficheros_de_empresa.py`.
+
+- **Lista única de columnas con claves** (`COLUMNAS_CON_FICHERO`): `document_versions.file_key` (almacén según su
+  columna `almacen`: `documentos` o `chat`), `org_brandings.logo_clave`, `portal_informes_ejecutivos.pdf_clave`,
+  `training_courses.contenido_clave`, `user_certifications.pdf_clave`, `collaboration_recordings.storage_key` (chat) y
+  `ai_meeting_audio.storage_key` (reuniones). Vigilante `tests/test_ficheros_de_empresa_99.py`: falla si aparece una
+  columna con nombre de clave de almacén sin declarar o un fichero de `app/` que escribe en un almacén
+  (`upload_file`, `put_bytes`, `save_bytes`, `almacen.guardar`) sin decir en qué columna guarda la clave.
+- **Orden:** antes de borrar las filas se recogen las claves (una consulta por tabla, solo filas de la empresa) y sus
+  destinos, también su S3 propio (PENDIENTE 52; después ya no se sabría: su configuración se borra con ella). Tras el
+  `commit`, cada clave se borra en todos sus destinos y se barren sus carpetas (`documents/<empresa>/`,
+  `portal_valor/<empresa>/`, `<empresa>/`, `portal-chat/<empresa>/` y `livechat/<empresa>/` del chat, `<empresa>/` de
+  reuniones) con `delete_prefix` (disco: la carpeta, nunca fuera de la raíz ni un prefijo vacío o con `..`; S3:
+  `list_objects_v2` paginado y `delete_objects` de 1.000 en 1.000): también miniaturas y restos sin fila.
+- **Aislamiento:** solo se leen filas de la empresa; una clave que también apunta una fila de otra empresa no se borra,
+  ni la carpeta que la contiene.
+- **Fallos:** un fichero que no se puede borrar no deshace la purga (las filas ya no están): queda en el registro con
+  su clave (para borrarlo a mano), se cuenta, y la tarea diaria termina con `FalloEnOrganizaciones` (no en SUCCESS).
+- **Auditoría:** el resumen queda donde quedaba el de filas: registro de la aplicación («Empresa … borrada tras su
+  cuarentena: N filas; ficheros: borrados, en sus carpetas, fallidos, carpetas fallidas») y resultado de la tarea
+  (`rows` y `files`). La cadena `audit_logs` de la empresa se borra con ella (permiso de purga, migración 199).
+- **RGPD, retención y bloqueo legal:** cumple la supresión al final del plazo (art. 17 y 5.1.e): de la empresa no queda
+  ni fila ni fichero. Con un bloqueo legal activo la purga se niega antes de tocar nada (ni filas ni ficheros). Las
+  grabaciones del portal guardadas en el servidor llevan ya la empresa en la clave (antes `documents/<doc>/…`).
+- **Privilegios:** sin rutas ni permisos nuevos (la purga es la tarea diaria de la plataforma).
+- **Pendiente conocido:** las empresas purgadas antes de este cambio dejaron sus ficheros; sus carpetas
+  `documents/<id>/` se pueden borrar a mano. El almacén intermedio del egress de grabaciones (externo) no se toca.
+- **BPM:** sin procesos nuevos; la baja de empresa (tarea de plataforma, README §7.6 «Baja de una empresa con cuarentena») termina ahora
+  con el borrado de sus ficheros. UAT-PLA-015 lo comprueba.
+
+## 7.53 Correo o usuario de otra empresa: 409 sin decir de quién (PENDIENTE 99, 21-12-2026; migración 381)
+
+- **Qué cambia:** el alta de personas (pantalla, SCIM, externos, importación) y el cambio de correo escriben con
+  `user_service.guardar_usuario`, que hace la escritura en un punto de guardado y traduce el índice único a 409
+  `email_ya_registrado` / `usuario_ya_existe`. Antes, el correo de alguien de otra empresa (invisible por RLS) acababa
+  en `IntegrityError` (500).
+- **Privacidad:** la respuesta no dice a qué empresa ni a qué persona pertenece el correo (no revela existencia más allá
+  de «ya registrado», igual que dentro de la empresa).
+- **Auditoría:** sin cambios; el alta fallida no escribe nada.
+- **Migración 381:** dos índices (`portal_api_claves.creado_por`, `portal_integraciones.creado_por`) que el modelo
+  declaraba y la 340 no creaba; sin datos.
+- **Pruebas:** `tests/test_correo_de_otra_empresa_99.py`.
+
 ## 8. Descartado (no es proceso de negocio)
 
 Ver `SIN_PROCESO` y `SIN_PROCESO_CAPACIDAD` en `app/core/procesos_de_modulo.py` (cada uno con su motivo): búsqueda,

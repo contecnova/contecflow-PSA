@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { projectsApi, plantillasApi, type ProjectDetail } from '../services/api'
-import { Spinner, LoadBar as LoadBarRaw, EmptyState as EstadoVacio, Tabs, Button, EnlaceBoton, Cargando } from '../components/ui'
+import { Spinner, LoadBar as LoadBarRaw, EmptyState as EstadoVacio, Tabs, Button, EnlaceBoton, Cargando, StatusBadge } from '../components/ui'
 import PageShell from '../components/layout/PageShell'
 import PageHeader from '../components/layout/PageHeader'
 import SelectorDeClasificacion from '../components/clasificacion/SelectorDeClasificacion'
@@ -23,7 +23,6 @@ import RecursosTecnicosDelProyecto from '../components/alm/RecursosTecnicosDelPr
 import SmartScheduleModal from '../components/SmartScheduleModal'
 import { useAppT } from '../i18n/AppLangContext'
 import { etiquetaCodigo } from '../i18n/etiquetaCodigo'
-import { alpha } from '../constants/theme'
 import { useTono } from '../hooks/useOrgSettings'
 import { colorDeTono } from '../utils/umbrales'
 import { STALE_SHORT_MS } from '../constants/timings'
@@ -120,7 +119,7 @@ function OverviewTab({ project }: { project: Project }) {
         <div className="ds-card pd-card">
           <div className="pd-row">
             <span className="pd-text">{t('project_detail.budget_execution')}</span>
-            <span className="pd-text-strong-mono pd-text-3" style={{ '--pd-text-3-color': budgetColor } as CSSProperties}>{budgetPct.toFixed(0)}%</span>
+            <span className="pd-text-strong-mono pd-valor-coloreado" style={{ '--pd-valor-coloreado-color': budgetColor } as CSSProperties}>{budgetPct.toFixed(0)}%</span>
           </div>
           <LoadBar value={Math.min(budgetPct, 100)} color={budgetColor} />
           <div className="pd-text-muted-xs">
@@ -133,7 +132,7 @@ function OverviewTab({ project }: { project: Project }) {
       {project.description && (
         <div className="ds-card pd-card">
           <div className="pd-text-muted-xs-strong">{t('project_detail.description')}</div>
-          <p className="pd-text-base-2">{project.description}</p>
+          <p className="pd-descripcion-proyecto">{project.description}</p>
         </div>
       )}
 
@@ -259,14 +258,14 @@ export default function ProjectDetailPage() {
         showListExport={false}
         meta={[
           { value: (
-            <span className="pd-box-5" style={{ '--pd-box-5-border': `1px solid ${alpha(statusCfg.color, '40')}`, '--pd-box-5-background': alpha(statusCfg.color, '18'), '--pd-box-5-color': statusCfg.color } as CSSProperties}>
+            <StatusBadge color={statusCfg.color}>
               {statusCfg.label}
-            </span>
+            </StatusBadge>
           ) },
           ...(project.risk_level ? [{ value: (
-            <span className="pd-box-6" style={{ '--pd-box-6-border': `1px solid ${alpha(riskColor, '35')}`, '--pd-box-6-background': alpha(riskColor, '15'), '--pd-box-6-color': riskColor } as CSSProperties}>
+            <StatusBadge color={riskColor}>
               {t('project_detail.risk_label')} {t(`project_detail.nivel_riesgo_${project.risk_level}`)}
-            </span>
+            </StatusBadge>
           ) }] : []),
           // PENDIENTE 54: marca de clasificación (y selector para quien asigna niveles).
           { value: <SelectorDeClasificacion tipo="proyecto" codigo={project.code} marca={project.marca_clasificacion}

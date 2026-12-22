@@ -10,7 +10,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Inbox, X } from 'lucide-react'
 import { ausenciasApi } from '../../services/api/ausencias'
 import type { ElementoDeBandeja } from '../../services/api/tipos-ausencias'
-import { Button, EmptyState, Spinner, TablaSimple, Pulsable, StatusBadge } from '../ui'
+import { Button, EmptyState, Spinner, TablaSimple, StatusBadge } from '../ui'
 import { AvisoDeError } from './admin/comun'
 import { TipoChip, cantidad, fecha, useTa, useTurnos } from './comun'
 import { Input } from '../ui'
@@ -40,7 +40,7 @@ function Elemento({ x, onAbrir }: { x: ElementoDeBandeja; onAbrir: (id: string) 
   return (
     <li className="ds-card ds-card--compacto">
       <header className="aus-fila">
-        <Pulsable className="aus-enlace" onClick={() => onAbrir(a.id)}>{a.user_name}</Pulsable>
+        <Button variant="link" onClick={() => onAbrir(a.id)}>{a.user_name}</Button>
         <TipoChip a={a} />
         <span>{fecha(a.start_date)} → {fecha(a.end_date)} · {cantidad(a, ta)}</span>
         {x.paso && <StatusBadge caps={false}>{ta('paso')}: {x.paso}</StatusBadge>}

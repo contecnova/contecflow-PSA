@@ -64,5 +64,13 @@
   },
   "ritmo": {
     "margenSobreElHueco": {}
+  },
+  "piezas": {
+    "pieAMano": {},
+    "botonAMano": {},
+    "barraAMano": {},
+    "celdaConRelleno": {},
+    "insigniaAMano": {},
+    "esqueletoAMano": {}
   }
 }

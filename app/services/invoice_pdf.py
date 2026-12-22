@@ -291,7 +291,9 @@ def _cabecera_de_factura(company_name: str, est: dict, paleta) -> list:
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
         ("ALIGN", (1, 0), (1, 0), "RIGHT"),
     ]))
-    return [
+    # PENDIENTE 96: el logotipo subido de la empresa delante (`paleta.logotipo`), si lo hay.
+    from app.services._pdf_marca import logotipo_de_cabecera
+    return logotipo_de_cabecera(paleta) + [
         tabla,
         HRFlowable(width="100%", thickness=1.5, color=paleta.color("acento"),
                    spaceAfter=10, spaceBefore=6),

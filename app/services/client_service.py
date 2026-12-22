@@ -1077,13 +1077,20 @@ def unlink_contract(cid: str, link_id: str, db: Session) -> dict:
 # ── Portal config ─────────────────────────────────────────────────────────────
 
 def get_portal_config(cid: str, db: Session) -> dict:
-    if not db.query(Client).filter(Client.id == cid, Client.is_active == True).first():
+    cliente = db.query(Client).filter(Client.id == cid, Client.is_active == True).first()
+    if not cliente:
         raise ErrorDeDominio(404)
+    # PENDIENTE 99 (resto del 97): la ficha solo ofrece los idiomas que la empresa tiene activos en el portal.
+    from app.services import idiomas_del_portal
+    idiomas = idiomas_del_portal.ficha(db, cliente.organization_id)
     cfg = db.query(ClientPortalConfig).filter(ClientPortalConfig.client_id == cid).first()
     if not cfg:
-        return {"client_id": cid, "enabled_modules": list(MODULOS_DEL_PORTAL_POR_DEFECTO), "sd_without_project": True}
+        return {"client_id": cid, "enabled_modules": list(MODULOS_DEL_PORTAL_POR_DEFECTO), "sd_without_project": True,
+                "idiomas_activos": idiomas["idiomas_activos"], "default_language": idiomas["idioma_por_defecto"]}
+    guardado = cfg.default_language or _pe.idioma_elegido_de_empresa(db, registro=cfg)  # incidencia 5 (23-11-2026)
     return {
         "client_id": cid,
+        "idiomas_activos": idiomas["idiomas_activos"],
         "enabled_modules": json.loads(cfg.enabled_modules) if cfg.enabled_modules else list(MODULOS_DEL_PORTAL_POR_DEFECTO),
         "sd_without_project": cfg.sd_without_project,
         "sla_tier": cfg.sla_tier,
@@ -1091,15 +1098,27 @@ def get_portal_config(cid: str, db: Session) -> dict:
         "max_open_tickets": cfg.max_open_tickets,
         "logo_url": cfg.logo_url,
         "accent_color": cfg.accent_color,
-        "default_language": cfg.default_language or _pe.idioma_elegido_de_empresa(db, registro=cfg),  # incidencia 5 (23-11-2026)
+        "default_language": idiomas_del_portal.elegir((guardado,), idiomas),
         "allow_profile_edit": cfg.allow_profile_edit if cfg.allow_profile_edit is not None else True,
         "allow_pwd_change": cfg.allow_pwd_change if cfg.allow_pwd_change is not None else True,
     }
 
 
+def _exigir_idioma_activo(db: Session, cliente, idioma: str) -> None:
+    """El idioma por defecto del portal de un cliente tiene que estar entre los activos de la empresa (PENDIENTE 99)."""
+    from app.services import idiomas_del_portal
+    from app.core.codigos_de_error import error
+    from app.services.traduccion.idiomas import normalizar
+    if normalizar(str(idioma)) not in idiomas_del_portal.activos(db, cliente.organization_id):
+        raise error(422, "portal_idioma_por_defecto_inactivo")
+
+
 def update_portal_config(cid: str, data: dict, db: Session) -> dict:
-    if not db.query(Client).filter(Client.id == cid, Client.is_active == True).first():
+    cliente = db.query(Client).filter(Client.id == cid, Client.is_active == True).first()
+    if not cliente:
         raise ErrorDeDominio(404)
+    if data.get("default_language"):
+        _exigir_idioma_activo(db, cliente, data["default_language"])
     cfg = db.query(ClientPortalConfig).filter(ClientPortalConfig.client_id == cid).first()
     if not cfg:
         cfg = ClientPortalConfig(client_id=cid)

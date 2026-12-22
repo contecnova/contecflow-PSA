@@ -253,7 +253,7 @@ export default function ResourceHeatmap() {
   return (
     <div>
       {/* Summary KPIs */}
-      <div className="ds-grid-stats resoheat-grid-1">
+      <div className="ds-grid-stats resoheat-rejilla-indicadores">
         <KpiCard icon={<AlertTriangle />} label={t('resourceheatmap.kpi_sobrecargados')} value={overloadedCount} danger={overloadedCount > 0} />
         <KpiCard icon={<Flame />} label={t('resourceheatmap.kpi_alta_carga')} value={highCount} warning={highCount > 0} />
         <KpiCard icon={<BatteryLow />} label={t('resourceheatmap.kpi_infrautilizados')} value={freeCount} />
@@ -261,7 +261,7 @@ export default function ResourceHeatmap() {
       </div>
 
       {/* Controls */}
-      <div className="ds-toolbar resoheat-row-1">
+      <div className="ds-toolbar resoheat-barra-herramientas">
         <SelectorDePeriodo {...periodo.selector} presets={presetsHorizonte} sinGranularidad />
 
         <Select suelto value={filterStatus} onChange={e => setFilterStatus(e.target.value)}
@@ -283,8 +283,8 @@ export default function ResourceHeatmap() {
 
       {/* Bookings panel */}
       {showBookingsPanel && (
-        <Card className="resoheat-box-4">
-          <div className="resoheat-box-5">{t('resource_heatmap.active_bookings')}</div>
+        <Card className="resoheat-tarjeta-margen">
+          <div className="resoheat-titulo-tarjeta">{t('resource_heatmap.active_bookings')}</div>
           {bookings.length === 0 ? (
             <EmptyState icon={<CalendarDays />} title={t('resource_heatmap.empty_bookings_title')} description={t('resource_heatmap.empty_bookings_desc')} />
           ) : (
@@ -292,13 +292,13 @@ export default function ResourceHeatmap() {
               {bookings.map(b => {
                 const color = (b.booking_type && BOOKING_COLORS[b.booking_type]) || 'var(--text-2)'
                 return (
-                  <div key={b.id} className="resoheat-grid-2">
+                  <div key={b.id} className="resoheat-fila-recurso">
                     <span className="u-600 u-min0">{b.user_name}</span>
-                    <span className="resoheat-box-14 resource-heatmap-etiqueta-proyecto" style={{ '--resource-heatmap-color': color, '--resource-heatmap-background': alpha(color, '20') } as CSSProperties}>{nombreDeTipo(t, b.booking_type)}</span>
+                    <span className="resoheat-etiqueta-carga resource-heatmap-etiqueta-proyecto" style={{ '--resource-heatmap-color': color, '--resource-heatmap-background': alpha(color, '20') } as CSSProperties}>{nombreDeTipo(t, b.booking_type)}</span>
                     <span className="u-text2 u-min0">{b.project_name || t('resource_heatmap.no_project')}</span>
                     <span className="u-text2">{fmtDate(b.start_date)} – {fmtDate(b.end_date)}</span>
                     <span>{b.hours_per_day}{t('resourceheatmap.h_dia_2')}</span>
-                    <span className="resoheat-txt-1">{b.total_hours}{t('resourceheatmap.h_total')}</span>
+                    <span className="resoheat-horas-totales">{b.total_hours}{t('resourceheatmap.h_total')}</span>
                     <IconButton variante="caja" tono="peligro" ariaLabel={t('resourceheatmap.eliminar_reserva')}
                       onClick={() => { openConfirmGlobal({ message: t('resource_heatmap.delete_booking_confirm'), onConfirm: () => deleteBooking(b.id), danger: true }) }}><Trash2 /></IconButton>
                   </div>

@@ -46,7 +46,7 @@ const CustomTooltip = ({ active, payload, label, isCurrency, isPercent }: { acti
     <div className="ds-card ds-card--inset rep-card">
       <div className="rep-text-strong">{label}</div>
       {payload.map((p, i) => (
-        <div className="rep-text rep-text-4" key={i} style={{ '--rep-text-4-color': p.color || 'var(--text-1)' } as CSSProperties}>
+        <div className="rep-text rep-texto-coloreado" key={i} style={{ '--rep-texto-coloreado-color': p.color || 'var(--text-1)' } as CSSProperties}>
           {p.name}: <span className="rep-text-strong-mono">{fmt(p.value)}</span>
         </div>
       ))}
@@ -74,7 +74,7 @@ function HeatmapChart({ data, meta }: { data: MetricRow[]; meta?: ConsultaDeMetr
         <thead>
           <tr>
             <th className="rep-th">{traducir('reportes_ui.persona')}</th>
-            {weeks.map(w => <th className="rep-th-2" key={w}>{w}</th>)}
+            {weeks.map(w => <th className="rep-cabecera-columna" key={w}>{w}</th>)}
           </tr>
         </thead>
         <tbody>
@@ -97,8 +97,8 @@ function HeatmapChart({ data, meta }: { data: MetricRow[]; meta?: ConsultaDeMetr
       </TablaSimple>
       <div className="rep-row-muted">
         {[['var(--success)', traducir('reportes_ui.nivel_bajo')], ['var(--accent)', traducir('reportes_ui.nivel_medio')], ['var(--warning)', traducir('reportes_ui.nivel_alto')], ['var(--danger)', traducir('reportes_ui.nivel_critico')]].map(([c, l]) => (
-          <div className="rep-row-2" key={l}>
-            <div className="rep-box rep-box-9" style={{ '--rep-box-9-background': c } as CSSProperties} />{l}
+          <div className="rep-elemento-leyenda" key={l}>
+            <div className="rep-box rep-barra-grafico" style={{ '--rep-barra-grafico-background': c } as CSSProperties} />{l}
           </div>
         ))}
       </div>
@@ -129,9 +129,9 @@ export function TablaDeMetrica({ data, isCurrency, isPercent }: { data: MetricRo
   }
   const columnas: ColumnaDeTabla<MetricRow>[] = keys.map(k => ({
     key: k,
-    label: k === 'label' ? '' : <span className="rep-box-2">{traducir(`reports.col_${k}`)}</span>,
+    label: k === 'label' ? '' : <span className="rep-celda-alineada-derecha">{traducir(`reports.col_${k}`)}</span>,
     render: (v: MetricCell, row: MetricRow) => (
-      <span className="rep-box-3" style={{ '--rep-box-3-text-align': k === 'label' ? 'left' : 'right', '--rep-box-3-font-family': k !== 'label' ? 'var(--font-mono)' : 'inherit', '--rep-box-3-font-weight': k === 'value' ? '700' : '400', '--rep-box-3-color': k === 'value' && row.status ? STATUS_COLORS[row.status] : 'var(--text-1)' } as CSSProperties}>
+      <span className="rep-celda-alineada-dinamica" style={{ '--rep-celda-alineada-dinamica-text-align': k === 'label' ? 'left' : 'right', '--rep-celda-alineada-dinamica-font-family': k !== 'label' ? 'var(--font-mono)' : 'inherit', '--rep-celda-alineada-dinamica-font-weight': k === 'value' ? '700' : '400', '--rep-celda-alineada-dinamica-color': k === 'value' && row.status ? STATUS_COLORS[row.status] : 'var(--text-1)' } as CSSProperties}>
         {fmt(v)}
       </span>
     ),
@@ -166,7 +166,7 @@ export function ChartRenderer({ data, chartType, meta, color = 'var(--accent)', 
 
   if (chartType === 'pie' || chartType === 'donut') {
     return (
-      <div className="rep-row-3">
+      <div className="rep-leyenda">
         <PieChart width={300} height={height}>
           <Pie data={data} dataKey="value" nameKey="label" cx="50%" cy="50%"
             innerRadius={chartType === 'donut' ? 70 : 0} outerRadius={120}
@@ -180,10 +180,10 @@ export function ChartRenderer({ data, chartType, meta, color = 'var(--accent)', 
             const total = data.reduce((s: number, r) => s + (r.value || 0), 0)
             const pct = total > 0 ? (((row.value ?? 0) / total) * 100).toFixed(1) : 0
             return (
-              <div className="rep-row-4" key={i}>
-                <div className="rep-box-4 rep-box-10" style={{ '--rep-box-10-background': PALETTE[i % PALETTE.length] } as CSSProperties} />
-                <span className="rep-box-5">{row.label}</span>
-                <span className="rep-text-strong-mono rep-text-5" style={{ '--rep-text-5-color': PALETTE[i % PALETTE.length] } as CSSProperties}>
+              <div className="rep-fila-datos-leyenda" key={i}>
+                <div className="rep-muestra-leyenda rep-muestra-color-leyenda" style={{ '--rep-muestra-color-leyenda-background': PALETTE[i % PALETTE.length] } as CSSProperties} />
+                <span className="rep-etiqueta-leyenda">{row.label}</span>
+                <span className="rep-text-strong-mono rep-valor-coloreado" style={{ '--rep-valor-coloreado-color': PALETTE[i % PALETTE.length] } as CSSProperties}>
                   {isCurrency
                     ? fmtCurrency(Number(row.value) || 0, fmtMoneda.moneda)
                     : (Number(row.value) || 0).toLocaleString(localeActivo(), { maximumFractionDigits: 1 })}

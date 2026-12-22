@@ -274,7 +274,7 @@ export default function FinanceDashboardPage(): JSX.Element {
       )}
 
       {/* Charts */}
-      <div className="findash-grid-2">
+      <div className="findash-rejilla-indicadores">
         {/* Top clients */}
         <SectionCard title={t('financedashboard.top_clientes_por_ingresos')} badge={clientRows.length}>
           {clientRows.length === 0
@@ -335,18 +335,18 @@ export default function FinanceDashboardPage(): JSX.Element {
                           <div className="u-text3-xs"><EnlaceAFicha tipo="cliente" id={p.client_id} nombre={p.client_name} /></div>
                         )}
                       </td>
-                      <td className="findash-td-2">
+                      <td className="findash-celda-valor">
                         {fmtMoneda(rev, { decimales: 0 })}
                       </td>
-                      <td className="findash-td-3">
+                      <td className="findash-celda-centrada">
                         <span className="findash-card">
                           {fmtMoneda(cost, { decimales: 0 })}
                         </span>
                       </td>
-                      <td className="findash-td-4 finance-dashboard-page-celda-coloreada" style={{ '--finance-dashboard-page-color': mColor } as CSSProperties}>
+                      <td className="findash-celda-coloreada finance-dashboard-page-celda-coloreada" style={{ '--finance-dashboard-page-color': mColor } as CSSProperties}>
                         {fmtMoneda(mgn, { decimales: 0 })}
                       </td>
-                      <td className="findash-td-3">
+                      <td className="findash-celda-centrada">
                         <span className="findash-label finance-dashboard-page-etiqueta-redondeada finance-dashboard-page-etiqueta-dinamica" style={{ '--finance-dashboard-page-color': mColor, '--finance-dashboard-page-background': alpha(mColor, '18'), '--finance-dashboard-page-border': `1px solid ${alpha(mColor, '30')}` } as CSSProperties}>{pct}%</span>
                       </td>
                     </tr>
@@ -373,19 +373,19 @@ export default function FinanceDashboardPage(): JSX.Element {
         )}
       >
         {showRateForm && (
-          <div className="findash-row-2">
+          <div className="findash-fila-formulario">
             {([['from_currency', t('pagina_findash.de'), 'EUR'], ['to_currency', t('pagina_findash.a'), 'USD']] as const).map(([k, l, ph]) => (
-              <div key={k} className="findash-box-2">
-                <div className="ds-eyebrow findash-box-3">{l}</div>
+              <div key={k} className="findash-columna-estrecha">
+                <div className="ds-eyebrow findash-rotulo-columna">{l}</div>
                 <Input maxLength={3} aria-label={l} value={rateForm[k]} onChange={e => setRateForm(f => ({ ...f, [k]: e.target.value.toUpperCase() }))} placeholder={ph} />
               </div>
             ))}
-            <div className="findash-box-4">
-              <div className="ds-eyebrow findash-box-3">{t('pagina_findash.tasa')}</div>
+            <div className="findash-columna-media">
+              <div className="ds-eyebrow findash-rotulo-columna">{t('pagina_findash.tasa')}</div>
               <Input type="number" step="0.0001" min="0" aria-label={t('pagina_findash.tasa')} value={rateForm.rate} onChange={e => setRateForm(f => ({ ...f, rate: e.target.value }))} placeholder="1.0850" />
             </div>
-            <div className="findash-box-4">
-              <div className="ds-eyebrow findash-box-3">{t('finanzas88.vale_desde')}</div>
+            <div className="findash-columna-media">
+              <div className="ds-eyebrow findash-rotulo-columna">{t('finanzas88.vale_desde')}</div>
               <DateInput aria-label={t('finanzas88.vale_desde')} value={rateForm.effective_date} onChange={e => setRateForm(f => ({ ...f, effective_date: e.target.value }))} />
             </div>
             <Button onClick={() => upsertRate({ from_currency: rateForm.from_currency, to_currency: rateForm.to_currency, rate: parseFloat(rateForm.rate), effective_date: rateForm.effective_date || null })}
@@ -398,14 +398,14 @@ export default function FinanceDashboardPage(): JSX.Element {
         {rates.length === 0 ? (
           <EmptyState icon={<ArrowLeftRight />} title={t('financedashboard.sin_tipos_de_cambio')} description={t('pagina_findash.anade_tasas_de_conversion_para_gestionar')} />
         ) : (
-          <div className="findash-row-3">
+          <div className="findash-fila-etiquetas">
             {rates.map(r => (
-              <div key={r.id} className="ds-card--inset findash-row-4">
-                <span className="findash-label-2">{r.from_currency}</span>
+              <div key={r.id} className="ds-card--inset findash-tarjeta-tasa">
+                <span className="findash-moneda">{r.from_currency}</span>
                 <ArrowRight size={12} className="ds-muted" aria-hidden />
-                <span className="findash-label-2">{r.to_currency}</span>
-                <span className="findash-label-3">{r.rate}</span>
-                {r.effective_date && <span className="ds-muted findash-label-4">{fmtDate(r.effective_date)}</span>}
+                <span className="findash-moneda">{r.to_currency}</span>
+                <span className="findash-tasa">{r.rate}</span>
+                {r.effective_date && <span className="ds-muted findash-fecha-tasa">{fmtDate(r.effective_date)}</span>}
                 {puedeGuardarCambio && (
                   <IconButton ariaLabel={t('finanzas88.editar_cambio', { de: r.from_currency, a: r.to_currency })}
                     onClick={() => { setRateForm({ from_currency: r.from_currency, to_currency: r.to_currency, rate: String(r.rate), effective_date: r.effective_date }); setShowRateForm(true) }}>

@@ -169,7 +169,7 @@ export default function ExportsPage(): JSX.Element {
                 ))}
               </Select>
             </SelectorDeContexto>
-            <p className="exps-text-2">
+            <p className="exps-nota-pie">
               {t('pagina_exps.requiere_jira_enabled_true_y_credenciales')}
             </p>
           </Section>

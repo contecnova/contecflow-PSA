@@ -13,7 +13,7 @@ import { gastosApi, politicasApi } from '../../services/api'
 import type { Gasto } from '../../services/api/tipos-finanzas'
 import ExplicacionDeEntidad from '../politicas/ExplicacionDeEntidad'
 import './gastos-politicas.css'
-import { Button, DatosDeFicha, Modal, Spinner, Pulsable, Select, Input, EmptyState } from '../ui'
+import { Button, DatosDeFicha, Modal, Spinner, Select, Input, EmptyState } from '../ui'
 import EnlaceAFicha from '../fichas/EnlaceAFicha'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
@@ -137,7 +137,7 @@ export default function DetalleDeGasto({ gasto, editable, onClose }: { gasto: Ga
           {adj.isLoading ? <Spinner size={16} /> : (adj.data?.items ?? []).length === 0
             ? <EmptyState compacto title={t('gas.sin_justificantes')} /> : adj.data!.items.map(a => (
               <div key={a.id} className="gp-adjunto">
-                <Pulsable type="button" className="gp-enlace" onClick={() => abrir(a.id)}>{a.filename}</Pulsable>
+                <Button variant="link" onClick={() => abrir(a.id)}>{a.filename}</Button>
                 {editable ? (
                   <Select suelto placeholder={false} className="gp-campo" aria-label={t('gas.tipo_de_documento_de', { fichero: a.filename })} value={a.document_type ?? ''}
                     onChange={e => tipar(a.id, e.target.value)}>

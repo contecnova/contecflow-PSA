@@ -164,7 +164,7 @@
   flex-direction: column;
   gap: var(--space-4);
 }
-.orgs-stack-2 {
+.orgs-pila-datos {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);

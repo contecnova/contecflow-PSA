@@ -255,7 +255,7 @@ function Graph2D({ nodes, edges, impactDist, impactRadius, onNodeClick, onImpact
   return (
     <svg
       viewBox={`0 0 ${W} ${H}`}
-      className="ds-card ds-card--inset ds-card--plano cmdbgrap-box-1"
+      className="ds-card ds-card--inset ds-card--plano cmdbgrap-envoltorio"
       aria-label={traducir('cmdbtopologygraph.grafo_2d')}
     >
       <defs>
@@ -306,7 +306,7 @@ function Graph2D({ nodes, edges, impactDist, impactRadius, onNodeClick, onImpact
           <g
             key={n.id}
             transform={`translate(${p.x},${p.y})`}
-            className="cmdbgrap-box-2"
+            className="cmdbgrap-elemento-clicable"
             onMouseEnter={() => setHovered(n.id)}
             onMouseLeave={() => setHovered(null)}
             onClick={() => { onImpactSourceChange(n.id); onNodeClick && onNodeClick(n) }}
@@ -334,14 +334,14 @@ function Graph2D({ nodes, edges, impactDist, impactRadius, onNodeClick, onImpact
             {(() => {
               const Icono = CI_TYPE_LUCIDE[n.ci_type || ''] ?? CI_TYPE_LUCIDE.other
               const lado = isCenter ? 18 : 14
-              return <Icono x={-lado / 2} y={-lado / 2} size={lado} aria-hidden="true" className="cmdbgrap-box-3"
+              return <Icono x={-lado / 2} y={-lado / 2} size={lado} aria-hidden="true" className="cmdbgrap-elemento-no-seleccionable"
                 color={isCenter ? 'var(--on-accent)' : 'var(--text-1)'} opacity={isOutside ? 0.25 : 1} />
             })()}
             <text
               textAnchor="middle" y={r + 13} fontSize="10"
               fill={isCenter ? 'var(--accent)' : (isOutside ? 'var(--text-3)' : 'var(--text-1)')}
               fontWeight={isCenter ? 700 : 500} fontFamily="inherit"
-              className="cmdbgrap-box-3" opacity={isOutside ? 0.35 : 1}
+              className="cmdbgrap-elemento-no-seleccionable" opacity={isOutside ? 0.35 : 1}
             >
               {n.name && n.name.length > 16 ? n.name.slice(0, 15) + '…' : (n.name || traducir('legible.sin_nombre'))}
             </text>
@@ -350,15 +350,15 @@ function Graph2D({ nodes, edges, impactDist, impactRadius, onNodeClick, onImpact
                 <div
                   {...{ xmlns: 'http://www.w3.org/1999/xhtml' }} className="ds-card ds-card--compacto cmdbtopology-graph-etiqueta-nodo"
                 >
-                  <div className="cmdbgrap-box-4">{n.name}</div>
+                  <div className="cmdbgrap-nombre-nodo">{n.name}</div>
                   <div className="u-text2">{textoCi(n)}</div>
-                  {n.hostname && <div className="cmdbgrap-box-5">{n.hostname}</div>}
+                  {n.hostname && <div className="cmdbgrap-host-nodo">{n.hostname}</div>}
                   {impactDist && impactDist[n.id] !== undefined && impactDist[n.id] <= impactRadius && (
-                    <div className="cmdbgrap-box-14 cmdbtopology-graph-valor-coloreado" style={{ '--cmdbtopology-graph-color': IMPACT_COLORS[Math.min(impactDist[n.id], 3)] } as CSSProperties}>
+                    <div className="cmdbgrap-valor-detalle cmdbtopology-graph-valor-coloreado" style={{ '--cmdbtopology-graph-color': IMPACT_COLORS[Math.min(impactDist[n.id], 3)] } as CSSProperties}>
                       {IMPACT_LABELS[Math.min(impactDist[n.id], 3)]}
                     </div>
                   )}
-                  <div className="cmdbgrap-box-6">
+                  <div className="cmdbgrap-detalle-nodo">
                     {traducir('cmdbtopologygraph.click_drill_down_fijar_impacto')}
                   </div>
                 </div>
@@ -443,7 +443,7 @@ function Graph3D({ nodes, edges, impactDist, impactRadius, onNodeClick, onImpact
   return (
     <svg
       viewBox={`0 0 ${W3} ${H3}`}
-      className="ds-card ds-card--plano cmdbgrap-box-7"
+      className="ds-card ds-card--plano cmdbgrap-lienzo"
       aria-label={traducir('cmdbtopologygraph.grafo_3d')}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
@@ -468,7 +468,7 @@ function Graph3D({ nodes, edges, impactDist, impactRadius, onNodeClick, onImpact
             key={n.id}
             transform={`translate(${p.x},${p.y})`}
             opacity={fuera ? 0.2 : impactDist ? 1 : 0.9}
-            className="cmdbgrap-box-2"
+            className="cmdbgrap-elemento-clicable"
             onClick={() => pulsar(n)}
             role="button"
             aria-label={`CI ${n.name}`}
@@ -477,7 +477,7 @@ function Graph3D({ nodes, edges, impactDist, impactRadius, onNodeClick, onImpact
             {n.is_center
               ? <rect x={-r} y={-r} width={2 * r} height={2 * r} transform="rotate(45)" fill={color} stroke="var(--surface-2)" strokeWidth={1} />
               : <circle r={r} fill={color} stroke="var(--surface-2)" strokeWidth={1} />}
-            <text y={-r - 4} textAnchor="middle" fontSize={9} fill="var(--text-2)" fontFamily="inherit" className="cmdbgrap-box-3">
+            <text y={-r - 4} textAnchor="middle" fontSize={9} fill="var(--text-2)" fontFamily="inherit" className="cmdbgrap-elemento-no-seleccionable">
               {etiqueta}
             </text>
           </g>
@@ -492,20 +492,20 @@ function Graph3D({ nodes, edges, impactDist, impactRadius, onNodeClick, onImpact
 function ImpactLegend({ impactRadius, sourceName }: { impactRadius: number; sourceName?: string }) {
   const { t } = useAppLang()
   return (
-    <div className="cmdbgrap-row-1">
+    <div className="cmdbgrap-barra-herramientas">
       {sourceName && (
-        <span className="cmdbgrap-box-8">
+        <span className="cmdbgrap-etiqueta-leyenda">
           {t('cmdbtopologygraph.impacto_de')} <strong className="cmdbtopology-graph-valor-coloreado" style={{ '--cmdbtopology-graph-color': IMPACT_COLORS[0] } as CSSProperties}>{sourceName}</strong>:
         </span>
       )}
       {Array.from({ length: impactRadius + 1 }, (_, d) => (
-        <span key={d} className="cmdbgrap-row-2">
-          <span className="cmdbgrap-box-15 cmdbtopology-graph-pastilla-dinamica" style={{ '--cmdbtopology-graph-background': IMPACT_COLORS[d] } as CSSProperties} />
+        <span key={d} className="cmdbgrap-elemento-leyenda">
+          <span className="cmdbgrap-muestra-color cmdbtopology-graph-pastilla-dinamica" style={{ '--cmdbtopology-graph-background': IMPACT_COLORS[d] } as CSSProperties} />
           <span className="u-text2">{IMPACT_LABELS[d]}</span>
         </span>
       ))}
-      <span className="cmdbgrap-row-2">
-        <span className="cmdbgrap-box-15 cmdbtopology-graph-pastilla-dinamica" style={{ '--cmdbtopology-graph-background': OUT_OF_RADIUS } as CSSProperties} />
+      <span className="cmdbgrap-elemento-leyenda">
+        <span className="cmdbgrap-muestra-color cmdbtopology-graph-pastilla-dinamica" style={{ '--cmdbtopology-graph-background': OUT_OF_RADIUS } as CSSProperties} />
         <span className="u-text3">{t('cmdbtopologygraph.sin_impacto_fuera_del_radio')}</span>
       </span>
     </div>
@@ -549,7 +549,7 @@ export default function CMDBTopologyGraph({ nodes: rawNodes = [], edges: rawEdge
   return (
     <div>
       {/* Toolbar */}
-      <div className="cmdbgrap-row-3">
+      <div className="cmdbgrap-fila-leyenda">
         {/* 2D / 3D toggle */}
         <div className="ds-segmented" role="group" aria-label={t('cmdbtopologygraph.vista')}>
           {[['2d', '2D'], ['3d', '3D']].map(([mode, label]) => (
@@ -558,8 +558,8 @@ export default function CMDBTopologyGraph({ nodes: rawNodes = [], edges: rawEdge
         </div>
 
         {/* Impact radius buttons */}
-        <div className="cmdbgrap-row-5">
-          <span className="cmdbgrap-txt-1">
+        <div className="cmdbgrap-fila-nodo">
+          <span className="cmdbgrap-etiqueta-destacada">
             {t('cmdbtopologygraph.radio_impacto')}
           </span>
           <div className="ds-segmented" role="group" aria-label={t('cmdbtopologygraph.radio_impacto')}>
@@ -577,7 +577,7 @@ export default function CMDBTopologyGraph({ nodes: rawNodes = [], edges: rawEdge
         )}
 
         {centerName && (
-          <span className="cmdbgrap-box-12">
+          <span className="cmdbgrap-nota-derecha">
             {t('cmdbtopologygraph.centro')} <strong className="u-accent">{centerName}</strong>
             {' · '}{t('cmdbtopologygraph.resumen_grafo', { nodos: nodes.length, aristas: edges.length })}
           </span>
@@ -586,7 +586,7 @@ export default function CMDBTopologyGraph({ nodes: rawNodes = [], edges: rawEdge
 
       {/* Hint */}
       {!impactSource && (
-        <div className="cmdbgrap-box-13">
+        <div className="cmdbgrap-rotulo-detalle">
           {t('cmdbtopologygraph.haz_clic_en_cualquier_nodo_para_analizar')}
         </div>
       )}

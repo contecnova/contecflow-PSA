@@ -1,265 +1,151 @@
 /* Skeletons.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
-.uiskel-stack-1 {
+.uiskel-envoltorio {
   display: flex;
   flex-direction: column;
   gap: 0;
 }
-.uiskel-stack-2 {
+.uiskel-pila-compacta {
   display: flex;
   flex-direction: column;
   gap: var(--space-1-5);
 }
-.uiskel-box-1 {
-  height: 10px;
-  width: 35%;
-  opacity: 0.6;
-}
-.uiskel-sp-1 {
+.uiskel-relleno-grande {
   padding: var(--space-8);
 }
-.uiskel-sp-2 {
+.uiskel-margen-inferior-grande {
   margin-bottom: var(--space-8);
 }
-.uiskel-box-2 {
-  width: 160px;
-  height: 24px;
-  margin-bottom: var(--space-2);
-}
-.uiskel-box-3 {
-  width: 280px;
-  height: 12px;
-  opacity: 0.6;
-}
-.uiskel-grid-1 {
+.uiskel-rejilla-seis-columnas {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
   gap: var(--space-3);
   margin-bottom: var(--space-5);
 }
-.uiskel-grid-2 {
+.uiskel-rejilla-tres-columnas {
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;
   gap: var(--space-4);
   margin-bottom: var(--space-4);
 }
-.uiskel-grid-3 {
+.uiskel-rejilla-principal-lateral {
   display: grid;
   grid-template-columns: 2fr 1fr;
   gap: var(--space-4);
 }
-.uiskel-box-4 {
-  height: 260px;
-  animation-delay: 0.5s;
-}
-.uiskel-box-5 {
-  height: 260px;
-  animation-delay: 0.57s;
-}
-.uiskel-sp-3 {
+.uiskel-relleno-grande-cuadrado {
   padding: var(--space-8) var(--space-8);
 }
-.uiskel-sp-4 {
+.uiskel-margen-inferior-medio {
   margin-bottom: var(--space-6);
 }
-.uiskel-box-6 {
-  width: 200px;
-  height: 22px;
-  margin-bottom: var(--space-2);
-}
-.uiskel-box-7 {
-  width: 360px;
-  height: 12px;
-  opacity: 0.6;
-}
-.uiskel-row-1 {
+.uiskel-barra-filtros {
   display: flex;
   gap: var(--space-3);
   margin-bottom: var(--space-5);
 }
-.uiskel-box-8 {
-  margin-left: auto;
-  width: 130px;
-  height: 34px;
-}
-.uiskel-box-9 {
+.uiskel-contenedor-superficie {
   background: var(--surface-2);
   border-radius: var(--radius-lg);
   overflow: hidden;
   border: 1px solid var(--surface-3);
 }
-.uiskel-grid-4 {
+.uiskel-rejilla-tabla {
   display: grid;
   grid-template-columns: 2.5fr 1.5fr 1fr 80px 100px 100px;
   gap: var(--space-4);
   padding: var(--space-3) var(--space-5);
   border-bottom: 1px solid var(--surface-3);
 }
-.uiskel-row-2 {
+.uiskel-cabecera-pagina {
   margin-bottom: var(--space-6);
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
 }
-.uiskel-box-10 {
-  width: 180px;
-  height: 22px;
-  margin-bottom: var(--space-2);
-}
-.uiskel-box-11 {
-  width: 300px;
-  height: 12px;
-  opacity: 0.6;
-}
-.uiskel-box-12 {
-  width: 140px;
-  height: 36px;
-}
-.uiskel-grid-5 {
+.uiskel-rejilla-tarjetas {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
   gap: var(--space-4);
 }
-.uiskel-sp-5 {
+.uiskel-relleno-amplio {
   padding: var(--space-6) var(--space-8);
 }
-.uiskel-row-3 {
+.uiskel-barra-herramientas {
   display: flex;
   gap: var(--space-3);
   margin-bottom: var(--space-4);
 }
-.uiskel-box-13 {
-  width: 180px;
-  height: 22px;
-}
-.uiskel-row-4 {
+.uiskel-acciones-derecha {
   margin-left: auto;
   display: flex;
   gap: var(--space-2);
+  align-items: center;
 }
-.uiskel-grid-6 {
+.uiskel-rejilla-menu-contenido {
   display: grid;
   grid-template-columns: 260px 1fr;
   border: 1px solid var(--surface-3);
   border-radius: var(--radius-md);
   overflow: hidden;
 }
-.uiskel-row-5 {
+.uiskel-fila-lista {
   padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--surface-3);
-  height: 44px;
+  min-height: 44px;
   display: flex;
   align-items: center;
 }
-.uiskel-box-14 {
+.uiskel-contenedor-fondo-base {
   background: var(--surface-1);
 }
-.uiskel-row-6 {
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--surface-3);
-  height: 44px;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.uiskel-sp-6 {
+.uiskel-relleno-vertical-medio {
   padding: var(--space-5) var(--space-8);
 }
-.uiskel-row-7 {
-  display: flex;
-  gap: var(--space-3);
-  margin-bottom: var(--space-5);
-  align-items: center;
-}
-.uiskel-box-15 {
-  width: 160px;
-  height: 22px;
-}
-.uiskel-row-8 {
-  margin-left: auto;
-  display: flex;
-  gap: var(--space-2);
-  align-items: center;
-}
-.uiskel-grid-7 {
+.uiskel-rejilla-cuatro-columnas {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: var(--space-3);
   margin-bottom: var(--space-5);
 }
-.uiskel-sp-7 {
-  padding: var(--space-6) var(--space-8);
-}
-.uiskel-box-16 {
-  width: 340px;
-  height: 12px;
-  opacity: 0.6;
-}
-.uiskel-grid-8 {
+.uiskel-rejilla-dos-paneles {
   display: grid;
   grid-template-columns: 1.6fr 1fr;
   gap: var(--space-4);
 }
-.uiskel-box-17 {
-  height: 280px;
-}
-.uiskel-box-18 {
-  height: 280px;
-  animation-delay: 0.2s;
-}
 
-.uiskel-grid-9 {
+.uiskel-rejilla-fila-tabla {
   display: grid;
   gap: var(--space-4);
   padding: var(--space-4) var(--space-5);
   border-bottom: 1px solid var(--surface-3);
   align-items: center;
 }
-.uiskel-box-19 {
-  height: 88px;
-}
-.uiskel-box-20 {
-  height: 220px;
-}
-.uiskel-box-21 {
-  height: 34px;
-}
-.uiskel-box-22 {
-  height: 10px;
-}
-.uiskel-box-23 {
-  height: 180px;
-}
-.uiskel-box-24 {
-  height: 32px;
-}
-.uiskel-box-25 {
-  height: 20px;
-}
-.uiskel-box-26 {
-  height: 80px;
-}
-.uiskel-box-27 {
-  height: 92px;
-}
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
 .skeletons-rejilla-dinamica {
   grid-template-columns: var(--skeletons-grid-template-columns);
 }
-.skeletons-bloque-ancho {
-  width: var(--skeletons-width);
-}
-.skeletons-bloque-ancho-retardo {
-  width: var(--skeletons-width);
-  animation-delay: var(--skeletons-animation-delay);
-}
-.skeletons-bloque-retardo {
-  animation-delay: var(--skeletons-animation-delay);
-}
-.skeletons-bloque-ancho-retardo-margen {
-  margin-left: var(--skeletons-margin-left);
-  width: var(--skeletons-width);
-  animation-delay: var(--skeletons-animation-delay);
-}
 
 /* <<< estilos-en-linea */
+
+/* ESQUELETO (21-12-2026, PENDIENTE 99): las medidas son variantes con nombre de `<Esqueleto>`; el ancho de cada
+   pieza llega por `--skeletons-width` (calculado) y el retraso por `--skeletons-animation-delay`. Ninguna clase
+   `uiskel-*` pone alto ni ancho (vigilante `esqueletoAMano`). */
+:is(.skeleton-line, .skeleton-rect).ui-esqueleto--fina { height: 10px; }
+:is(.skeleton-line, .skeleton-rect).ui-esqueleto--linea { height: 12px; }
+:is(.skeleton-line, .skeleton-rect).ui-esqueleto--texto { height: 14px; }
+:is(.skeleton-line, .skeleton-rect).ui-esqueleto--etiqueta { height: 20px; }
+:is(.skeleton-line, .skeleton-rect).ui-esqueleto--titulo { height: 22px; }
+:is(.skeleton-line, .skeleton-rect).ui-esqueleto--control { height: var(--alto-control-sm); }
+:is(.skeleton-line, .skeleton-rect).ui-esqueleto--kpi { height: 88px; }
+:is(.skeleton-line, .skeleton-rect).ui-esqueleto--bloque { height: 180px; }
+:is(.skeleton-line, .skeleton-rect).ui-esqueleto--tarjeta { height: 220px; }
+:is(.skeleton-line, .skeleton-rect).ui-esqueleto--panel { height: 270px; }
+:is(.skeleton-line, .skeleton-rect).ui-esqueleto--ancho { width: var(--skeletons-width); }
+.ui-esqueleto--retardo { animation-delay: var(--skeletons-animation-delay); }
+.ui-esqueleto--tenue { opacity: 0.6; }
+/* Colocación (no medidas). */
+.uiskel-al-final { margin-left: auto; }
+.uiskel-barra-filtros--centrada { align-items: center; }
+.uiskel-fila-lista--barra { gap: var(--space-2); }
+.skeletons-desplazada { padding-inline-start: calc(var(--space-4) + var(--skeletons-margin-left)); }

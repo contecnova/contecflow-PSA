@@ -23,7 +23,7 @@ export default function EditorDeCondiciones({ valor, onChange, def, catalogo }: 
   return (
     <div className="u-stack-12">
       {valor.conditions.map((c, i) => (
-        <div key={i} className="dem-rejilla">
+        <div key={i} className="ui-rejilla-campos dem-rejilla">
           <Select label={t('demanda.cfg_condicion_campo')} value={c.field} onChange={e => poner(i, { ...c, field: e.target.value })} options={campos} />
           <Select label={t('demanda.cfg_condicion_op')} placeholder={false} value={c.op} onChange={e => poner(i, { ...c, op: e.target.value })} options={opcionesDe(t, 'op', ops)} />
           <Input label={t('demanda.cfg_condicion_valor')} value={c.value === null || c.value === undefined ? '' : String(c.value)} onChange={e => poner(i, { ...c, value: aValor(e.target.value) })} />
@@ -31,7 +31,7 @@ export default function EditorDeCondiciones({ valor, onChange, def, catalogo }: 
         </div>
       ))}
       <div><Button size="sm" variant="subtle" icon={<Plus />} onClick={() => onChange({ ...valor, conditions: [...valor.conditions, { field: def.fields[0]?.key ?? '', op: ops[0], value: '' }] })}>{t('demanda.cfg_anadir_condicion')}</Button></div>
-      <div className="dem-rejilla">
+      <div className="ui-rejilla-campos dem-rejilla">
         <Select label={t('demanda.cfg_match')} placeholder={false} value={valor.match} onChange={e => onChange({ ...valor, match: e.target.value })} options={opcionesDe(t, 'match', ['any', 'all'])} />
         <Input label={t('demanda.cfg_etiqueta_politica')} value={valor.policy_tag ?? ''} onChange={e => onChange({ ...valor, policy_tag: e.target.value || undefined })} />
       </div>

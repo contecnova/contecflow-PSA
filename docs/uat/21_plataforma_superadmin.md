@@ -155,6 +155,9 @@ Alcance: lo que solo puede hacer el superadmin (`admin` de la demo): gestión de
   2. Revisar el listado y la auditoría.
 - **Esperado:**
   - La empresa desaparece y la purga consta en auditoría de plataforma. Una empresa con bloqueo legal no se purga.
+  - Sus ficheros tampoco quedan: la carpeta `documents/<empresa>/` del almacén (disco o S3, y su S3 propio si lo
+    tenía) ya no existe y el resultado de la tarea dice cuántos ficheros se borraron y cuántos fallaron (PENDIENTE 99).
+    Los de otras empresas siguen ahí.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-PLA-016 · Entrar como una empresa

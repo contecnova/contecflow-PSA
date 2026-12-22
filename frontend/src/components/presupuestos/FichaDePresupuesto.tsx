@@ -16,7 +16,7 @@ import { Bar, CartesianGrid, Legend, Line, ComposedChart, ResponsiveContainer, T
 import { Pencil, Trash2, MessageSquareText, AlertTriangle } from 'lucide-react'
 import { presupuestosApi } from '../../services/api'
 import type { ComparacionDePresupuestos, FichaPresupuesto, Partida } from '../../services/api'
-import { Button, Modal, Spinner, Tabs, Select, TablaSimple, Pulsable, EmptyState, StatusBadge } from '../ui'
+import { Button, Modal, Spinner, Tabs, Select, TablaSimple, Pulsable, EmptyState, StatusBadge, BarraDeProgreso, tonoDeToken } from '../ui'
 import IaYHerramientas from './IaYHerramientas'
 import EnlaceAFicha from '../fichas/EnlaceAFicha'
 import FormularioDePresupuesto from './FormularioDePresupuesto'
@@ -84,17 +84,17 @@ export default function FichaDePresupuesto({ id, onClose, onAbrir }: { id: strin
     <Modal open onClose={onClose} size="xl" title={p ? `${p.name} · v${p.version}${p.escenario !== 'base' ? ` · ${p.escenario}` : ''}` : '…'}
       subtitle={p ? `${t(`pres.ambito_${p.ambito}`)}${ambitoTexto ? ` · ${ambitoTexto}` : ''} · ${fmtMonth(p.periodo_desde)} – ${fmtMonth(p.periodo_hasta)}` : undefined}>
       {q.isLoading ? <Spinner /> : q.isError ? <div role="alert" className="u-danger">{extractErr(q.error, GENERIC_ERROR_FALLBACK)}</div> : p && (
-        <div className="fidepr-stack-1">
-          <div className="fidepr-row-1">
-            <span className="fidepr-box-13 ficha-de-presupuesto-valor-coloreado" style={{ '--ficha-de-presupuesto-color': colorDeEstado(p.estado) } as CSSProperties}>{t(`pres.estado_${p.estado}`)}</span>
+        <div className="fidepr-envoltorio">
+          <div className="fidepr-fila-cabecera">
+            <StatusBadge color={colorDeEstado(p.estado)} caps={false}>{t(`pres.estado_${p.estado}`)}</StatusBadge>
             <span className="u-sm">{t('pres.gasto')}: <strong>{dinero(p.total_plan)}</strong></span>
             {p.total_ingreso > 0 && <>
               <span className="u-sm">{t('pres.ingreso')}: <strong>{dinero(p.total_ingreso)}</strong></span>
-              <span className={`fidepr-txt-4 ${p.informe.margen_plan < 0 ? 'ficha-de-presupuesto-negativo' : 'ficha-de-presupuesto-positivo'}`}>{t('pres.margen')}: <strong>{dinero(p.informe.margen_plan)}</strong></span>
+              <span className={`fidepr-margen ${p.informe.margen_plan < 0 ? 'ficha-de-presupuesto-negativo' : 'ficha-de-presupuesto-positivo'}`}>{t('pres.margen')}: <strong>{dinero(p.informe.margen_plan)}</strong></span>
             </>}
             <span className="u-sm">{t('pres.real')}: <strong>{dinero(p.informe.total_real)}</strong></span>
             <span className="u-sm">{t('pres.prevision')}: <strong>{dinero(p.informe.prevision_cierre)}</strong></span>
-            <span className="fidepr-row-2">
+            <span className="fidepr-acciones-derecha">
               {p.puedo_editar && <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setEditando(true)}>{t('presup88.editar_cabecera')}</Button>}
               {p.puedo_editar && <Button size="sm" loading={ocupado === 'enviar'} onClick={() => accion('enviar', () => presupuestosApi.enviar(p.id))}>{t('pres.enviar')}</Button>}
               {p.estado !== 'borrador' && p.estado !== 'enviado' && <Button size="sm" variant="secondary" loading={ocupado === 'version'} onClick={() => accion('version', () => presupuestosApi.nuevaVersion(p.id))}>{t('pres.nueva_version')}</Button>}
@@ -111,15 +111,15 @@ export default function FichaDePresupuesto({ id, onClose, onAbrir }: { id: strin
           {!p.seguir && (() => {
             // El seguimiento vive en la versión aprobada: desde un borrador, a un clic.
             const aprobada = p.versiones.find(v => v.estado === 'aprobado' && v.id !== p.id)
-            return aprobada && <div role="status" className="fidepr-row-3">
+            return aprobada && <div role="status" className="fidepr-fila-estado">
               {t('pres.se_sigue_la_aprobada', { v: aprobada.version })}
               <Button size="sm" variant="secondary" onClick={() => onAbrir(aprobada.id)}>{t('pres.abrir_aprobada')}</Button>
             </div>
           })()}
           {divisas.data?.antiguos && divisas.data.ultima_fecha && (
             <Aviso tono="aviso">{t('pres.aviso_tipos_antiguos', { dias: divisas.data.dias_sin_actualizar ?? 0 })}</Aviso>)}
-          {p.aviso_techo_del_padre && <div role="alert" className="fidepr-txt-1"><AlertTriangle size={14} aria-hidden="true" /> {p.aviso_techo_del_padre}</div>}
-          {p.motivo_rechazo && <div role="alert" className="fidepr-txt-2">{t('pres.rechazado_por')}: {p.motivo_rechazo}</div>}
+          {p.aviso_techo_del_padre && <div role="alert" className="fidepr-aviso-advertencia"><AlertTriangle size={14} aria-hidden="true" /> {p.aviso_techo_del_padre}</div>}
+          {p.motivo_rechazo && <div role="alert" className="fidepr-aviso-rechazo">{t('pres.rechazado_por')}: {p.motivo_rechazo}</div>}
           {p.puedo_aprobar && (
             <div className="ficha-de-presupuesto-bloque-motivo">
               <Input aria-label={t('pres.motivo')} placeholder={t('pres.motivo_ayuda')} value={motivo} onChange={e => setMotivo(e.target.value)} className="fodepa-campo--flex1" />
@@ -128,7 +128,7 @@ export default function FichaDePresupuesto({ id, onClose, onAbrir }: { id: strin
             </div>
           )}
           {p.ambito === 'proyecto_previsto' && !p.project_id && (
-            <div className="fidepr-row-4">
+            <div className="fidepr-fila-datos">
               <span className="u-text2">{t('pres.previsto_sin_real')}</span>
               <Select suelto aria-label={t('pres.vincular')} value={vincular} onChange={e => setVincular(e.target.value)} className={`${CLASE_CAMPO} fodepa-campo--w260`} placeholder={t('pres.elige_proyecto')}>
                 {(proyectos.data ?? []).map(pr => <option key={pr.id} value={pr.id}>{pr.code ? `${pr.code} — ` : ''}{pr.name}</option>)}
@@ -195,23 +195,23 @@ function Partidas({ p, dinero, onCambio }: { p: FichaPresupuesto; dinero: Dinero
     { titulo: t('pres.ingresos'), lineas: p.lineas.filter(l => l.sentido === 'ingreso') },
   ].filter(g => g.lineas.length)
   return (
-    <div className="fidepr-stack-2">
+    <div className="fidepr-pila-contenido">
       {p.lineas.length === 0 && <EmptyState compacto title={t('pres.sin_partidas')} />}
       {grupos.map(g => (
         // Tres columnas (concepto con su cálculo debajo, importe, acciones): caben
         // a 390 px sin esconder el importe tras un desplazamiento lateral.
         <div key={g.titulo}>
-          <div className="fidepr-box-1">{g.titulo}</div>
-          <TablaSimple claseTabla="cabe fidepr-box-2">
-            <colgroup><col /><col className="fidepr-box-3" /><col className={`${p.puedo_editar ? 'ficha-de-presupuesto-columna-estrecha' : 'ficha-de-presupuesto-columna-oculta'}`} /></colgroup>
+          <div className="fidepr-titulo-grupo">{g.titulo}</div>
+          <TablaSimple claseTabla="cabe fidepr-tabla-fija">
+            <colgroup><col /><col className="fidepr-columna-importe" /><col className={`${p.puedo_editar ? 'ficha-de-presupuesto-columna-estrecha' : 'ficha-de-presupuesto-columna-oculta'}`} /></colgroup>
             <thead><tr>
               <th className="fidepr-th">{t('pres.descripcion')}</th><th className="fidepr-th2">{t('pres.importe')}</th><th className="fidepr-th" aria-label={t('pres.acciones')} />
             </tr></thead>
             <tbody>{g.lineas.map(l => (
               <tr key={l.id}>
                 <td className="fidepr-td2">
-                  <div>{l.descripcion}{l.justificacion && <span aria-label={t('pres.justificacion')} className="fidepr-box-4"><MessageSquareText size={12} /></span>}
-                    {l.naturaleza === 'capex' && <span title={`${t('pres.vida_meses')}: ${l.vida_meses}`} className="fidepr-box-5">CAPEX</span>}</div>
+                  <div>{l.descripcion}{l.justificacion && <span aria-label={t('pres.justificacion')} className="fidepr-icono-nota"><MessageSquareText size={12} /></span>}
+                    {l.naturaleza === 'capex' && <StatusBadge className="fidepr-etiqueta-capex" kind="accent" outline title={`${t('pres.vida_meses')}: ${l.vida_meses}`}>CAPEX</StatusBadge>}</div>
                   <div className="u-text3-xs">
                     {t(`pres.tipo_${l.tipo}`, l.tipo)} · {resumenDelCalculo(l, t, dinero, n => fmtMoneda(n ?? 0, { moneda: l.moneda || p.currency, decimales: 2 }))} · {Object.keys(l.meses).length} {t('pres.meses').toLowerCase()}{l.mes_desde || l.mes_hasta ? ` (${l.mes_desde ? fmtMonth(`${l.mes_desde.slice(0, 7)}-01`) : ''} – ${l.mes_hasta ? fmtMonth(`${l.mes_hasta.slice(0, 7)}-01`) : ''})` : ''}
                   </div>
@@ -237,17 +237,17 @@ function Seguimiento({ p, dinero }: { p: FichaPresupuesto; dinero: Dinero }) {
   const inf = p.informe
   const conIngresos = inf.ingreso_plan > 0 || inf.ingreso_real > 0
   return (
-    <div className="fidepr-stack-1">
-      {inf.sin_real && <div role="status" className="fidepr-txt-1">{t('pres.previsto_sin_real')}</div>}
-      <div className="fidepr-grid-1">
+    <div className="fidepr-envoltorio">
+      {inf.sin_real && <div role="status" className="fidepr-aviso-advertencia">{t('pres.previsto_sin_real')}</div>}
+      <div className="fidepr-rejilla-indicadores">
         {[
           [t('pres.opex'), inf.opex_plan], [t('pres.capex'), inf.capex_plan], [t('pres.amortizacion'), inf.amortizacion_total],
           ...(conIngresos ? [[t('pres.margen_plan'), inf.margen_plan], [t('pres.margen_real'), inf.margen_real]] : []),
         ].map(([k, v]) => (
-          <div key={k as string} className="fidepr-caja"><div className="u-text3-xs">{k}</div><div className="fidepr-txt-3">{dinero(v as number)}</div></div>
+          <div key={k as string} className="fidepr-caja"><div className="u-text3-xs">{k}</div><div className="fidepr-importe">{dinero(v as number)}</div></div>
         ))}
       </div>
-      <div className="fidepr-box-6" role="img" aria-label={t('pres.plan_contra_real')}>
+      <div className="fidepr-grafico-alto" role="img" aria-label={t('pres.plan_contra_real')}>
         <ResponsiveContainer>
           <ComposedChart data={inf.meses}>
             <CartesianGrid stroke="var(--surface-3)" vertical={false} />
@@ -262,7 +262,7 @@ function Seguimiento({ p, dinero }: { p: FichaPresupuesto; dinero: Dinero }) {
           </ComposedChart>
         </ResponsiveContainer>
       </div>
-      <div className="fidepr-grid-2">
+      <div className="fidepr-rejilla-resumen">
         <div className="fidepr-tablaconscroll">
           <TablaSimple claseTabla="responsive-stack u-table">
             <thead><tr><th className="fidepr-th">{t('pres.mes')}</th><th className="fidepr-th2">{t('pres.plan')}</th><th className="fidepr-th2">{t('pres.real')}</th><th className="fidepr-th2">{t('pres.desviacion')}</th>
@@ -308,19 +308,18 @@ function Estructura({ p, dinero, onAbrir }: { p: FichaPresupuesto; dinero: Diner
       <div className="fidepr-caja">
         <div className="u-text3-xs">{t('pres.padre')}</div>
         {p.padre_ficha_id
-          ? <Pulsable onClick={() => onAbrir(p.padre_ficha_id!)} className="fidepr-box-7">{p.padre_name} · {t(`pres.ambito_${p.padre_ambito}`)}</Pulsable>
+          ? <Button variant="link" onClick={() => onAbrir(p.padre_ficha_id!)}>{p.padre_name} · {t(`pres.ambito_${p.padre_ambito}`)}</Button>
           : <div className="u-text2-sm">{t('pres.sin_padre')}</div>}
       </div>
       {te && (
         <div className="fidepr-caja">
-          <div className="fidepr-row-5">
+          <div className="fidepr-fila-extremos">
             <span>{t('pres.techo')}: <strong>{dinero(te.techo)}</strong></span>
             <span>{t('pres.consumido_por_hijos')}: <strong>{dinero(te.consumido_por_hijos)}</strong></span>
             <span className={`${te.excedido ? 'ficha-de-presupuesto-negativo' : 'ficha-de-presupuesto-positivo'}`}>{t('pres.disponible')}: <strong>{dinero(te.disponible)}</strong></span>
           </div>
-          <div role="progressbar" aria-valuenow={uso} aria-valuemin={0} aria-valuemax={100} aria-label={t('pres.techo')} className="fidepr-box-8">
-            <div className="fidepr-box-14 ficha-de-presupuesto-barra-dinamica" style={{ '--ficha-de-presupuesto-width': `${uso}%`, '--ficha-de-presupuesto-background': te.excedido ? 'var(--danger)' : `var(--${tono('presupuesto', uso) ?? 'success'})` } as CSSProperties} />
-          </div>
+          <BarraDeProgreso className="fidepr-barra-techo" alto="grueso" valor={uso} etiqueta={t('pres.techo')}
+            tono={te.excedido ? 'peligro' : tonoDeToken(tono('presupuesto', uso) ?? 'success')} />
         </div>
       )}
       {p.hijos.length > 0 ? (
@@ -401,7 +400,7 @@ function SupuestosDelPresupuesto({ p, accion, ocupado }: { p: FichaPresupuesto; 
   const [inflacion, setInflacion] = useState(String(p.supuestos.inflacion_pct ?? ''))
   const [notas, setNotas] = useState(String(p.supuestos.notas ?? ''))
   return (
-    <div className="fidepr-stack-3">
+    <div className="fidepr-pila-estrecha">
       <Input label={t('pres.inflacion')} aria-label={t('pres.inflacion')} type="number" step="any" value={inflacion} disabled={!p.puedo_editar} onChange={e => setInflacion(e.target.value)} />
       <Textarea label={t('pres.supuestos_notas')} aria-label={t('pres.supuestos_notas')} rows={4} value={notas} disabled={!p.puedo_editar} onChange={e => setNotas(e.target.value)} />
       <div className="u-text3-xs">{t('pres.supuestos_ayuda')}</div>

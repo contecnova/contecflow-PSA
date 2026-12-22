@@ -18,6 +18,7 @@ import type {
 } from '../../services/api/tipos-rendimiento'
 import { User, Users as UsersIcon, Crown, ArrowUp } from 'lucide-react'
 
+import { BarraDeProgreso } from '../../components/ui'
 // ── Formas de la API: services/api/tipos-rendimiento.ts ────────────────────
 export type Cycle = CicloDeEvaluacion
 
@@ -92,9 +93,7 @@ export function ScoreBar({ value, max = 5 }: { value: number | null | undefined;
               : 'var(--danger)'
   return (
     <div className="u-row-center-8">
-      <div className="perf-card">
-        <div className="perf-box performance-reviews-page-barra-dinamica" style={{ '--performance-reviews-page-width': `${pct}%`, '--performance-reviews-page-background': color } as CSSProperties} />
-      </div>
+      <BarraDeProgreso className="perf-card" valor={pct} color={color} />
       <span className="perf-label performance-reviews-page-valor-coloreado" style={{ '--performance-reviews-page-color': color } as CSSProperties}>{value ? Number(value).toFixed(1) : '—'}</span>
     </div>
   )

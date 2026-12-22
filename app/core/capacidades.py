@@ -338,8 +338,8 @@ CAPACIDADES: dict[str, Capacidad] = {
     # API de tarifas (`/rate-cards`, escribir): gestores, como su `require_any_manager`.
     "tarifas.gestionar": _c(GESTORES, "Crear y cambiar tablas de tarifas, entradas y excepciones"),
     "integraciones.desarrollo": _c(ADMIN_PM, "Portal de desarrolladores e importación"),
-    # API de importación masiva (`/billing-reports/import/*`): gestores.
-    "integraciones.importar": _c(GESTORES, "Importación masiva de datos (plantillas, validar, ejecutar, historial)",
+    # Historial de importaciones (`/billing-reports/import/jobs`): gestores. PENDIENTE 99: fuera la CSV antigua.
+    "integraciones.importar": _c(GESTORES, "Historial de importaciones (cada importación desde Excel confirmada; PENDIENTE 99)",
                                  sonda=_get("/api/v1/billing-reports/import/jobs", True)),
     "portal.formularios": _c(ADMIN_PM, "Formularios públicos"),
     # >>> guardas_a_capacidades (generado: scripts/codemods/guardas_a_capacidades.py --aplicar)
@@ -370,7 +370,7 @@ CAPACIDADES: dict[str, Capacidad] = {
     "cab.gestionar": _c(GESTORES, "CAB de cambios: gestionar (responsables: dirección, PM, jefes de equipo y RRHH)"),
     "cambios.responsables": _c(GESTORES, "Cambios de proyecto: gestionar (responsables: dirección, PM, jefes de equipo y RRHH)"),
     "cartera.usar": _c(INTERNOS, "Cartera: usar (personal interno)"),
-    "clientes.dirigir": _c(ADMIN_PM, "Clientes: salud del cliente (fotos y cálculo; antes guarda a mano en el cuerpo, admin y PM)"),
+    "clientes.dirigir": _c(ADMIN_PM, "Clientes: salud del cliente (fotos y cálculo; antes guarda a mano en el cuerpo, admin y PM) e importar clientes desde Excel (la regla del alta: admin y PM)"),
     "clientes.gestionar": _c(GESTORES, "Clientes y su portal: gestionar (responsables: dirección, PM, jefes de equipo y RRHH)"),
     # 24-11-2026 (docs/portal/CHAT_DEL_PORTAL.md): llamar y videollamar al cliente desde el chat del portal.
     # El cliente nunca inicia; la empresa además puede apagar llamadas y vídeo (ajustes `portal_chat`).

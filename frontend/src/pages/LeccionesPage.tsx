@@ -13,7 +13,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { BookOpenCheck, ClipboardList, Inbox, Lightbulb, Plus, Star, Target } from 'lucide-react'
 import { leccionesApi } from '../services/api'
 import type { Leccion } from '../services/api'
-import { Buscador, Button, EmptyState, KpiCard, Page, Spinner, Tabs, Pulsable, Select, Checkbox } from '../components/ui'
+import { Buscador, Button, EmptyState, KpiCard, Page, Spinner, Tabs, Pulsable, Select, Checkbox, BarraDeProgreso, StatusBadge } from '../components/ui'
 import { useAppT } from '../i18n/AppLangContext'
 import { fmtDate, fmtNumber, extractErr } from '../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
@@ -96,12 +96,12 @@ function Lista({ onAbrir, estadoInicial }: { onAbrir: (id: string) => void; esta
               <Pulsable key={l.id} type="button" onClick={() => onAbrir(l.id)} className="lecciones-page-fila-leccion">
                 <span className="lecc-label">{l.codigo}</span>
                 <span className="u-min0">
-                  <span className="lecc-label-2">{l.titulo}</span>
+                  <span className="lecc-titulo-leccion">{l.titulo}</span>
                   <span className="u-text3-xs">{t(`lec.tipo_${l.tipo}`)}{l.origen_ref ? ` · ${l.origen_ref}` : ''}</span>
                 </span>
                 <span className="u-text2">{t(`lec.cat_${l.categoria}`, l.categoria)}</span>
                 <span className="u-600 lecciones-page-valor-coloreado" style={{ '--lecciones-page-color': ColorDeEstado(l.estado) } as CSSProperties}>{t(`lec.estado_${l.estado}`)}</span>
-                <span className="lecc-label-3">{l.usos.util + l.usos.aplicada} / {l.usos.util + l.usos.aplicada + l.usos.no_aplica}</span>
+                <span className="lecc-contador-usos">{l.usos.util + l.usos.aplicada} / {l.usos.util + l.usos.aplicada + l.usos.no_aplica}</span>
               </Pulsable>
             ))}
           </div>
@@ -119,12 +119,12 @@ function Pendientes({ onCapturar }: { onCapturar: (tipo: string, id: string) => 
   if (!items.length) return <EmptyState svgIcon={<Inbox />} title={t('lec.sin_pendientes')} description={t('lec.sin_pendientes_texto')} />
   return (
     <div className="lecc-card">
-      <div className="lecc-box-2">{t('lec.pendientes_texto')}</div>
+      <div className="lecc-aviso-pendientes">{t('lec.pendientes_texto')}</div>
       {items.map(p => (
-        <div key={`${p.origen_tipo}-${p.origen_id}`} className="lecc-row-2">
-          <span className="lecc-card-2">{t(`lec.origen_${p.origen_tipo}`)}</span>
+        <div key={`${p.origen_tipo}-${p.origen_id}`} className="lecc-fila-origen">
+          <StatusBadge outline caps={false}>{t(`lec.origen_${p.origen_tipo}`)}</StatusBadge>
           <span className="lecc-label">{FICHA_DEL_ORIGEN[p.origen_tipo] ? <EnlaceAFicha tipo={FICHA_DEL_ORIGEN[p.origen_tipo]} id={p.origen_id} codigo={p.ref} /> : p.ref}</span>
-          <span className="lecc-label-4">{p.titulo}</span>
+          <span className="lecc-titulo-pendiente">{p.titulo}</span>
           <span className="u-text3-xs">{p.cerrado ? fmtDate(p.cerrado) : '—'}</span>
           <Button size="sm" onClick={() => onCapturar(p.origen_tipo, p.origen_id)}>{t('lec.capturar')}</Button>
         </div>
@@ -139,7 +139,7 @@ function Acciones({ onAbrir }: { onAbrir: (id: string) => void }) {
   const q = useQuery({ queryKey: ['lecciones', 'acciones', mias], queryFn: () => leccionesApi.acciones({ solo_mias: mias }) })
   return (
     <div>
-      <label className="lecc-label-5">
+      <label className="lecc-etiqueta-casilla">
         <Checkbox aria-label={t('lec.solo_mias')} checked={mias} onChange={(_, e) => setMias(e.target.checked)} />{t('lec.solo_mias')}
       </label>
       {q.isLoading ? <Spinner /> : (q.data?.items ?? []).length === 0
@@ -152,7 +152,7 @@ function Acciones({ onAbrir }: { onAbrir: (id: string) => void }) {
                 <span className="u-flex1">{a.descripcion}</span>
                 <span className="u-text2-xs">{a.responsable_nombre ?? t('lec.sin_responsable')}</span>
                 <span className="u-text2-xs">{t(`lec.accion_${a.estado}`)}</span>
-                <span className={`lecc-label-6 ${a.vencida ? 'lecciones-page-texto-peligro' : 'lecciones-page-texto-apagado'}`}>{a.fecha_limite ? fmtDate(a.fecha_limite) : '—'}</span>
+                <span className={`lecc-plazo ${a.vencida ? 'lecciones-page-texto-peligro' : 'lecciones-page-texto-apagado'}`}>{a.fecha_limite ? fmtDate(a.fecha_limite) : '—'}</span>
               </Pulsable>
             ))}
           </div>
@@ -175,25 +175,25 @@ function Indicadores({ onAbrir, onIr }: { onAbrir: (id: string) => void; onIr: (
         <KpiCard label={t('lec.kpi_pendientes')} value={d.pendientes_de_capturar} warning={d.pendientes_de_capturar > 0} onClick={() => onIr('pendientes')} />
         <KpiCard label={t('lec.kpi_acciones')} value={d.acciones_abiertas} sub={t('lec.kpi_vencidas', { n: d.acciones_vencidas })} danger={d.acciones_vencidas > 0} onClick={() => onIr('acciones')} />
       </div>
-      <div className="lecc-grid-2">
-        <section className="lecc-card-3">
+      <div className="lecc-rejilla-secciones">
+        <section className="lecc-seccion-borde">
           <h3 className="lecc-title">{t('lec.por_categoria')}</h3>
           {Object.entries(d.por_categoria).map(([c, n]) => {
             const max = Math.max(...Object.values(d.por_categoria), 1)
             return (
-              <div key={c} className="lecc-grid-3">
+              <div key={c} className="lecc-fila-categoria">
                 <span className="u-text2">{t(`lec.cat_${c}`, c)}</span>
-                <span className="lecc-card-4"><span className="lecc-card-5 lecciones-page-barra-dinamica" style={{ '--lecciones-page-width': `${(n / max) * 100}%` } as CSSProperties} /></span>
-                <span className="lecc-label-7">{n}</span>
+                <BarraDeProgreso alto="grueso" valor={n} max={max} etiqueta={t(`lec.cat_${c}`, c)} />
+                <span className="lecc-numero-derecha">{n}</span>
               </div>
             )
           })}
         </section>
-        <section className="lecc-card-3">
+        <section className="lecc-seccion-borde">
           <h3 className="lecc-title">{t('lec.mas_utiles')}</h3>
           {d.mas_utiles.length === 0 ? <EmptyState icon={<Star />} title={t('lec.sin_valoraciones')} />
             : d.mas_utiles.map(l => (
-              <Pulsable key={l.id} type="button" onClick={() => onAbrir(l.id)} className="lecc-btn-2">
+              <Pulsable key={l.id} type="button" onClick={() => onAbrir(l.id)} className="lecc-boton-leccion">
                 <span className="lecc-label">{l.codigo}</span><span className="u-flex1">{l.titulo}</span><span className="u-mono">{l.valoraciones_utiles}</span>
               </Pulsable>
             ))}

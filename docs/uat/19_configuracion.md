@@ -7,16 +7,16 @@ Convenciones: «auditoría» = Configuración → Seguridad y GRC → «GRC y se
 | Sección | Casos |
 |---|---|
 | Pantalla Configuración: panel, buscador, grupos, rutas antiguas | UAT-CFG-001 a UAT-CFG-006 |
-| Puesta en marcha, General, Marca, Sedes, Departamentos y áreas, Numeración | UAT-CFG-007 a UAT-CFG-024 |
+| Puesta en marcha, General, Marca, Sedes, Departamentos y áreas, Numeración | UAT-CFG-007 a UAT-CFG-024, UAT-CFG-300 a UAT-CFG-302 |
 | Empresas de la plataforma, Documentos, Almacenamiento | UAT-CFG-025 a UAT-CFG-032 |
-| Usuarios | UAT-CFG-033 a UAT-CFG-041 |
+| Usuarios | UAT-CFG-033 a UAT-CFG-041, UAT-CFG-303 a UAT-CFG-305 |
 | Roles y permisos (roles personalizados, módulos), capacidades | UAT-CFG-042 a UAT-CFG-049 |
 | Menú por defecto, Ausencias, Vacaciones, Horas extra, Mi cuaderno | UAT-CFG-050 a UAT-CFG-059 |
 | Proyectos y trabajo (Catálogos, Plantillas, Tipos de tarea, Flujos de estado, Campos personalizados, Permisos de proyecto, Entrada a la cartera) | UAT-CFG-060 a UAT-CFG-072 |
 | Service desk (Service desk, Calendarios de SLA, Diseñador de flujos, Agente autónomo, Autorresolución, Agente de voz, Cambios estándar, PIR, Software y vulnerabilidades) | UAT-CFG-073 a UAT-CFG-084 |
 | Finanzas (Tarifas, Cierre de periodos, Divisas, Estructura de coste, Proveedores, Clientes internos) | UAT-CFG-085 a UAT-CFG-096 |
 | Aprobaciones y políticas (Flujos de aprobación, Políticas y reglas, Flujos de demanda) | UAT-CFG-097 a UAT-CFG-102 |
-| IA e idiomas (Proveedores de IA, Gobierno de IA, Idiomas, Traducción, Asignación por IA, Asistente de reuniones) | UAT-CFG-103 a UAT-CFG-112 |
+| IA e idiomas (Proveedores de IA, Gobierno de IA, Idiomas, Traducción, Asignación por IA, Asistente de reuniones) | UAT-CFG-103 a UAT-CFG-112, UAT-CFG-294 y UAT-CFG-295 |
 | Integraciones (Credenciales, Firma electrónica, Fuentes de licencias, Microsoft 365, Informes de Microsoft 365, Git, Jira, Empresa: SSO/webhooks/OAuth, Registro de webhooks, Portal de desarrolladores, MCP, Ticket→PR, Importar datos) | UAT-CFG-113 a UAT-CFG-137 |
 | Seguridad y GRC (Seguridad de cuentas, Recertificación, Verificación en dos pasos, GRC y SoD, auditoría HMAC, RGPD, retención, bloqueo legal, Certificaciones, Elevación temporal, Clasificación, Cifrado, Administración del chat) | UAT-CFG-138 a UAT-CFG-180 |
 | Portal de clientes (Formularios públicos, Traducciones del portal, Chat del portal) | UAT-CFG-181 a UAT-CFG-186 |
@@ -156,7 +156,7 @@ Convenciones: «auditoría» = Configuración → Seguridad y GRC → «GRC y se
   4. Generar una factura en PDF (Facturación).
   5. Mirar la auditoría.
 - **Esperado:**
-  - El nombre y los colores nuevos se ven en el PDF. La sección no ofrece subir un logotipo ni cambia el portal de clientes.
+  - El nombre y los colores nuevos se ven en el PDF. El logotipo tiene sus casos propios (UAT-CFG-300 a UAT-CFG-302).
   - Hay una entrada de auditoría del cambio.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
@@ -167,6 +167,47 @@ Convenciones: «auditoría» = Configuración → Seguridad y GRC → «GRC y se
   1. Escribir un color que no lo es y guardar.
 - **Esperado:**
   - No se guarda o se avisa con un mensaje legible; los documentos siguen saliendo con el color anterior.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CFG-300 · Marca: subir, cambiar y quitar el logotipo (PENDIENTE 96)
+- **Ruta:** `/settings/branding` · **Rol:** admin · **Tipo:** auditoría · i18n
+- **Precondición:** sesión `admin`; un logotipo en PNG (fondo transparente) y otro en JPEG, de menos de 1 MB.
+- **Pasos:**
+  1. Abrir «Marca»: sin logotipo sale «Sin logotipo» y el texto de ayuda con los tipos admitidos y el tamaño máximo.
+  2. Pulsar «Subir logotipo» y elegir el PNG.
+  3. Mirar la cabecera de la aplicación (arriba a la izquierda), plegando y desplegando el menú lateral.
+  4. Generar una factura en PDF (Facturación) y un informe en PDF (Informes).
+  5. Pulsar «Cambiar logotipo» y elegir el JPEG; recargar la página.
+  6. Pulsar «Quitar logotipo» y confirmar.
+  7. Mirar la auditoría. Repetir los pasos 1-2 en en y zh.
+- **Esperado:**
+  - Paso 2: «Logotipo guardado»; se ve la vista previa sin deformar. Paso 3: el logotipo sustituye al icono de la cabecera, sin fondo de color y sin deformar, también con el menú plegado.
+  - Paso 4: el logotipo sale arriba a la izquierda en la factura y en el informe, encima del nombre de la empresa.
+  - Paso 5: sale el nuevo en la sección, en la cabecera y en los PDF (no el anterior, aunque estuviera en la caché del navegador).
+  - Paso 6: «Logotipo quitado»; la cabecera vuelve al icono de siempre y los PDF salen como antes, sin logotipo.
+  - Paso 7: entradas de auditoría «Actualizar» y «Eliminar» sobre la marca con el nombre «logotipo»; la de subir con el tipo, el tamaño y la huella del fichero. Ninguna pantalla enseña rutas del almacén ni identificadores. Textos traducidos en en y zh.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CFG-301 · Marca: el logotipo en el portal de clientes y solo de su empresa
+- **Ruta:** `/settings/branding` y `/portal` · **Rol:** admin y un cliente del portal · **Tipo:** funcional · seguridad
+- **Precondición:** logotipo subido (UAT-CFG-300); un cliente del portal de la empresa cuya empresa cliente no tiene logotipo propio; otra empresa de la plataforma con su propio logotipo.
+- **Pasos:**
+  1. Entrar en `/portal` con el cliente.
+  2. Con la sesión del administrador de la otra empresa, abrir en el navegador la dirección del logotipo de la primera (copiada de la vista previa de «Marca»).
+- **Esperado:**
+  - Paso 1: el portal enseña el logotipo de la empresa proveedora en su cabecera (nunca el de la otra empresa).
+  - Paso 2: «No se encuentra» (404): una empresa no ve el logotipo de otra.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CFG-302 · Marca: logotipo no válido o demasiado grande, y sin permiso
+- **Ruta:** `/settings/branding` · **Rol:** admin y `luis.vega` (employee) · **Tipo:** negativo · i18n
+- **Precondición:** un fichero SVG, un GIF, un PNG de más de 1 MB y un fichero de texto renombrado a `.png`.
+- **Pasos:**
+  1. Subir cada uno de los cuatro, en es, en y zh.
+  2. Entrar con `luis.vega` e ir a `/settings/branding`.
+- **Esperado:**
+  - Paso 1: el SVG, el GIF y el texto renombrado: «Tipo de archivo no permitido» (o «Extensión no permitida»); el grande: «El archivo supera el tamaño máximo permitido (1 MB)». Mensajes traducidos; el logotipo que hubiera no cambia.
+  - Paso 2: acceso denegado; no puede subir ni quitar el logotipo.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-CFG-014 · Sedes: alta con país, ciudad y zona horaria
@@ -256,13 +297,13 @@ Convenciones: «auditoría» = Configuración → Seguridad y GRC → «GRC y se
   - Acceso denegado.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
-### UAT-CFG-022 · La marca de los documentos no cambia el portal de clientes
+### UAT-CFG-022 · El nombre y los colores de la marca no cambian el portal de clientes
 - **Ruta:** `/settings/branding` y `/portal` · **Rol:** admin · **Tipo:** funcional
-- **Precondición:** marca cambiada en UAT-CFG-012.
+- **Precondición:** marca cambiada en UAT-CFG-012, sin logotipo subido.
 - **Pasos:**
   1. Abrir `/portal` en una ventana privada.
 - **Esperado:**
-  - El portal no cambia de aspecto: «Marca» solo actúa en los documentos que se generan (facturas, propuestas, informes).
+  - El portal no cambia de aspecto por el nombre ni por los colores: esos solo actúan en los documentos que se generan (facturas, propuestas, informes). El logotipo sí sale en el portal (UAT-CFG-301).
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-CFG-023 · Departamentos: eliminar con personas asignadas
@@ -1149,7 +1190,7 @@ Convenciones: «auditoría» = Configuración → Seguridad y GRC → «GRC y se
   3. Hacer lo mismo en la pestaña del portal y abrir el portal de clientes en ese idioma.
   4. Quitar los dos cambios.
 - **Esperado:**
-  - Se ve el texto propio en cada sitio y, al quitarlo, vuelve el original. No hay interruptores para activar o desactivar idiomas.
+  - Se ve el texto propio en cada sitio y, al quitarlo, vuelve el original. Los idiomas de la aplicación interna no se pueden desactivar; los del portal, sí (UAT-CFG-294).
   - Los cambios constan en la auditoría.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
@@ -1161,6 +1202,32 @@ Convenciones: «auditoría» = Configuración → Seguridad y GRC → «GRC y se
   2. Con `ana.torres` abrir la sección por dirección.
 - **Esperado:**
   - Cambia solo para quien lo toca, en ese navegador; `ana.torres` recibe acceso denegado a la sección.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CFG-294 · Idiomas del portal: activos y por defecto (PENDIENTE 97)
+- **Ruta:** `/settings/idiomas` > Portal · **Rol:** admin · **Tipo:** funcional · auditoría · i18n
+- **Precondición:** sesión `admin`; de fábrica, los 8 idiomas del portal activos.
+- **Pasos:**
+  1. Abrir «Idiomas», pestaña del portal: arriba, «Idiomas que ofrece el portal».
+  2. Desmarcar alemán, italiano, polaco y chino; elegir francés como idioma por defecto y pulsar «Guardar idiomas».
+  3. Desmarcar el idioma por defecto (francés).
+  4. Volver a dejar los 8 marcados y el idioma por defecto que había; guardar. Repetir los pasos 1-2 en en y zh.
+- **Esperado:**
+  - Paso 2: «Idiomas del portal guardados»; al recargar siguen así. El idioma por defecto solo deja elegir entre los marcados.
+  - Paso 3: el idioma por defecto pasa solo al primero marcado; sin ninguno marcado sale «Deja al menos un idioma activo.» y no se puede guardar.
+  - Los idiomas de la aplicación interna (español, inglés, chino) no cambian en ningún momento.
+  - En la auditoría consta cada cambio (`portal_idiomas`) con lo de antes y lo de después, quién y cuándo.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CFG-295 · Idiomas del portal: reglas del servidor y acceso denegado
+- **Ruta:** `PUT /api/v1/settings/portal-languages` · **Rol:** admin, pm · **Tipo:** negativo · seguridad
+- **Precondición:** sesión `admin` y sesión `ana.torres` (pm).
+- **Pasos:**
+  1. Con `admin`, enviar `idiomas_activos: []`; después `["es","fr"]` con `idioma_por_defecto: "de"`; después `["es","ja"]`.
+  2. Con `ana.torres`, abrir `GET /api/v1/settings/portal-languages`.
+- **Esperado:**
+  - Paso 1: 422 con código `portal_idiomas_sin_activos`, `portal_idioma_por_defecto_inactivo` y `portal_idioma_no_admitido`; nada cambia.
+  - Paso 2: acceso denegado (403).
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ### UAT-CFG-106 · Traducción en tiempo real: ajustes y prueba
@@ -1492,16 +1559,19 @@ Convenciones: «auditoría» = Configuración → Seguridad y GRC → «GRC y se
   - La prueba lista qué falla (Docker, imágenes, credencial Git, modelo) con textos legibles; los secretos solo se escriben y nunca se leen; los cambios constan en la auditoría. `ana.torres` recibe acceso denegado (solo dirección configura).
 - **Resultado:** ☐ OK ☐ KO — notas:
 
-### UAT-CFG-137 · Importar datos desde CSV con validación
-- **Ruta:** `/settings/import` · **Rol:** pm (ana.torres) · **Tipo:** negativo
-- **Precondición:** un CSV válido y otro con filas erróneas.
+### UAT-CFG-137 · Importar datos: lanzador desde Excel e historial
+- **Ruta:** `/settings/import` · **Rol:** pm (ana.torres); employee (luis.vega) · **Tipo:** funcional
+- **Precondición:** alguna importación ya confirmada y otra rechazada por errores. PENDIENTE 99 (la importación CSV antigua está retirada).
 - **Pasos:**
-  1. Abrir «Importar datos», elegir el tipo y subir el CSV con errores.
-  2. Leer el informe de validación y subir después el correcto.
-  3. Con `luis.vega` abrir la sección por dirección.
+  1. Con `ana.torres` abrir «Importar datos».
+  2. Pulsar «Importar» en «Proyectos y tareas»; descargar la plantilla y cerrar el asistente.
+  3. Bajar al historial y abrir el detalle de la importación rechazada.
+  4. Con `luis.vega` abrir la sección por dirección y llamar a `GET /api/v1/billing-reports/import/jobs`.
 - **Esperado:**
-  - El erróneo se rechaza con la lista de filas y motivos en castellano sin importar nada; el correcto importa y queda en el historial con la auditoría.
-  - `luis.vega` recibe acceso denegado.
+  - La tabla lista los seis tipos (clientes y contactos, personas, proyectos y tareas, activos, imputaciones de horas, gastos) con su descripción; solo tienen botón los que la persona puede dar de alta a mano. El asistente es el mismo de cada pantalla (Excel, vista previa, todo o nada).
+  - El historial muestra tipo, fecha, quién, estado, filas, altas por tipo, repetidas y errores; nunca nombres de fichero ni identificadores. El detalle de la rechazada da fila, columna y motivo en el idioma de la persona.
+  - `luis.vega` recibe acceso denegado en la página y 403 en el historial (sus horas y gastos los importa con el botón «Importar» de `/time` y `/expenses`, UAT-MIT-266 y UAT-MIT-267).
+  - Las rutas antiguas `/billing-reports/import/template|validate|execute` responden 404/405.
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ## Seguridad y GRC
@@ -2327,4 +2397,41 @@ Convenciones: «auditoría» = Configuración → Seguridad y GRC → «GRC y se
   1. Importar el fichero dañado en la tabla, en es, en y zh.
 - **Esperado:**
   - Sale «No se puede leer el fichero: no es un Excel válido o está dañado» en cada idioma (422 `fichero_ilegible`), no un error interno; la tabla no cambia.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CFG-303 · Importar personas desde Excel
+- **Ruta:** `/settings/users` (botón «Importar») · **Rol:** admin · **Tipo:** funcional
+- **Precondición:** existe ana.torres. PENDIENTE 98.
+- **Pasos:**
+  1. Pulsar «Importar», «Descargar plantilla» y rellenar: fila 2 «jefa.nueva@…» (rol Jefe de proyecto); fila 3 «persona.nueva@…» con responsable «jefa.nueva@…» y departamento «Consultoría»; fila 4 el correo de ana.torres.
+  2. Subirlo, revisar e importar.
+- **Esperado:**
+  - El aviso dice que el fichero lleva datos personales y no se guarda.
+  - Revisión: filas 2 y 3 «Nueva», fila 4 «Ya existe» (no se cambia).
+  - Resultado «Personas: 2». La persona de la fila 3 tiene a la de la fila 2 como responsable y su departamento.
+  - Un responsable que no existe, o una persona que es su propia responsable, sale como error de su fila; un rol «Externo» no se admite (se da de alta desde su proveedor).
+  - Auditoría: «CREATE» de cada persona con origen importación, el cambio de responsable y el «IMPORT» con el resumen.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CFG-304 · Importar personas: permisos y otra empresa
+- **Ruta:** `/settings/users` · **Rol:** hr (rrhh); admin de otra empresa · **Tipo:** seguridad
+- **Precondición:** dos empresas en la demo. PENDIENTE 98.
+- **Pasos:**
+  1. Con rrhh, buscar el botón «Importar» de personas y llamar a la API de plantilla, vista previa y confirmación.
+  2. Con el admin de la otra empresa, importar una persona cuyo correo ya usa la primera empresa y otra con un responsable de la primera empresa.
+- **Esperado:**
+  - Paso 1: no hay botón; la API responde 403.
+  - Paso 2: el responsable de la otra empresa sale «No hay ninguno con…» en la revisión; el correo ya usado sale al importar como «Email ya registrado» con su fila, sin decir de qué empresa es, y no se crea nadie.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CFG-305 · Alta o cambio de correo ya usado en otra empresa
+- **Ruta:** `/settings/users` · **Rol:** admin · **Tipo:** seguridad
+- **Precondición:** dos empresas en la demo; una persona de la segunda con correo conocido. PENDIENTE 99.
+- **Pasos:**
+  1. Con el admin de la primera empresa, dar de alta una persona con el correo (o el nombre de usuario) de la de la segunda.
+  2. Cambiar el correo de una persona de la primera empresa a ese mismo correo.
+  3. Dar de alta otra persona con un correo libre.
+- **Esperado:**
+  - Pasos 1 y 2: aviso «Email ya registrado» (o «El usuario ya existe»), sin decir de qué empresa ni de quién es; no se crea ni cambia nada. Nunca un error genérico.
+  - Paso 3: el alta funciona (la pantalla sigue sirviendo tras el aviso).
 - **Resultado:** ☐ OK ☐ KO — notas:

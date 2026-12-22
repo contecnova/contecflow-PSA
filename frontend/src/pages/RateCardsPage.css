@@ -2,7 +2,6 @@
    16-11-2026: rehecho; fuera los campos grises, los botones propios, las
    filas cebreadas en línea y las cifras monoespaciadas. */
 
-
 .rc-check {
   display: flex;
   align-items: center;
@@ -54,7 +53,6 @@
 .rc-tabla-scroll { overflow-x: auto; }
 .rc-tabla { width: 100%; border-collapse: collapse; font-size: var(--text-sm); }
 .rc-th {
-  padding: var(--space-3) var(--space-4);
   text-align: left;
   background: var(--surface-3);
   color: var(--text-3);
@@ -65,7 +63,7 @@
 }
 .rc-tr + .rc-tr { border-top: 1px solid var(--surface-4); }
 .rc-tr:hover { background: var(--surface-3); }
-.rc-td { padding: var(--space-3) var(--space-4); color: var(--text-1); vertical-align: middle; }
+.rc-td { color: var(--text-1); vertical-align: middle; }
 .rc-td--nombre { font-weight: 600; }
 .rc-td--cifra { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .rc-td--fuerte { font-weight: 700; color: var(--accent); }

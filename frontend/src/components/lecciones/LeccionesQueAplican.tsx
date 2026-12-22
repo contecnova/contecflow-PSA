@@ -52,20 +52,20 @@ export default function LeccionesQueAplican({ contexto, id, campos }: {
     <section aria-label={t('lec.que_aplican')} className="ds-card ds-card--compacto">
       <div className="u-row-center-8">
         <Lightbulb size={16} color="var(--warning)" aria-hidden />
-        <strong className="lequap-txt-1">{t('lec.que_aplican')}</strong>
+        <strong className="lequap-titulo">{t('lec.que_aplican')}</strong>
         {q.data && <span className="u-text3-xs">{t('lec.de_evaluadas', { n: items.length, total: q.data.evaluadas })}</span>}
       </div>
       {q.isLoading ? <Spinner size={16} />
-        : q.isError ? <div role="alert" className="lequap-txt-2">{extractErr(q.error, GENERIC_ERROR_FALLBACK)}</div>
+        : q.isError ? <div role="alert" className="lequap-mensaje-error">{extractErr(q.error, GENERIC_ERROR_FALLBACK)}</div>
         : items.length === 0 ? <EmptyState compacto title={t('lec.ninguna_aplica')} /> : items.map(r => (
-          <article className={`lequap-sp-1 lecciones-que-aplican-leccion${r.tipo === 'evitar' ? ' lecciones-que-aplican-leccion--evitar' : ''}`} key={r.id}>
-            <Pulsable onClick={() => setAbierta(r.id)} className="lequap-box-1">
+          <article className={`lequap-leccion lecciones-que-aplican-leccion${r.tipo === 'evitar' ? ' lecciones-que-aplican-leccion--evitar' : ''}`} key={r.id}>
+            <Pulsable onClick={() => setAbierta(r.id)} className="lequap-boton-leccion">
               {r.frase}
             </Pulsable>
-            <div className="lequap-row-1">
+            <div className="lequap-fila-etiquetas">
               <span className="lequap-chip2">{r.codigo}</span>
               {r.motivos.map(m => <span key={m.clave} className="lequap-chip">{t(`lec.motivo_${m.clave}`)}{m.detalle?.length ? `: ${m.detalle.join(', ')}` : ''}</span>)}
-              <span className="lequap-row-2"><VotosDeLeccion mio={r.mi_valoracion} onVotar={v => valorar(r, v)} /></span>
+              <span className="lequap-votos"><VotosDeLeccion mio={r.mi_valoracion} onVotar={v => valorar(r, v)} /></span>
             </div>
           </article>
         ))}

@@ -298,7 +298,10 @@ perdido rutas que hoy tiene. La sección se ve igual que antes: la tapa
 `puedeVerSeccion` por la ruta `/settings/<sección>` (`blocked_routes`). Tarifas e
 Importación siguen apareciendo solo a dirección y PM (`tarifas.config`,
 `integraciones.desarrollo`); su API escribe con `tarifas.gestionar` e
-`integraciones.importar` (gestores), los mismos roles que sus `require_*` de antes.
+`integraciones.importar` (gestores), los mismos roles que sus `require_*` de antes. Desde el 21-12-2026
+(PENDIENTE 99) Importación es el lanzador de la importación desde Excel (cada tipo con la capacidad de su alta) y
+el historial (`integraciones.importar`, solo lectura); la importación CSV antigua se retiró
+(docs/IMPORTAR_DESDE_EXCEL.md).
 Calendarios SLA: la sección y su API piden `sd.disenar_flujos` (dirección y PM).
 El derecho de vacaciones de una persona (Personas → Vacaciones) queda auditado
 (`vacation_balance`, antes y después, quién). Test:

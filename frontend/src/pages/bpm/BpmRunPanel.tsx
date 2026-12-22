@@ -77,7 +77,7 @@ function CampoDeFormulario({ campo, valor, onChange }: { campo: CampoBpmn; valor
   if (campo.type === 'user') {
     return (
       <div>
-        <div className="bprupa-txt-1">{etiqueta}</div>
+        <div className="bprupa-rotulo-campo">{etiqueta}</div>
         <UserSelect value={String(valor ?? '')} onChange={id => onChange(id)} required={campo.required} />
       </div>
     )
@@ -131,7 +131,7 @@ function CompleteModal({ step, onClose }: { step: InboxStep; onClose: () => void
           <div className={step.overdue ? 'bpm-vencida' : 'u-text2-sm'}>{t('bpm.plazo_dp')} {fmtDateTime(step.sla_due_at)}</div>
         )}
         {step.variables && Object.keys(step.variables).length > 0 && (
-          <div className="ds-codigo ds-codigo--bloque bprupa-box-1">
+          <div className="ds-codigo ds-codigo--bloque bprupa-bloque-codigo">
             {Object.entries(step.variables).map(([k, v]) => <div key={k}>{k} = {String(v)}</div>)}
           </div>
         )}
@@ -147,7 +147,7 @@ function CompleteModal({ step, onClose }: { step: InboxStep; onClose: () => void
         )}
         {esDecision && multiple && (
           <fieldset className="ds-grupo-opciones">
-            <legend className="bprupa-txt-1">{t('bpm.elige_salidas')}</legend>
+            <legend className="bprupa-rotulo-campo">{t('bpm.elige_salidas')}</legend>
             {opciones.map(o => (
               <Checkbox key={o.flow_id} label={traducirTexto(t, lang, o.name)} checked={salidas.includes(o.flow_id)}
                 onChange={m => setSalidas(prev => m ? [...prev, o.flow_id] : prev.filter(x => x !== o.flow_id))} />
@@ -202,7 +202,7 @@ function ReasignarModal({ instanceId, step, onClose }: { instanceId: string; ste
   return (
     <Modal open title={`${t('bpm.reasignar')} — ${step.name ? traducirTexto(t, lang, step.name) : t('legible.paso_sin_nombre')}`} onClose={onClose} size="sm">
       <div className="u-stack-12">
-        <div className="bprupa-txt-1">{t('bpm.asignar_a')}</div>
+        <div className="bprupa-rotulo-campo">{t('bpm.asignar_a')}</div>
         <UserSelect value={persona} onChange={id => setPersona(id)} placeholder={t('bpm.sin_asignar')} />
         <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
@@ -249,7 +249,7 @@ function InstanceModal({ id: inicial, onClose }: { id: string; onClose: () => vo
   // xl: traza completa de la instancia (pasos, tiempos, variables); no cabe en lg sin recortar columnas.
   return (
     <Modal open title={`${t('bpm.instancia')}${data?.process_name ? ` — ${data.process_name}` : ''}`} onClose={onClose} size="xl">
-      {isError ? <div role="alert" className="bprupa-box-2">{t('bpm.error_cargar_instancia')}</div>
+      {isError ? <div role="alert" className="bprupa-mensaje-error">{t('bpm.error_cargar_instancia')}</div>
         : isLoading || !data ? <Spinner /> : (
         <div className="u-stack-10">
           <div className="u-sm">
@@ -257,7 +257,7 @@ function InstanceModal({ id: inicial, onClose }: { id: string; onClose: () => vo
             {' · '}v{data.version}
             {data.business_key ? ` · ${t('bpm.clave_de_negocio')}: ${data.business_key}` : ''}
             {data.started_by_name ? ` · ${t('bpm.iniciada_por', { name: data.started_by_name })}` : ''}
-            {motivo && <div role="alert" className="bprupa-box-2">{motivo}</div>}
+            {motivo && <div role="alert" className="bprupa-mensaje-error">{motivo}</div>}
           </div>
           <BpmDiagrama xml={version?.bpmn_xml}
             activos={pasos.filter(s => s.status === 'active' && s.wait_kind !== 'incident').map(s => s.element_id)}
@@ -340,11 +340,11 @@ export function BpmInbox(): JSX.Element {
       .some(v => (v || '').toLowerCase().includes(texto)))
   }, [inbox, q])
   return (
-    <section className="ds-card bprupa-sp-1">
-      <h3 className="bprupa-box-3">{t('bpm.mi_bandeja')}</h3>
+    <section className="ds-card">
+      <h3 className="bprupa-titulo-seccion">{t('bpm.mi_bandeja')}</h3>
       {inbox.length > 0 && <FiltrosDeLista buscador={<Buscador value={q} onChange={setQ} placeholder={t('bpm.buscar_tarea')} aria-label={t('bpm.buscar_tarea')} />} />}
       {isLoading ? <Spinner /> : isError ? (
-        <div role="alert" className="bprupa-box-2">{t('bpm.error_cargar_bandeja')}</div>
+        <div role="alert" className="bprupa-mensaje-error">{t('bpm.error_cargar_bandeja')}</div>
       ) : inbox.length === 0 ? (
         <EmptyState icon={<Inbox />} title={t('bpm.bandeja_vacia')} description={t('bpm.bandeja_vacia_desc')} />
       ) : (
@@ -360,7 +360,7 @@ export function BpmInbox(): JSX.Element {
                 <td className="u-text2">{textoAsignacion(t, s)}</td>
                 <td className={s.overdue ? 'bpm-vencida u-xs' : 'u-xs'}>{s.sla_due_at ? fmtDateTime(s.sla_due_at) : '—'}</td>
                 <td className="u-xs">{fmtDateTime(s.created_at)}</td>
-                <td className="bprupa-txt-2"><Button onClick={() => setCompleting(s)}>{s.wait_kind === 'decision' ? t('bpm.decidir') : t('bpm.completar')}</Button></td>
+                <td className="bprupa-celda-acciones"><Button onClick={() => setCompleting(s)}>{s.wait_kind === 'decision' ? t('bpm.decidir') : t('bpm.completar')}</Button></td>
               </tr>
             ))}
           </tbody>
@@ -383,9 +383,9 @@ export function BpmMetricas({ processId }: { processId?: string }): JSX.Element 
   const atascadas = useRef<HTMLDivElement>(null)
   const horas = (v: number | null | undefined) => (v == null ? '—' : t('bpm.n_horas', { n: v }))
   return (
-    <section className="ds-card bprupa-sp-1">
-      <h3 className="bprupa-box-3">{t('bpm.metricas')}</h3>
-      {isLoading ? <Spinner /> : isError || !data ? <div role="alert" className="bprupa-box-2">{t('bpm.error_cargar_metricas')}</div> : (
+    <section className="ds-card">
+      <h3 className="bprupa-titulo-seccion">{t('bpm.metricas')}</h3>
+      {isLoading ? <Spinner /> : isError || !data ? <div role="alert" className="bprupa-mensaje-error">{t('bpm.error_cargar_metricas')}</div> : (
         <div className="u-stack-12">
           <div className="bpm-kpis">
             <KpiCard icon={<Activity />} label={t('bpm.iniciadas_n_dias', { n: data.days })} value={data.started} />
@@ -433,17 +433,17 @@ export default function BpmRunPanel() {
   })
   const filtrando = !!q.trim() || !!estado
   return (
-    <div className="bprupa-stack-1">
+    <div className="bprupa-lista-desplazable">
       <BpmInbox />
       <BpmMetricas />
-      <section className="ds-card bprupa-sp-1">
-        <h3 className="bprupa-box-3">{t('bpm.instancias')}</h3>
+      <section className="ds-card">
+        <h3 className="bprupa-titulo-seccion">{t('bpm.instancias')}</h3>
         <FiltrosDeLista buscador={<Buscador value={q} onChange={setQ} retardo={300} placeholder={t('bpm.buscar_instancia')} aria-label={t('bpm.buscar_instancia')} />}>
           <SelectRico aria-label={t('bpm.estado')} valor={estado} onChange={setEstado}
             opciones={[{ valor: '', etiqueta: t('bpm.todos_los_estados') }, ...ESTADOS.map(e => ({ valor: e, etiqueta: textoEstado(t, e) }))]} />
         </FiltrosDeLista>
         {loadingInst ? <Spinner /> : isError ? (
-          <div role="alert" className="bprupa-box-2">{t('bpm.error_cargar_instancias')}</div>
+          <div role="alert" className="bprupa-mensaje-error">{t('bpm.error_cargar_instancias')}</div>
         ) : instances.length === 0 ? (
           <EmptyState icon={<Activity />} title={filtrando ? t('bpm.sin_instancias_filtro') : t('bpm.sin_instancias')} description={filtrando ? undefined : t('bpm.sin_instancias_desc')} />
         ) : (
@@ -458,7 +458,7 @@ export default function BpmRunPanel() {
                   </td>
                   <td className="u-xs">{(i.active_steps || []).join(', ') || '—'}</td>
                   <td className="u-xs">{fmtDateTime(i.started_at)}</td>
-                  <td className="bprupa-txt-2"><Button variant="secondary" onClick={() => setViewing(i.id)}>{t('bpm.ver')}</Button></td>
+                  <td className="bprupa-celda-acciones"><Button variant="secondary" onClick={() => setViewing(i.id)}>{t('bpm.ver')}</Button></td>
                 </tr>
               ))}
             </tbody>

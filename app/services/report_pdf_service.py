@@ -67,6 +67,7 @@ except ImportError:
 # los colores de estado), con los mismos hex; aqui solo quedan los nombres.
 from app.services._pdf_marca import (  # noqa: E402
     COLOR_DE_AVISO, COLOR_DE_EXITO, COLOR_DE_PAPEL, COLOR_DE_PELIGRO, PALETA_DE_INFORME, PALETA_POR_DEFECTO,
+    logotipo_de_cabecera,
 )
 
 ACCENT    = PALETA_DE_INFORME.acento
@@ -149,7 +150,8 @@ def _estilos_de_informe(paleta):
 
 
 def _cabecera(title: str, metric_label: str, generated_by: str, est: dict, paleta) -> list:
-    return [
+    # PENDIENTE 96: el logotipo subido de la empresa delante (`paleta.logotipo`), si lo hay.
+    return logotipo_de_cabecera(paleta) + [
         Paragraph(est.get("_marca", NOMBRE_DEL_PRODUCTO), est["marca"]),
         Paragraph(title, est["titulo"]),
         Paragraph(metric_label, est["subtitulo"]),
@@ -722,7 +724,7 @@ def build_report_pdf(report, db, org_id: Optional[str] = None, idioma: Optional[
         "executive_summary", "utilization", "pipeline", "portfolio", "custom", "cyber_risk", "vuln_management")
         else "informe.tipo.otro")
     subtitle = texto(clave_tipo, idioma)
-    story += _header_block(report.name, subtitle, styles)
+    story += logotipo_de_cabecera(marca.paleta) + _header_block(report.name, subtitle, styles)   # PENDIENTE 96
 
     # ── Narrative (optional, any report type) ─────────────────────────────────
     if include_narrative:

@@ -30,7 +30,7 @@ import {
   dateRange, OrigenDeLaCifra,
 } from '../components/dashboard/DashKit'
 import { useCifraDelCatalogo } from '../hooks/useCifraDelCatalogo'
-import { Button, Card, EmptyState, KpiCard, Section } from '../components/ui'
+import { Button, Card, EmptyState, KpiCard, Section, BarraDeProgreso } from '../components/ui'
 import PageShell from '../components/layout/PageShell'
 import PageHeader from '../components/layout/PageHeader'
 import { useAppT } from '../i18n/AppLangContext'
@@ -433,9 +433,7 @@ function TrendRow({ row, max, t }: TrendRowProps) {
           </div>
         </div>
       </div>
-      <div className="wd-bar">
-        <div className="wd-bar-fill" style={{ '--wd-pct': `${Math.max(6, Math.round((row.hours / max) * 100))}%` } as CSSProperties} />
-      </div>
+      <BarraDeProgreso valor={Math.max(6, Math.round((row.hours / max) * 100))} />
     </div>
   )
 }

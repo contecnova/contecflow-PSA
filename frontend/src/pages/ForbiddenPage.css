@@ -37,13 +37,13 @@
   line-height: 1.6;
 }
 
-.forb-text-2 {
+.forb-descripcion {
   margin: 0 0 var(--space-5);
   color: var(--text-2);
   line-height: 1.6;
 }
 
-.forb-text-3 {
+.forb-ayuda {
   margin: 0 0 var(--space-6);
   color: var(--text-3);
   font-size: var(--text-base);
@@ -59,7 +59,7 @@
   font-weight: 600;
 }
 
-.forb-card-2 {
+.forb-caja-detalle {
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-md);
   border: 1px solid var(--surface-4);

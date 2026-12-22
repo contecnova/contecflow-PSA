@@ -1,7 +1,7 @@
 import { useAppT } from '../i18n/AppLangContext'
 import { localeActivo } from '../utils/helpers'
 import { etiquetaCodigo } from '../i18n/etiquetaCodigo'
-import { Button, EmptyState, Pulsable } from './ui'
+import { Button, EmptyState, Pulsable, StatusBadge } from './ui'
 import { BarChart3, ChevronDown, ChevronRight } from 'lucide-react'
 /**
  * GanttChart v2 — Production-quality Interactive Gantt
@@ -79,7 +79,7 @@ const HEADER_H = HDR_TOP + HDR_BOT
 const LABEL_W  = 252
 const BAR_PAD  = 7
 const MS_R     = 7
-/** Alto visible (el `max-height` de `.gantchar-box-9` y `.gantchar-stack-1`) y margen que se pinta por encima y por debajo. */
+/** Alto visible (el `max-height` de `.gantchar-area-desplazable` y `.gantchar-columna-etiquetas`) y margen que se pinta por encima y por debajo. */
 const ALTO_VISIBLE = 540
 const MARGEN_DE_FILAS = 400
 
@@ -433,47 +433,47 @@ export default function GanttChart({
   }
 
   return (
-    <div className="gantchar-box-3">
+    <div className="gantchar-contenedor">
       {/* Controls */}
-      <div className="gantchar-row-1">
-        <span className="gantchar-txt-1">{t('gantt.zoom')}</span>
+      <div className="gantchar-barra-herramientas">
+        <span className="gantchar-rotulo-zoom">{t('gantt.zoom')}</span>
         {ZOOM_PRESETS.map(z => (
           <Button key={z} size="sm" variant={zoom === z ? 'primary' : 'secondary'} onClick={() => setZoom(z)}>
             {LBL_ZOOM[z]}
           </Button>
         ))}
-        <div className="gantchar-row-2">
+        <div className="gantchar-leyenda">
           {([['var(--accent)', t('tasks.status_in_progress'), false], ['var(--success)', t('common.completed'), false], ['var(--danger)', t('tasks.status_blocked'), false], ['var(--orange)', t('ganttchart.ruta_critica'), false], ['var(--purple)', t('gantt.milestone'), true]] as [string, string, boolean][]).map(([c, l, rot]) => (
-            <span key={l} className="gantchar-row-3">
-              <div className={`gantchar-box-16 gantt-chart-fondo-dinamico ${rot ? 'gantt-chart-planificada-girada' : 'gantt-chart-planificada-recta'}`} style={{ '--gantt-chart-background': c } as CSSProperties} />
+            <span key={l} className="gantchar-elemento-leyenda">
+              <div className={`gantchar-leyenda-muestra gantt-chart-fondo-dinamico ${rot ? 'gantt-chart-planificada-girada' : 'gantt-chart-planificada-recta'}`} style={{ '--gantt-chart-background': c } as CSSProperties} />
               {l}
             </span>
           ))}
-          <span className="gantchar-row-3" title={t('ganttchart.planificada_ayuda')}>
+          <span className="gantchar-elemento-leyenda" title={t('ganttchart.planificada_ayuda')}>
             <div className="gantchar-leyenda-planificada" />{t('ganttchart.planificada_sin_fijar')}
           </span>
           {showBaseline && (
-            <span className="gantchar-row-3">
+            <span className="gantchar-elemento-leyenda">
               <div className="gantt-chart-leyenda-linea-base" />{t('gantt.baseline')}
             </span>
           )}
-          <span className="gantchar-box-4">
+          <span className="gantchar-escala-tiempo">
             {traducir('ganttchart.zoom_esc_cancelar')}{onDepCreate ? ` · ${traducir('ganttchart.mayus_arrastrar_dependencia')}` : ''}
           </span>
         </div>
       </div>
 
       {/* Main: 2-column CSS grid */}
-      <div className="ds-card ds-card--plano gantchar-grid-1 gantt-chart-rejilla-dinamica" style={{ '--gantt-chart-grid-template-columns': `${LABEL_W}px 1fr` } as CSSProperties}>
+      <div className="ds-card ds-card--plano gantchar-rejilla-principal gantt-chart-rejilla-dinamica" style={{ '--gantt-chart-grid-template-columns': `${LABEL_W}px 1fr` } as CSSProperties}>
 
         {/* Left: label column */}
-        <div className="gantchar-stack-1">
-          <div className="gantchar-row-5 gantt-chart-fila-alto-dinamico" style={{ '--gantt-chart-height': px(HEADER_H), '--gantt-chart-min-height': px(HEADER_H) } as CSSProperties}>
-            <span className="gantchar-txt-2">
+        <div className="gantchar-columna-etiquetas">
+          <div className="gantchar-cabecera-escala gantt-chart-fila-alto-dinamico" style={{ '--gantt-chart-height': px(HEADER_H), '--gantt-chart-min-height': px(HEADER_H) } as CSSProperties}>
+            <span className="gantchar-rotulo-escala">
               {mode === 'portfolio' ? traducir('ganttchart.col_proyecto') : traducir('ganttchart.col_tarea_fase')}
             </span>
           </div>
-          <div ref={labelRef} className="gantchar-box-5"
+          <div ref={labelRef} className="gantchar-lienzo-recortado"
             onWheel={e => { if (scrollRef.current) scrollRef.current.scrollBy({ top: e.deltaY, left: e.deltaX }) }}>
             <div className="gantchar-hueco" style={{ '--gantt-chart-height': px(huecoArriba) } as CSSProperties} />
             {visibles.map(({ item, h, isGroup }) => {
@@ -482,32 +482,32 @@ export default function GanttChart({
                 !['done', 'closed', 'cancelled'].includes(item.status || '')
               const dotColor = isOverdue ? 'var(--danger)' : (STATUS_COLOR[item.status || ''] || 'var(--text-3)')
               return (
-                <div className={`gantchar-row-6 gantt-chart-lienzo-alto-dinamico ${isGroup ? 'gantt-chart-fila-resaltada' : 'gantt-chart-fila-normal'}`} key={item.id} style={{ '--gantt-chart-height': px(h) } as CSSProperties}>
+                <div className={`gantchar-fila-lienzo gantt-chart-lienzo-alto-dinamico ${isGroup ? 'gantt-chart-fila-resaltada' : 'gantt-chart-fila-normal'}`} key={item.id} style={{ '--gantt-chart-height': px(h) } as CSSProperties}>
                   {isGroup ? (
                     <>
                       <Pulsable /* eslint-disable-line contec/sin-boton-de-icono-propio -- excepción: chevron de plegar grupo dentro del lienzo del Gantt */
                         onClick={() => setCollapsed(s => { const n = new Set(s); n.has(item.id) ? n.delete(item.id) : n.add(item.id); return n })}
                         aria-label={collapsed.has(item.id) ? traducir('ganttchart.expandir_grupo') : traducir('ganttchart.contraer_grupo')}
-                        className="gantchar-box-6">
+                        className="gantchar-boton-sin-estilo">
                         {collapsed.has(item.id) ? <ChevronRight size={12} aria-hidden /> : <ChevronDown size={12} aria-hidden />}
                       </Pulsable>
-                      <span className="gantchar-box-7" title={item.title || item.name}>
+                      <span className="gantchar-codigo-fila" title={item.title || item.name}>
                         <TituloDeFila item={item} />
                       </span>
                     </>
                   ) : (
                     <>
-                      <div className={`gantchar-box-17 gantt-chart-fondo-dinamico ${item.is_milestone ? 'gantt-chart-hito-rombo' : 'gantt-chart-hito-circulo'}`} style={{ '--gantt-chart-background': dotColor } as CSSProperties} />
-                      <span className={`gantchar-box-18 ${isOverdue ? 'gantt-chart-texto-peligro' : 'gantt-chart-texto-claro'}`} title={item.title || item.name}>
+                      <div className={`gantchar-punto-fila gantt-chart-fondo-dinamico ${item.is_milestone ? 'gantt-chart-hito-rombo' : 'gantt-chart-hito-circulo'}`} style={{ '--gantt-chart-background': dotColor } as CSSProperties} />
+                      <span className={`gantchar-titulo-fila ${isOverdue ? 'gantt-chart-texto-peligro' : 'gantt-chart-texto-claro'}`} title={item.title || item.name}>
                         <TituloDeFila item={item} abre={abre} />
                       </span>
                       {(item.story_points ?? 0) > 0 && (
-                        <span className="gantchar-box-8">
+                        <StatusBadge className="gantchar-etiqueta-tipo" caps={false}>
                           {item.story_points}p
-                        </span>
+                        </StatusBadge>
                       )}
                       {item.assignee_name && (
-                        <div className="gantchar-row-4">
+                        <div className="gantchar-marcador-hoy">
                           {item.assignee_name.slice(0, 1).toUpperCase()}
                         </div>
                       )}
@@ -521,8 +521,8 @@ export default function GanttChart({
         </div>
 
         {/* Right: SVG scroll area */}
-        <div ref={scrollRef} onScroll={onRightScroll} className="gantchar-box-9">
-          <svg width={chartW} height={svgHeight} className="gantchar-box-10">
+        <div ref={scrollRef} onScroll={onRightScroll} className="gantchar-area-desplazable">
+          <svg width={chartW} height={svgHeight} className="gantchar-lienzo-svg">
             <defs>
               <pattern id={tramaId} patternUnits="userSpaceOnUse" width={6} height={6} patternTransform="rotate(45)">
                 <line x1={0} y1={0} x2={0} y2={6} stroke="var(--text-2)" strokeWidth={1.5} opacity={0.35} />
@@ -603,7 +603,7 @@ export default function GanttChart({
                     <line x1={0} y1={svgY + h} x2={chartW} y2={svgY + h} stroke="color-mix(in srgb, var(--surface-4) 40%, transparent)" />
                     <rect x={mx - MS_R} y={my - MS_R} width={MS_R * 2} height={MS_R * 2}
                       fill={alpha(barColor, '30')} stroke={barColor} strokeWidth={1.5}
-                      transform={`rotate(45,${mx},${my})`} rx={1} className="gantchar-box-11" />
+                      transform={`rotate(45,${mx},${my})`} rx={1} className="gantchar-barra-clicable" />
                   </g>
                 )
               }
@@ -617,9 +617,9 @@ export default function GanttChart({
                     <line x1={0} y1={svgY + h} x2={chartW} y2={svgY + h} stroke="color-mix(in srgb, var(--surface-4) 40%, transparent)" />
                     <rect x={x1} y={svgY + BAR_PAD} width={150} height={h - BAR_PAD * 2} rx={4}
                       fill="color-mix(in srgb, var(--surface-4) 50%, transparent)" stroke="color-mix(in srgb, var(--surface-4) 70%, transparent)" strokeWidth={1.5} strokeDasharray="3,2"
-                      className="gantchar-box-12" />
+                      className="gantchar-barra-inactiva" />
                     <text x={x1 + 10} y={svgY + h / 2 + 3} fontSize={11} fill="var(--text-3)" fontFamily="inherit" fontWeight={500}
-                      className="gantchar-box-13">
+                      className="gantchar-texto-cursiva-sin-eventos">
                       {traducir('ganttchart.sin_fechas_definidas')}
                     </text>
                   </g>
@@ -655,13 +655,13 @@ export default function GanttChart({
                   </rect>
                   </BarraQueAbre>
                   {planificada && (
-                    <rect x={x1} y={bY} width={bW} height={bH} rx={4} fill={`url(#${tramaId})`} className="gantchar-box-14" />
+                    <rect x={x1} y={bY} width={bW} height={bH} rx={4} fill={`url(#${tramaId})`} className="gantchar-elemento-sin-eventos" />
                   )}
 
                   {/* Progress fill */}
                   {progress > 0 && (
                     <rect x={x1} y={bY} width={Math.max(bW * progress, 4)} height={bH} rx={4}
-                      fill={alpha(barColor, '80')} className="gantchar-box-14" />
+                      fill={alpha(barColor, '80')} className="gantchar-elemento-sin-eventos" />
                   )}
 
                   {/* Text label */}
@@ -669,7 +669,7 @@ export default function GanttChart({
                     <>
                       <clipPath id={`gc${item.id}`}><rect x={x1 + 4} y={bY} width={bW - 16} height={bH} /></clipPath>
                       <text x={x1 + 8} y={bY + bH / 2 + 4} fontSize={10} fill={planificada ? 'var(--text-1)' : 'white'} fontFamily="inherit"
-                        className="gantchar-box-14" clipPath={`url(#gc${item.id})`}>
+                        className="gantchar-elemento-sin-eventos" clipPath={`url(#gc${item.id})`}>
                         {(item.title || item.name || '').slice(0, Math.ceil(bW / 7))}
                       </text>
                     </>
@@ -678,7 +678,7 @@ export default function GanttChart({
                   {/* Progress % outside bar */}
                   {progress > 0 && bW > 38 && (
                     <text x={x1 + bW + 5} y={bY + bH / 2 + 4} fontSize={9} fill={barColor}
-                      fontFamily="inherit" className="gantchar-box-14">
+                      fontFamily="inherit" className="gantchar-elemento-sin-eventos">
                       {Math.round(progress * 100)}%
                     </text>
                   )}
@@ -700,7 +700,7 @@ export default function GanttChart({
                       ? 'var(--danger)'
                       : 'var(--warning)'
                     return (
-                      <g className="gantchar-box-14">
+                      <g className="gantchar-elemento-sin-eventos">
                         <circle cx={x1 - 8} cy={bY + bH / 2} r={7}
                           fill={sevColor} stroke="var(--surface-0)" strokeWidth={1.5} />
                         <text x={x1 - 8} y={bY + bH / 2 + 3.5} fontSize={9}
@@ -731,7 +731,7 @@ export default function GanttChart({
                 ? `M ${x1} ${y1} L ${x2} ${y2}`
                 : `M ${x1} ${y1} L ${midX} ${y1} L ${midX} ${y2} L ${x2} ${y2}`
               return (
-                <g key={di} className="gantchar-box-11"
+                <g key={di} className="gantchar-barra-clicable"
                   onMouseEnter={() => setHoveredDep(di)} onMouseLeave={() => setHoveredDep(null)}>
                   <path d={path} fill="none" stroke="transparent" strokeWidth={8} />
                   <path d={path} fill="none" stroke={col} strokeWidth={isHov ? 2 : 1.5} strokeDasharray="5 3" opacity={0.75} />
@@ -748,7 +748,7 @@ export default function GanttChart({
 
             {/* Dep creation ghost line */}
             {depDraw && (
-              <g className="gantchar-box-14">
+              <g className="gantchar-elemento-sin-eventos">
                 <line x1={depDraw.fromX} y1={depDraw.fromY} x2={depDraw.toX} y2={depDraw.toY}
                   stroke="var(--accent)" strokeWidth={1.5} strokeDasharray="5 3" opacity={0.85} />
                 <circle cx={depDraw.toX} cy={depDraw.toY} r={5} fill="var(--accent)" opacity={0.85} />
@@ -771,7 +771,7 @@ export default function GanttChart({
                   ? 'var(--warning)'
                   : 'var(--text-3)'
               return (
-                <g className="gantchar-box-14">
+                <g className="gantchar-elemento-sin-eventos">
                   <rect x={tx} y={ty} width={TW} height={TH} rx={7} fill="var(--surface-1)" stroke="var(--surface-4)" />
                   <text x={tx + 8} y={ty + 16} fontSize={11} fill="var(--text-1)" fontFamily="inherit" fontWeight={600}>
                     {(item.title || item.name || '').slice(0, 32)}

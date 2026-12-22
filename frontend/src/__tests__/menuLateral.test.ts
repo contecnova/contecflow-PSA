@@ -16,7 +16,7 @@ function regla(selector: string): string {
 
 describe('menú lateral', () => {
   it('el nombre de una entrada pasa a dos líneas en lugar de cortarse', () => {
-    const etiqueta = regla('.layo-box-4')
+    const etiqueta = regla('.layo-etiqueta-elemento')
     expect(etiqueta).toMatch(/white-space:\s*normal/)
     expect(etiqueta).toMatch(/min-width:\s*0/)
     expect(etiqueta).not.toMatch(/text-overflow|nowrap/)

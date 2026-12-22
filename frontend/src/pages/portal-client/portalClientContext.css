@@ -1,53 +1,34 @@
 /* portalClientContext.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
-.poclco-box-1 {
+.poclco-icono-temporizador {
   display: inline-flex;
   color: var(--warning);
   margin-bottom: var(--space-3);
 }
-.poclco-box-2 {
+.poclco-titulo-modal {
   margin: 0 0 var(--space-2);
   color: var(--text-1);
   font-size: var(--text-lg);
   font-weight: 700;
 }
-.poclco-box-3 {
+.poclco-texto-modal {
   color: var(--text-2);
   margin: 0 0 var(--space-6);
   font-size: var(--text-sm);
   line-height: 1.5;
 }
-.poclco-row-1 {
+.poclco-fila-centrada {
   display: flex;
   gap: var(--space-3);
   justify-content: center;
 }
-.poclco-box-4 {
-  background: var(--accent);
-  color: var(--surface-0);
-  border: none;
-  border-radius: var(--radius-md);
-  padding: var(--space-3) var(--space-6);
-  font-weight: 700;
-  cursor: pointer;
-  font-size: var(--text-sm);
-}
-.poclco-box-5 {
-  background: transparent;
-  color: var(--text-3);
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-md);
-  padding: var(--space-3) var(--space-5);
-  cursor: pointer;
-  font-size: var(--text-sm);
-}
-.poclco-row-2 {
+.poclco-pagina-completa {
   min-height: 100vh;
   display: flex;
   background: var(--surface-0);
   color: var(--text-1);
   font-family: Inter, system-ui, sans-serif;
 }
-.poclco-stack-1 {
+.poclco-panel-marca {
   flex: 1;
   display: flex;
   flex-direction: column;
@@ -56,43 +37,43 @@
   padding: var(--space-12) calc(var(--space-12) + var(--space-2));
   justify-content: space-between;
 }
-.poclco-row-3 {
+.poclco-fila-marca {
   display: flex;
   align-items: center;
   gap: var(--space-4);
 }
-.poclco-txt-1 {
+.poclco-nombre-producto {
   font-size: var(--text-md-em);
   font-weight: 800;
 }
-.poclco-txt-2 {
+.poclco-lema-producto {
   font-size: var(--text-xs);
   color: var(--text-3);
 
   letter-spacing: 0.08em;
 }
-.poclco-box-6 {
+.poclco-titulo-bienvenida {
   font-size: var(--text-3xl-em, 28px);
   font-weight: 800;
   margin: 0 0 var(--space-4);
   letter-spacing: -0.02em;
   line-height: 1.15;
 }
-.poclco-box-7 {
+.poclco-descripcion-bienvenida {
   font-size: var(--text-md);
   color: var(--text-2);
   margin: 0;
   max-width: 460px;
   line-height: 1.6;
 }
-.poclco-grid-1 {
+.poclco-rejilla-dos-columnas {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-4);
   margin-top: var(--space-8);
   max-width: 480px;
 }
-.poclco-row-4 {
+.poclco-columna-formulario {
   width: 460px;
   max-width: 100%;
   display: flex;
@@ -100,22 +81,22 @@
   justify-content: center;
   padding: var(--space-8) var(--space-10);
 }
-.poclco-box-9 {
+.poclco-contenedor-formulario {
   width: 100%;
   max-width: 360px;
 }
-.poclco-box-10 {
+.poclco-titulo-seleccion {
   font-size: var(--text-xl-em);
   font-weight: 800;
   margin: 0 0 var(--space-1-5);
 }
-.poclco-box-11 {
+.poclco-descripcion-seleccion {
   font-size: var(--text-sm);
   color: var(--text-2);
   margin: 0 0 var(--space-6);
 }
 
-.poclco-box-12 {
+.poclco-boton-empresa {
   padding: var(--space-1-5) var(--space-2);
   cursor: pointer;
   font-size: var(--text-lg);
@@ -123,7 +104,7 @@
   font-family: inherit;
   transition: all 0.15s;
 }
-.poclco-box-13 {
+.poclco-boton-ancho-completo {
   width: 100%;
   margin-top: var(--space-1-5);
 }
@@ -133,7 +114,7 @@
   gap: var(--space-1-5);
 }
 
-.poclco-row-5 {
+.poclco-logo-marca {
   width: 44px;
   height: 44px;
   border-radius: var(--radius-lg);
@@ -144,14 +125,6 @@
   font-size: var(--text-xl-em);
   font-weight: 800;
   color: var(--on-accent-light);
-}
-.poclco-box-14 {
-  font-size: var(--text-sm);
-  color: var(--danger);
-  background: var(--danger-bg);
-  border: 1px solid var(--danger-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-3) var(--space-3);
 }
 
 /* ── Estilos estaticos extraidos de portalClientContext.tsx (#17) ── */

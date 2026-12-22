@@ -21,7 +21,7 @@ CAPTURAS = os.environ.get("E2E_CAPTURAS") == "1"
 IDIOMAS = ("es", "en", "zh")
 ANCHO_MAXIMO = 1200
 ALTO_DE_DIALOGO = 1400
-CARGANDO = ".page-content .uiinde-box-20, .page-content .ds-cargando, [role=dialog] .ds-cargando"   # el girador del kit
+CARGANDO = ".page-content .uiinde-rueda-carga, .page-content .ds-cargando, [role=dialog] .ds-cargando"   # el girador del kit
 ESPERA_DE_CARGA_MS = 30_000
 CONTENIDO = ".page-content, .chat-page"   # la pantalla sin el menú (el chat ocupa todo el alto, sin PageShell)
 

@@ -56,7 +56,7 @@ export default function GrcPage(): JSX.Element {
     >
       <Tabs items={TABS} active={tab} onChange={setTab} ariaLabel={_t('nav.grc')} />
 
-      <div className="ds-card grc-card-15">
+      <div className="ds-card grc-tarjeta-bloque">
         {tab === 'matrix'     && <MatrixTab roles={roles} />}
         {tab === 'sod'        && <SodTab roles={roles} />}
         {tab === 'violations' && <ViolationsTab roles={roles} />}

@@ -145,11 +145,11 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
           subtitle={tf('pdash_pick_project', { n: dash.projects?.length || 0 })}
           icon={FolderOpen}
         />
-        <div className="portdash-grid-2">
+        <div className="portdash-rejilla-proyectos">
           {(dash.projects || []).map(p => (
             <PortalCard key={p.id} onClick={() => { setSelectedProjectId(p.id); proyectoGuardado.guardar(p.id) }}>
-              <div className="portdash-box-1">{p.code}</div>
-              <div className="portdash-box-2">{p.name}</div>
+              <div className="portdash-codigo-proyecto">{p.code}</div>
+              <div className="portdash-nombre-proyecto">{p.name}</div>
               <Badge status={p.status} />
             </PortalCard>
           ))}
@@ -273,11 +273,11 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
       {/* ── Action items hero ─────────────────────────────────────────── */}
       {totalActions > 0 && (
         <PortalCard accent className="portal-dashboard-tarjeta-margen-dinamico" style={{ '--portal-dashboard-margin-bottom': px(SECTION_GAP) } as CSSProperties}>
-          <div className="portdash-row-1">
+          <div className="portdash-cabecera-proyecto">
             <div className="u-row-center-12">
-              <div className="portdash-row-2"><Zap size={18} /></div>
+              <div className="portdash-icono-destacado"><Zap size={18} /></div>
               <div>
-                <div className="portdash-txt-1">
+                <div className="portdash-cifra-grande">
                   {traducir('portaldashboard.acciones_pendientes', { n: totalActions })}
                 </div>
                 <div className="u-text2-sm">
@@ -286,15 +286,15 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
               </div>
             </div>
           </div>
-          <div className="portdash-grid-3">
+          <div className="portdash-rejilla-indicadores">
             {actionItems.map((it, i) => {
               const Icon = it.icon
               return (
-                <Pulsable key={i} onClick={() => go(it.target)} className="ds-card ds-card--inset portdash-row-3">
-                  <div className={`portdash-row-13 ${it.tone === 'warning' ? 'portal-dashboard-insignia-aviso' : 'portal-dashboard-insignia-acento'}`}><Icon size={15} /></div>
+                <Pulsable key={i} onClick={() => go(it.target)} className="ds-card ds-card--inset portdash-tarjeta-fila">
+                  <div className={`portdash-icono-aviso ${it.tone === 'warning' ? 'portal-dashboard-insignia-aviso' : 'portal-dashboard-insignia-acento'}`}><Icon size={15} /></div>
                   <div className="u-flex1-min0">
                     <div className="u-sm-700">
-                      <span className={`portdash-txt-3 ${it.tone === 'warning' ? 'portal-dashboard-texto-aviso' : 'portal-dashboard-texto-acento'}`}>{it.count}</span> {it.label}
+                      <span className={`portdash-numero-tabular ${it.tone === 'warning' ? 'portal-dashboard-texto-aviso' : 'portal-dashboard-texto-acento'}`}>{it.count}</span> {it.label}
                     </div>
                   </div>
                   <ArrowRight size={14} aria-hidden="true" className="portal-dashboard-flecha" />
@@ -378,10 +378,10 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
       </div>
 
       {/* ── Health & schedule ──────────────────────────────────────────── */}
-      <div className="portdash-grid-8 portal-dashboard-tarjeta-margen-dinamico" style={{ '--portal-dashboard-margin-bottom': px(SECTION_GAP) } as CSSProperties}>
+      <div className="portdash-rejilla-kpis portal-dashboard-tarjeta-margen-dinamico" style={{ '--portal-dashboard-margin-bottom': px(SECTION_GAP) } as CSSProperties}>
         <PortalCard>
           <PortalSection title={traducir('portaldashboard.salud_del_proyecto')} hint={t('pdash_health_hint')}>
-            <div className="portdash-row-4">
+            <div className="portdash-fila-resumen">
               <PortalDonut
                 size={120} stroke={14}
                 segments={[
@@ -391,7 +391,7 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
                 centerTop={`${timePct}%`}
                 centerBottom={t('pdash_time')}
               />
-              <div className="portdash-box-3">
+              <div className="portdash-columna-proyecto">
                 <DataRow label={traducir('bpm.inicio')} value={fmtDate(project.start_date)} />
                 <DataRow label={traducir('project_detail.meta_end_planned')} value={fmtDate(project.end_date_planned)} />
                 <DataRow label={traducir('portaldashboard.dias_transcurridos')} value={`${elapsedDays}${totalDays ? ` / ${totalDays}` : ''}`} />
@@ -420,9 +420,9 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
                   const tone = m.days < 0 ? 'danger' : m.days < hitoInminente ? 'warning' : 'accent'
                   return (
                     <div key={m.id} className="u-row-center-12">
-                      <div className={`portdash-row-14 portal-dashboard-dias portal-dashboard-dias--${tone}`}>{m.days < 0 ? '!' : m.days}</div>
+                      <div className={`portdash-icono-dias portal-dashboard-dias portal-dashboard-dias--${tone}`}>{m.days < 0 ? '!' : m.days}</div>
                       <div className="u-flex1-min0">
-                        <div className="portdash-box-5">{m.name}</div>
+                        <div className="portdash-nombre-hito">{m.name}</div>
                         <div className="u-text3-xs">
                           {fmtDate(m.due_date)} · {m.days < 0 ? tf('pdash_overdue_ago', { n: Math.abs(m.days) }) : m.days === 0 ? t('pdash_today') : tf('pdash_in_days', { n: m.days })}
                           {m.billing_pct ? ` · ${tf('pdash_billing_pct', { n: m.billing_pct })}` : ''}
@@ -439,12 +439,12 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
       </div>
 
       {/* ── Delivery quality (UAT + Deliverables) ──────────────────────── */}
-      <div className="portdash-grid-8 portal-dashboard-tarjeta-margen-dinamico" style={{ '--portal-dashboard-margin-bottom': px(SECTION_GAP) } as CSSProperties}>
+      <div className="portdash-rejilla-kpis portal-dashboard-tarjeta-margen-dinamico" style={{ '--portal-dashboard-margin-bottom': px(SECTION_GAP) } as CSSProperties}>
         <PortalCard>
           <PortalSection title={traducir('portaldashboard.calidad_de_entrega')}
             hint={t('pdash_quality_hint')}
             action={<PortalButton variant="ghost" size="sm" onClick={() => go('uat')} icon={<ArrowRight />}>{t('nav_uat')}</PortalButton>}>
-            <div className="portdash-row-5">
+            <div className="portdash-fila-resumen-ancha">
               <PortalDonut
                 size={120} stroke={14}
                 segments={[
@@ -455,7 +455,7 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
                 centerTop={`${uatPassPct}%`}
                 centerBottom={t('pdash_passed')}
               />
-              <div className="portdash-box-6">
+              <div className="portdash-columna-hito">
                 <DataRow label={traducir('portaldashboard.sesiones_aprobadas')} value={uatPassed} tone="success" />
                 <DataRow label={traducir('portaldashboard.en_curso_pendientes')} value={uatPending} tone="accent" />
                 <DataRow label={traducir('portaldashboard.sesiones_rechazadas')} value={uatFailed} tone={uatFailed ? 'danger' : 'default'} />
@@ -484,11 +484,11 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
       </div>
 
       {/* ── Service desk ───────────────────────────────────────────────── */}
-      <div className="portdash-grid-8 portal-dashboard-tarjeta-margen-dinamico" style={{ '--portal-dashboard-margin-bottom': px(SECTION_GAP) } as CSSProperties}>
+      <div className="portdash-rejilla-kpis portal-dashboard-tarjeta-margen-dinamico" style={{ '--portal-dashboard-margin-bottom': px(SECTION_GAP) } as CSSProperties}>
         <PortalCard>
           <PortalSection title={traducir('portaldashboard.service_desk_sla')} hint={t('pdash_sd_hint')}
             action={<PortalButton variant="ghost" size="sm" onClick={() => go('support')} icon={<ArrowRight />}>{traducir('search_page.tickets')}</PortalButton>}>
-            <div className="portdash-grid-4">
+            <div className="portdash-rejilla-paneles">
               <PortalBars items={[
                 { label: t('pdash_p1'), value: ticketsByPriority.p1_critical, color: 'var(--danger)' },
                 { label: t('pdash_p2'), value: ticketsByPriority.p2_high,     color: 'var(--orange)' },
@@ -507,7 +507,7 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
 
         <PortalCard>
           <PortalSection title={traducir('portaldashboard.tiempos_de_respuesta_y_resolucion')} hint={t('pdash_times_hint')}>
-            <div className="portdash-grid-5">
+            <div className="portdash-rejilla-paneles-inferior">
               <MetricBlock icon={TimerReset} label={traducir('portaldashboard.1_respuesta_media')} value={formatDuration(sd.avg_first_response_minutes)} tone="accent" />
               <MetricBlock icon={Clock}       label={traducir('portaldashboard.resolucion_media')}   value={formatDuration(sd.avg_resolution_minutes)}     tone="success" />
             </div>
@@ -520,18 +520,18 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
       </div>
 
       {/* ── Trend & ageing ─────────────────────────────────────────────── */}
-      <div className="portdash-grid-8 portal-dashboard-tarjeta-margen-dinamico" style={{ '--portal-dashboard-margin-bottom': px(SECTION_GAP) } as CSSProperties}>
+      <div className="portdash-rejilla-kpis portal-dashboard-tarjeta-margen-dinamico" style={{ '--portal-dashboard-margin-bottom': px(SECTION_GAP) } as CSSProperties}>
         <PortalCard>
           <PortalSection title={traducir('portaldashboard.tendencia_de_tickets')} hint={t('pdash_last12')}>
-            <div className="portdash-row-6">
+            <div className="portdash-fila-cifras">
               <div className="u-flex1">
                 <PortalSpark values={ticketTrend} width={280} height={56} color="var(--accent)" />
-                <div className="portdash-row-7">
+                <div className="portdash-fila-extremos">
                   <span>{traducir('portaldashboard.hace_12_sem')}</span>
                   <span>{traducir('portaldashboard.esta_semana')}</span>
                 </div>
               </div>
-              <div className="portdash-box-8">
+              <div className="portdash-columna-estrecha">
                 <DataRow label={traducir('portaldashboard.total_12_sem')} value={ticketTrend.reduce((s, n) => s + n, 0)} />
                 <DataRow label={traducir('portaldashboard.ultima_sem')} value={ticketTrend[ticketTrend.length - 1] || 0} />
                 <DataRow label={traducir('portaldashboard.pico')} value={Math.max(...ticketTrend, 0)} />
@@ -543,7 +543,7 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
         <PortalCard>
           <PortalSection title={traducir('portaldashboard.solicitudes_de_cambio_fr')} hint={t('pdash_frs_hint')}
             action={<PortalButton variant="ghost" size="sm" onClick={() => go('requests')} icon={<ArrowRight />}>{traducir('portaldashboard.ver_todas')}</PortalButton>}>
-            <div className="portdash-row-5">
+            <div className="portdash-fila-resumen-ancha">
               <PortalDonut
                 size={110} stroke={12}
                 segments={[
@@ -556,7 +556,7 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
                 centerTop={frs.length}
                 centerBottom={t('pdash_total_short')}
               />
-              <div className="portdash-box-6">
+              <div className="portdash-columna-hito">
                 <DataRow label={traducir('portaldashboard.nuevas_en_revision')} value={frs.filter(f => ['new', 'reviewing'].includes(f.status)).length} />
                 <DataRow label={traducir('portaldashboard.con_presupuesto')} value={frs.filter(f => f.status === 'estimated').length} tone="warning" />
                 <DataRow label={traducir('approvals.approved')} value={frs.filter(f => f.status === 'approved').length} tone="success" />
@@ -569,11 +569,11 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
       </div>
 
       {/* ── Financial ──────────────────────────────────────────────────── */}
-      <div className="portdash-grid-8 portal-dashboard-tarjeta-margen-dinamico" style={{ '--portal-dashboard-margin-bottom': px(SECTION_GAP) } as CSSProperties}>
+      <div className="portdash-rejilla-kpis portal-dashboard-tarjeta-margen-dinamico" style={{ '--portal-dashboard-margin-bottom': px(SECTION_GAP) } as CSSProperties}>
         <PortalCard>
           <PortalSection title={traducir('portaldashboard.facturacion')} hint={tf('pdash_invoices_hint', { n: invoices.length, currency })}
             action={<PortalButton variant="ghost" size="sm" onClick={() => go('invoices')} icon={<ArrowRight />}>{traducir('portaldashboard.ver_facturas')}</PortalButton>}>
-            <div className="portdash-row-4">
+            <div className="portdash-fila-resumen">
               <PortalDonut
                 size={120} stroke={14}
                 segments={[
@@ -584,7 +584,7 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
                 centerTop={`${collectionPct}%`}
                 centerBottom={t('pdash_collected')}
               />
-              <div className="portdash-box-3">
+              <div className="portdash-columna-proyecto">
                 <DataRow label={traducir('portaldashboard.facturado_total')} value={formatMoney(totalBilled, currency)} />
                 <DataRow label={traducir('invoices.total_paid')} value={formatMoney(totalPaid, currency)} tone="success" />
                 <DataRow label={traducir('uat.pending')} value={formatMoney(invoicesPending.reduce((s, i) => s + Number(i.total || 0), 0), currency)} tone="warning" />
@@ -604,7 +604,7 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
               <div className="u-stack-10">
                 {milestones.filter(m => m.billing_pct).slice(0, 5).map(m => (
                   <div key={m.id} className="u-row-center-10">
-                    <div className={`portdash-row-15 ${m.is_completed ? 'portal-dashboard-insignia-exito' : 'portal-dashboard-insignia-neutra'}`}>{m.is_completed ? <CheckCircle2 size={14} /> : <Pin size={14} />}</div>
+                    <div className={`portdash-marcador-hito ${m.is_completed ? 'portal-dashboard-insignia-exito' : 'portal-dashboard-insignia-neutra'}`}>{m.is_completed ? <CheckCircle2 size={14} /> : <Pin size={14} />}</div>
                     <div className="u-flex1-min0">
                       <div className="u-sm-700">{m.name}</div>
                       <div className="u-text3-xs">{fmtDate(m.due_date)}</div>
@@ -619,21 +619,21 @@ export function PortalDashboard({ onNavigate }: { onNavigate?: (section: string)
       </div>
 
       {/* ── Recent activity + quick links ──────────────────────────────── */}
-      <div className="portdash-grid-6">
+      <div className="portdash-rejilla-kpis">
         <PortalCard>
           <PortalSection title={traducir('portaldashboard.actividad_reciente')} hint={t('pdash_activity_hint')}>
             {activity.length === 0 ? (
               <PortalEmpty icon={Activity} title={traducir('portaldashboard.sin_actividad_reciente')} />
             ) : (
-              <div className="portdash-stack-1">
+              <div className="portdash-columna">
                 {activity.map((it, i) => {
                   const ICONS: Record<string, PortalIcon> = { deliverable: CheckCircle2, message: Headphones, uat: FlaskConical, fr: Lightbulb }
                   const Icon = ICONS[it.type ?? ''] || Activity
                   return (
-                    <div className={`portdash-row-16 ${i < activity.length - 1 ? 'portal-dashboard-fila-con-separador' : 'portal-dashboard-fila-sin-separador'}`} key={i}>
-                      <div className="portdash-row-8"><Icon size={14} /></div>
+                    <div className={`portdash-fila-actividad ${i < activity.length - 1 ? 'portal-dashboard-fila-con-separador' : 'portal-dashboard-fila-sin-separador'}`} key={i}>
+                      <div className="portdash-icono-pequeno"><Icon size={14} /></div>
                       <div className="u-flex1-min0">
-                        <div className="portdash-txt-2">{it.description}</div>
+                        <div className="portdash-descripcion-aviso">{it.description}</div>
                         <div className="u-text3-xs-mt2">{it.date ? fmtDateTime(it.date) : ''}</div>
                       </div>
                     </div>

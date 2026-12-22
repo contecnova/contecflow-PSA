@@ -44,7 +44,7 @@ export function FormularioDeAuditoriaCert({ auditoria: x, programaId, onHecho, o
   })
   return (
     <div className="u-stack-12">
-      <div className="cert-rejilla">
+      <div className="ui-rejilla-campos">
         <SelectRico label={t('cert.tipo')} valor={a.tipo} onChange={v => set('tipo', v)}
           opciones={TIPOS.map(k => ({ valor: k, etiqueta: t(`cert.auditoria_${k}`) }))} />
         <SelectRico label={t('cert.marco')} valor={a.marco} onChange={v => set('marco', v)} opciones={[

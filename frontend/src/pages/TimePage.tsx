@@ -9,12 +9,14 @@
  * con CSS en TimePage.css.
  */
 import { useState, Suspense, lazy } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Clock, Timer, ListChecks } from 'lucide-react'
 import { Tabs, Cargando } from '../components/ui'
 import PageShell from '../components/layout/PageShell'
 import PageHeader from '../components/layout/PageHeader'
 import { PaginaIncrustada, EN_PESTANA } from '../components/layout/incrustacion'
 import { useAppT } from '../i18n/AppLangContext'
+import BotonImportar from '../components/importar/BotonImportar'
 import './TimePage.css'
 
 const ImputarPage      = lazy(() => import('./ImputarPage'))
@@ -29,6 +31,7 @@ function TabFallback() {
 
 export default function TimePage() {
   const t = useAppT()
+  const qc = useQueryClient()
   const [tab, setTab] = useState('log')
 
   const TABS = [
@@ -44,6 +47,8 @@ export default function TimePage() {
         title={t('nav.time')}
         subtitle={t('time_page.subtitle')}
         showListExport={false}
+        // PENDIENTE 99: importar mis horas desde Excel (solo propias, como imputar a mano; basta la sesión).
+        actions={<BotonImportar tipo="imputaciones" onImportado={() => void qc.invalidateQueries()} />}
       />
       <div className="ds-page">
         <Tabs

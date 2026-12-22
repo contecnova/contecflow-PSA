@@ -55,7 +55,7 @@ export default function PanelCert({ programaId }: PropsDePestana) {
             ...ESTADOS_MATRIZ.map(e => ({ key: e, label: t(`cert.estado_${e}`), alinear: 'derecha' as const })),
           ]} />
       </Card>
-      <div className="cert-rejilla">
+      <div className="ui-rejilla-campos">
         <Card>
           <h3 className="cert-bloque__titulo">{t('cert.carencias')}</h3>
           <Tabla etiqueta={t('cert.carencias')} filas={data.carencias} claveDeFila={f => f.fila_id}

@@ -40,3 +40,12 @@ class TraduccionSettingsMixin:
     TRANSLATION_KB_LANGUAGES: str = Field(
         default="", env="TRANSLATION_KB_LANGUAGES",
         description="Translation — portal languages knowledge articles are generated in (CSV; empty: all of the portal)")
+    # PENDIENTE 97 (21-12-2026, docs/DECISIONES.md §14): idiomas que la empresa ofrece en su portal de clientes
+    # (grupo `portal_idiomas`; se guardan juntos en `PUT /settings/portal-languages`). Los de operador
+    # (es/en/zh) no se tocan: siempre activos.
+    PORTAL_LANGUAGES: str = Field(
+        default="", env="PORTAL_LANGUAGES",
+        description="Customer portal — languages offered to the customers (CSV of es, en, fr, de, it, pt, pl, zh; empty: all 8)")
+    PORTAL_DEFAULT_LANGUAGE: str = Field(
+        default="", env="PORTAL_DEFAULT_LANGUAGE",
+        description="Customer portal — default language, one of the active ones (empty: the company language if active, else the first active)")

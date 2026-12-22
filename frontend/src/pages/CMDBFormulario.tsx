@@ -60,7 +60,7 @@ export function CMDBItemForm({ item, onClose }: { item: CI | null; onClose: () =
   return (
     <Modal open onClose={onClose} title={isEdit ? t('cmdb.edit_ci') : t('cmdb.new_ci')}>
       <div className="u-stack-14">
-        <div className="cmdb-grid cmdb-grid--wide">
+        <div className="ui-rejilla-campos cmdb-grid cmdb-grid--wide">
           <div>
             <Input label={t('cmdb.ci_name')} id={id('name')} value={form.name} onChange={e => set('name')(e.target.value)} />{msgForm('name')}
           </div>
@@ -76,7 +76,7 @@ export function CMDBItemForm({ item, onClose }: { item: CI | null; onClose: () =
             </Select>{msgForm('ci_type')}
           </div>
         </div>
-        <div className="cmdb-grid">
+        <div className="ui-rejilla-campos cmdb-grid">
           <div>
             <Select label={t('cmdb.status')} placeholder={false} id={id('status')} value={form.status} onChange={e => set('status')(e.target.value)}>
               {Object.keys(STATUS_COLOR).map(v => <option key={v} value={v}>{etiqueta('st_', v)}</option>)}
@@ -93,7 +93,7 @@ export function CMDBItemForm({ item, onClose }: { item: CI | null; onClose: () =
             </Select>{msgForm('criticality')}
           </div>
         </div>
-        <div className="cmdb-grid">
+        <div className="ui-rejilla-campos cmdb-grid">
           {(['hostname','ip_address','version'] as const).map(k => (
             <div key={k}>
               <Input label={t(`cmdb.f_${k}`)} id={id(k)} value={form[k]} onChange={e => set(k)(e.target.value)} />{msgForm(k)}
@@ -104,7 +104,7 @@ export function CMDBItemForm({ item, onClose }: { item: CI | null; onClose: () =
           <div className="cmdb-section-title cmdb-section-title--mb10">
             <IconoCi tipo={form.ci_type} size={14} /> {t('cmdb.class_fields', { type: etiqueta('type_', form.ci_type) })}
           </div>
-          <div className="cmdb-grid cmdb-grid--wide cmdb-grid--gap10">
+          <div className="ui-rejilla-campos cmdb-grid cmdb-grid--wide cmdb-grid--gap10">
             {campos.map(c => (
               <div key={c.key}>
                 <label id={`${id(c.key)}-et`} className="uiinde-estiloetiqueta" htmlFor={id(c.key)}>{etiquetaDeCampo(c)}</label>

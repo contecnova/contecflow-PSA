@@ -35,15 +35,15 @@ export default function RiesgosDeProyecto({ projectId }: { projectId: string }) 
             {riesgos.map(r => {
               const color = COLOR[nivel(r.risk_level)]
               return (
-                <Pulsable key={r.id} className="pd-card-2 pd-card-2--pulsable" onClick={() => abrir(r.id)}
-                  style={{ '--pd-card-2-border': `1px solid ${alpha(color, '30')}`, '--pd-card-2-border-left': `3px solid ${color}` } as CSSProperties}>
-                  <span className="pd-row-4">
+                <Pulsable key={r.id} className="pd-tarjeta-riesgo pd-tarjeta-riesgo--pulsable" onClick={() => abrir(r.id)}
+                  style={{ '--pd-tarjeta-riesgo-border': `1px solid ${alpha(color, '30')}`, '--pd-tarjeta-riesgo-border-left': `3px solid ${color}` } as CSSProperties}>
+                  <span className="pd-cabecera-riesgo">
                     <span>
-                      <span className="pd-text-base-3">{r.code} — {r.title}</span>
+                      <span className="pd-titulo-riesgo">{r.code} — {r.title}</span>
                       {r.description && <span className="pd-text-muted-sm pd-bloque">{r.description}</span>}
                     </span>
-                    <span className="pd-row-5">
-                      <span className="pd-box-4 pd-box-10" style={{ '--pd-box-10-background': alpha(color, '18'), '--pd-box-10-color': color } as CSSProperties}>{t(`risks.options.level_${nivel(r.risk_level)}`)}</span>
+                    <span className="pd-acciones-riesgo">
+                      <span className="pd-etiqueta-riesgo pd-color-etiqueta" style={{ '--pd-color-etiqueta-background': alpha(color, '18'), '--pd-color-etiqueta-color': color } as CSSProperties}>{t(`risks.options.level_${nivel(r.risk_level)}`)}</span>
                       <span className="pd-card-muted">{t(`risks.options.status_${r.status}`)}</span>
                     </span>
                   </span>

@@ -1,14 +1,14 @@
 /* PortalSurveys.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
-.portsurv-box-1 {
+.portsurv-envoltorio {
   font-size: var(--text-xs);
   color: var(--text-3);
   margin-top: var(--space-1-5);
   text-align: right;
 }
-.portsurv-sp-1 {
+.portsurv-bloque-separado {
   margin-bottom: var(--space-6);
 }
-.portsurv-box-3 {
+.portsurv-rotulo-seccion {
   font-size: var(--text-xs);
   font-weight: 700;
   color: var(--text-3);
@@ -16,7 +16,7 @@
   letter-spacing: 0.07em;
   margin-bottom: var(--space-3);
 }
-.portsurv-row-1 {
+.portsurv-icono-encuesta {
   width: 38px;
   height: 38px;
   border-radius: var(--radius-md);
@@ -27,25 +27,25 @@
   align-items: center;
   justify-content: center;
 }
-.portsurv-row-2 {
+.portsurv-cabecera-encuesta {
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
   flex-wrap: wrap;
 }
-.portsurv-row-3 {
+.portsurv-fila-etiquetas {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
   margin-top: var(--space-2);
 }
-.portsurv-box-4 {
+.portsurv-comentario {
   display: block;
   margin-top: var(--space-3);
   font-size: var(--text-sm);
   color: var(--text-2);
 }
-.portsurv-row-4 {
+.portsurv-fila-extremos {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
@@ -53,37 +53,24 @@
   gap: var(--space-3);
   flex-wrap: wrap;
 }
-.portsurv-txt-1 {
+.portsurv-titulo-pregunta {
   font-size: var(--text-sm);
   font-weight: 700;
   color: var(--text-1);
 }
-.portsurv-row-5 {
+.portsurv-grupo-valoraciones {
   display: flex;
   gap: var(--space-1);
   flex-wrap: wrap;
 }
-.portsurv-row-6 {
+.portsurv-leyenda-valoracion {
   display: flex;
   justify-content: space-between;
   font-size: var(--text-xs);
   color: var(--text-3);
   margin-top: var(--space-1-5);
 }
-
-.portsurv-row-8 {
-  flex: 1;
-  padding: var(--space-4) var(--space-3);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2);
-  font-family: inherit;
-  cursor: pointer;
-  font-size: var(--text-sm);
-  font-weight: 700;
-}
-.portsurv-row-9 {
+.portsurv-opcion-valoracion {
   flex: 1;
   min-width: 0;
   padding: var(--space-3) var(--space-2);
@@ -94,24 +81,25 @@
   justify-content: center;
   transition: background 0.15s, border-color 0.15s;
 }
-.portsurv-box-5 {
-  width: 40px;
-  height: 40px;
+.portsurv-boton-valoracion {
+  /* 22-12-2026: casilla de la escala NPS (0–10) al alto de control del kit (antes 40 px a mano). */
+  width: var(--alto-control);
+  height: var(--alto-control);
   flex-shrink: 0;
   cursor: pointer;
   font-variant-numeric: tabular-nums;
   font-size: var(--text-base);
   font-weight: 700;
 }
-.portsurv-row-10 {
+.portsurv-valor-coloreado-inline {
   display: inline-flex;
 }
-.portsurv-txt-2 {
+.portsurv-valor-resultado {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
-.portsurv-row-11 {
+.portsurv-icono-completada {
   width: 38px;
   height: 38px;
   border-radius: var(--radius-md);

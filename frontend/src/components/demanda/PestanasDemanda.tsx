@@ -91,7 +91,7 @@ export function FichaDemanda({ d }: { d: DetalleDeDemanda }) {
   return (
     <div className="u-stack-16">
       {d.client_locked && <div className="ds-card ds-card--compacto dem-aviso"><Lock size={14} /> {t('demanda.ficha_bloqueada_cliente')}</div>}
-      <div className="dem-campos">
+      <div className="ui-rejilla-campos dem-campos">
         {puedeEditar && <Input label={t('demanda.campo_titulo')} value={titulo} onChange={e => setTitulo(e.target.value)} className="dem-campo--ancho" />}
         {d.fields.map(c => {
           const ancho = c.type === 'textarea' ? 'dem-campo--ancho' : ''
@@ -199,7 +199,7 @@ export function DocumentosDemanda({ d }: { d: DetalleDeDemanda }) {
       {d.actions.can_upload && (
         <div className="ds-card ds-card--compacto">
           <div className="dem-bloque__titulo">{t('demanda.subir_documento')}</div>
-          <div className="dem-rejilla">
+          <div className="ui-rejilla-campos dem-rejilla">
             <SelectorDeFichero fichero={archivo} onFichero={setArchivo} etiqueta={t('documentos.elegir_fichero')} />
             <Select label={t('demanda.etiqueta')} placeholder={false} value={etiqueta} onChange={e => setEtiqueta(e.target.value)} options={opcionesDe(t, 'tag', etiquetas)} />
           </div>
@@ -346,7 +346,7 @@ export function EjecutarDemanda({ d }: { d: DetalleDeDemanda }) {
         <div className="ds-card ds-card--compacto">
           <div className="dem-bloque__titulo">{t('demanda.ejecutar_titulo')}</div>
           <p className="plan-muted">{t('demanda.ejecutar_ayuda')}</p>
-          <div className="dem-rejilla">
+          <div className="ui-rejilla-campos dem-rejilla">
             <Select label={t('demanda.modo')} placeholder={false} value={modo} onChange={e => setModo(e.target.value)} options={opcionesDe(t, 'modo', modos)} />
             {modo === 'new_project' && <>
               <Input label={t('demanda.nombre_proyecto')} value={nombre} onChange={e => setNombre(e.target.value)} />

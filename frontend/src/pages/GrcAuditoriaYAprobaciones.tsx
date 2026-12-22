@@ -7,7 +7,7 @@ import { grcApi, approvalsApi } from '../services/api'
 import { Link } from 'react-router-dom'
 import type { EventoDeAuditoriaGrc as AuditEvent } from '../services/api/tipos-grc'
 import { AlertTriangle, CheckCircle2, ClipboardList, GitPullRequestArrow, KeyRound, Pencil, RefreshCw, RotateCcw, ScrollText, ShieldAlert, Trash2, Zap } from 'lucide-react'
-import { Button, Chip, DatosDeFicha, Spinner, EmptyState, IconButton, Modal, Pulsable, rutaDeConfiguracion, usePuedeConfigurar } from '../components/ui'
+import { Button, Chip, DatosDeFicha, Spinner, EmptyState, IconButton, Modal, Pulsable, rutaDeConfiguracion, usePuedeConfigurar, StatusBadge } from '../components/ui'
 import { fmtDateTime } from '../utils/helpers'
 import { alpha } from '../constants/theme'
 import { SEV_COLOR } from './GrcComun'
@@ -38,11 +38,11 @@ export function AuditLogTab() {
 
   return (
     <div>
-      <div className="grc-card-9">
+      <div className="grc-panel-gris">
         <strong className="u-text1">{t('pagina_grc.audit_log_inmutable_grc')}</strong> {traducir('grc.todos_los_eventos_de_seguridad_cambios_de')}
       </div>
 
-      <div className="grc-row-14">
+      <div className="grc-barra-pestanas-centrada">
         <span className="u-text2-sm">{t('pagina_grc.severidad')}</span>
         {[['', t('pagina_grc.todas')], ['info', t('pagina_grc.info')], ['warning', t('pagina_grc.aviso')], ['critical', t('pagina_grc.critico')]].map(([val, label]) => (
           <Button key={val} size="sm" variant={severity === val ? 'primary' : 'secondary'} onClick={() => setSeverity(val)}>
@@ -60,14 +60,14 @@ export function AuditLogTab() {
             const sc = SEV_COLOR[e.severity || ''] || 'var(--text-2)'
             return (
               <div key={e.id} className="ds-card ds-card--compacto grc-page-fila-borde-dinamico" style={{ '--grc-page-border-left': `3px solid ${sc}` } as CSSProperties}>
-                <div className="grc-row-15">
+                <div className="grc-cabecera-flujo">
                   <div className="u-row-center-8">
-                    <span className="grc-label-3" aria-hidden>{ACTION_ICONS[e.action_type || ''] || <ClipboardList size={14} />}</span>
+                    <span className="grc-icono-accion" aria-hidden>{ACTION_ICONS[e.action_type || ''] || <ClipboardList size={14} />}</span>
                     <span className="u-text1-sm-600">{t(`grc.evento_${e.action_type}`)}</span>
-                    {e.resource_type && <span className="grc-card-10">{etiquetaDeTipo(traducir, e.resource_type)}</span>}
-                    <span className="grc-label-8 grc-page-etiqueta-dinamica" style={{ '--grc-page-color': sc, '--grc-page-background': alpha(sc, '15') } as CSSProperties}>{t(`grc.severidad_${e.severity}`)}</span>
+                    {e.resource_type && <StatusBadge caps={false}>{etiquetaDeTipo(traducir, e.resource_type)}</StatusBadge>}
+                    <span className="grc-etiqueta-dinamica grc-page-etiqueta-dinamica" style={{ '--grc-page-color': sc, '--grc-page-background': alpha(sc, '15') } as CSSProperties}>{t(`grc.severidad_${e.severity}`)}</span>
                   </div>
-                  <span className="grc-label-9">{fmtDateTime(e.timestamp)}</span>
+                  <span className="grc-fecha-registro">{fmtDateTime(e.timestamp)}</span>
                 </div>
                 <div className="u-text2-xs">
                   {e.user_name && <span>{t('pagina_grc.actor')}{' '}<strong>{e.user_name}</strong>{e.ip_address ? t('pagina_grc.ip', { ip_address: e.ip_address }) : ''}</span>}
@@ -107,7 +107,7 @@ export function ApprovalsTab() {
 
   return (
     <div>
-      <div className="grc-card-11">
+      <div className="grc-panel-resumen">
         {traducir('grc.los')} <strong className="u-text1">{traducir('grc.flujos_de_aprobacion')}</strong> {traducir('grc.mitigan_los_riesgos_sod_anadiendo_revision_obligatoria')}{' '}
         <Link to="/approvals" className="u-accent">{t('pagina_grc.aprobaciones')}</Link>.
       </div>
@@ -119,21 +119,21 @@ export function ApprovalsTab() {
         <div className="u-stack-10">
           {workflows.map(wf => (
             <div key={wf.id} className="ds-card ds-card--compacto">
-              <div className="grc-row-16">
+              <div className="grc-cabecera-aprobaciones">
                 <div>
                   {puedeFlujos
-                    ? <Link className="grc-label-11" to={`${rutaDeConfiguracion('approval-workflows')}?flujo=${encodeURIComponent(wf.id)}`}>{wf.name}</Link>
-                    : <span className="grc-label-11">{wf.name}</span>}
-                  <span className="grc-card-13">{etiquetaDeTipo(traducir, wf.entity_type)}</span>
+                    ? <Link className="grc-nombre-flujo" to={`${rutaDeConfiguracion('approval-workflows')}?flujo=${encodeURIComponent(wf.id)}`}>{wf.name}</Link>
+                    : <span className="grc-nombre-flujo">{wf.name}</span>}
+                  <StatusBadge caps={false}>{etiquetaDeTipo(traducir, wf.entity_type)}</StatusBadge>
                 </div>
-                <span className={`grc-label-12 ${wf.is_active ? 'grc-page-estado-correcto' : 'grc-page-estado-inactivo'}`}>
+                <span className={`grc-estado-flujo ${wf.is_active ? 'grc-page-estado-correcto' : 'grc-page-estado-inactivo'}`}>
                   {wf.is_active ? t('pagina_grc.activo') : t('pagina_grc.inactivo')}
                 </span>
               </div>
               <div className="u-wrap-6">
                 {(wf.steps || []).map((step, i) => (
-                  <div key={step.id} className="grc-row-17">
-                    {i > 0 && <span className="grc-label-13">→</span>}
+                  <div key={step.id} className="grc-paso-flujo">
+                    {i > 0 && <span className="grc-flecha-paso">→</span>}
                     <Chip>
                       {step.name || step.approver_role || step.approver_user_name || t('pagina_grc.paso') + (i+1)}
                     </Chip>

@@ -64,7 +64,7 @@ export function CalendarioCambios({ onOpen }: { onOpen: (id: string) => void }) 
     <div className="u-stack-14">
       <div className="cambplan-nav">
         <IconButton ariaLabel={t('sd_cfg.chg_prev')} onClick={() => setMes(new Date(mes.getFullYear(), mes.getMonth() - 1, 1))}><ChevronLeft size={16} aria-hidden /></IconButton>
-        <div className="cambplan-box-1">{fmtMonth(mes)}</div>
+        <div className="cambplan-titulo-mes">{fmtMonth(mes)}</div>
         <IconButton ariaLabel={t('sd_cfg.chg_next')} onClick={() => setMes(new Date(mes.getFullYear(), mes.getMonth() + 1, 1))}><ChevronRight size={16} aria-hidden /></IconButton>
       </div>
       {isLoading ? <Spinner /> : <>
@@ -84,15 +84,15 @@ export function CalendarioCambios({ onOpen }: { onOpen: (id: string) => void }) 
         {dias.length === 0 ? <EmptyState icon={<CalendarDays />} title={t('sd_cfg.chg_empty_month')} /> : dias.map(([dia, cambios]) => (
           <div key={dia}>
             <div className="cambplan-ls2">{formateadorDeFecha(FORMATO_DIA).format(new Date(dia))}</div>
-            <div className="ds-card cambplan-box-3">
+            <div className="ds-card cambplan-tarjeta-sin-relleno">
               {cambios.map(c => (
-                <Pulsable className="cambplan-row-4" key={c.id} onClick={() => onOpen(c.id)}>
-                  <span className="cambplan-box-4">
+                <Pulsable className="cambplan-fila-calendario" key={c.id} onClick={() => onOpen(c.id)}>
+                  <span className="cambplan-fecha-cambio">
                     {hora(c.planned_start)}
                     {c.planned_end ? `–${hora(c.planned_end)}` : ''}
                   </span>
-                  <span className="cambplan-txt-1">{c.number}</span>
-                  <span className="cambplan-box-5">{c.title}</span>
+                  <span className="cambplan-numero-cambio">{c.number}</span>
+                  <span className="cambplan-titulo-cambio">{c.title}</span>
                   <StatusBadge caps={false}>{etiquetaSd('chg_st', c.status)}</StatusBadge>
                   {c.in_blackout && <StatusBadge kind="danger" caps={false}><Snowflake size={12} aria-hidden /> {t('sd_cfg.chg_in_blackout')}</StatusBadge>}
                   {c.conflicts.length > 0 && (
@@ -131,15 +131,15 @@ export function Congelaciones() {
   const nueva = gestiona ? <Button icon={<Plus />} onClick={() => setEditando('nueva')}>{t('sd_cfg.chg_blackout_new')}</Button> : undefined
   return (
     <div className="u-stack-14">
-      <div className="cambplan-row-1">
+      <div className="cambplan-cabecera-calendario">
         <div className="u-text2-sm">{t('sd_cfg.chg_blackout_help')}</div>
         {nueva}
       </div>
       {isLoading ? <Spinner /> : filas.length === 0 ? <EmptyState icon={<Snowflake />} title={t('sd_cfg.chg_blackout_empty')} description={t('changemanagement.congelaciones_vacio_desc')} action={nueva} /> : (
-        <div className="ds-card cambplan-box-3">
+        <div className="ds-card cambplan-tarjeta-sin-relleno">
           {filas.map(b => (
-            <div className="cambplan-row-5" key={b.id}>
-              <strong className="cambplan-box-6">{b.name}</strong>
+            <div className="cambplan-fila-congelacion" key={b.id}>
+              <strong className="cambplan-nombre-congelacion">{b.name}</strong>
               <span className="u-text2-sm">{fecha(b.start_at)} → {fecha(b.end_at)}</span>
               {gestiona && <>
                 <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setEditando(b)}>{t('common.edit')}</Button>
@@ -205,8 +205,8 @@ export function Versiones({ onOpen }: { onOpen: (id: string) => void }) {
     <div className="u-stack-14">
       {nueva && filas.length > 0 && <div className="u-row-end">{nueva}</div>}
       {isLoading ? <Spinner /> : filas.length === 0 ? <EmptyState icon={<Package />} title={t('sd_cfg.chg_release_empty')} description={t('changemanagement.versiones_vacio_desc')} action={nueva} /> : filas.map(r => (
-        <div key={r.id} className="ds-card ds-card--compacto cambplan-stack-1">
-          <div className="cambplan-row-2">
+        <div key={r.id} className="ds-card ds-card--compacto cambplan-pila-calendario">
+          <div className="cambplan-fila-cambio">
             <strong className="cambplan-version-nombre">{r.name}{r.version ? ` · ${r.version}` : ''}</strong>
             <StatusBadge kind={KIND_VERSION[r.status] ?? 'neutral'} caps={false}>{t(`sd_cfg.chg_rel_${r.status}`)}</StatusBadge>
             <span className="u-text2-sm">{fmtDateTime(r.planned_date)}</span>
@@ -218,7 +218,7 @@ export function Versiones({ onOpen }: { onOpen: (id: string) => void }) {
           <div className="u-wrap-6">
             {(r.changes ?? []).length === 0 ? <span className="u-text2-sm">{t('sd_cfg.chg_no_changes')}</span>
               : (r.changes ?? []).map(c => (
-                <Pulsable key={c.id} onClick={() => onOpen(c.id)} className="cambplan-box-7">
+                <Pulsable key={c.id} onClick={() => onOpen(c.id)} className="cambplan-caja-cambio">
                   {c.number} · {etiquetaSd('chg_st', c.status)}
                 </Pulsable>
               ))}
@@ -286,18 +286,18 @@ export function PanelCab({ changeId }: { changeId: string | number }) {
   const mio = cab.votes.find(v => v.user_id === user?.id)
   const puedeVotar = mio?.decision === 'pending' && (cab.status === 'requester' || cab.status === 'cab')
   return (
-    <div className="ds-card ds-card--compacto cambplan-stack-2">
+    <div className="ds-card ds-card--compacto cambplan-pila-calendario-margen">
       <div className="cambplan-ls3">{t('sd_cfg.chg_cab')}{cab.quorum ? ` · ${t('sd_cfg.chg_cab_quorum', { n: cab.quorum })}` : ''}</div>
       {cab.meeting && <div className="u-text2-sm">{t('sd_cfg.chg_meeting', { when: fecha(cab.meeting.scheduled_at) })}</div>}
       {cab.votes.map(v => (
-        <div key={v.user_id} className="cambplan-row-3">
+        <div key={v.user_id} className="cambplan-fila-guardia">
           <span className="cambplan-voto-nombre">{v.name ?? t('legible.persona_no_disponible')}</span>
           <StatusBadge kind={KIND_VOTO[v.decision] ?? 'neutral'} caps={false}>{t(`sd_cfg.chg_vote_${v.decision}`)}</StatusBadge>
           {v.note && <span className="u-text2-sm">— {v.note}</span>}
         </div>
       ))}
       {puedeVotar && (
-        <div className="cambplan-stack-3">
+        <div className="cambplan-pila-simple">
           <Textarea aria-label={t('sd_cfg.chg_vote_note')} placeholder={t('sd_cfg.chg_vote_note')} rows={2} value={nota} onChange={e => setNota(e.target.value)} inputClassName="cambplan-textarea" />
           <div className="u-row-8">
             <Button onClick={() => votar.mutate(true)} loading={votar.isPending}>{t('sd_cfg.chg_vote_yes')}</Button>

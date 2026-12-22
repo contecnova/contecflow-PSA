@@ -132,7 +132,7 @@ export function Campanas() {
   return (
     <div>
       <Section title={t('seguridad_cuentas.nueva_campana')} subtitle={t('seguridad_cuentas.nueva_campana_d')}>
-        <div className="segc-campos">
+        <div className="ui-rejilla-campos segc-campos">
           <Input label={t('seguridad_cuentas.col_campana')} value={nombre} maxLength={200} onChange={e => setNombre(e.target.value)} />
           <Input label={t('seguridad_cuentas.col_vence')} type="date" value={vence} onChange={e => setVence(e.target.value)} />
         </div>

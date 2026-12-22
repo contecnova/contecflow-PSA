@@ -143,3 +143,7 @@ router.include_router(cuaderno.router, prefix="/notebook", tags=["Mi cuaderno"])
 # docs/integraciones/TICKET_A_PR.md). Módulo opcional por empresa, apagado por defecto.
 from app.api.v1.endpoints import ticket_a_pr  # noqa: E402
 router.include_router(ticket_a_pr.router, prefix="/ticket-pr", tags=["Del ticket al PR"])
+# PENDIENTE 98 (21-12-2026, docs/IMPORTAR_DESDE_EXCEL.md): importar desde Excel. Sin prefijo propio: cada tipo
+# cuelga de la lista de su ficha (/clients, /users, /projects, /sd/cmdb), con su módulo GRC y su ABAC.
+from app.api.v1.endpoints import importar  # noqa: E402
+router.include_router(importar.router, tags=["Importar desde Excel"])

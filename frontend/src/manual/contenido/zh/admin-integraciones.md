@@ -166,16 +166,18 @@ resumen: 邮件、签名、许可证、Microsoft 365、Git、Jira、单点登录
 
 ## {{ajustes.s_import}}：导入您的数据
 
-1. 打开[{{ajustes.s_import}}](app:/settings/import)并选择 {{import_data.type_label}}：项目、任务、用户、工时或费用。
-2. 点击 {{import_data.download_template}}，在不更改列标题的前提下填写。
-3. 点击 {{import_data.elegir_fichero}}，然后点击 {{import_data.validate_btn}}。此时还没有保存任何内容。
-4. 如果显示 {{import_data.file_valid}}，点击 {{import_data.import_btn}}。
+在这里可以从 Excel 集中导入您能手工创建的内容：客户和联系人、人员、项目和任务、资产清单中的项目、工时和费用。
 
-会显示 {{import_data.import_completed}} 及导入的行数。请从用户和项目开始：任务和工时依赖它们。
+1. 打开[{{ajustes.s_import}}](app:/settings/import)。在 {{importar.lanzador_titulo}} 中，在要导入内容所在的行点击 {{importar.boton}}。
+2. 点击 {{importar.descargar_plantilla}}，在不更改列标题的前提下填写，然后通过 {{importar.elegir_fichero}} 上传。
+3. 点击 {{importar.revisar}}。此时还没有保存任何内容：每一行显示为 {{importar.estado_nueva}}、{{importar.estado_repetida}} 或 {{importar.estado_error}}。
+4. 没有错误时，点击导入按钮。
+
+请从人员和项目开始：任务、工时和费用依赖它们。详细步骤见[从 Excel 导入](manual:importar-desde-excel)。
 
 ![从文件导入数据](captura:admin-integraciones-importar)
 
-在历史记录中打开某次导入，可以查看导入了多少行以及其余行失败的原因。
+在 {{importar.historial}} 中打开一次导入，可以查看创建了什么以及出错的行为何失败。旧的 CSV 导入已不再提供。
 
 ## {{ajustes.s_bi_incrustacion}}
 
@@ -195,6 +197,6 @@ resumen: 邮件、签名、许可证、Microsoft 365、Git、Jira、单点登录
 |---|---|
 | {{settingsadvanced.conexion_fallo}} | 重新复制密钥，不要带空格。检查它在对方服务中是否已过期 |
 | {{pagina_ent.configuracion_incompleta}} | 缺少提供商的某项信息：窗口中会说明是哪一项 |
-| {{import_data.validation_errors}} | 在您的文件中更正所指出的行，然后重新校验 |
+| {{importar.corrige_y_vuelve}} | 在您的 Excel 中更正所指出的行，然后重新上传 |
 | 代码更改没有出现在任务中 | 任务编号不在分支名称或标题中 |
 | Microsoft 365 中显示 {{pagina_m365.no_configurado}} | 请负责服务器的人按照 {{m365.guia_de_configuracion}} 操作 |

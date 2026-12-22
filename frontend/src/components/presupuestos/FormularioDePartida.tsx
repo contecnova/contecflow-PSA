@@ -11,7 +11,7 @@
  * Un gasto puede ser CAPEX (con vida para amortizarlo). Se puede acotar a unos meses.
  */
 import { useState } from 'react'
-import { Button, UserSelect, Select, GrupoDeOpciones, Textarea } from '../ui'
+import { Button, UserSelect, Select, GrupoDeOpciones, Textarea, PieDeModal } from '../ui'
 import DateInput from '../ui/DateInput'
 import type { FichaPresupuesto, Partida } from '../../services/api'
 import { useAppT } from '../../i18n/AppLangContext'
@@ -96,7 +96,7 @@ export default function FormularioDePartida({ p, inicial, onGuardar, onCancelar,
 
   return (
     <section aria-label={inicial ? t('pres.editar_partida') : t('pres.nueva_partida')}
-      className="fodepa-grid-1">
+      className="fodepa-envoltorio">
       <div className="ui-rejilla-campos">
       <Select label={t('pres.sentido')} aria-label={t('pres.sentido')} value={f.sentido}
           onChange={e => setF(v => ({ ...v, sentido: e.target.value as 'gasto' | 'ingreso', tipo: (e.target.value === 'ingreso' ? p.tipos_ingreso : p.tipos)[0] ?? '', modo: 'importe' }))} placeholder={false}>
@@ -148,10 +148,10 @@ export default function FormularioDePartida({ p, inicial, onGuardar, onCancelar,
       <Input label={t('pres.hasta_mes')} type="month" min={desde} max={hasta} value={f.mes_hasta} onChange={set('mes_hasta')} />
       <Textarea label={t('pres.justificacion')} aria-label={t('pres.justificacion')} value={f.justificacion} onChange={set('justificacion')} rows={2} placeholder={t('pres.justificacion_ayuda')} />
       </div>
-      <div className="fodepa-row-1">
+      <PieDeModal enLinea>
         {onCancelar && <Button variant="secondary" onClick={onCancelar}>{t('pres.cancelar')}</Button>}
         <Button loading={guardando} disabled={!listo} onClick={guardar}>{inicial ? t('pres.guardar') : t('pres.anadir')}</Button>
-      </div>
+      </PieDeModal>
     </section>
   )
 }

@@ -638,7 +638,7 @@ export default function BPMPage(): JSX.Element {
 
         {/* ── MAIN AREA ────────────────────────────────────────────── */}
         <div className="bpmp-main">
-          {errorCarga && <div role="alert" className="bprupa-box-2">{traducir('bpm.error_cargar')}</div>}
+          {errorCarga && <div role="alert" className="bprupa-mensaje-error">{traducir('bpm.error_cargar')}</div>}
 
           {/* ── ADD FORM ── */}
           {showAddForm && (
@@ -814,7 +814,7 @@ export default function BPMPage(): JSX.Element {
                     <Button variant="ghost" size="sm" onClick={() => setVersionAbierta(null)}>{traducir('bpm.volver_a_la_vigente')}</Button>
                   </div>
                 )}
-                {errorImport && <div role="alert" className="bprupa-box-2">{traducir('bpm.error_diagrama')}</div>}
+                {errorImport && <div role="alert" className="bprupa-mensaje-error">{traducir('bpm.error_diagrama')}</div>}
                 <div ref={containerRef} className="bpmp-diagram" />
               </div>
               {editMode && <BpmPropiedades modelador={modelador} />}

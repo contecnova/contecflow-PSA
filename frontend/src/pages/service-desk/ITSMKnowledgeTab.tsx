@@ -334,7 +334,7 @@ function Problems() {
                     </div>
                   </div>
                   {p.root_cause && (
-                    <div className="itk-mb-8">
+                    <div className="itk-bloque-margen-inferior">
                       <span className="itk-inline-heading">{t('itsmknowledge.causa_raiz')}</span>
                       <span className="u-text2-sm">{p.root_cause}</span>
                     </div>

@@ -86,11 +86,11 @@ function FormularioDeModelo({ inicial, onClose }: { inicial: ModeloDeCambioEstan
         <Input label={t('cambios_estandar.nombre')} required value={form.name} onChange={e => set('name', e.target.value)} maxLength={200} />
         <Textarea label={t('cambios_estandar.descripcion')} value={form.description ?? ''} onChange={e => set('description', e.target.value)} rows={2} />
         <Textarea label={t('cambios_estandar.procedimiento')} hint={t('cambios_estandar.procedimiento_ayuda')} required value={form.procedure} onChange={e => set('procedure', e.target.value)} rows={5} />
-        <div className="cce-dos">
+        <div className="ui-rejilla-campos">
           <Textarea label={t('cambios_estandar.vuelta_atras')} value={form.rollback_plan ?? ''} onChange={e => set('rollback_plan', e.target.value)} rows={3} />
           <Textarea label={t('cambios_estandar.prueba')} value={form.test_plan ?? ''} onChange={e => set('test_plan', e.target.value)} rows={3} />
         </div>
-        <div className="cce-dos">
+        <div className="ui-rejilla-campos">
           <Select label={t('cambios_estandar.riesgo_maximo')} placeholder={false} value={form.max_risk} onChange={e => set('max_risk', e.target.value as RiesgoDeCambio)}>
             {RIESGOS.map(r => <option key={r} value={r}>{t(`changemanagement.risk_${r}`)}</option>)}
           </Select>

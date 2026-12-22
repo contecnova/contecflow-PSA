@@ -437,7 +437,20 @@ def _sincronizar_usuario_enlazado(db: Session, worker, cambios: dict) -> None:
             User.email == nuevo_correo, User.id != usuario.id,
         ).first()
         if not ocupado:
+            _cambiar_correo_si_libre(db, usuario, nuevo_correo)
+
+
+def _cambiar_correo_si_libre(db: Session, usuario, nuevo_correo: str) -> None:
+    """Las demás empresas no se ven (RLS): si el correo es de otra, el índice único lo
+    frena y el trabajador se queda con el suyo, igual que si fuera de esta (PENDIENTE 99)."""
+    from sqlalchemy.exc import IntegrityError
+    anterior = usuario.email
+    try:
+        with db.begin_nested():
             usuario.email = nuevo_correo
+            db.flush()
+    except IntegrityError:
+        usuario.email = anterior
 
 
 def _ajustar_acceso(db: Session, worker, acceso_antes: bool):

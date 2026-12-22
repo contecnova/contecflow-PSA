@@ -50,7 +50,7 @@ import {
   PortalBadge, PortalBanner,
 } from './portal-client/PortalUI'
 import { STALE_DEFAULT_MS, STALE_SHORT_MS, UI_FEEDBACK_LONG_MS } from '../constants/timings'
-import { PORTAL_LANGUAGES, idiomaInicialDelPortal } from '../i18n/portalTranslations'
+import { idiomaInicialDelPortal, idiomasActivosDelPortal } from '../i18n/portalTranslations'
 import { fijarIdiomaDeFormato } from '../utils/helpers'
 
 
@@ -96,7 +96,7 @@ import { PortalAutoevaluaciones } from './portal-client/PortalAutoevaluaciones'
 import { PortalNotificaciones } from './portal-client/PortalNotificaciones'
 import { CLAVE_AVISOS_DEL_PORTAL } from './portal-client/CampanaDelPortal'
 import usePortalEnVivo from './portal-client/usePortalEnVivo'
-import { Pulsable, useErroresDeCampo } from '../components/ui'
+import { Pulsable, useErroresDeCampo, PieDeModal } from '../components/ui'
 import './PortalClientePage.css'
 
 // ── Inner app (con cliente autenticado) ──────────────────────────────────────
@@ -290,7 +290,8 @@ function PortalMyProfile({ changeLang }: { changeLang: ChangeLangFn }) {
     queryFn: () => CLIENT_API.get('/portal/auth/me').then(r => r.data as Record<string, unknown>),
   })
 
-  const LANGUAGES = PORTAL_LANGUAGES
+  // PENDIENTE 97: solo los idiomas que ofrece el portal de su empresa.
+  const LANGUAGES = idiomasActivosDelPortal(client)
   const THEMES = [
     { id: 'freight', label: 'Freight Pro', desc: traducir('portal_perfil.tema_freight_desc', { producto: PRODUCT_NAME }), icon: <Truck size={14} /> },
     { id: 'dark',    label: traducir('portal_perfil.tema_oscuro'), desc: traducir('portal_perfil.tema_oscuro_desc'), icon: <Moon size={14} /> },
@@ -386,7 +387,7 @@ function PortalMyProfile({ changeLang }: { changeLang: ChangeLangFn }) {
       {/* Identity card */}
       <PortalCard className="portal-cliente-page-tarjeta-separada">
         <div className="pcl-row">
-          <div className="pcl-row-2">{client?.full_name?.charAt(0)?.toUpperCase() || '?'}</div>
+          <div className="pcl-avatar-cliente">{client?.full_name?.charAt(0)?.toUpperCase() || '?'}</div>
           <div className="u-flex1-min0">
             <div className="pcl-text-lg-strong">{client?.full_name}</div>
             <div className="u-text2-sm">{client?.email}</div>
@@ -404,7 +405,7 @@ function PortalMyProfile({ changeLang }: { changeLang: ChangeLangFn }) {
       {tab === 'profile' && (
         <PortalCard>
           <PortalSection title={traducir('portalcliente.informacion_personal')}>
-            <div className="pcl-grid">
+            <div className="ui-rejilla-campos pcl-grid">
               <PortalField label={traducir('portal_perfil.nombre_visible')} error={camposPerfil.de('full_name')}>
                 <PortalInput value={form.full_name} onChange={(e: ChangeEvent<HTMLInputElement>) => { camposPerfil.limpiar('full_name'); setForm(f => ({ ...f, full_name: e.target.value })) }} />
               </PortalField>
@@ -430,9 +431,9 @@ function PortalMyProfile({ changeLang }: { changeLang: ChangeLangFn }) {
 
           <div className="pcl-box">
             <PortalSection title={traducir('portal_perfil.mi_acceso')} hint={traducir('portal_perfil.mi_acceso_hint')}>
-              <div className="pcl-grid-2">
+              <div className="pcl-rejilla-indicadores">
                 {permissions.map(p => (
-                  <div className="ds-card ds-card--inset pcl-row-4" key={p.key}>
+                  <div className="ds-card ds-card--inset pcl-tarjeta-permiso" key={p.key}>
                     <span className="u-text2-sm">{p.label}</span>
                     <PortalBadge tone={me?.[p.key] ? 'success' : 'default'}>{me?.[p.key] ? traducir('portal_perfil.si') : traducir('portal_perfil.no')}</PortalBadge>
                   </div>
@@ -446,7 +447,7 @@ function PortalMyProfile({ changeLang }: { changeLang: ChangeLangFn }) {
       {tab === 'appearance' && (
         <PortalCard>
           <PortalSection title={traducir('portalcliente.tema_del_portal')}>
-            <div className="pcl-grid-3">
+            <div className="pcl-rejilla-proyectos">
               {THEMES.map(th => {
                 const active = themeMode === th.id
                 return (
@@ -477,14 +478,14 @@ function PortalMyProfile({ changeLang }: { changeLang: ChangeLangFn }) {
               </PortalSelect>
             </PortalField>
             {savedLanguage && (
-              <div className="pcl-text-2">
+              <div className="pcl-bloque-margen-superior">
                 <PortalBanner tone="success" title={traducir('portal_perfil.idioma_actualizado')} />
               </div>
             )}
-            <div className="pcl-row-5">
+            <PieDeModal enLinea>
               <PortalButton icon={<Globe />} loading={savingLanguage}
                 onClick={() => saveLanguage(pendingLang)}>{traducir('portal_perfil.guardar_idioma')}</PortalButton>
-            </div>
+            </PieDeModal>
           </PortalSection>
         </PortalCard>
       )}
@@ -507,15 +508,15 @@ function PortalMyProfile({ changeLang }: { changeLang: ChangeLangFn }) {
               </PortalField>
             </div>
             {pwdError && (
-              <div className="pcl-text-2">
+              <div className="pcl-bloque-margen-superior">
                 <PortalBanner tone="danger" title={pwdError} />
               </div>
             )}
-            <div className="pcl-row-5">
+            <PieDeModal enLinea>
               <PortalButton icon={<KeyRound />} loading={changingPwd}
                 disabled={!pwdForm.current || !pwdForm.new_pwd || !pwdForm.confirm}
                 onClick={handlePwdChange}>{traducir('portalcliente.cambiar_contrasena')}</PortalButton>
-            </div>
+            </PieDeModal>
             <div className="pcl-text-muted-xs">
               {traducir('portalcliente.elige_una_contrasena_segura_que_no_uses')}
             </div>
@@ -561,7 +562,7 @@ function PortalClienteInner({ changeLang, currentLang }: { changeLang: ChangeLan
   const { client } = (useClientAuth() ?? { client: null }) as ClientAuthValue
   // Revisión 2026-11 y PENDIENTE 64: al entrar se rehace la cadena con la ficha (lo que eligió a mano
   // manda; si no eligió, su navegador, su empresa y la instalación). Solo se recuerda lo elegido a mano.
-  const ficha = client as { language?: string | null; idioma_de_la_empresa?: string | null; idioma_de_la_instalacion?: string | null } | null
+  const ficha = client as { language?: string | null; idioma_de_la_empresa?: string | null; idioma_de_la_instalacion?: string | null; idiomas_activos?: string[] | null; idioma_por_defecto?: string | null } | null
   const idiomaDeLaFicha = ficha ? idiomaInicialDelPortal(ficha) : null
   useEffect(() => {
     if (idiomaDeLaFicha && idiomaDeLaFicha !== currentLang) changeLang(idiomaDeLaFicha, idiomaDeLaFicha === ficha?.language)

@@ -382,7 +382,7 @@ function ProfileWizard({ user, countries, existing, onClose, onSaved }: { user: 
           </Select>
         </div>
 
-        <div className="uc-grid-2">
+        <div className="ui-rejilla-campos">
           <Input label={t('usercosts.vigencia_desde')} type="date" value={form.valid_from}
                  onChange={(e: { target: { value: string } }) => setForm({ ...form, valid_from: e.target.value })} />
           <Input label={t('usercosts.moneda')} value={form.currency}
@@ -500,7 +500,7 @@ function CountryEditor({ preset, onClose, onSaved }: { preset: CountryRow; onClo
                  onChange={(e: { target: { value: string } }) => setForm({ ...form, country_name: e.target.value })}
                  placeholder={t('usercosts.espana')} />
         </div>
-        <div className="uc-grid-3">
+        <div className="ui-rejilla-campos uc-rejilla-detalle">
           <Input label={t('usercosts.moneda')} value={form.currency}
                  onChange={(e: { target: { value: string } }) => setForm({ ...form, currency: e.target.value.toUpperCase() })} />
           <Input label={t('usercosts.pct_coste_empresa')} type="number" value={form.employer_cost_pct}

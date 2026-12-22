@@ -5,7 +5,7 @@ import { useToast } from '../../context/ToastContext'
 import { CLIENT_API, useErrorDelPortal, useLang, useIdiomaDelPortal } from './portalClientContext'
 import { PortalButton } from './PortalUI'
 import { SLOW_INPUT_DEBOUNCE_MS } from '../../constants/timings'
-import { Pulsable } from '../../components/ui'
+import { Button } from '../../components/ui'
 
 /**
  * Mientras el cliente escribe el título, los artículos públicos que podrían
@@ -41,17 +41,16 @@ export function SugerenciasDeLaKb({ texto, onResuelto }: { texto: string; onResu
   if (consulta.length < 4 || sugerencias.length === 0) return null
   return (
     <div role="region" aria-label={traducir('sd_cfg.kb_suggest_title')}
-      className="posude-stack-2">
+      className="posude-caja-resaltada">
       <strong className="u-sm">{traducir('sd_cfg.kb_suggest_title')}</strong>
       {sugerencias.slice(0, 3).map(a => (
-        <div key={a.id} className="posude-box-16">
-          <Pulsable onClick={() => setAbierto(abierto === a.id ? null : a.id)} aria-expanded={abierto === a.id}
-            className="posude-box-17">
+        <div key={a.id} className="posude-tarjeta-sugerencia">
+          <Button variant="link" onClick={() => setAbierto(abierto === a.id ? null : a.id)} aria-expanded={abierto === a.id}>
             {a.title}
-          </Pulsable>
+          </Button>
           {abierto === a.id && (
-            <div className="posude-stack-3">
-              <div className="posude-txt-3">{detalle?.body ?? a.summary ?? ''}</div>
+            <div className="posude-pila-sugerencias">
+              <div className="posude-detalle-sugerencia">{detalle?.body ?? a.summary ?? ''}</div>
               <div><PortalButton size="sm" onClick={() => resuelto.mutate(a.id)} loading={resuelto.isPending}>{traducir('sd_cfg.kb_solved')}</PortalButton></div>
             </div>
           )}

@@ -905,6 +905,35 @@ El componente dice **qué pasa** (el estado: «Ningún proveedor de firma config
   portal); `acento` = mensajes sin leer del chat.
 - **Vigilante:** `contadorAMano` (literal «99+» fuera del kit, cupo 0).
 
+### 8.12 Piezas que no se hacen a mano: pies, botones, barras, celdas, insignias, avisos y esqueletos (21-12-2026)
+
+> **Regla (PENDIENTE 99):** al dar nombre con sentido a las clases CSS (`*-pie-acciones`, `*-barra-*`, `*-celda-*`,
+> `*-etiqueta-*`…) salieron piezas que repetían una del kit con su propio CSS. Se pasaron todas al kit y el
+> vigilante las mira por sus **declaraciones** y por dónde se usan, no solo por el nombre.
+
+| Pieza | Del kit | Nunca |
+|---|---|---|
+| Pie de diálogo o de formulario | `<PieDeModal>`; en un formulario incrustado (no diálogo) `<PieDeModal enLinea>` (`.modal-pie--en-linea`: sin borde ni fondo, mismo hueco y orden) | `<div className="x-pie-acciones">` con `display:flex; justify-content:flex-end` y solo botones |
+| Botón | `Button` (`primary`/`secondary`/`danger`/`ghost`/`link`, `icon`, `loading`, `size`), `IconButton` (`variante="caja"`, `tono="peligro"`); pestañas `Tabs`; opciones `Segmentado`; filtros `Chip` | `Pulsable` con fondo de acento y `--on-accent`, o con `background:none; border:none` y color (es `variant="link"`) |
+| Barra de avance | `<BarraDeProgreso valor max tono alto color segmentos marca etiqueta>` (accesible: `role="progressbar"`, `aria-valuenow`); el tono desde un token del dato con `tonoDeToken('success'…)` o desde el % con `tonoDeCarga`; `LoadBar` es la misma barra con `color` | `role="progressbar"` a mano o un relleno con `style={{'--x-width': `${n}%`}}` |
+| Celda de tabla | La densidad de `TablaSimple`/`Tabla`; `ui-tabla__sin-salto`, `ui-tabla__num` | Una clase propia con `padding` en un `<th>`/`<td>` de la tabla del kit |
+| Insignia | `StatusBadge` (`kind` para el tono, `color` para el color de un dato, `outline`, `caps`); en el portal `PortalBadge` | `<span className="x-etiqueta-…">` con relleno + radio + fondo o borde |
+| Caja de aviso | `Aviso` (`tono`, `titulo`, `icono`, `accion`); la clase propia solo pone márgenes | `*-aviso-*` con fondo de tono |
+| Esqueleto | `<Esqueleto alto="titulo" ancho>` (altos con nombre: `linea`, `titulo`, `control`, `kpi`…) (exportado desde `components/ui`) | `className="skeleton-line"` suelto o una regla `.uiskel-*` con `height`/`width` |
+| Rejilla de campos | `ui-rejilla-campos` (`--ancho-min-campo` en la clase propia, que no repite la rejilla); tarjetas de opción `ds-opciones` | `repeat(auto-fill, minmax(…))` (o `auto-fit`) propio con campos con etiqueta |
+
+- Una clase propia que se queda junto a la pieza del kit **solo coloca** (márgenes, `flex:1`, ancho de la pista en una
+  fila): nunca vuelve a pintar la pieza.
+- **Vigilante** (`frontend/scripts/kit/comprobarPiezas.mjs`, sección `piezas` de `kit-pendientes.json`, todas a 0):
+  `pieAMano`, `botonAMano`, `barraAMano`, `celdaConRelleno`, `insigniaAMano`, `esqueletoAMano`. Las cajas de aviso las
+  ve `avisoPropio` (sección `estados`). Prueba con muestras: `src/__tests__/kitPiezasAMano.test.ts`.
+- **Excepciones con motivo escrito** (en el propio fichero de reglas): `BARRAS_PERMITIDAS` (barra de carga de la
+  navegación, `TopProgressBar`), `BOTONES_PERMITIDOS` (botón de enviar o grabar del chat único, cifra pulsable de una
+  métrica en Demanda) y el botón que lleva `eslint-disable-line contec/sin-boton-de-icono-propio -- excepción: …`. Un
+  tramo de cronograma (`--x-left`/`--x-inicio` + ancho en %) no es una barra de avance.
+- **Rejillas:** `src/__tests__/rejillaDeCamposDelKit.test.ts` añade la sexta regla (rejilla fluida propia con campos);
+  `FLUIDAS_CON_CAMPOS_PERMITIDAS`: `pir-fila-editable` (lista editable con papelera) e `iap-grid` (dos zonas, no campos).
+
 ## 9. Formularios
 
 > **Mes (24-11-2026):** `<Input label=… type="month" />` es el campo de mes del kit (AAAA-MM, `min`/`max`); nunca

@@ -1,5 +1,5 @@
 /* RouteBoundary.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
-.routboun-stack-1 {
+.routboun-envoltorio {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -9,35 +9,24 @@
   gap: var(--space-3);
   text-align: center;
 }
-.routboun-txt-1 {
+.routboun-icono {
   font-size: var(--text-5xl);
 }
-.routboun-box-1 {
+.routboun-titulo {
   color: var(--text-1);
   margin: 0;
 }
-.routboun-box-2 {
+.routboun-descripcion {
   color: var(--text-3);
   margin: 0;
   max-width: 480px;
 }
-.routboun-row-1 {
+.routboun-fila-botones {
   display: flex;
   gap: var(--space-3);
   margin-top: var(--space-2);
 }
-.routboun-box-4 {
-  padding: var(--space-2) var(--space-5);
-  background: var(--accent);
-  color: var(--on-accent-light);
-  border: none;
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  font-family: inherit;
-  font-size: var(--text-md);
-  font-weight: 600;
-}
-.routboun-box-5 {
+.routboun-detalle-error {
   background: var(--surface-2);
   padding: var(--space-3);
   border-radius: var(--radius-md);

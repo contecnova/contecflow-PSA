@@ -62,7 +62,7 @@ export default function ProjectRiskBadge({ projectId, hasData = true }: ProjectR
   const cfg   = RISK_CFG[level] || RISK_CFG.low
 
   return (
-    <div className="uiprriba-box-1"
+    <div className="uiprriba-envoltorio"
       role="button"
       tabIndex={0}
       onMouseEnter={() => setShowTooltip(true)}
@@ -76,11 +76,11 @@ export default function ProjectRiskBadge({ projectId, hasData = true }: ProjectR
       }}
     >
       {/* Badge pill */}
-      <div className="uiprriba-row-1 project-risk-badge-redondeado project-risk-badge-insignia-dinamica" style={{ '--project-risk-badge-background': cfg.bg, '--project-risk-badge-color': cfg.color, '--project-risk-badge-border': `1px solid ${alpha(cfg.color, '33')}` } as CSSProperties}>
-        <span className="uiprriba-box-8 project-risk-badge-punto-dinamico" style={{ '--project-risk-badge-background': cfg.dot } as CSSProperties} />
+      <div className="uiprriba-insignia-fila project-risk-badge-redondeado project-risk-badge-insignia-dinamica" style={{ '--project-risk-badge-background': cfg.bg, '--project-risk-badge-color': cfg.color, '--project-risk-badge-border': `1px solid ${alpha(cfg.color, '33')}` } as CSSProperties}>
+        <span className="uiprriba-punto-nivel project-risk-badge-punto-dinamico" style={{ '--project-risk-badge-background': cfg.dot } as CSSProperties} />
         {t(cfg.label)}
         {data.used_heuristic && (
-          <span className="uiprriba-box-2">~</span>
+          <span className="uiprriba-simbolo-aproximado">~</span>
         )}
       </div>
 
@@ -88,11 +88,11 @@ export default function ProjectRiskBadge({ projectId, hasData = true }: ProjectR
       {showTooltip && (
         <div className="project-risk-badge-globo-detalle">
           {/* Arrow */}
-          <div className="uiprriba-box-3" />
+          <div className="uiprriba-flecha-globo" />
 
-          <div className="uiprriba-box-9 project-risk-badge-valor-coloreado" style={{ '--project-risk-badge-color': cfg.color } as CSSProperties}>{t(cfg.label)}</div>
+          <div className="uiprriba-nivel-riesgo project-risk-badge-valor-coloreado" style={{ '--project-risk-badge-color': cfg.color } as CSSProperties}>{t(cfg.label)}</div>
 
-          <div className="uiprriba-grid-1">
+          <div className="uiprriba-rejilla-senales">
             {([
               ['CPI', data.cpi],
               ['SPI', data.spi],
@@ -101,16 +101,16 @@ export default function ProjectRiskBadge({ projectId, hasData = true }: ProjectR
             ] as Array<[string, number | string | undefined]>).map(([k, v]) => (
               <div key={k}>
                 <span className="u-text3">{k}: </span>
-                <span className="uiprriba-txt-1">{typeof v === 'number' ? v.toFixed(2) : v}</span>
+                <span className="uiprriba-valor-senal">{typeof v === 'number' ? v.toFixed(2) : v}</span>
               </div>
             ))}
           </div>
 
           {data.signals && data.signals.length > 0 && (
             <div>
-              <div className="uiprriba-box-4">{t('projectriskbadge.senales')}</div>
+              <div className="uiprriba-titulo-senales">{t('projectriskbadge.senales')}</div>
               {data.signals.slice(0, 3).map((s, i) => (
-                <div key={i} className="uiprriba-box-5">
+                <div key={i} className="uiprriba-senal">
                   · {s.signal}
                 </div>
               ))}
@@ -118,13 +118,13 @@ export default function ProjectRiskBadge({ projectId, hasData = true }: ProjectR
           )}
 
           {data.recommendation && (
-            <div className="uiprriba-box-6">
+            <div className="uiprriba-pie-detalle">
               {data.recommendation}
             </div>
           )}
 
           {data.used_heuristic && (
-            <div className="uiprriba-box-7">
+            <div className="uiprriba-nota-pie">
               {t('projectriskbadge.basado_en_heuristica_sin_modelo_ml_entrenado')}
             </div>
           )}

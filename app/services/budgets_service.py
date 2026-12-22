@@ -31,6 +31,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.models.mfa import Budget, BudgetLine
 from app.services import presupuestos_preparar as prep
+from app.services import presupuestos_mes
 from app.services.presupuestos_real import RealEnLote, por_lotes
 from app.services.presupuestos_preparar import meses_del_periodo, repartir_por_igual  # noqa: F401  (viven alli: rompe el ciclo)
 from app.services.audit import audit_log
@@ -82,8 +83,7 @@ def _primero(d) -> date:
 
 
 def _mes_actual() -> str:
-    hoy = timeutil.today()
-    return f"{hoy.year}-{hoy.month:02d}"
+    return presupuestos_mes.mes_actual()
 
 
 # ── Lectura ───────────────────────────────────────────────────────────────────

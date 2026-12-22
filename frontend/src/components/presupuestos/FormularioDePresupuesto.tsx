@@ -80,7 +80,7 @@ export default function FormularioDePresupuesto({ inicial, onClose, onGuardado }
     <Modal open onClose={onClose} size="lg" title={inicial ? t('presup88.editar', { nombre: inicial.name }) : t('pres.nuevo')}>
       <div className="u-stack-12">
         <Input label={t('pres.nombre')} aria-label={t('pres.nombre')} value={f.name} onChange={set('name')} />
-        <div className="bud-rejilla">
+        <div className="ui-rejilla-campos bud-rejilla">
           <Select label={t('pres.ambito')} placeholder={false} aria-label={t('pres.ambito')} value={f.ambito} onChange={set('ambito')}>
               {AMBITOS.map(a => <option key={a} value={a}>{t(`pres.ambito_${a}`)}</option>)}
             </Select>
@@ -108,7 +108,7 @@ export default function FormularioDePresupuesto({ inicial, onClose, onGuardado }
         </div>
         <div className="u-text3-xs">{t(`pres.ambito_${f.ambito}_ayuda`)}</div>
         {f.ambito === 'area' && (areas.data ?? []).length === 0 && <Aviso tono="aviso">{t('pres.sin_areas')}</Aviso>}
-        <div className="bud-rejilla">
+        <div className="ui-rejilla-campos bud-rejilla">
           <Input label={t('pres.desde')} type="month" value={f.desde} onChange={set('desde')} />
           <Input label={t('pres.hasta')} type="month" value={f.hasta} onChange={set('hasta')} />
           <Select label={t('pres.moneda')} placeholder={false} aria-label={t('pres.moneda')} value={f.currency || currency} onChange={set('currency')}>
@@ -138,7 +138,7 @@ export default function FormularioDePresupuesto({ inicial, onClose, onGuardado }
             </Select>
           )}
           {f.origen === 'copia' && (
-            <div className="bud-rejilla">
+            <div className="ui-rejilla-campos bud-rejilla">
               <Select suelto placeholder={false} aria-label={t('pres.copiar_de')} value={f.copiar_de} onChange={set('copiar_de')} className="bud-campo">
                 <option value="">{t('pres.elige_presupuesto')}</option>
                 {(existentes.data ?? []).map(b => <option key={b.id} value={b.id}>{b.name} · {b.year} · v{b.version}</option>)}

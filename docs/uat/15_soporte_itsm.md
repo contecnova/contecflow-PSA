@@ -20,7 +20,7 @@
 | Service Desk: Base de conocimiento | UAT-SOP-036 a UAT-SOP-038 |
 | Service Desk: herramientas | UAT-SOP-039 |
 | Service Desk: configuración (Ajustes › Service Desk) | UAT-SOP-040 a UAT-SOP-051 |
-| CMDB: inventario (/cmdb) | UAT-SOP-052 a UAT-SOP-060 |
+| CMDB: inventario (/cmdb) | UAT-SOP-052 a UAT-SOP-060, UAT-SOP-104 |
 | CMDB: software y vulnerabilidades | UAT-SOP-061 a UAT-SOP-072, UAT-SOP-091 |
 | Licencias y activos (/alm) | UAT-SOP-073 a UAT-SOP-080 |
 | Altas y bajas de equipos y licencias (/alm/altas-y-bajas) | UAT-SOP-081 a UAT-SOP-086 |
@@ -1238,4 +1238,16 @@ Total de casos: 99.
   - El detalle enseña las palabras y categorías que lo activan, la prioridad máxima, si puede resolver y sus pasos con su nombre.
   - Los de serie y, sin permiso, los propios se ven sin botón de editar.
   - El admin pasa del detalle al formulario de edición del propio.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-SOP-104 · Importar activos de la CMDB desde Excel
+- **Ruta:** `/cmdb` (botón «Importar») · **Rol:** pm · **Tipo:** funcional
+- **Precondición:** existe el elemento «Servidor del ERP» en la CMDB; el proyecto «ALPHA» y la persona ana.torres existen. PENDIENTE 98.
+- **Pasos:**
+  1. Descargar la plantilla y rellenar: «Servidor del ERP» (tipo Servidor); «BD de facturación» (tipo Base de datos, criticidad Alta, proyecto ALPHA, responsable ana.torres); «Router planta 2» (tipo «Tostadora»).
+  2. Subirlo y revisar; corregir el tipo a «Red» y volver a subirlo; importar.
+- **Esperado:**
+  - Primera revisión: «Servidor del ERP» «Ya existe»; «BD de facturación» «Nueva»; «Router planta 2» con error en la columna Tipo y la lista de tipos válidos por su nombre.
+  - Tras corregir: «Activos: 2». Cada uno recibe su código CI de la numeración, con su proyecto y responsable, y su historial dice que se creó.
+  - Con employee no se ve el botón y la API responde 403.
 - **Resultado:** ☐ OK ☐ KO — notas:

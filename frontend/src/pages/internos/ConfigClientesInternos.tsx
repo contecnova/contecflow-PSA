@@ -74,7 +74,7 @@ function FormularioDeServicio({ item, onClose }: { item: ServicioCompartido | nu
       <div className="u-stack-8">
         <Input label={t('internos.nombre')} required value={f.name} onChange={set('name')} />
         <Textarea label={t('internos.descripcion')} value={f.description} onChange={set('description')} rows={2} />
-        <div className="int-rejilla">
+        <div className="ui-rejilla-campos int-rejilla">
           <Input label={t('internos.importe_mensual')} type="number" min={0} step="any" required value={f.monthly_amount} onChange={set('monthly_amount')} />
           <Input label={t('internos.moneda')} value={f.currency} maxLength={3} onChange={set('currency')} />
           <Select label={t('internos.criterio')} value={f.criterion} placeholder={false} onChange={e => setF(x => ({ ...x, criterion: e.target.value as CriterioDeReparto }))}
@@ -85,7 +85,7 @@ function FormularioDeServicio({ item, onClose }: { item: ServicioCompartido | nu
           <Card tamano="compacto" className="int-bloque">
             <div className="int-bloque__titulo">{t('internos.cuotas_fijas')}</div>
             {!unidades.length ? <EmptyState compacto title={t('internos.sin_unidades')} /> : (
-              <div className="int-rejilla">
+              <div className="ui-rejilla-campos int-rejilla">
                 {unidades.map(u => (
                   <Input key={u.id} label={u.name} type="number" min={0} max={100} step="any" value={cuotas[u.id] ?? ''}
                     onChange={e => setCuotas(c => ({ ...c, [u.id]: e.target.value }))} />

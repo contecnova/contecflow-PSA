@@ -1,22 +1,22 @@
 /* SmartScheduleModal.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
-.smscmo-row-3 {
+.smscmo-envoltorio {
   display: flex;
   gap: var(--space-3);
   align-items: center;
   margin-bottom: var(--space-3);
 }
-.smscmo-box-4 {
+.smscmo-lista-desplazable {
   flex: 1;
   overflow-y: auto;
   min-height: 200px;
 }
-.smscmo-box-5 {
+.smscmo-estado-vacio {
   text-align: center;
   padding: var(--space-10);
   color: var(--text-2);
   display: flex; align-items: center; justify-content: center; gap: var(--space-1-5);
 }
-.smscmo-grid-1 {
+.smscmo-fila-cabecera {
   display: grid;
   grid-template-columns: 24px 1fr 120px 120px;
   gap: var(--space-3);
@@ -28,7 +28,7 @@
   color: var(--text-3);
   font-weight: 600;
 }
-.smscmo-grid-2 {
+.smscmo-fila-sugerencia {
   display: grid;
   grid-template-columns: 24px 1fr 120px 120px;
   gap: var(--space-3);
@@ -36,18 +36,11 @@
   padding: var(--space-3) var(--space-1);
   border-bottom: 1px solid var(--surface-4);
 }
-.smscmo-box-6 {
+.smscmo-nota {
   font-size: var(--text-xs);
   color: var(--text-2);
   margin-top: var(--space-0-5);
   display: flex; align-items: flex-start; gap: var(--space-1);
-}
-.smscmo-box-8 {
-  padding: var(--space-2) var(--space-5);
-  border: none;
-  border-radius: var(--radius-md);
-  font-weight: 600;
-  font-size: var(--text-sm);
 }
 
 /* ── Estilos estaticos extraidos de SmartScheduleModal.tsx (#17) ── */

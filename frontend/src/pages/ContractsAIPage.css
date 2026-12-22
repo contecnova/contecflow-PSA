@@ -1,7 +1,6 @@
 /* ContractsAIPage — analizador de contratos con IA (#17: estilos en línea → CSS). */
 
-.cai-mb-16 { margin-bottom: var(--space-4); }
-.cai-mb-20 { margin-bottom: var(--space-5); }
+.cai-bloque-margen-inferior { margin-bottom: var(--space-4); }
 
 /* ── Formulario de análisis ──────────────────────────────────────────────── */
 .cai-modes { margin-bottom: var(--space-4); }

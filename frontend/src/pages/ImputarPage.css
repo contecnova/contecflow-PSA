@@ -32,13 +32,13 @@
   position: relative;
 }
 
-.imput-box-2 {
+.imput-dia-semana {
   font-size: var(--text-xs);
   color: var(--text-2);
   margin-bottom: var(--space-1-5);
 }
 
-.imput-row-2 {
+.imput-insignia-esquina {
   position: absolute;
   top: -6px;
   right: -6px;
@@ -55,7 +55,7 @@
   border: 1px solid var(--surface-0);
 }
 
-.imput-row-3 {
+.imput-fila-extremos {
   display: flex;
   justify-content: space-between;
   font-size: var(--text-base);
@@ -67,33 +67,17 @@
   font-weight: 700;
 }
 
-.imput-label-2 {
+.imput-carga-coloreada {
   font-weight: 700;
 }
 
-.imput-title-2 {
+.imput-titulo-sin-margen {
   margin: 0;
   font-size: var(--text-md);
   font-weight: 700;
 }
 
-.imput-btn-2 {
-  background: transparent;
-  border: none;
-  color: var(--text-2);
-  font-size: var(--text-xl);
-  cursor: pointer;
-}
-
-.imput-box-3 {
-  padding: var(--space-5);
-  text-align: center;
-  color: var(--text-3);
-}
-
-
-
-.imput-box-4 {
+.imput-fila-resumen {
   display: flex;
   align-items: center;
   gap: var(--space-1-5);
@@ -102,13 +86,13 @@
   color: var(--warning);
 }
 
-.imput-box-5 {
+.imput-texto-entrada {
   font-size: var(--text-sm);
   color: var(--text-1);
   margin-bottom: var(--space-1-5);
 }
 
-.imput-row-4 {
+.imput-caja-resumen {
   background: var(--accent-glow);
   border: 1px solid var(--accent);
   border-radius: var(--radius-md);
@@ -122,12 +106,12 @@
   font-weight: 600;
 }
 
-.imput-label-3 {
+.imput-icono-acento {
   color: var(--accent);
   flex-shrink: 0;
 }
 
-.imput-label-4 {
+.imput-numero-tabular {
   font-variant-numeric: tabular-nums;
   margin-left: var(--space-1);
 }
@@ -139,7 +123,7 @@
   text-decoration: underline;
 }
 
-.imput-label-5 {
+.imput-etiqueta-campo {
   font-size: var(--text-sm);
   font-weight: 700;
   color: var(--text-2);
@@ -160,95 +144,24 @@
   cursor: pointer;
 }
 
-.imput-input-2 {
-  width: 100%;
-  background: var(--surface-3);
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-md);
-  padding: var(--space-4) var(--space-4);
-  color: var(--text-1);
-  font-size: var(--text-md);
-  outline: none;
-  font-family: var(--font-sans);
-}
-
-.imput-row-5 {
+.imput-fila-botones {
   display: flex;
   gap: var(--space-2);
   flex-wrap: wrap;
 }
 
-.imput-btn-3 {
-  flex: 1 0 60px;
-  padding: var(--space-4) var(--space-2);
-  text-align: center;
-  font-weight: 700;
-  font-size: var(--text-base);
-  cursor: pointer;
-  font-family: var(--font-sans);
-  transition: all 0.15s;
-}
-
-.imput-box-6 {
+.imput-pie-vacio {
   margin-top: var(--space-2);
   font-size: var(--text-sm);
   color: var(--text-2);
   text-align: right;
 }
 
-.imput-box-7 {
+.imput-bloque-dia {
   margin-bottom: var(--space-6);
 }
 
-.imput-label-7 {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  cursor: pointer;
-  user-select: none;
-}
-
-.imput-input-4 {
-  position: absolute;
-  opacity: 0;
-  width: 0;
-  height: 0;
-}
-
-.imput-box-8 {
-  width: 42px;
-  height: 24px;
-  border-radius: var(--radius-lg);
-  flex-shrink: 0;
-  position: relative;
-  transition: background 0.2s;
-}
-
-.imput-card-2 {
-  position: absolute;
-  top: 3px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--surface-0);
-  transition: left 0.2s;
-}
-
-.imput-label-8 {
-  font-size: var(--text-md);
-  font-weight: 600;
-}
-
-.imput-card-3 {
-  font-size: var(--text-xs);
-  background: var(--accent-glow);
-  color: var(--accent);
-  border-radius: var(--radius-sm);
-  padding: var(--space-0-5) var(--space-2);
-  font-weight: 700;
-}
-
-.imput-card-4 {
+.imput-aviso-advertencia {
   background: color-mix(in srgb, var(--warning) 12%, transparent);
   border: 1px solid var(--warning);
   border-radius: var(--radius-md);
@@ -256,7 +169,7 @@
   margin-bottom: var(--space-4);
 }
 
-.imput-box-9 {
+.imput-fila-aviso {
   display: flex;
   align-items: flex-start;
   gap: var(--space-1-5);
@@ -266,56 +179,19 @@
   margin-bottom: var(--space-2);
 }
 
-
-
-.imput-btn-4 {
-  width: 100%;
-  padding: var(--space-4);
-  border-radius: var(--radius-md);
-  border: none;
-  font-weight: 800;
-  font-size: var(--text-md-em);
-  font-family: inherit;
-  transition: all 0.3s;
-}
-
-.imput-title-3 {
+.imput-titulo-dia {
   font-size: var(--text-md);
   font-weight: 700;
   margin-bottom: var(--space-3);
 }
 
-.imput-card-5 {
+.imput-tarjeta-imputacion {
   background: var(--surface-3);
   border-radius: var(--radius-md);
   margin-bottom: var(--space-1-5);
 }
 
-.imput-row-6 {
-  padding: var(--space-3) var(--space-3);
-  display: flex;
-  gap: var(--space-2);
-  align-items: flex-end;
-  flex-wrap: wrap;
-}
-
-.imput-box-10 {
-  flex: 0 0 80px;
-}
-
-.imput-box-11 {
-  flex: 1;
-  min-width: 120px;
-}
-
-.imput-box-12 {
-  align-self: flex-end;
-  padding-bottom: var(--space-1);
-}
-
-
-
-.imput-row-7 {
+.imput-cabecera-formulario {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -323,52 +199,26 @@
   font-size: var(--text-base);
 }
 
-.imput-label-12 {
+.imput-enlace-tarea {
   color: var(--text-3);
   margin-left: var(--space-1-5);
   font-size: var(--text-xs);
 }
 
-.imput-label-13 {
+.imput-descripcion-imputacion {
   color: var(--text-2);
   margin-left: var(--space-2);
 }
 
-.imput-card-6 {
-  margin-left: var(--space-2);
-  font-size: var(--text-xs);
-  background: var(--accent-glow);
-  color: var(--accent);
-  border-radius: var(--radius-xs);
-  padding: 1px var(--space-1-5);
-  font-weight: 700;
-}
+.imput-etiqueta-estado { margin-left: var(--space-2); }
 
-.imput-label-14 {
+.imput-horas-imputacion {
   font-variant-numeric: tabular-nums;
   color: var(--accent);
   font-weight: 700;
 }
 
-.imput-btn-5 {
-  background: none;
-  border: none;
-  color: var(--text-2);
-  cursor: pointer;
-  font-size: var(--text-md);
-  padding: var(--space-0-5) var(--space-1);
-}
-
-.imput-btn-6 {
-  background: none;
-  border: none;
-  color: var(--danger);
-  cursor: pointer;
-  font-size: var(--text-md);
-  padding: var(--space-0-5) var(--space-1);
-}
-
-.imput-row-8 {
+.imput-pie-formulario {
   border-top: 1px solid var(--surface-4);
   margin-top: var(--space-3);
   padding-top: var(--space-3);
@@ -378,7 +228,7 @@
   font-weight: 700;
 }
 
-.imput-label-15 {
+.imput-horas-del-dia {
   font-variant-numeric: tabular-nums;
   color: var(--accent);
   margin-left: var(--space-2);
@@ -393,26 +243,8 @@
 .imputar-page-texto-principal.imputar-page-texto-principal {
   color: var(--text-1);
 }
-.imputar-page-facturable-no.imputar-page-facturable-no {
-  color: var(--text-2);
-}
 .imputar-page-texto-aviso.imputar-page-texto-aviso {
   color: var(--warning);
-}
-.imputar-page-interruptor-activo.imputar-page-interruptor-activo {
-  background: var(--accent);
-}
-.imputar-page-interruptor-inactivo.imputar-page-interruptor-inactivo {
-  background: var(--surface-4);
-}
-.imputar-page-interruptor-pomo-derecha.imputar-page-interruptor-pomo-derecha {
-  left: 21px;
-}
-.imputar-page-interruptor-pomo-izquierda.imputar-page-interruptor-pomo-izquierda {
-  left: 3px;
-}
-.imputar-page-facturable-si.imputar-page-facturable-si {
-  color: var(--accent);
 }
 
 /* Celda de un dia del calendario de imputacion. */

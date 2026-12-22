@@ -452,7 +452,7 @@ export default function GlobalChatPanel({ open, unread = 0, onClose, onOpenFull 
 
   if (minimized) {
     return (
-      <div className={`glchpa-row-14 ${visible ? 'global-chat-panel-visible' : 'global-chat-panel-oculto'}`}>
+      <div className={`glchpa-boton-flotante ${visible ? 'global-chat-panel-visible' : 'global-chat-panel-oculto'}`}>
         <Button variant="secondary" className="global-chat-panel-boton-flotante" icon={<MessageSquare />}
           onClick={() => setMinimized(false)}
           aria-label={t('globalchat.abrir_chat')}
@@ -468,7 +468,7 @@ export default function GlobalChatPanel({ open, unread = 0, onClose, onOpenFull 
 
   return (
     <>
-      <div className={`glchpa-box-10 ${isMobile ? 'global-chat-panel-fondo-intenso' : 'global-chat-panel-fondo-suave'}`}
+      <div className={`glchpa-capa-movil ${isMobile ? 'global-chat-panel-fondo-intenso' : 'global-chat-panel-fondo-suave'}`}
         role="presentation"
         onMouseDown={(e) => {
           if (e.target === e.currentTarget) onClose?.()
@@ -476,41 +476,41 @@ export default function GlobalChatPanel({ open, unread = 0, onClose, onOpenFull 
       />
       <div role="dialog" aria-label={t('globalchat.chat_interno')}
         className={`glchpa-panel${isMobile ? ' glchpa-panel--movil' : ''}${visible ? ' glchpa-panel--visible' : ''}`}>
-        <div className="glchpa-row-1">
-          <div className="glchpa-row-2">
+        <div className="glchpa-envoltorio">
+          <div className="glchpa-cabecera-conversacion">
             <MessageSquare size={16} aria-hidden="true" />
-            <h2 className="glchpa-box-1">{t('globalchat.chat_interno')}</h2>
+            <h2 className="glchpa-titulo-chat">{t('globalchat.chat_interno')}</h2>
           </div>
-          <div className="glchpa-row-3">
-            <IconButton className="glchpa-row-4" onClick={() => setSoundEnabled(v => !v)}
+          <div className="glchpa-acciones-cabecera">
+            <IconButton variante="caja" tamano="xs" onClick={() => setSoundEnabled(v => !v)}
               aria-pressed={soundEnabled}
               ariaLabel={soundEnabled ? t('globalchat.desactivar_sonido') : t('globalchat.activar_sonido')}>
-              {soundEnabled ? <Volume2 size={14} aria-hidden="true" /> : <VolumeX size={14} aria-hidden="true" />}
+              {soundEnabled ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}
             </IconButton>
-            <IconButton className="glchpa-row-4" ariaLabel={t('globalchat.abrir_chat_completo')} onClick={onOpenFull}>
-              <ExternalLink size={14} aria-hidden="true" />
+            <IconButton variante="caja" tamano="xs" ariaLabel={t('globalchat.abrir_chat_completo')} onClick={onOpenFull}>
+              <ExternalLink aria-hidden="true" />
             </IconButton>
-            <IconButton className="glchpa-row-4" ariaLabel={t('globalchat.minimizar')} onClick={() => setMinimized(true)}>
-              <Minus size={14} aria-hidden="true" />
+            <IconButton variante="caja" tamano="xs" ariaLabel={t('globalchat.minimizar')} onClick={() => setMinimized(true)}>
+              <Minus aria-hidden="true" />
             </IconButton>
-            <IconButton className="glchpa-row-4" ariaLabel={t('common.close')} onClick={onClose}>
-              <X size={14} aria-hidden="true" />
+            <IconButton variante="caja" tamano="xs" ariaLabel={t('common.close')} onClick={onClose}>
+              <X aria-hidden="true" />
             </IconButton>
           </div>
         </div>
 
-        <div className="glchpa-row-5">
-          <Buscador className="glchpa-box-2" aria-label={t('globalchat.buscar_conversacion')} value={filter} onChange={setFilter} placeholder={t('globalchat.buscar_conversacion')} />
+        <div className="glchpa-cabecera-panel">
+          <Buscador className="glchpa-buscador" aria-label={t('globalchat.buscar_conversacion')} value={filter} onChange={setFilter} placeholder={t('globalchat.buscar_conversacion')} />
           <IconButton ariaLabel={t('globalchat.nuevo_chat_directo')}
             onClick={() => setNewDirectOpen(v => !v)}
             aria-expanded={newDirectOpen}
-            className="glchpa-row-6"
+            className="glchpa-campo-mensaje"
           >
             <Plus size={14} aria-hidden="true" />
           </IconButton>
         </div>
 
-        <div className="glchpa-row-7">
+        <div className="glchpa-fila-opciones">
           <Select label={t('nav.notifications')} placeholder={false} tamano="sm"
             value={notifyMode}
             onChange={(e) => updateNotifyMode(e.target.value)}
@@ -519,18 +519,18 @@ export default function GlobalChatPanel({ open, unread = 0, onClose, onOpenFull 
             <option value="mentions">{t('globalchat.solo_menciones')}</option>
             <option value="none">{t('globalchat.silencio')}</option>
           </Select>
-          <Checkbox className="glchpa-row-8" label={t('globalchat.no_molestar_22_00_08_00')} checked={dndEnabled} onChange={(marcado) => updateDnd(marcado)} />
+          <Checkbox className="glchpa-casilla-no-molestar" label={t('globalchat.no_molestar_22_00_08_00')} checked={dndEnabled} onChange={(marcado) => updateDnd(marcado)} />
         </div>
 
         {newDirectOpen && (
-          <div className="glchpa-box-3">
+          <div className="glchpa-barra-busqueda">
             <Buscador aria-label={t('globalchat.buscar_persona')} value={userSearch} onChange={setUserSearch} placeholder={t('globalchat.buscar_persona')} />
-            <div className="glchpa-stack-1">
+            <div className="glchpa-lista-sugerencias">
               {(suggestions.users || []).slice(0, 8).map(u => (
                 <Pulsable
                   key={u.id}
                   onClick={() => openDirect.mutate(u.id)}
-                  className="glchpa-row-9"
+                  className="glchpa-sugerencia-usuario"
                 >
                   <User size={14} aria-hidden="true" />
                   <span className="glchpa-ellipsis">{u.full_name || u.username || t('chat.user')}</span>
@@ -541,14 +541,14 @@ export default function GlobalChatPanel({ open, unread = 0, onClose, onOpenFull 
           </div>
         )}
 
-        <div className={`glchpa-box-11 ${isMobile ? 'global-chat-panel-cuerpo-apilado' : 'global-chat-panel-cuerpo-lateral'}`}>
-          <div className={`glchpa-box-12 ${isMobile ? 'global-chat-panel-lista-inferior' : 'global-chat-panel-lista-lateral'}`}>
+        <div className={`glchpa-zona-mensajes ${isMobile ? 'global-chat-panel-cuerpo-apilado' : 'global-chat-panel-cuerpo-lateral'}`}>
+          <div className={`glchpa-zona-desplazable ${isMobile ? 'global-chat-panel-lista-inferior' : 'global-chat-panel-lista-lateral'}`}>
             {visibleConversations.map(c => {
               const active = c.id === activeConvId
               const rawUnread = Number(c.unread_count || c.unread || 0)
               const convUnread = (active || clearedUnreadMap[c.id]) ? 0 : rawUnread
               return (
-                <Pulsable className={`glchpa-box-13 ${active ? 'global-chat-panel-pestana-activa' : 'global-chat-panel-pestana-inactiva'}`}
+                <Pulsable className={`glchpa-elemento-conversacion ${active ? 'global-chat-panel-pestana-activa' : 'global-chat-panel-pestana-inactiva'}`}
                   key={c.id}
                   aria-current={active ? 'true' : undefined}
                   onClick={() => {
@@ -556,8 +556,8 @@ export default function GlobalChatPanel({ open, unread = 0, onClose, onOpenFull 
                     markConversationAsReadNow(c)
                   }}
                 >
-                  <div className="glchpa-box-5"><IconoConversacion kind={c.kind} /><span className="glchpa-ellipsis">{labelForConversation(c, t)}</span></div>
-                  <div className="glchpa-row-10">
+                  <div className="glchpa-nombre-conversacion"><IconoConversacion kind={c.kind} /><span className="glchpa-ellipsis">{labelForConversation(c, t)}</span></div>
+                  <div className="glchpa-ultimo-mensaje">
                     <span>{t(c.kind === 'channel' ? 'chat.tab_channel' : c.kind === 'group' ? 'chat.tab_group' : 'chat.tab_direct')}</span>
                     <Contador n={convUnread} tono="acento" />
                   </div>
@@ -567,13 +567,13 @@ export default function GlobalChatPanel({ open, unread = 0, onClose, onOpenFull 
             {visibleConversations.length === 0 && <EmptyState compacto title={t('globalchat.no_hay_conversaciones')} />}
           </div>
 
-          <div className="glchpa-stack-2">
-            <h3 className="glchpa-row-12">
+          <div className="glchpa-columna-chat">
+            <h3 className="glchpa-titulo-grupo">
               {activeConv && <IconoConversacion kind={activeConv.kind} />}
               <span className="glchpa-ellipsis">{labelForConversation(activeConv, t)}</span>
             </h3>
 
-            <div ref={messagesRef} onScroll={onMessagesScroll} className="glchpa-stack-3">
+            <div ref={messagesRef} onScroll={onMessagesScroll} className="glchpa-lista-mensajes">
               {/* 24-11-2026 (burbujas «como WhatsApp»): la fila de todos los chats; lo tuyo a la
                   derecha y lo de los demás a la izquierda, con separador de día. */}
               {messages.map((m, i) => {

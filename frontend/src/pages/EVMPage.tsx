@@ -10,7 +10,7 @@ import { projectsApi } from '../services/api';
 import { TrendingUp, TrendingDown, AlertTriangle, CheckCircle, Clock, DollarSign, Target, BarChart2, ChevronRight, X } from 'lucide-react';
 import PageHeader from '../components/layout/PageHeader';
 import PageShell from '../components/layout/PageShell'
-import { KpiCard, EmptyState, Spinner, Button, Modal, TablaSimple } from '../components/ui';
+import { KpiCard, EmptyState, Spinner, Button, Modal, TablaSimple, BarraDeProgreso } from '../components/ui';
 import { useAppT } from '../i18n/AppLangContext';
 import { localeActivo, fmtDate } from '../utils/helpers';
 
@@ -73,7 +73,7 @@ function IndexBadge({ label, value, status, format = fmtIdx }: { label: string; 
   return (
     <div className="evm-card">
       <div className="evm-box">{label}</div>
-      <div className="evm-box-2 evm-page-valor-coloreado" style={{ '--evmpage-color': color } as CSSProperties}>{format(value)}</div>
+      <div className="evm-cifra-indice evm-page-valor-coloreado" style={{ '--evmpage-color': color } as CSSProperties}>{format(value)}</div>
     </div>
   );
 }
@@ -98,9 +98,7 @@ function ProgressBar({ pct, color = 'var(--accent)', label }: { pct?: number | n
   return (
     <div>
       {label && <div className="evm-box">{label}</div>}
-      <div className="evm-card-2">
-        <div className="evm-box-3 evm-page-barra-dinamica" style={{ '--evmpage-width': `${Math.min(pct ?? 0, 100)}%`, '--evmpage-background': color } as CSSProperties} />
-      </div>
+      <BarraDeProgreso alto="grueso" valor={Math.min(pct ?? 0, 100)} color={color} etiqueta={label} />
       <div className="u-text2-xs-mt2">{fmtPct(pct)}</div>
     </div>
   );
@@ -133,8 +131,8 @@ function EVMDetail({ projectId, onClose }: { projectId: IdType | null; onClose: 
         {isError  && <div className="u-danger">{t('evm.error_al_cargar_metricas')}</div>}
         {data && <>
           {/* Salud */}
-          <div className="evm-row-2">
-            <div className="evm-row-3 evm-page-valor-coloreado" style={{ '--evmpage-color': HEALTH_COLOR[data.health ?? 'grey'] } as CSSProperties}>
+          <div className="evm-cabecera-indicador">
+            <div className="evm-valor-con-icono evm-page-valor-coloreado" style={{ '--evmpage-color': HEALTH_COLOR[data.health ?? 'grey'] } as CSSProperties}>
               {React.createElement(HEALTH_ICON[data.health || 'grey'], { size: 16 })}
               {t(HEALTH_LABEL[data.health || 'grey'])}
             </div>
@@ -148,8 +146,8 @@ function EVMDetail({ projectId, onClose }: { projectId: IdType | null; onClose: 
 
           {/* Core values */}
           <div className="u-mb-16">
-            <div className="evm-box-6">{t('pagina_evm.valores_base')}</div>
-            <div className="evm-row-4">
+            <div className="evm-titulo-seccion">{t('pagina_evm.valores_base')}</div>
+            <div className="evm-fila-indicadores">
               <IndexBadge label="BAC" value={data.bac} format={fmtEurDetalle} />
               <IndexBadge label="PV" value={data.pv} format={fmtEurDetalle} />
               <IndexBadge label="EV" value={data.ev} format={fmtEurDetalle} />
@@ -159,8 +157,8 @@ function EVMDetail({ projectId, onClose }: { projectId: IdType | null; onClose: 
 
           {/* Indices */}
           <div className="u-mb-16">
-            <div className="evm-box-6">{t('evm.indices_de_rendimiento')}</div>
-            <div className="evm-row-4">
+            <div className="evm-titulo-seccion">{t('evm.indices_de_rendimiento')}</div>
+            <div className="evm-fila-indicadores">
               <IndexBadge label="CPI" value={data.cpi} status={data.cpi_status} />
               <IndexBadge label="SPI" value={data.spi} status={data.spi_status} />
               <IndexBadge label="TCPI" value={data.tcpi} status={data.tcpi_status} />
@@ -169,8 +167,8 @@ function EVMDetail({ projectId, onClose }: { projectId: IdType | null; onClose: 
 
           {/* Variances */}
           <div className="u-mb-16">
-            <div className="evm-box-6">{t('pagina_evm.varianzas')}</div>
-            <div className="evm-row-4">
+            <div className="evm-titulo-seccion">{t('pagina_evm.varianzas')}</div>
+            <div className="evm-fila-indicadores">
               <VarianceBadge label="CV" value={data.cv} />
               <VarianceBadge label="SV" value={data.sv} />
             </div>
@@ -178,8 +176,8 @@ function EVMDetail({ projectId, onClose }: { projectId: IdType | null; onClose: 
 
           {/* Forecast */}
           <div>
-            <div className="evm-box-6">{t('evm.prevision_final')}</div>
-            <div className="evm-row-4">
+            <div className="evm-titulo-seccion">{t('evm.prevision_final')}</div>
+            <div className="evm-fila-indicadores">
               <IndexBadge label="EAC" value={data.eac} format={fmtEurDetalle} />
               <IndexBadge label="ETC" value={data.etc} format={fmtEurDetalle} />
               <VarianceBadge label="VAC" value={data.vac} />
@@ -187,7 +185,7 @@ function EVMDetail({ projectId, onClose }: { projectId: IdType | null; onClose: 
           </div>
 
           {/* Legend */}
-          <div className="evm-card-4">
+          <div className="evm-panel-formulas">
             <strong>{t('evm.guia_rapida')}</strong> {t('evm.cpi_1_bajo_presupuesto_cpi_1_sobre')}
           </div>
         </>}
@@ -253,10 +251,10 @@ export default function EVMPage(): JSX.Element {
       ) : portfolio.length === 0 ? (
         <EmptyState icon={<BarChart2 />} title={t('evm.sin_proyectos_activos_con_datos_suficientes')} />
       ) : (
-        <div className="evm-card-6">
+        <div className="evm-tarjeta-tabla">
           <TablaSimple claseTabla="evm-table">
             <thead>
-              <tr className="evm-row-6">
+              <tr className="evm-fila-cabecera-tabla">
                 {[t('pagina_evm.estado'), t('pagina_evm.proyecto'), t('pagina_evm.hecho'), 'BAC', 'EV', 'AC', 'CPI', 'SPI', 'EAC', ''].map((h, i) => (
                   <th key={i} className={`evm-th ${h === '' ? 'evm-page-cabecera-centrada' : 'evm-page-cabecera-izquierda'}`}>{h}</th>
                 ))}
@@ -272,31 +270,29 @@ export default function EVMPage(): JSX.Element {
                     onClick={() => p.project_id != null && setSelected(p.project_id)}
                     tabIndex={0}
                     onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ') && p.project_id != null) { e.preventDefault(); setSelected(p.project_id) } }}
-                    className={`evm-row-7 evm-fila ${i > 0 ? 'evm-page-fila-con-borde' : 'evm-page-fila-sin-borde'}`}
+                    className={`evm-fila-proyecto evm-fila ${i > 0 ? 'evm-page-fila-con-borde' : 'evm-page-fila-sin-borde'}`}
                   >
                     <td className="evm-td" title={t(HEALTH_LABEL[health])}>
                       <HIcon size={14} color={hc} />
                     </td>
-                    <td className="evm-td-2"><EnlaceAFicha tipo="proyecto" id={p.project_id == null ? null : String(p.project_id)} codigo={p.project_code} nombre={p.project_name} /></td>
+                    <td className="evm-celda-nombre"><EnlaceAFicha tipo="proyecto" id={p.project_id == null ? null : String(p.project_id)} codigo={p.project_code} nombre={p.project_name} /></td>
                     <td className="evm-td" aria-label={`${p.pct_complete ?? 0}%`}>
                       <div className="u-row-center-8">
-                        <div className="evm-card-7">
-                          <div className="evm-box-9 evm-page-barra-dinamica" style={{ '--evmpage-width': `${p.pct_complete ?? 0}%`, '--evmpage-background': hc } as CSSProperties} />
-                        </div>
+                        <BarraDeProgreso className="evm-pista-barra-estrecha" valor={p.pct_complete ?? 0} color={hc} />
                         <span className="u-text2-xs">{p.pct_complete ?? 0}%</span>
                       </div>
                     </td>
-                    <td className="evm-td-3">{fmtMoneda(p.bac, { decimales: 0 })}</td>
-                    <td className="evm-td-3">{fmtMoneda(p.ev, { decimales: 0 })}</td>
-                    <td className="evm-td-3">{fmtMoneda(p.ac, { decimales: 0 })}</td>
-                    <td className="evm-td-2 evm-page-valor-coloreado" style={{ '--evmpage-color': COLOR_DE_ESTADO[p.cpi_status ?? 'grey'] } as CSSProperties}>
+                    <td className="evm-celda-importe">{fmtMoneda(p.bac, { decimales: 0 })}</td>
+                    <td className="evm-celda-importe">{fmtMoneda(p.ev, { decimales: 0 })}</td>
+                    <td className="evm-celda-importe">{fmtMoneda(p.ac, { decimales: 0 })}</td>
+                    <td className="evm-celda-nombre evm-page-valor-coloreado" style={{ '--evmpage-color': COLOR_DE_ESTADO[p.cpi_status ?? 'grey'] } as CSSProperties}>
                       {fmtIdx(p.cpi)}
                     </td>
-                    <td className="evm-td-2 evm-page-valor-coloreado" style={{ '--evmpage-color': COLOR_DE_ESTADO[p.spi_status ?? 'grey'] } as CSSProperties}>
+                    <td className="evm-celda-nombre evm-page-valor-coloreado" style={{ '--evmpage-color': COLOR_DE_ESTADO[p.spi_status ?? 'grey'] } as CSSProperties}>
                       {fmtIdx(p.spi)}
                     </td>
-                    <td className="evm-td-3">{fmtMoneda(p.eac, { decimales: 0 })}</td>
-                    <td className="evm-td-4">
+                    <td className="evm-celda-importe">{fmtMoneda(p.eac, { decimales: 0 })}</td>
+                    <td className="evm-celda-centrada">
                       <ChevronRight size={14} color="var(--text-3)" />
                     </td>
                   </tr>

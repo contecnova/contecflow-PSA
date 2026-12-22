@@ -1,75 +1,43 @@
 /* PortalUsersTab.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
-.pousta-box-1 {
+.pousta-envoltorio {
   background: var(--accent-muted);
   border: 1px solid var(--accent-border-soft);
   border-radius: var(--radius-md);
   padding: var(--space-4) var(--space-5);
   margin-bottom: var(--space-5);
 }
-.pousta-box-2 {
+.pousta-titulo-portal {
   font-size: var(--text-base);
   font-weight: 700;
   margin-bottom: var(--space-1-5);
   color: var(--accent);
 }
-.pousta-txt-1 {
+.pousta-texto-instrucciones {
   font-size: var(--text-sm);
   color: var(--text-2);
   line-height: 1.7;
 }
-.pousta-box-3 {
-  margin-top: var(--space-3);
-  background: transparent;
-  border: 1px solid var(--accent-border);
-  border-radius: var(--radius-sm);
-  padding: var(--space-1) var(--space-3);
-  color: var(--accent);
-  cursor: pointer;
-  font-size: var(--text-xs);
-  font-family: inherit;
-}
-.pousta-row-1 {
+.pousta-cabecera-usuario {
   display: flex;
   justify-content: space-between;
   margin-bottom: var(--space-4);
 }
-.pousta-row-2 {
+.pousta-fila-usuario {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
 }
-.pousta-box-4 {
-  margin-left: var(--space-1-5);
-  font-size: var(--text-2xs);
-  color: var(--danger);
-  background: var(--danger-bg);
-  padding: 1px var(--space-1-5);
-  border-radius: var(--radius-xs);
-}
-.pousta-sp-1 {
+.pousta-etiqueta-archivado { margin-left: var(--space-1-5); }
+.pousta-ultimo-acceso {
   margin-left: var(--space-3);
 }
-.pousta-row-3 {
+.pousta-fila-etiquetas {
   display: flex;
   gap: var(--space-1-5);
   flex-wrap: wrap;
   align-items: center;
 }
-.pousta-box-5 {
-  font-size: var(--text-2xs);
-  padding: var(--space-0-5) var(--space-1-5);
-  border-radius: var(--radius-xs);
-  background: var(--success-bg);
-  color: var(--success);
-}
-.pousta-box-6 {
-  font-size: var(--text-2xs);
-  padding: var(--space-0-5) var(--space-1-5);
-  border-radius: var(--radius-xs);
-  background: var(--warning-bg);
-  color: var(--warning);
-}
-.pousta-row-4 {
+.pousta-fila-acciones {
   display: flex;
   gap: var(--space-2);
   flex-wrap: wrap;
@@ -77,111 +45,38 @@
   padding-top: var(--space-3);
   border-top: 1px solid var(--surface-4);
 }
-.pousta-box-7 {
-  font-size: var(--text-xs);
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--surface-4);
-  background: transparent;
-  color: var(--success);
-  cursor: pointer;
-  font-family: inherit;
-}
-.pousta-box-8 {
-  font-size: var(--text-xs);
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--surface-4);
-  background: transparent;
-  color: var(--accent);
-  cursor: pointer;
-  font-family: inherit;
-}
-.pousta-box-9 {
-  font-size: var(--text-xs);
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--surface-4);
-  background: transparent;
-  color: var(--text-2);
-  cursor: pointer;
-  font-family: inherit;
-}
-.pousta-box-10 {
-  background: var(--success-bg);
-  border: 1px solid var(--success-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-5) var(--space-5);
-  margin-bottom: var(--space-4);
-}
-.pousta-box-11 {
-  font-size: var(--text-base);
-  font-weight: 700;
-  margin-bottom: var(--space-3);
-  color: var(--success);
-}
-.pousta-txt-2 {
+.pousta-aviso-exito { margin-bottom: var(--space-4); }
+.pousta-url-portal {
   font-size: var(--text-base);
   color: var(--accent);
 }
-.pousta-txt-3 {
+.pousta-correo-acceso {
   font-size: var(--text-base);
 }
-.pousta-box-12 {
-  font-size: var(--text-base);
-  font-variant-numeric: tabular-nums;
-  background: var(--surface-4);
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-sm);
-}
-.pousta-box-13 {
+.pousta-descripcion-acceso {
   font-size: var(--text-sm);
   color: var(--text-2);
   margin-bottom: var(--space-4);
 }
-.pousta-box-14 {
-  background: transparent;
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-4);
-  color: var(--accent);
-  cursor: pointer;
-  font-size: var(--text-sm);
-  font-family: inherit;
-}
-.pousta-box-15 {
-  margin-bottom: var(--space-1-5);
-  font-size: var(--text-base);
-  color: var(--text-2);
-}
-.pousta-box-16 {
+.pousta-titulo-permisos {
   font-size: var(--text-sm);
   font-weight: 700;
   margin-bottom: var(--space-3);
   color: var(--text-2);
   letter-spacing: 0.05em;
 }
-.pousta-grid-2 {
+.pousta-rejilla-dos-columnas {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-2);
 }
-.pousta-box-17 {
+.pousta-casilla-permiso {
   accent-color: var(--accent);
   margin-top: var(--space-0-5);
   flex-shrink: 0;
 }
-.pousta-box-18 {
-  background: var(--danger-bg);
-  border: 1px solid var(--danger-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  margin-bottom: var(--space-3);
-  font-size: var(--text-sm);
-  color: var(--danger);
-}
 
-.pousta-row-5 {
+.pousta-avatar-usuario {
   width: 38px;
   height: 38px;
   border-radius: var(--radius-md);
@@ -191,23 +86,14 @@
   font-size: var(--text-17);
   font-weight: 800;
 }
-.pousta-box-19 {
-  font-size: var(--text-xs);
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--surface-4);
-  background: transparent;
-  cursor: pointer;
-  font-family: inherit;
-}
-.pousta-row-6 {
+.pousta-fila-permiso {
   display: flex;
   gap: var(--space-2);
   align-items: flex-start;
   cursor: pointer;
   padding: var(--space-2) var(--space-3);
 }
-.pousta-txt-4 {
+.pousta-nombre-permiso {
   font-size: var(--text-sm);
   font-weight: 600;
 }

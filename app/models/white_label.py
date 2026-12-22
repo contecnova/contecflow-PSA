@@ -24,6 +24,11 @@ class OrgBranding(Base):
     app_name          = Column(String(100), default=NOMBRE_DEL_PRODUCTO)
     tagline           = Column(String(255), nullable=True)
     logo_url          = Column(String(500), nullable=True)
+    # PENDIENTE 96 (migración 380): el logotipo SUBIDO (Ajustes › Marca), como clave del almacén de la empresa
+    # (`documents/<empresa>/marca/v1/<uuid>.<ext>`). Nunca sale tal cual: se sirve por la API a quien es de la
+    # empresa (`/orgs/{org}/branding/logotipo`, `/portal/servicio/marca/logotipo`). `logo_url` sigue siendo el
+    # enlace externo de antes; si hay los dos, manda el subido.
+    logo_clave        = Column(String(500), nullable=True)
     favicon_url       = Column(String(500), nullable=True)
     primary_color     = Column(String(20),  default="#6366f1")   # Indigo
     secondary_color   = Column(String(20),  default="#8b5cf6")   # Violet

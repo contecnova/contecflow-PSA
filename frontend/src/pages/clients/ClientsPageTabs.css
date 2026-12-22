@@ -1,5 +1,5 @@
 /* ClientsPageTabs.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
-.clpata-box-1 {
+.clpata-envoltorio {
   background: var(--accent-muted);
   border: 1px solid var(--accent-border-soft);
   border-radius: var(--radius-md);
@@ -8,272 +8,189 @@
   font-size: var(--text-sm);
   color: var(--text-2);
 }
-.clpata-box-2 {
+.clpata-titulo-proyectos {
   font-size: var(--text-base);
   font-weight: 700;
   margin-bottom: var(--space-3);
   color: var(--accent);
 }
-.clpata-row-1 {
+.clpata-tarjeta-fila {
   display: flex;
   flex-direction: row;
   justify-content: space-between;
   align-items: center;
   margin-bottom: var(--space-1-5);
 }
-.clpata-box-4 {
+.clpata-codigo-proyecto {
   font-variant-numeric: tabular-nums;
   font-size: var(--text-xs);
   color: var(--text-2);
   margin-right: var(--space-2);
 }
-.clpata-box-5 {
-  font-size: var(--text-sm);
-  padding: var(--space-1-5) var(--space-4);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--accent-border-strong);
-  background: var(--accent-muted);
-  color: var(--accent);
-  cursor: pointer;
-  font-family: inherit;
-  font-weight: 600;
-}
-.clpata-row-2 {
+.clpata-cabecera-fila {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
 }
-.clpata-row-3 {
+.clpata-fila-cabecera {
   display: flex;
   align-items: center;
   gap: var(--space-3);
   margin-bottom: var(--space-1);
 }
-.clpata-box-6 {
-  font-size: var(--text-xs);
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--danger-border);
-  background: transparent;
-  color: var(--danger);
-  cursor: pointer;
-  font-family: inherit;
-}
-.clpata-box-7 {
-  margin-left: var(--space-1-5);
-  font-size: var(--text-2xs);
-  background: var(--accent-glow);
-  color: var(--accent);
-  padding: 1px var(--space-1-5);
-  border-radius: var(--radius-xs);
-}
-.clpata-box-8 {
-  background: none;
-  border: none;
-  color: var(--danger);
-  cursor: pointer;
-  font-size: var(--text-md);
-}
+.clpata-etiqueta-principal { margin-left: var(--space-1-5); }
 
-.clpata-row-5 {
+.clpata-fila-entre-extremos {
   display: flex;
   justify-content: space-between;
   margin-bottom: var(--space-4);
 }
-.clpata-box-9 {
+.clpata-nota-cursiva {
   font-size: var(--text-xs);
   color: var(--text-2);
   font-style: italic;
   margin-top: var(--space-0-5);
 }
-.clpata-box-10 {
-  background: none;
-  border: none;
-  color: var(--danger);
-  cursor: pointer;
-}
-.clpata-row-6 {
-  display: flex;
-  gap: var(--space-1);
-  margin-bottom: var(--space-5);
-  border-bottom: 1px solid var(--surface-4);
-  padding-bottom: var(--space-3);
-}
-.clpata-row-7 {
+.clpata-cabecera-solicitud {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
   margin-bottom: var(--space-1-5);
 }
-.clpata-row-8 {
+.clpata-fila-datos {
   display: flex;
   gap: var(--space-2);
   align-items: center;
   margin-bottom: var(--space-1);
 }
-.clpata-box-11 {
+.clpata-nota-proyecto {
   margin-top: var(--space-2);
   font-size: var(--text-xs);
 }
-.clpata-txt-1 {
+.clpata-enlace-acento {
   color: var(--accent);
   text-decoration: none;
 }
-.clpata-box-12 {
+.clpata-aviso-error-carpeta {
   margin-top: var(--space-1-5);
   font-size: var(--text-xs);
   color: var(--danger);
 }
-.clpata-row-9 {
+.clpata-fila-ancha {
   display: flex;
   align-items: center;
   gap: var(--space-4);
   margin-bottom: var(--space-4);
 }
-.clpata-box-13 {
+.clpata-ruta-carpeta {
   font-size: var(--text-xs);
   color: var(--text-2);
   margin-bottom: var(--space-1);
 }
-.clpata-row-10 {
+.clpata-acciones-fijas {
   display: flex;
   gap: var(--space-1-5);
   flex-shrink: 0;
 }
-.clpata-txt-2 {
+.clpata-descripcion-solicitud {
   font-size: var(--text-sm);
   color: var(--text-2);
   line-height: 1.5;
 }
-.clpata-box-14 {
-  margin-top: var(--space-2);
-  background: var(--success-bg);
-  border: 1px solid var(--success-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--text-sm);
-  color: var(--text-2);
-}
-.clpata-box-15 {
+.clpata-importe-estimado {
   margin-left: var(--space-2);
   color: var(--warning);
 }
-.clpata-box-16 {
+.clpata-etiqueta-nueva {
   margin-left: var(--space-2);
   color: var(--accent);
 }
-.clpata-box-17 {
+.clpata-mensaje-aprobada {
   margin-top: var(--space-1-5);
   font-size: var(--text-sm);
   color: var(--success);
 }
-.clpata-box-18 {
+.clpata-mensaje-rechazada {
   margin-top: var(--space-1-5);
   font-size: var(--text-sm);
   color: var(--danger);
 }
-.clpata-row-11 {
-  display: flex;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-  justify-content: flex-end;
-}
-.clpata-box-19 {
+.clpata-fecha-solicitud {
   font-size: var(--text-xs);
   color: var(--text-3);
   margin-top: var(--space-1-5);
 }
-.clpata-sp-1 {
-  margin-right: var(--space-3);
-}
-.clpata-box-20 {
-  font-size: var(--text-base);
-  color: var(--text-2);
-  margin-bottom: var(--space-4);
-}
-.clpata-txt-3 {
-  font-size: var(--text-2xl);
-}
-.clpata-box-21 {
-  font-size: var(--text-xs);
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--surface-4);
-  color: var(--accent);
-  text-decoration: none;
-  background: var(--accent-muted);
-}
-.clpata-grid-3 {
+.clpata-rejilla-dos-columnas {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-5);
 }
-.clpata-box-22 {
+.clpata-titulo-modulos {
   font-size: var(--text-base);
   font-weight: 700;
   margin-bottom: var(--space-4);
 }
-.clpata-box-23 {
+.clpata-descripcion-modulos {
   font-size: var(--text-xs);
   color: var(--text-2);
   margin-bottom: var(--space-3);
 }
-.clpata-row-12 {
+.clpata-fila-modulo {
   display: flex;
   gap: var(--space-3);
   align-items: center;
   margin-bottom: var(--space-3);
   cursor: pointer;
 }
-.clpata-box-24 {
+.clpata-casilla-modulo {
   width: 15px;
   height: 15px;
   accent-color: var(--accent);
 }
-.clpata-txt-4 {
+.clpata-icono-opcion {
   font-size: var(--text-md-em);
 }
-.clpata-row-13 {
+.clpata-etiqueta-modulo {
   display: flex;
   gap: var(--space-3);
   align-items: flex-start;
   cursor: pointer;
 }
-.clpata-box-25 {
+.clpata-casilla-opcion {
   width: 15px;
   height: 15px;
   accent-color: var(--accent);
   margin-top: var(--space-0-5);
 }
-.clpata-box-26 {
+.clpata-nota-opcion {
   font-size: var(--text-xs);
   color: var(--text-2);
   margin-top: var(--space-1);
 }
-.clpata-box-27 {
+.clpata-casilla-opcion-alta {
   width: 15px;
   height: 15px;
   accent-color: var(--accent);
   margin-top: var(--space-0-5);
   flex-shrink: 0;
 }
-.clpata-sp-2 {
+.clpata-margen-superior {
   margin-top: var(--space-1);
 }
 
-.clpata-box-28 {
+.clpata-etiqueta-contacto {
   margin-left: var(--space-3);
   font-size: var(--text-xs);
   padding: 1px var(--space-1-5);
   border-radius: var(--radius-xs);
 }
-.clpata-box-29 {
+.clpata-etiqueta-estado {
   font-size: var(--text-xs);
   padding: var(--space-0-5) var(--space-2);
   border-radius: var(--radius-xl);
   font-weight: 700;
 }
-.clpata-row-14 {
+.clpata-icono-modulo {
   width: 36px;
   height: 36px;
   border-radius: var(--radius-md);
@@ -283,45 +200,35 @@
   font-size: var(--text-lg);
   font-weight: 800;
 }
-.clpata-box-30 {
+.clpata-etiqueta-estado-mediana {
   font-size: var(--text-xs);
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-xl);
   font-weight: 700;
 }
-.clpata-box-31 {
-  padding: var(--space-1-5) var(--space-4);
-  font-size: var(--text-sm);
-  cursor: pointer;
-  font-family: inherit;
-}
-.clpata-box-32 {
+.clpata-etiqueta-estado-ancha {
   font-size: var(--text-xs);
   padding: var(--space-1) var(--space-3);
   border-radius: var(--radius-xl);
   flex-shrink: 0;
   font-weight: 700;
 }
-.clpata-box-33 {
+.clpata-etiqueta-estado-pequena {
   font-size: var(--text-2xs);
   padding: var(--space-0-5) var(--space-2);
   border-radius: var(--radius-xl);
   font-weight: 700;
 }
-.clpata-txt-5 {
-  font-weight: 700;
-  font-size: var(--text-md-em);
-}
-.clpata-txt-6 {
+.clpata-icono-modulo-texto {
   font-size: var(--text-base);
 }
-.clpata-box-34 {
+.clpata-aviso-etiqueta {
   margin-top: var(--space-1-5);
   font-size: var(--text-xs);
   padding: var(--space-1-5) var(--space-3);
   border-radius: var(--radius-sm);
 }
-.clpata-row-15 {
+.clpata-etiqueta-opcion {
   display: flex;
   gap: var(--space-3);
   align-items: flex-start;
@@ -329,7 +236,7 @@
   margin-bottom: var(--space-4);
   padding: var(--space-3) var(--space-3);
 }
-.clpata-txt-7 {
+.clpata-titulo-opcion {
   font-size: var(--text-sm);
   font-weight: 600;
 }
@@ -416,11 +323,11 @@
 /* Pasada de diseño 16-11-2026: iconos lucide en línea con el texto, borrar, sub-pestañas */
 .clpata-ico { display: inline-flex; align-items: center; gap: var(--space-1-5); }
 .clpata-del { color: var(--text-3); }
-.clpata-del:hover { color: var(--danger); }
-/* 24-11-2026: margen de las pestañas retirado; usan el estándar del kit (Tabs.css, GUIA §7.1). */
-.clpata-txt-3, .clpata-txt-4 { display: inline-flex; align-items: center; color: var(--text-2); }
+.clpata-del:hover { color: var(--danger); }/* 24-11-2026: margen de las pestañas retirado; usan el estándar del kit (Tabs.css, GUIA §7.1). */
+
+.clpata-icono-opcion { display: inline-flex; align-items: center; color: var(--text-2); }
 @media (width <= 760px) {
-  .clpata-grid-3 { grid-template-columns: minmax(0, 1fr); }
+  .clpata-rejilla-dos-columnas { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Etiquetas de acceso al portal de un contacto. */

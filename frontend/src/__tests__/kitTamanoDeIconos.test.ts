@@ -14,7 +14,7 @@ describe('tamaño de icono fijado por el kit', () => {
     expect(leer('index.css')).toMatch(/--icono-control:\s*\d+px/)
   })
   it.each([
-    ['components/ui/Tabs.css', '.uitabs-row-1 svg'],
+    ['components/ui/Tabs.css', '.uitabs-icono-pestana svg'],
     ['components/ui/Controles.css', '.ui-segmentado__icono svg'],
     ['components/ui/Controles.css', '.ui-chip__icono svg'],
   ])('%s fija el tamaño en %s', (fichero, selector) => {

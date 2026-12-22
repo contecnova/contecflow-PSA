@@ -31,15 +31,8 @@
   font-size: var(--text-sm);
 }
 
-.ityp-input-2 {
+.ityp-campo-sin-margen {
   margin: 0;
-}
-
-.ityp-row-2 {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-3);
-  margin-top: var(--space-2);
 }
 
 .ityp-box {
@@ -48,38 +41,32 @@
   margin-bottom: var(--space-2);
 }
 
-.ityp-box-2 {
-  font-size: var(--text-base);
-  color: var(--text-2);
-  margin-bottom: var(--space-6);
-}
-
-.ityp-row-3 {
+.ityp-fila-centrada {
   display: flex;
   gap: var(--space-3);
   justify-content: center;
 }
 
-.ityp-row-4 {
+.ityp-fila-tipos {
   display: flex;
   gap: var(--space-3);
   flex-wrap: wrap;
   margin-bottom: var(--space-5);
 }
 
-.ityp-box-3 {
+.ityp-tarjeta-tipo {
   background: var(--surface-2);
   padding: var(--space-3) var(--space-4);
   min-width: 120px;
   text-align: center;
 }
 
-.ityp-box-4 {
+.ityp-icono-tipo {
   font-size: var(--text-3xl);
   margin-bottom: var(--space-1);
 }
 
-.ityp-box-5 {
+.ityp-etiqueta-subtarea {
   font-size: var(--text-2xs);
   color: var(--text-2);
   margin-top: var(--space-1);
@@ -93,17 +80,16 @@
 
 .ityp-th {
   text-align: left;
-  padding: var(--space-2) var(--space-3);
   font-size: var(--text-xs);
   color: var(--text-2);
   letter-spacing: .06em;
 }
 
-.ityp-row-5 {
+.ityp-fila-tabla {
   border-bottom: 1px solid var(--surface-4);
 }
 
-.ityp-row-6 {
+.ityp-muestra-color {
   width: 32px;
   height: 32px;
   border-radius: var(--radius-md);
@@ -113,19 +99,17 @@
   font-size: var(--text-lg);
 }
 
-.ityp-td-2 {
-  padding: var(--space-3) var(--space-3);
+.ityp-celda-secundaria {
   color: var(--text-2);
   font-size: var(--text-sm);
   max-width: 220px;
 }
 
-.ityp-label-2 {
+.ityp-nombre-tipo {
   font-size: var(--text-base);
 }
 
-.ityp-td-3 {
-  padding: var(--space-3) var(--space-3);
+.ityp-celda-principal {
   font-size: var(--text-sm);
   color: var(--text-2);
 }

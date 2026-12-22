@@ -5,7 +5,7 @@ import { portalConversationsApi, sdGroupsApi } from '../../services/api'
 import { useToast } from '../../context/ToastContext'
 import { extractErr } from '../../utils/helpers'
 import { useAppLang } from '../../i18n/AppLangContext'
-import { Button, Checkbox, Select, Input, Cargando } from '../ui'
+import { Button, Checkbox, Select, Input, Cargando, PieDeModal } from '../ui'
 import { Save } from 'lucide-react'
 import StatusBadge from '../ui/StatusBadge'
 import { type AgentGroup, type ConversationPolicy, EMPTY_LIST, POLICY_FLAGS, type PolicyDraft, type PolicyPayload, etiquetaDeTema } from './GovernedConversationsComun'
@@ -69,9 +69,9 @@ export function ConversationPoliciesPanel() {
         const draft: PolicyDraft = drafts[policy.topic_type] || {}
         return (
           <div key={policy.id} className="ds-card">
-            <div className="goveconv-row-8">
+            <div className="goveconv-cabecera-conversacion">
               <div>
-                <div className="goveconv-txt-6">{etiquetaDeTema(t, policy.topic_type)}</div>
+                <div className="goveconv-titulo-politica">{etiquetaDeTema(t, policy.topic_type)}</div>
                 <div className="u-text2-sm">{t('governedconversations.politica_grc_y_de_enrutado_para_conversaciones')} {etiquetaDeTema(t, policy.topic_type).toLowerCase()}.</div>
               </div>
               <StatusBadge color={policy.is_active ? 'var(--success)' : 'var(--text-2)'}>{t(policy.is_active ? 'governedconversations.activa' : 'governedconversations.inactiva')}</StatusBadge>
@@ -95,11 +95,11 @@ export function ConversationPoliciesPanel() {
 
             <div className="ui-rejilla-campos">
               {POLICY_FLAGS.map(([key, label]) => (
-                <Checkbox key={key} className="goveconv-row-9" label={t(label)} checked={Boolean(draft[key])} onChange={(marcado) => setDrafts((prev) => ({ ...prev, [policy.topic_type]: { ...prev[policy.topic_type], [key]: marcado } }))} />
+                <Checkbox key={key} className="goveconv-fila-opcion" label={t(label)} checked={Boolean(draft[key])} onChange={(marcado) => setDrafts((prev) => ({ ...prev, [policy.topic_type]: { ...prev[policy.topic_type], [key]: marcado } }))} />
               ))}
             </div>
 
-            <div className="goveconv-row-10">
+            <PieDeModal enLinea>
               <Button
                 icon={<Save />}
                 loading={savePolicy.isPending}
@@ -122,7 +122,7 @@ export function ConversationPoliciesPanel() {
               >
                 {t('governedconversations.guardar_politica')}
               </Button>
-            </div>
+            </PieDeModal>
           </div>
         )
       })}

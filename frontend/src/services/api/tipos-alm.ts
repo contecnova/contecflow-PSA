@@ -625,17 +625,19 @@ export interface ClienteContrato {
 /** link_contract. */
 export interface ClienteContratoVinculado { link_id: string; contract_id: string }
 
-/** get_portal_config (sin fila de configuracion solo trae las tres primeras claves). */
+/** get_portal_config (sin fila de configuracion solo trae las cinco primeras claves). */
 export interface ClientePortalConfig {
   client_id: string
   enabled_modules: string[]
   sd_without_project: boolean
+  /** PENDIENTE 99: idiomas que la empresa ofrece en el portal (los únicos que se pueden elegir). */
+  idiomas_activos?: string[]
+  default_language?: string
   sla_tier?: string | null
   max_portal_users?: number | null
   max_open_tickets?: number | null
   logo_url?: string | null
   accent_color?: string | null
-  default_language?: string
   allow_profile_edit?: boolean
   allow_pwd_change?: boolean
 }

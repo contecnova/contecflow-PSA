@@ -178,7 +178,7 @@ function Definicion({ doc, set, errorDe }: {
   const nombreDeGrupo = (id: string) => opciones?.grupos.find(g => g.id === id)?.nombre ?? id
   return (
     <div className="u-stack-14">
-      <div className="pol-grid-2">
+      <div className="ui-rejilla-campos pol-rejilla-campos">
         <Input label={t('pol.nombre')} value={doc.nombre} aria-invalid={errorDe('nombre').length > 0} onChange={e => set('nombre', e.target.value)} required />
         <div>
           <Input label={t('pol.prioridad')} type="number" value={doc.prioridad} onChange={e => set('prioridad', Number(e.target.value))} />
@@ -192,7 +192,7 @@ function Definicion({ doc, set, errorDe }: {
       <section className="ds-card ds-card--compacto pol-tarjeta" aria-labelledby="pol-ambito">
         <h3 id="pol-ambito" className="pol-titulo">{t('pol.ambito')}</h3>
         <p className="pol-ayuda">{t('pol.ambito_ayuda')}</p>
-        <div className="pol-grid-2">
+        <div className="ui-rejilla-campos pol-rejilla-campos">
           <ListaDeValores etiqueta={t('pol.departamentos')} valores={amb.departamentos} opciones={opciones?.departamentos ?? []} onChange={v => setAmb('departamentos', v)} />
           <ListaDeValores etiqueta={t('pol.equipos')} valores={amb.equipos} opciones={opciones?.equipos ?? []} onChange={v => setAmb('equipos', v)} />
           <ListaDeValores etiqueta={t('pol.roles')} valores={amb.roles} opciones={opciones?.roles ?? []} onChange={v => setAmb('roles', v)} mostrar={r => t(`pol.rol_${r}`)} />
@@ -206,7 +206,7 @@ function Definicion({ doc, set, errorDe }: {
         <div className="pol-mt" role="group" aria-labelledby="pol-excepciones">
           <h4 id="pol-excepciones" className="pol-etiqueta">{t('pol.excepciones')}</h4>
           <p className="pol-ayuda">{t('pol.excepciones_ayuda')}</p>
-          <div className="pol-grid-2">
+          <div className="ui-rejilla-campos pol-rejilla-campos">
             <ListaDeValores etiqueta={t('pol.excepto_grupos')} valores={amb.excepto_grupos ?? []} opciones={grupos}
               onChange={v => setAmb('excepto_grupos', v)} mostrar={nombreDeGrupo} />
           </div>

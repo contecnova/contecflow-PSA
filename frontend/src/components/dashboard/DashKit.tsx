@@ -10,7 +10,7 @@ import { ArrowRight } from 'lucide-react'
 import React, { type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { COLOR } from '../../constants/theme'
-import { KpiCard as UiKpiCard } from '../ui'
+import { KpiCard as UiKpiCard, BarraDeProgreso, StatusBadge } from '../ui'
 import { useCifraDelCatalogo, MOTIVO_NO_DISPONIBLE, MOTIVO_SIN_CAPACIDAD, MOTIVO_SIN_DATOS, MOTIVO_SIN_VENTANA } from '../../hooks/useCifraDelCatalogo'
 import type { CifraDelCatalogo, PeticionDeCifra } from '../../hooks/useCifraDelCatalogo'
 import { useAppT } from '../../i18n/AppLangContext'
@@ -139,7 +139,7 @@ function RingGauge({ value, color, size = 68 }: { value?: number | null; color: 
   const circ = 2 * Math.PI * r
   const progress = Math.min(Math.max(value ?? 0, 0), 100) / 100
   return (
-    <svg width={size} height={size} className="dashkit-box-1">
+    <svg width={size} height={size} className="dashkit-anillo-girado">
       <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="var(--surface-4)" strokeWidth={7} />
       <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={color} strokeWidth={7}
         strokeDasharray={circ} strokeDashoffset={circ * (1 - progress)} strokeLinecap="round" />
@@ -158,15 +158,15 @@ interface GaugeCardProps {
 export function GaugeCard({ label, value, color, suffix = '%', sub }: GaugeCardProps) {
   return (
     <div className="ds-card dash-kit-cabecera-fila">
-      <div className="dashkit-box-2">
+      <div className="dashkit-contenedor-anillo">
         <RingGauge value={typeof value === 'number' ? value : 0} color={color} />
-        <div className="dashkit-row-3 dash-kit-valor-coloreado" style={{ '--dash-kit-color': color } as CSSProperties}>
+        <div className="dashkit-valor-centrado dash-kit-valor-coloreado" style={{ '--dash-kit-color': color } as CSSProperties}>
           {value != null ? `${value}` : '—'}
         </div>
       </div>
       <div>
-        <div className="dashkit-box-3">{label}</div>
-        <div className="dashkit-txt-5 dash-kit-valor-coloreado" style={{ '--dash-kit-color': color } as CSSProperties}>{value != null ? `${value}${suffix}` : '—'}</div>
+        <div className="dashkit-rotulo">{label}</div>
+        <div className="dashkit-cifra-grande dash-kit-valor-coloreado" style={{ '--dash-kit-color': color } as CSSProperties}>{value != null ? `${value}${suffix}` : '—'}</div>
         {sub && (
           <div className="u-hint">{sub}</div>
         )}
@@ -207,20 +207,18 @@ export function BarRow({ label, count, total, color, displayValue }: BarRowProps
   const pct = total > 0 ? Math.round((count / total) * 100) : 0
   return (
     <div className="u-mb-14">
-      <div className="dashkit-row-2">
-        <span className="dashkit-txt-3">
+      <div className="dashkit-cabecera-barra">
+        <span className="dashkit-texto-en-linea">
           {typeof label === 'string' ? label.replace(/_/g, ' ') : label}
         </span>
         <div className="u-row-center-8">
-          <span className="dashkit-box-4">{displayValue ?? count}</span>
-          <span className="dashkit-box-5">
+          <span className="dashkit-valor-principal">{displayValue ?? count}</span>
+          <span className="dashkit-valor-lateral">
             {pct}%
           </span>
         </div>
       </div>
-      <div className="dashkit-box-6">
-        <div className="dashkit-box-16 dash-kit-barra-dinamica" style={{ '--dash-kit-width': `${pct}%`, '--dash-kit-background': color } as CSSProperties} />
-      </div>
+      <BarraDeProgreso alto="grueso" valor={count} max={total || 1} color={color} etiqueta={typeof label === 'string' ? label.replace(/_/g, ' ') : undefined} />
     </div>
   )
 }
@@ -232,7 +230,7 @@ export function SectionCard({ title, children, badge }: { title: string; childre
       <div className="dashkit-cardpad2">
         <span className="dash-kit-etiqueta-seccion">{title}</span>
         {badge != null && (
-          <span className="dashkit-box-7">{badge}</span>
+          <StatusBadge className="dashkit-insignia" caps={false}>{badge}</StatusBadge>
         )}
       </div>
       <div className="dash-kit-relleno-cuerpo">{children}</div>

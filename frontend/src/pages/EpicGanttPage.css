@@ -17,7 +17,7 @@
   text-align: left;
 }
 
-.egantt-label-2 {
+.egantt-etiqueta-tipo-grande {
   font-size: var(--text-sm);
   font-weight: 700;
   padding: var(--space-0-5) var(--space-1-5);
@@ -26,37 +26,17 @@
   text-align: center;
 }
 
-.egantt-box-6 {
+.egantt-opcion-tipo {
   font-size: var(--text-base);
 }
 
-.egantt-row-5 {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-3);
-  margin-top: var(--space-2);
-}
-
-.egantt-box-7 {
-  font-size: var(--text-md-em);
-  font-weight: 600;
-  margin-bottom: var(--space-2);
-}
-
-.egantt-box-8 {
+.egantt-titulo-seccion {
   font-size: var(--text-md);
   font-weight: 600;
   margin-bottom: var(--space-5);
 }
 
-.egantt-box-9 {
-  text-align: center;
-  padding: var(--space-6);
-  color: var(--text-3);
-  font-size: var(--text-base);
-}
-
-.egantt-row-6 {
+.egantt-tarjeta-dependencia {
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -64,7 +44,7 @@
   font-size: var(--text-sm);
 }
 
-.egantt-label-3 {
+.egantt-etiqueta-tipo {
   font-size: var(--text-xs);
   font-weight: 700;
   padding: var(--space-0-5) var(--space-1-5);
@@ -73,55 +53,47 @@
   text-align: center;
 }
 
-.egantt-label-4 {
+.egantt-epica-origen {
   font-weight: 500;
 }
 
-.egantt-label-5 {
+.egantt-flecha-dependencia {
   color: var(--text-3);
   margin: 0 var(--space-2);
   display: inline-flex;
   vertical-align: middle;
 }
 
-.egantt-label-6 {
+.egantt-epica-destino {
   font-weight: 500;
   color: var(--accent);
 }
 
-.egantt-label-7 {
+.egantt-tipo-dependencia {
   color: var(--text-2);
   margin-left: var(--space-2);
 }
 
-.egantt-label-8 {
+.egantt-retraso {
   color: var(--text-3);
   margin-left: var(--space-1-5);
 }
 
-.egantt-btn-2 {
-  background: none;
-  border: none;
-  color: var(--danger);
-  cursor: pointer;
-  font-size: var(--text-base);
-}
-
-.egantt-row-7 {
+.egantt-tarjeta-formulario {
   margin-top: var(--space-4);
   display: flex;
   flex-flow: row wrap;
   gap: var(--space-5);
 }
 
-.egantt-row-8 {
+.egantt-fila-opcion {
   display: flex;
   align-items: center;
   gap: var(--space-1-5);
   font-size: var(--text-xs);
 }
 
-.egantt-label-9 {
+.egantt-etiqueta-tipo-pequena {
   font-weight: 700;
   padding: 1px var(--space-1-5);
   border-radius: var(--radius-xs);

@@ -299,12 +299,12 @@ export default function GrabadorDeReunion({ onClose, onCreada }: Props) {
             <Checkbox checked={avisado} onChange={setAvisado} label={t('reuniones.grabador.he_avisado')} data-testid="aviso-grabacion" />
           </div>
 
-          <div className="reu-botonera">
+          <PieDeModal enLinea>
             <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
             <Button icon={<Mic />} onClick={() => { void empezar() }} disabled={!avisado} loading={empezando}>
               {t('reuniones.grabador.empezar')}
             </Button>
-          </div>
+          </PieDeModal>
         </div>
       ) : (
         <div className="reu-grabando">

@@ -192,7 +192,7 @@ export default function ProjectsDashboardPage() {
         </div>
 
         {/* Charts */}
-        <div className="pdash-grid-2">
+        <div className="pdash-rejilla-indicadores">
           <SectionCard title={t('projects_dashboard.section_by_type')}>
             {byType.length === 0
               ? <EmptyState icon={<PieChart />} title={t('projects_dashboard.no_type_data')} description={t('projects_dashboard.no_type_data_desc')} />

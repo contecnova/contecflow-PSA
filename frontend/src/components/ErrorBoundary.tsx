@@ -31,17 +31,17 @@ export default class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBo
   render() {
     if (this.state.hasError) {
       return (
-        <div className="erroboun-stack-1">
-          <div className="erroboun-txt-1">⚠️</div>
-          <h2 className="erroboun-box-1">{traducirSinHook('errorboundary.algo_fue_mal')}</h2>
-          <p className="erroboun-box-2">
+        <div className="erroboun-envoltorio">
+          <div className="erroboun-icono">⚠️</div>
+          <h2 className="erroboun-titulo">{traducirSinHook('errorboundary.algo_fue_mal')}</h2>
+          <p className="erroboun-descripcion">
             {traducirSinHook('errorboundary.se_produjo_un_error_inesperado')}
           </p>
           <Button onClick={() => window.location.reload()}>
             {traducirSinHook('errorboundary.recargar_pagina')}
           </Button>
           {import.meta.env.DEV && this.state.error && (
-            <pre className="erroboun-box-4">
+            <pre className="erroboun-detalle-error">
               {this.state.error.toString()}
             </pre>
           )}

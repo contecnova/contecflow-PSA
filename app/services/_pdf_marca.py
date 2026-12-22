@@ -51,6 +51,10 @@ class PaletaDeDocumento:
     #: `colors.white` dentro de cada generador, lo que hacia imposible que una
     #: marca clara tuviera cabecera legible. Ver `_texto_legible_sobre`.
     texto_sobre_cabecera: str
+    #: PENDIENTE 96: los bytes del logotipo subido de la empresa (PNG, JPEG o WebP), o None. Va con la paleta porque
+    #: la paleta es lo que TODOS los generadores ya reciben de `marca_de_organizacion`: así llega a cada cabecera sin
+    #: cambiar ninguna firma. Lo dibuja `logotipo_de_cabecera`.
+    logotipo: bytes | None = None
 
     def color(self, nombre: str):
         """El color de ReportLab para uno de los campos de la paleta."""
@@ -242,7 +246,7 @@ class MarcaDeDocumento:
 
 
 def marca_de_organizacion(db, organization_id, *, base=None,
-                          nombre_por_defecto: str = "") -> MarcaDeDocumento:
+                          nombre_por_defecto: str = "", con_logotipo: bool = True) -> MarcaDeDocumento:
     """La marca con la que hay que dibujar un documento de esa organización.
 
     Sustituye **sólo** los tres colores con significado inequívoco en un
@@ -259,12 +263,12 @@ def marca_de_organizacion(db, organization_id, *, base=None,
         **campo a campo**: un `accent_color` mal escrito no tira el
         `primary_color` que sí estaba bien.
 
-    **El logotipo NO se trae, y es deliberado.** `OrgBranding.logo_url` es una
-    URL que escribe el cliente; descargarla al generar el PDF sería una petición
-    saliente a un destino que él controla —SSRF— y metería su latencia y sus
-    caídas en la ruta de emitir una factura. Traerlo bien necesita lista blanca
-    de destinos, tiempo de espera, caché y un tamaño máximo: es su propia pieza,
-    no una línea aquí.
+    **El logotipo** (PENDIENTE 96) es el SUBIDO en Ajustes › Marca (`logo_clave`): se lee del almacén de la
+    empresa con la caché común (`logotipo_de_empresa.bytes_del_logotipo`) y va en `paleta.logotipo`. El enlace
+    externo `logo_url` sigue sin traerse, y es deliberado: descargarlo al generar el PDF sería una petición saliente
+    a un destino que controla el cliente —SSRF— y metería su latencia y sus caídas en la ruta de emitir una factura.
+    Sin logotipo subido, o si no se puede leer, el documento sale como antes. `con_logotipo=False` para quien solo
+    quiere el nombre (`textos_de_salida.nombre_de_marca`): no lee la imagen.
     """
     from dataclasses import replace
 
@@ -296,6 +300,7 @@ def marca_de_organizacion(db, organization_id, *, base=None,
     return MarcaDeDocumento(
         paleta=replace(
             base,
+            logotipo=_logotipo_de(organization_id, getattr(fila, "logo_clave", None)) if con_logotipo else None,
             fondo_de_cabecera=cabecera,
             acento=_hex_valido(fila.accent_color) or base.acento,
             texto_sobre_cabecera=_texto_legible_sobre(
@@ -304,6 +309,53 @@ def marca_de_organizacion(db, organization_id, *, base=None,
         ),
         nombre=nombre,
     )
+
+
+def _logotipo_de(organization_id, clave) -> bytes | None:
+    """Los bytes del logotipo subido, o None (sin logotipo o ilegible: el documento sale igual, sin él)."""
+    if not clave:
+        return None
+    try:
+        from app.services.logotipo_de_empresa import bytes_del_logotipo
+        datos = bytes_del_logotipo(str(organization_id), clave)
+    except Exception:  # noqa: BLE001 - emitir el documento importa más que llevar el logotipo
+        _logger.warning("no se pudo leer el logotipo de la organizacion %s", organization_id, exc_info=True)
+        return None
+    return datos[0] if datos else None
+
+
+# ── El logotipo en la cabecera de los documentos (PENDIENTE 96) ──────────────
+#
+# Medidas del dibujo (como los `cm` de cada generador, son maquetación, no un
+# límite de negocio): alto máximo y ancho máximo del logotipo. Se escala sin
+# deformar hasta caber en los dos.
+ALTO_MAXIMO_DEL_LOGOTIPO_CM = 1.6
+ANCHO_MAXIMO_DEL_LOGOTIPO_CM = 6.0
+
+
+def logotipo_de_cabecera(paleta) -> list:
+    """`[imagen, espacio]` con el logotipo de la empresa para poner al principio de la cabecera, o `[]`.
+
+    Un solo sitio para todos los PDF: la factura (`invoice_pdf`), los informes tabulares y programados
+    (`report_pdf_service`) y los que usan `marco_de_marca` (cuaderno, demanda, portal). Nunca rompe el documento:
+    una imagen que ReportLab no sabe leer se omite.
+    """
+    datos = getattr(paleta, "logotipo", None)
+    if not datos:
+        return []
+    try:
+        import io
+        from reportlab.lib.units import cm
+        from reportlab.lib.utils import ImageReader
+        from reportlab.platypus import Image, Spacer
+        ancho, alto = ImageReader(io.BytesIO(datos)).getSize()
+        escala = min(ALTO_MAXIMO_DEL_LOGOTIPO_CM * cm / alto, ANCHO_MAXIMO_DEL_LOGOTIPO_CM * cm / ancho)
+        imagen = Image(io.BytesIO(datos), width=ancho * escala, height=alto * escala)
+        imagen.hAlign = "LEFT"
+        return [imagen, Spacer(1, 6)]
+    except Exception:  # noqa: BLE001
+        _logger.warning("el logotipo de la empresa no se pudo dibujar en el PDF; se omite", exc_info=True)
+        return []
 
 
 # ── Cabecera y pie de marca para los documentos sueltos (D-22, 30-11-2026) ────
@@ -315,7 +367,7 @@ def marco_de_marca(marca: "MarcaDeDocumento", idioma: str | None = None, fuente:
     La cabecera es el nombre de la empresa en su color de acento y una línea; el pie, la línea
     separadora y el texto `pdf.pie_informe` (el mismo de los informes). Lo usan los PDF que
     montan su propio `SimpleDocTemplate` (cuaderno, resumen ejecutivo de demanda) para llevar la
-    misma marca que el resto. El logotipo no se trae (ver `marca_de_organizacion`).
+    misma marca que el resto. PENDIENTE 96: con el logotipo subido de la empresa delante, si lo hay.
     """
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.platypus import HRFlowable, Paragraph, Spacer
@@ -329,8 +381,9 @@ def marco_de_marca(marca: "MarcaDeDocumento", idioma: str | None = None, fuente:
                                 textColor=paleta.color("acento"))
     est_pie = ParagraphStyle("marca_pie", fontName=fuente, fontSize=8, leading=10,
                              textColor=paleta.color("texto_secundario"))
-    cabecera = [Paragraph(nombre, est_nombre),
-                HRFlowable(width="100%", thickness=1, color=paleta.color("acento"), spaceAfter=8)]
+    cabecera = logotipo_de_cabecera(paleta) + [
+        Paragraph(nombre, est_nombre),
+        HRFlowable(width="100%", thickness=1, color=paleta.color("acento"), spaceAfter=8)]
     pie = [Spacer(1, 16),
            HRFlowable(width="100%", thickness=0.5, color=paleta.color("linea_separadora")),
            Paragraph(texto("pdf.pie_informe", idioma, marca=nombre, anio=str(today().year)), est_pie)]

@@ -6,40 +6,25 @@
 
 
 
-.gitp-card-2 {
+.gitp-tarjeta-plana {
   overflow-x: auto;
 }
 
-.gitp-label-2 {
+.gitp-numero-pr {
   margin-left: var(--space-1-5);
   color: var(--accent);
   font-weight: 600;
 }
 
-.gitp-label-3 {
+.gitp-titulo-pr {
   display: inline-block;
   max-width: 260px;
 }
 
-.gitp-link-2 {
-  color: var(--text-1);
-  text-decoration: none;
-}
-
-.gitp-label-4 {
+.gitp-rama-origen {
   font-variant-numeric: tabular-nums;
   font-size: var(--text-sm);
   color: var(--accent);
-}
-
-.gitp-link-3 {
-  color: var(--accent);
-  font-size: var(--text-sm);
-}
-
-.gitp-label-5 {
-  color: var(--text-3);
-  font-size: var(--text-sm);
 }
 
 
@@ -59,25 +44,25 @@
   margin: 0 0 var(--space-2);
 }
 
-.gitp-box-2 {
+.gitp-lista-ayuda {
   font-size: var(--text-base);
   color: var(--text-2);
   padding-left: var(--space-5);
   line-height: 1.8;
 }
 
-.gitp-box-3 {
+.gitp-codigo-acento {
   color: var(--accent);
 }
 
-.gitp-text-2 {
+.gitp-descripcion {
   font-size: var(--text-sm);
   color: var(--text-2);
   margin-top: var(--space-2);
 }
 
 
-.gitp-card-5 {
+.gitp-codigo-url {
   flex: 1;
   min-width: 0;
   font-size: var(--text-sm);
@@ -86,18 +71,18 @@
 }
 
 
-.gitp-box-4 {
+.gitp-texto-webhook {
   font-size: var(--text-sm);
   overflow-wrap: anywhere;
 }
 
-.gitp-box-5 {
+.gitp-rotulo-webhook {
   font-size: var(--text-xs);
   color: var(--text-2);
   margin-bottom: var(--space-1-5);
 }
 
-.gitp-card-6 {
+.gitp-codigo-evento {
   background: var(--surface-4);
   color: var(--text-1);
   border-radius: var(--radius-sm);
@@ -106,7 +91,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.gitp-box-6 {
+.gitp-lista-pasos {
   padding: 0;
   padding-left: var(--space-5);
   margin: 0;

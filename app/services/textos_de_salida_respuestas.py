@@ -550,10 +550,6 @@ TEXTOS_RESPUESTAS: dict[str, dict[str, str]] = {
     "bi.narrativa.margen": {"es": " El margen medio de los proyectos es del {margen}%.", "en": " Average project margin {margen}%.", "zh": "项目平均利润率为 {margen}%。"},
     "bi.narrativa.oportunidades": {"es": " Hay {n} oportunidades abiertas.", "en": " {n} open opportunities.", "zh": "有 {n} 个未结商机。"},
     "bi.narrativa.riesgo": {"es": " {n} proyectos activos tienen riesgo alto.", "en": " {n} active high-risk projects.", "zh": "{n} 个进行中的项目风险较高。"},
-    # ── Importación de Excel (billing_reports_service/importacion.py) ──
-    "imp.excel.valor": {"es": "Valor no válido: {valor}", "en": "Invalid value: {valor}", "zh": "无效的值：{valor}"},
-    "imp.excel.faltan_columnas": {"es": "Columnas no encontradas: {columnas}. Se usarán valores por defecto.", "en": "Columns not found: {columnas}. Default values will be used.", "zh": "未找到列：{columnas}。将使用默认值。"},
-    "imp.excel.columnas_extra": {"es": "Columnas adicionales ignoradas: {columnas}", "en": "Extra columns ignored: {columnas}", "zh": "已忽略多余的列：{columnas}"},
     # ── SLA: pausar y reanudar (billing_reports_service/sla.py) ──
     "sla.pausado": {"es": "SLA en pausa: esperando respuesta del cliente", "en": "SLA paused: waiting for the customer's reply", "zh": "SLA 已暂停：等待客户回复"},
     "sla.reanudado": {"es": "SLA reanudado. Se han añadido {minutos} minutos de horario laboral al plazo.", "en": "SLA resumed. {minutos} working minutes added to the deadline.", "zh": "SLA 已恢复。期限已增加 {minutos} 分钟工作时间。"},

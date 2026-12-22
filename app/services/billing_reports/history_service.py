@@ -19,21 +19,40 @@ def _errores_de(job: ImportJob) -> list[dict]:
     return [f for f in filas if isinstance(f, dict)] if isinstance(filas, list) else []
 
 
+def _resultado_de(job: ImportJob) -> dict:
+    """`{creados, repetidas}` de una importación desde Excel (PENDIENTE 99); los trabajos antiguos no lo tienen."""
+    try:
+        datos = json.loads(job.result_data or "{}")
+    except ValueError:
+        return {}
+    return datos if isinstance(datos, dict) else {}
+
+
 def get_import_jobs(db: Session, page: int, page_size: int, response: Optional[ConCabeceras] = None) -> list[dict]:
-    q = db.query(ImportJob).order_by(ImportJob.started_at.desc())
+    """El historial de importaciones (PENDIENTE 99: lo escribe la importación desde Excel), con el nombre de quien
+    importó (una consulta con la página: `joinedload`)."""
+    from sqlalchemy.orm import joinedload
+    q = db.query(ImportJob).options(joinedload(ImportJob.creator)).order_by(ImportJob.started_at.desc())
     jobs = paginar_y_exponer(q, page, page_size, response, "import_jobs").items
-    return [{
-        "id": j.id,
-        "entity_type": j.entity_type,
-        "filename": j.filename,
-        "status": j.status,
-        "total_rows": j.total_rows,
-        "succeeded": j.succeeded,
-        "failed_rows": j.failed_rows,
-        "started_at": str(j.started_at)[:16],
-        "completed_at": str(j.completed_at)[:16] if j.completed_at else None,
-        "errors": _errores_de(j),
-    } for j in jobs]
+    salida = []
+    for j in jobs:
+        resultado = _resultado_de(j)
+        salida.append({
+            "id": j.id,
+            "entity_type": j.entity_type,
+            "filename": j.filename,
+            "status": j.status,
+            "total_rows": j.total_rows,
+            "succeeded": j.succeeded,
+            "failed_rows": j.failed_rows,
+            "started_at": str(j.started_at)[:16],
+            "completed_at": str(j.completed_at)[:16] if j.completed_at else None,
+            "created_by_name": j.creator.full_name if j.creator else None,
+            "creados": resultado.get("creados") or {},
+            "repetidas": int(resultado.get("repetidas") or 0),
+            "errors": _errores_de(j),
+        })
+    return salida
 
 
 def get_workflow_executions(

@@ -13,7 +13,7 @@
   margin-bottom: var(--space-1);
 }
 
-.evm-box-2 {
+.evm-cifra-indice {
   font-size: var(--text-xl-em);
   font-weight: 700;
 }
@@ -23,26 +23,14 @@
   font-weight: 700;
 }
 
-.evm-card-2 {
-  background: var(--surface-3);
-  border-radius: var(--radius-xs);
-  height: 8px;
-  overflow: hidden;
-}
-
-.evm-box-3 {
-  height: 100%;
-  transition: width 0.5s;
-}
-
-.evm-row-2 {
+.evm-cabecera-indicador {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
   margin-bottom: var(--space-6);
 }
 
-.evm-row-3 {
+.evm-valor-con-icono {
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -57,7 +45,7 @@
   margin-bottom: var(--space-6);
 }
 
-.evm-box-6 {
+.evm-titulo-seccion {
   font-size: var(--text-sm);
   font-weight: 600;
   color: var(--text-3);
@@ -65,13 +53,13 @@
   letter-spacing: 1px;
 }
 
-.evm-row-4 {
+.evm-fila-indicadores {
   display: flex;
   gap: var(--space-3);
   flex-wrap: wrap;
 }
 
-.evm-card-4 {
+.evm-panel-formulas {
   margin-top: var(--space-6);
   padding: var(--space-3) var(--space-4);
   background: var(--surface-2);
@@ -91,38 +79,7 @@
   width: 100%;
 }
 
-.evm-grid-2 {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
-  gap: var(--space-4);
-  margin-bottom: var(--space-8);
-}
-
-.evm-card-5 {
-  background: var(--surface-2);
-  border-radius: var(--radius-lg);
-  padding: var(--space-4) var(--space-5);
-}
-
-.evm-row-5 {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-}
-
-.evm-box-7 {
-  font-size: var(--text-2xl);
-  font-weight: 700;
-  margin: var(--space-1-5) 0 var(--space-0-5);
-}
-
-.evm-box-8 {
-  color: var(--text-3);
-  padding: var(--space-10);
-  text-align: center;
-}
-
-.evm-card-6 {
+.evm-tarjeta-tabla {
   background: var(--surface-2);
   border-radius: var(--radius-lg);
   overflow-x: auto;
@@ -134,51 +91,33 @@
   font-size: var(--text-base);
 }
 
-.evm-row-6 {
+.evm-fila-cabecera-tabla {
   background: var(--surface-3);
 }
 
 .evm-th {
-  padding: var(--space-3) var(--space-4);
   font-weight: 600;
   font-size: var(--text-xs);
   color: var(--text-3);
   letter-spacing: 0.5px;
 }
 
-.evm-row-7 {
+.evm-fila-proyecto {
   cursor: pointer;
   transition: background 0.15s;
 }
 
-.evm-td {
-  padding: var(--space-3) var(--space-4);
-}
-
-.evm-td-2 {
-  padding: var(--space-3) var(--space-4);
+.evm-celda-nombre {
   font-weight: 600;
 }
 
-.evm-card-7 {
-  width: 60px;
-  background: var(--surface-4);
-  border-radius: var(--radius-xs);
-  height: 6px;
-}
+.evm-pista-barra-estrecha { width: 60px; }
 
-.evm-box-9 {
-  height: 100%;
-  border-radius: var(--radius-xs);
-}
-
-.evm-td-3 {
-  padding: var(--space-3) var(--space-4);
+.evm-celda-importe {
   color: var(--text-2);
 }
 
-.evm-td-4 {
-  padding: var(--space-3) var(--space-4);
+.evm-celda-centrada {
   text-align: center;
 }
 
@@ -199,10 +138,6 @@
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
 .evm-page-valor-coloreado {
   color: var(--evmpage-color);
-}
-.evm-page-barra-dinamica {
-  width: var(--evmpage-width);
-  background: var(--evmpage-background);
 }
 
 /* <<< estilos-en-linea */

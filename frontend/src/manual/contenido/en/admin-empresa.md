@@ -44,13 +44,16 @@ From then on, working days are calculated with that schedule and hours are shown
 
 Below you can turn on {{settings.cierre_de_sesion_por_inactividad}} and choose after how many minutes. It is saved when you press, and warns one minute before signing out.
 
-## {{ajustes.s_branding}}: your invoices in your colours
+## {{ajustes.s_branding}}: your logo and your colours
 
 1. Open [{{ajustes.s_branding}}](app:/settings/branding).
-2. Type the {{marca.nombre}} and choose the colours for {{marca.primary_color}}, {{marca.accent_color}} and {{marca.text_color}}. Below you see how it looks.
-3. Press {{marca.guardar}}.
+2. Press {{marca.logotipo_subir}} and choose the image: PNG, JPEG or WebP, up to the maximum size shown in the text below. Best with a transparent background and wider than tall.
+3. Type the {{marca.nombre}} and choose the colours for {{marca.primary_color}}, {{marca.accent_color}} and {{marca.text_color}}. Below you see how it looks.
+4. Press {{marca.guardar}}.
 
-It changes the invoices and reports generated from now on. The look of the client portal is changed separately, in [Managing the portal](manual:gestionar-el-portal).
+The logo appears straight away in the application header, on PDF invoices and reports and in your clients' portal (if their company has no logo of its own). To change it, {{marca.logotipo_cambiar}}; to stop using it, {{marca.logotipo_quitar}} and everything goes back to how it was. The name and colours change the invoices and reports generated from now on; the rest of the portal's look is changed separately, in [Managing the portal](manual:gestionar-el-portal).
+
+> [!ojo] SVG is not accepted: export it to PNG first.
 
 ## {{ajustes.s_offices}}: where you work
 

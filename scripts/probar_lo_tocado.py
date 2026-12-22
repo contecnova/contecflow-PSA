@@ -186,11 +186,19 @@ def pasar_pytest(tests: list[str]) -> str:
     return f"pytest: FALLA — {(out2.strip().splitlines() or ['?'])[-1]}"
 
 
+#: Ficheros por llamada a eslint o a `vitest related` (cabe de sobra en la línea de comandos de Windows).
+TANDA_ESLINT = 60
+
+
 def pasar_vitest(fuente: list[str], tests: list[str]) -> str:
     if not fuente and not tests:
         return "vitest: nada que pasar"
     partes = []
-    for nombre, cmd in (("related", [NPX, "vitest", "related", "--run", "--maxWorkers=2", *fuente] if fuente else None),
+    # 22-12-2026: `related` por tandas, como eslint (con cientos de fuentes Windows corta la línea de comandos y
+    # vitest ni arrancaba: salía «FALLA» sin ningún test).
+    tandas = [(f"related {i // TANDA_ESLINT + 1}", [NPX, "vitest", "related", "--run", "--maxWorkers=2",
+                                                   *fuente[i:i + TANDA_ESLINT]]) for i in range(0, len(fuente), TANDA_ESLINT)]
+    for nombre, cmd in (*tandas,
                         ("vigilantes y tests tocados", [NPX, "vitest", "run", "--maxWorkers=2", *tests] if tests else None)):
         if not cmd:
             continue
@@ -223,8 +231,13 @@ def pasar_tipos_y_estilo(fich: list[str]) -> list[str]:
     if front:
         rc, out = sh([NPX, "tsc", "--noEmit"], cwd=FRONT, timeout=900)
         salida.append("tsc: sin errores" if rc == 0 else f"tsc: FALLA\n{out[-3000:]}")
-        rc, out = sh([NPX, "eslint", *front], cwd=FRONT, timeout=900)
-        salida.append("eslint: limpio" if rc == 0 else f"eslint: FALLA\n{out[-3000:]}")
+        # 21-12-2026: por tandas; con cientos de ficheros Windows corta la línea («demasiado larga», ~8 000 caracteres).
+        fallos = []
+        for i in range(0, len(front), TANDA_ESLINT):
+            rc, out = sh([NPX, "eslint", *front[i:i + TANDA_ESLINT]], cwd=FRONT, timeout=900)
+            if rc != 0:
+                fallos.append(out[-3000:])
+        salida.append("eslint: limpio" if not fallos else "eslint: FALLA\n" + "\n".join(fallos)[-6000:])
     return salida
 
 

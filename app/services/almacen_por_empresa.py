@@ -128,11 +128,26 @@ def destino_propio(cfg: dict):
 
 def destinos(org: str, plataforma) -> list:
     """`[activo, otro]` de la empresa: con destino propio completo, los dos; si no, solo la plataforma."""
-    cfg = configuracion(org)
+    return _ordenar(configuracion(org), plataforma)
+
+
+def _ordenar(cfg: Optional[dict], plataforma) -> list:
     if not completo(cfg):
         return [plataforma]
     propio = destino_propio(cfg)
     return [propio, plataforma] if cfg.get("modo") == MODO_PROPIO else [plataforma, propio]
+
+
+def destinos_con_sesion(db: Session, org: str, plataforma) -> list:
+    """Como `destinos`, pero leyendo la configuración con `db` y sin la caché (PENDIENTE 99: la baja de la empresa
+    fija sus destinos antes de borrar sus filas, también la de su almacén propio)."""
+    try:
+        cfg = leer(db, org)
+    except Exception:  # noqa: BLE001 - sin configuración legible, al menos la plataforma (queda en el registro)
+        logger.error("almacén por empresa: no se pudo leer la configuración de %s para borrar sus ficheros; "
+                     "solo se borra en la plataforma", org, exc_info=True)
+        return [plataforma]
+    return _ordenar(cfg, plataforma)
 
 
 def destino(nombre: str, cfg: dict):
@@ -279,5 +294,6 @@ def _sin_zona(momento):
     return momento.replace(tzinfo=None) if getattr(momento, "tzinfo", None) else momento
 
 
-__all__ = ["PROVEEDOR", "CIFRADOS", "completo", "configuracion", "destino", "destino_propio", "destinos", "estado",
+__all__ = ["PROVEEDOR", "CIFRADOS", "completo", "configuracion", "destino", "destino_propio", "destinos",
+           "destinos_con_sesion", "estado",
            "fila", "guardar", "leer", "mismo_destino", "olvidar", "probar"]

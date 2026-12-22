@@ -118,22 +118,22 @@ export default function GovernancePage(): JSX.Element {
 
       {/* MODULES TAB */}
       {tab === 'modules' && (
-        <div className="gov-grid-2">
+        <div className="gov-rejilla-paquetes">
           {Object.entries(MODULE_CFG).map(([key, meta]) => {
             const cfg = configs.find(c => c.module === key)
             const isEnabled = cfg ? cfg.is_enabled : true
             const usage = stats?.by_module?.[key]
             return (
               <Card key={key}>
-                <div className="gov-row-2">
-                  <div className="gov-row-3">
+                <div className="gov-cabecera-paquete">
+                  <div className="gov-fila-detalle">
                     <span className={`gov-label ${isEnabled ? 'gov-label--on' : ''}`} aria-hidden>{meta.icon}</span>
                     <div className="u-min0">
                       <div className="u-base-700">{t(meta.labelKey)}</div>
-                      <div className="gov-box-3">{t(meta.descKey)}</div>
+                      <div className="gov-descripcion-paquete">{t(meta.descKey)}</div>
                     </div>
                   </div>
-                  <div className="gov-row-4">
+                  <div className="gov-fila-etiquetas">
                     {usage && <span className="u-text2-xs">{t('pagina_gov.llamadas', { n: usage.calls || 0 })}</span>}
                     <Switch aria-label={t(meta.labelKey)} checked={isEnabled}
                       onChange={() => toggle({ module: key, is_enabled: !isEnabled })} />
@@ -155,7 +155,7 @@ export default function GovernancePage(): JSX.Element {
         ) : (
           <>
             <Card>
-              <div className="gov-box-6">{t('governance.calls_by_module')}</div>
+              <div className="gov-titulo-grafico">{t('governance.calls_by_module')}</div>
               <ResponsiveContainer width="100%" height={220}>
                 <BarChart data={chartData} margin={{ left: -10 }}>
                   <XAxis dataKey="name" tick={{ fontSize: "var(--text-2xs)", fill: 'var(--text-2)' }} />
@@ -168,13 +168,13 @@ export default function GovernancePage(): JSX.Element {
               </ResponsiveContainer>
             </Card>
             <div className="gov-tabla">
-              <div className="gov-grid-3">
+              <div className="gov-fila-uso">
                 <span>{t('governance.col_module')}</span><span>{t('governance.col_calls')}</span><span>{t('governance.col_tokens')}</span>
               </div>
               {chartData.map((r, i) => (
-                <div key={i} className="gov-grid-4">
+                <div key={i} className="gov-fila-uso-alt">
                   <span className="u-min0">{r.name}</span>
-                  <span className="gov-label-2">{r.calls}</span>
+                  <span className="gov-numero-llamadas">{r.calls}</span>
                   <span className="u-warning">{r.tokens}K</span>
                 </div>
               ))}
@@ -190,15 +190,15 @@ export default function GovernancePage(): JSX.Element {
         ) : (
           <div className="gov-tabla">
             <div className="u-scroll-x">
-              <div className="gov-box-7">
-                <div className="gov-grid-5">
+              <div className="gov-tabla-ancho-minimo">
+                <div className="gov-fila-registro">
                   <span>{t('governance.col_date')}</span><span>{t('governance.col_module')}</span><span>{t('governance.col_prompt')}</span><span>{t('governance.col_tokens')}</span>
                 </div>
                 {logs.map(l => (
-                  <div key={l.id} className="gov-grid-6">
+                  <div key={l.id} className="gov-fila-registro-alt">
                     <span className="u-text2-xs">{fmtDateTime(l.created_at)}</span>
-                    <span className="gov-label-2">{MODULE_CFG[l.module ?? ''] ? t(MODULE_CFG[l.module ?? ''].labelKey) : l.module}</span>
-                    <span className="gov-label-3">{l.action_type || t('governance.dash')}</span>
+                    <span className="gov-numero-llamadas">{MODULE_CFG[l.module ?? ''] ? t(MODULE_CFG[l.module ?? ''].labelKey) : l.module}</span>
+                    <span className="gov-tipo-accion">{l.action_type || t('governance.dash')}</span>
                     <span className="u-warning">{(l.tokens_used || 0).toLocaleString(localeActivo())}</span>
                   </div>
                 ))}

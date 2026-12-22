@@ -29,10 +29,8 @@ textarea.sdcfg-input { resize: vertical; }
 .sdcfg-name { font-size: var(--text-md); font-weight: 600; color: var(--text-1); overflow-wrap: anywhere; }
 .sdcfg-cat-count { margin-left: auto; font-size: var(--text-xs); color: var(--text-3); }
 .sdcfg-cat-actions { display: flex; gap: var(--space-1-5); }
-.sdcfg-td { padding: var(--space-3) var(--space-2); }
-.sdcfg-td--name { padding: var(--space-3) var(--space-5); font-size: var(--text-sm); color: var(--text-1); font-weight: 500; }
+.sdcfg-td--name { font-size: var(--text-sm); color: var(--text-1); font-weight: 500; }
 .sdcfg-td--xs2 { font-size: var(--text-xs); color: var(--text-2); }
-.sdcfg-td--actions { padding: var(--space-1-5) var(--space-3); }
 
 /* SLA */
 .sdcfg-sla-head { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }

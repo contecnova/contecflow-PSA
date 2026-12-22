@@ -49,7 +49,7 @@ function Avisos({ avisos, onChange, catalogo }: { avisos: AvisoDeFlujo[]; onChan
     <div className="ds-card ds-card--compacto">
       <div className="dem-bloque__titulo">{t('demanda.cfg_avisos')}</div>
       {avisos.map((a, i) => (
-        <div key={i} className="dem-rejilla">
+        <div key={i} className="ui-rejilla-campos dem-rejilla">
           <Select label={t('demanda.cfg_evento')} placeholder={false} value={a.event} onChange={e => poner(i, { ...a, event: e.target.value })} options={opcionesDe(t, 'evento', eventos)} />
           <Select label={t('demanda.cfg_destinatario')} placeholder={false} value={a.to.type} onChange={e => poner(i, { ...a, to: { type: e.target.value } })} options={opcionesDe(t, 'destino', destinos)} />
           <ValorPorTipo tipo={a.to.type} valor={a.to.value} catalogo={catalogo} etiqueta={t('demanda.cfg_valor')} onChange={v => poner(i, { ...a, to: { ...a.to, value: v } })} />
@@ -72,7 +72,7 @@ function Pasos({ fase, onChange, catalogo }: { fase: FaseDeFlujo; onChange: (f: 
       <div className="dem-bloque__titulo">{t('demanda.cfg_pasos')}</div>
       {fase.steps.map((p, i) => (
         <div key={i} className="ds-card ds-card--compacto">
-          <div className="dem-rejilla">
+          <div className="ui-rejilla-campos dem-rejilla">
             <Input label={t('demanda.cfg_clave')} required inputClassName="u-mono dem-mono" value={p.key} onChange={e => poner(i, { ...p, key: e.target.value })} />
             <Select label={t('demanda.cfg_modo_paso')} placeholder={false} value={p.mode} onChange={e => poner(i, { ...p, mode: e.target.value })} options={opcionesDe(t, 'paso_modo', modos)} />
             <Select label={t('demanda.cfg_asignado_tipo')} placeholder={false} value={p.assignee.type} onChange={e => poner(i, { ...p, assignee: { type: e.target.value, value: '', label: '' } })} options={opcionesDe(t, 'asig', tipos)} />
@@ -111,7 +111,7 @@ function Puerta({ fase, onChange, def, catalogo, destinos }: {
     <div className="ds-card ds-card--compacto">
       <div className="dem-bloque__titulo">{t('demanda.cfg_puerta')}</div>
       {g.conditions.map((c, i) => (
-        <div key={i} className="dem-rejilla">
+        <div key={i} className="ui-rejilla-campos dem-rejilla">
           <Select label={t('demanda.cfg_condicion_campo')} value={c.field} onChange={e => ponerCond(i, { ...c, field: e.target.value })} options={camposOpc} />
           <Select label={t('demanda.cfg_condicion_op')} placeholder={false} value={c.op} onChange={e => ponerCond(i, { ...c, op: e.target.value })} options={opcionesDe(t, 'op', ops)} />
           <Input label={t('demanda.cfg_condicion_valor')} value={valorTexto(c.value)} onChange={e => ponerCond(i, { ...c, value: aValor(e.target.value) })} />
@@ -119,7 +119,7 @@ function Puerta({ fase, onChange, def, catalogo, destinos }: {
         </div>
       ))}
       <div><Button size="sm" variant="subtle" icon={<Plus />} onClick={() => poner({ conditions: [...g.conditions, { field: def.fields[0]?.key ?? '', op: ops[0], value: '' }] })}>{t('demanda.cfg_anadir_condicion')}</Button></div>
-      <div className="dem-rejilla">
+      <div className="ui-rejilla-campos dem-rejilla">
         <Select label={t('demanda.cfg_match')} placeholder={false} value={g.match} onChange={e => poner({ match: e.target.value })} options={opcionesDe(t, 'match', ['any', 'all'])} />
         <Select label={t('demanda.cfg_si_cumple')} placeholder={false} value={g.if_true} onChange={e => poner({ if_true: e.target.value })} options={destinos} />
         <Select label={t('demanda.cfg_si_no_cumple')} placeholder={false} value={g.if_false} onChange={e => poner({ if_false: e.target.value })} options={destinos} />
@@ -174,7 +174,7 @@ export default function EditorDeFase({ fase, indice, total, def, catalogo, onCha
       </div>
       {abierta && (
         <div className="dem-editor">
-          <div className="dem-rejilla">
+          <div className="ui-rejilla-campos dem-rejilla">
             <Input label={t('demanda.cfg_clave')} required inputClassName="u-mono dem-mono" value={claveLocal} hint={t('demanda.cfg_clave_ayuda')} onChange={e => setClaveLocal(e.target.value)}
               onBlur={() => { const k = claveLocal.trim(); if (k && k !== fase.key) onRenombrar(fase.key, k); else setClaveLocal(fase.key) }} />
             <Select label={t('demanda.cfg_tipo_fase')} placeholder={false} value={fase.kind} onChange={e => poner({ kind: e.target.value })} options={opcionesDe(t, 'kind', tipos)} />
@@ -185,7 +185,7 @@ export default function EditorDeFase({ fase, indice, total, def, catalogo, onCha
           {fase.kind !== 'gate' && <Pasos fase={fase} onChange={onChange} catalogo={catalogo} />}
           <GrupoDeOpciones tipo="checkbox" forma="fila" leyenda={t('demanda.cfg_decisiones')} valor={fase.decisions} onChange={v => poner({ decisions: v })}
             opciones={decisiones.map(d => ({ valor: d, titulo: etiquetaDe(t, 'dec', d) }))} />
-          <div className="dem-rejilla">
+          <div className="ui-rejilla-campos dem-rejilla">
             <Select label={t('demanda.cfg_on_approve')} placeholder={false} value={fase.on_approve} onChange={e => poner({ on_approve: e.target.value })} options={destinos} />
             <Select label={t('demanda.cfg_on_reject')} placeholder={false} value={fase.on_reject} onChange={e => poner({ on_reject: e.target.value })} options={destinos} />
           </div>
@@ -201,12 +201,12 @@ export default function EditorDeFase({ fase, indice, total, def, catalogo, onCha
             <GrupoDeOpciones tipo="checkbox" forma="fila" leyenda={t('demanda.cfg_internal_editable')} valor={fase.internal_editable || []} onChange={v => poner({ internal_editable: v })}
               opciones={marcasDeCampos.map(c => ({ valor: c.key, titulo: c.label.es || c.key }))} />
           )}
-          <div className="dem-rejilla">
+          <div className="ui-rejilla-campos dem-rejilla">
             <Checkbox label={t('demanda.cfg_client_editable')} checked={!!fase.client_editable} onChange={ok => poner({ client_editable: ok })} />
             <Checkbox label={t('demanda.cfg_lock_client')} ayuda={t('demanda.cfg_lock_client_ayuda')} checked={!!fase.lock_client_from_here} onChange={ok => poner({ lock_client_from_here: ok })} />
             <Checkbox label={t('demanda.cfg_pause_on_info')} ayuda={t('demanda.cfg_pause_on_info_ayuda')} checked={!!fase.pause_on_info} onChange={ok => poner({ pause_on_info: ok })} />
           </div>
-          <div className="dem-rejilla">
+          <div className="ui-rejilla-campos dem-rejilla">
             <Input label={t('demanda.cfg_sla_horas')} type="number" min={0} value={fase.sla_hours ?? ''} onChange={e => poner({ sla_hours: numero(e.target.value) })} />
             <Input label={t('demanda.cfg_sla_aviso')} type="number" min={0} max={100} value={fase.sla_warn_pct ?? ''} onChange={e => poner({ sla_warn_pct: numero(e.target.value) })} />
           </div>
@@ -225,7 +225,7 @@ export default function EditorDeFase({ fase, indice, total, def, catalogo, onCha
           <div className="ds-card ds-card--compacto">
             <div className="dem-bloque__titulo">{t('demanda.cfg_destinos_por_decision')}</div>
             <p className="plan-muted">{t('demanda.cfg_destinos_ayuda')}</p>
-            <div className="dem-rejilla">
+            <div className="ui-rejilla-campos dem-rejilla">
               {(['approve', 'reject', 'hold'] as const).map(dec => (
                 <Select key={dec} label={etiquetaDe(t, 'dec', dec)} placeholder={t('demanda.cfg_destino_por_defecto')} value={fase.targets?.[dec] ?? ''}
                   onChange={e => poner({ targets: { ...fase.targets, [dec]: e.target.value || undefined } })} options={destinos} />
@@ -249,7 +249,7 @@ export default function EditorDeFase({ fase, indice, total, def, catalogo, onCha
             <p className="plan-muted">{t('demanda.cfg_escalado_ayuda')}</p>
             {fase.escalation ? (
               <>
-                <div className="dem-rejilla">
+                <div className="ui-rejilla-campos dem-rejilla">
                   <Select label={t('demanda.cfg_asignado_tipo')} placeholder={false} value={fase.escalation.to.type} onChange={e => poner({ escalation: { to: { type: e.target.value, value: '', label: '' } } })} options={opcionesDe(t, 'asig', tipos)} />
                   <ValorPorTipo tipo={fase.escalation.to.type} valor={fase.escalation.to.value} catalogo={catalogo} etiqueta={t('demanda.cfg_asignado_valor')}
                     onChange={v => poner({ escalation: { to: { ...fase.escalation!.to, value: v } } })}

@@ -2,13 +2,12 @@
 billing_reports — thin router delegating to app.services.billing_reports_service
 """
 import logging
-from fastapi import APIRouter, Depends, Query, UploadFile, File, Body, Response
+from fastapi import APIRouter, Depends, Query, Body, Response
 from sqlalchemy.orm import Session
 from typing import Any, Dict, Optional
 
 from app.core.abac_enforce import enforce_abac
 from app.core.periodo import CON_HORA, Periodo, periodo
-from app.core.uploads import UploadProfile, read_and_validate_upload_sync
 from app.db.session import get_db
 from app.core.config import settings
 from app.core.deps import get_current_user, requiere_capacidad
@@ -63,9 +62,6 @@ from app.schemas.billing_reports import (
     TemplateCreate,
     ScheduledReportCreate,
     InvoiceSummaryOut,
-    ImportTemplateOut,
-    ImportValidateOut,
-    ImportExecuteOut,
     ImportJobHistoryOut,
     SlaDashboardOut,
     AgentPerformanceOut,
@@ -86,9 +82,6 @@ from app.core.responses import APIListResponse, APIResponse
 
 router = APIRouter()
 
-IMPORT_TEMPLATES = _svc.IMPORT_TEMPLATES
-
-
 # (24-11-2026, cierre de F5) Retirado el catálogo de informes de facturación (5 rutas
 # `/report-catalog/*`: catálogo, fuentes, ejecutar, guardar y borrar): lo sustituye el generador
 # único de informes sobre el catálogo del motor (`/api/v1/analitica/informes*`). Las definiciones
@@ -96,70 +89,15 @@ IMPORT_TEMPLATES = _svc.IMPORT_TEMPLATES
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# BULK IMPORT
+# HISTORIAL DE IMPORTACIONES
 # ═══════════════════════════════════════════════════════════════════════════════
 
-@router.get("/import/template/{entity_type}", response_model=APIResponse[ImportTemplateOut], summary="Plantilla CSV para importación")
-def get_import_template(
-    entity_type: str,
-    current_user: User = Depends(requiere_capacidad("integraciones.importar")),
-):
-    if entity_type not in IMPORT_TEMPLATES:
-        raise error_http(400, "campo_no_valido_opciones", detail=f"Tipo no válido. Opciones: {list(IMPORT_TEMPLATES.keys())}", campo="tipo", opciones=list(IMPORT_TEMPLATES.keys()))
-    tpl = IMPORT_TEMPLATES[entity_type]
-    return APIResponse.ok(data={
-        "entity_type": entity_type,
-        "columns": tpl["columns"],
-        "example": tpl["example"],
-        "instructions": "Descarga esta plantilla, rellena los datos y sube el fichero CSV en el importador. La primera fila debe ser la cabecera.",
-    })
+# PENDIENTE 99 (21-12-2026): fuera la importación CSV antigua (`GET /import/template/{entity_type}`,
+# `POST /import/validate` y `POST /import/execute`), que insertaba por debajo sin los servicios de alta. Una sola
+# importación: desde Excel, con el motor común (`app/services/importacion/`, docs/IMPORTAR_DESDE_EXCEL.md), que
+# registra cada importación confirmada en el historial de abajo.
 
-
-@router.post("/import/validate", response_model=APIResponse[ImportValidateOut], summary="Validar CSV antes de importar")
-def validate_import(
-    entity_type: str,
-    file: UploadFile = File(...),
-    db: Session = Depends(get_db),
-    current_user: User = Depends(requiere_capacidad("integraciones.importar")),
-):
-    # Auditoría 2026-08 (P1-8): tope y validación de tipo centralizados. Antes
-    # se leía el fichero completo sin límite y el corte de 5 MB llegaba dentro
-    # del servicio, ya con todo en memoria.
-    content = read_and_validate_upload_sync(file, UploadProfile.CSV_IMPORT)
-    try:
-        return APIResponse.ok(data=_svc.validate_import_csv(entity_type, content))
-    except ValueError as e:
-        msg = str(e)
-        if msg == "too_large":    raise error_http(413, "fichero_demasiado_grande", detail="Fichero demasiado grande (máx 5 MB)", max=5)
-        if msg == "not_utf8":     raise error_http(400, "fichero_no_utf8", detail="El fichero debe ser UTF-8")
-        if msg == "empty":        raise error_http(400, "fichero_vacio")
-        if msg == "invalid_type": raise error_http(400, "tipo_no_valido")
-        raise desde_valor(400, e)
-
-
-@router.post("/import/execute", response_model=APIResponse[ImportExecuteOut], summary="Ejecutar importación masiva")
-def execute_import(
-    entity_type: str,
-    file: UploadFile = File(...),
-    db: Session = Depends(get_db),
-    current_user: User = Depends(requiere_capacidad("integraciones.importar")),
-):
-    # Auditoría 2026-08 (P1-8): tope y validación de tipo centralizados. Antes
-    # se leía el fichero completo sin límite y el corte de 5 MB llegaba dentro
-    # del servicio, ya con todo en memoria.
-    content = read_and_validate_upload_sync(file, UploadProfile.CSV_IMPORT)
-    try:
-        return APIResponse.ok(data=_svc.execute_import_csv(entity_type, content, file.filename, current_user, db))
-    except ValueError as e:
-        msg = str(e)
-        if msg == "too_large": raise error_http(413, "fichero_demasiado_grande", detail="Fichero demasiado grande (máx 5 MB)", max=5)
-        if msg == "not_utf8":  raise error_http(400, "fichero_no_utf8", detail="El fichero debe ser UTF-8")
-        raise desde_valor(400, e)
-    except RuntimeError:
-        raise error_http(500, "error_interno", detail="Error al finalizar la importación")
-
-
-@router.get("/import/jobs", response_model=APIListResponse[ImportJobHistoryOut], summary="Historial de importaciones")
+@router.get("/import/jobs", response_model=APIListResponse[ImportJobHistoryOut], summary="Historial de importaciones desde Excel")
 def import_jobs(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=MAX_TAMANO_DE_PAGINA),

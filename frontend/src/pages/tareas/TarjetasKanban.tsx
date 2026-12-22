@@ -7,7 +7,7 @@ import { pedirTexto } from '../../context/ConfirmContext'
 import { useQuery } from '@tanstack/react-query'
 import { tasksApi, projectWorkflowsApi, type MovementLogEntry } from '../../services/api'
 import type { FlujoDelProyecto } from '../../services/api/tipos-rendimiento'
-import { Badge, Avatar, Pulsable, Input } from '../../components/ui'
+import { Badge, Avatar, Pulsable, Input, Button } from '../../components/ui'
 import { Building2, CalendarDays, Loader2, Plus } from 'lucide-react'
 import { fmtDate, fmtNumber } from '../../utils/helpers'
 import { useAppT } from '../../i18n/AppLangContext'
@@ -128,14 +128,13 @@ export function KanbanColumn({ status, tasks, onTaskClick, onTaskDragStart, onCo
           {tasks.length}{wipLimit ? ` / ${wipLimit}` : ''}
         </span>
         {onSetWip && (
-          <Pulsable aria-label={t('tasks.kanban_wip_editar')} title={t('tasks.kanban_wip_editar')}
+          <Button variant="link" aria-label={t('tasks.kanban_wip_editar')} title={t('tasks.kanban_wip_editar')}
             onClick={async () => {
               const v = await pedirTexto({ title: t('tasks.kanban_wip_editar'), message: t('tasks.kanban_wip_pregunta'), defaultValue: wipLimit ? String(wipLimit) : '', inputType: 'number' })
               if (v === null) return
               const n = parseInt(v, 10)
               onSetWip(Number.isFinite(n) && n > 0 ? n : null)
-            }}
-            className="tsk-wip-btn">WIP</Pulsable>
+            }}>WIP</Button>
         )}
       </div>
       <div className="u-stack-8">

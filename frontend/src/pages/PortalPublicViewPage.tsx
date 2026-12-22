@@ -73,15 +73,15 @@ function VistaPublica(): JSX.Element {
   const deliverables = data.deliverables || []
 
   return (
-    <div className="ppv-card-2">
+    <div className="ppv-pagina-completa">
       <div className="ppv-box">
         <div className="ppv-text">
           <div className="ppv-text-accent-sm-strong">{t('portal_public.public_status')}</div>
-          <h1 className="ppv-title-34">{project.name || t('portal_public.project_fallback')}</h1>
+          <h1 className="ppv-titulo-principal">{project.name || t('portal_public.project_fallback')}</h1>
           <div className="ppv-text-muted-md">{t('portal_public.code_label')}: {project.code || '—'} · {t('portal_public.status_label')}: {project.status ? etiquetaEstado(project.status) : '—'}</div>
         </div>
 
-        <div className="ppv-grid-2">
+        <div className="ppv-rejilla-dos-columnas">
           <div className="ds-card">
             <div className="ppv-text-lg-strong">{t('portal_public.milestones')}</div>
             {milestones.length === 0 ? (

@@ -18,6 +18,7 @@ import {
   type MiSolicitudRgpd,
 } from '../../components/security/misDatosRgpd'
 
+import { PieDeModal } from '../../components/ui'
 const CLAVE = ['portal-mis-solicitudes-rgpd']
 
 export function PortalMisDatosRgpd() {
@@ -60,11 +61,11 @@ export function PortalMisDatosRgpd() {
             </PortalField>
             <PortalBanner tone="info" title={traducir('portal_rgpd.aviso')} />
           </div>
-          <div className="pcl-row-5">
+          <PieDeModal enLinea>
             <PortalButton icon={<ShieldCheck />} loading={isPending} disabled={falta} onClick={() => pedir()}>
               {traducir('portal_rgpd.pedir')}
             </PortalButton>
-          </div>
+          </PieDeModal>
         </PortalSection>
       </PortalCard>
 
@@ -86,9 +87,9 @@ export function PortalMisDatosRgpd() {
                     {s.completed_at ? traducir('portal_rgpd.cerrada_el', { fecha: fmtDate(s.completed_at) }) : traducir('portal_rgpd.plazo', { fecha: fmtDate(s.deadline) })}
                   </div>
                   {s.has_export && (
-                    <div className="pcl-row-5">
-                      <PortalButton variant="secondary" size="sm" icon={<Download />} onClick={() => descargar(s)}>{traducir('portal_rgpd.descargar')}</PortalButton>
-                    </div>
+                    <PieDeModal enLinea>
+                      <PortalButton variant="secondary" icon={<Download />} onClick={() => descargar(s)}>{traducir('portal_rgpd.descargar')}</PortalButton>
+                    </PieDeModal>
                   )}
                 </li>
               ))}

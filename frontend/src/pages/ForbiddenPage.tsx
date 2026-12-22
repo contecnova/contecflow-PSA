@@ -17,10 +17,10 @@ export default function ForbiddenPage(): JSX.Element {
         <p className="forb-text">
           {t('forbidden.message')}
         </p>
-        <p className="forb-text-2">
+        <p className="forb-descripcion">
           {t('forbidden.requested_route')} <strong className="u-text1">{from}</strong>
         </p>
-        <p className="forb-text-3">
+        <p className="forb-ayuda">
           {t('forbidden.contact_admin')}
         </p>
         <div className="u-wrap-10">
@@ -32,7 +32,7 @@ export default function ForbiddenPage(): JSX.Element {
           </Link>
           <Link
             to="/imputar"
-            className="forb-card-2"
+            className="forb-caja-detalle"
           >
             {t('forbidden.go_timesheets')}
           </Link>

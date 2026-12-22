@@ -81,11 +81,6 @@
   color: var(--text-1);
   cursor: pointer;
 }
-.trad-admin__numeros {
-  display: grid;
-  gap: var(--space-3);
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-}
 .trad-admin__resultado {
   display: flex;
   flex-direction: row;
@@ -134,12 +129,7 @@
 }
 
 /* IA que traduce (16-11-2026): proveedor y modelo en una fila; apilados en estrecho. */
-.trad-admin__fila {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: var(--space-3);
-  align-items: start;
-}
+.trad-admin__fila { --ancho-min-campo: 240px; }
 .trad-admin__fila > .ds-field {
   min-width: 0;
 }

@@ -20,13 +20,13 @@
   color: var(--prj-btn-xs-color);
 }
 
-.prj-box-2 {
+.prj-capa-cierre {
   position: fixed;
   inset: 0;
   z-index: calc(var(--z-content) + 9);
 }
 
-.prj-card-2 {
+.prj-menu-flotante {
   position: absolute;
   top: 110%;
   left: 0;
@@ -43,14 +43,10 @@
   display: block;
   width: 100%;
   text-align: left;
-  background: transparent;
-  border: none;
   border-radius: var(--radius-sm);
   padding: var(--space-2) var(--space-3);
   color: var(--text-1);
   font-size: var(--text-base);
-  cursor: pointer;
-  font-family: inherit;
 }
 
 .prj-row {
@@ -76,7 +72,7 @@
   font-size: var(--text-xs);
 }
 
-.prj-box-3 {
+.prj-nombre-proyecto {
   font-size: var(--text-md-em);
   font-weight: 700;
   color: var(--text-1);
@@ -98,7 +94,7 @@
   flex-shrink: 0;
 }
 
-.prj-btn-ghost-2 {
+.prj-boton-tarjeta {
   cursor: pointer;
   width: 100%;
   background: transparent;
@@ -116,14 +112,14 @@
   color: var(--text-2);
 }
 
-.prj-row-2 {
+.prj-cabecera-tarjeta {
   display: flex;
   justify-content: space-between;
   align-items: center;
   font-size: var(--text-sm);
 }
 
-.prj-btn-ghost-3 {
+.prj-boton-fila {
   cursor: pointer;
   display: flex;
   gap: var(--space-4);
@@ -142,30 +138,11 @@
   resize: vertical;
 }
 
-.prj-row-4 {
+.prj-fila-etiquetas {
   display: flex;
   gap: var(--space-2);
   margin-bottom: var(--space-4);
   flex-wrap: wrap;
-}
-
-.prj-row-5 {
-  display: flex;
-  gap: var(--space-1-5);
-  margin-bottom: var(--space-5);
-  border-bottom: 1px solid var(--surface-4);
-  padding-bottom: var(--space-3);
-}
-
-.prj-pestana {
-  padding: var(--space-1-5) var(--space-4);
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--surface-4);
-  background: transparent;
-  color: var(--text-2);
-  font-size: var(--text-xs);
-  cursor: pointer;
-  font-family: inherit;
 }
 
 .prj-text-muted-md {
@@ -182,7 +159,7 @@
   margin-bottom: var(--space-2);
 }
 
-.prj-card-3 {
+.prj-caja-dato {
   background: var(--surface-3);
   border-radius: var(--radius-md);
   padding: var(--space-3) var(--space-4);
@@ -199,10 +176,6 @@
   color: var(--text-2);
   font-size: var(--text-base);
   margin: 0;
-}
-
-.prj-card-4 {
-  margin-bottom: var(--space-4);
 }
 
 .prj-state-muted {
@@ -223,13 +196,6 @@
 .prj-text-sm {
   font-size: var(--text-sm);
   margin-top: var(--space-1);
-}
-
-.prj-row-6 {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: var(--space-3);
 }
 
 .prj-row-accent {
@@ -255,14 +221,6 @@
   padding: var(--space-1) var(--space-2);
 }
 
-.prj-box-4 {
-  font-size: var(--text-sm);
-  color: var(--prj-box-4-color);
-  font-weight: 700;
-  min-width: 38px;
-  text-align: right;
-}
-
 .prj-btn-danger-lg {
   background: none;
   border: none;
@@ -273,30 +231,20 @@
   line-height: 1;
 }
 
-.prj-row-7 {
-  display: flex;
-  flex-direction: row;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: var(--space-2);
-  font-size: var(--text-base);
-}
-
 .prj-text-muted-sm {
   font-size: var(--text-sm);
   margin-top: var(--space-1);
   color: var(--text-3);
 }
 
-
-.prj-row-8 {
+.prj-cabecera-solicitud {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
   gap: var(--space-3);
 }
 
-.prj-row-9 {
+.prj-fila-titulo {
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -308,16 +256,6 @@
   font-weight: 700;
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
-}
-
-.prj-box-5 {
-  font-size: var(--text-xs);
-  font-weight: 700;
-  border: var(--prj-box-5-border);
-  border-radius: var(--radius-sm);
-  padding: var(--space-0-5) var(--space-2);
-  color: var(--prj-box-5-color);
-  background: var(--prj-box-5-background);
 }
 
 .prj-text-xs {
@@ -335,26 +273,26 @@
   color: var(--danger);
 }
 
-.prj-text-md-2 {
+.prj-titulo-solicitud {
   font-size: var(--text-md);
   font-weight: 600;
   margin-bottom: var(--space-1);
 }
 
-.prj-text-muted-sm-2 {
+.prj-descripcion-solicitud {
   font-size: var(--text-sm);
   color: var(--text-2);
   line-height: 1.5;
 }
 
-.prj-text-muted-sm-3 {
+.prj-nota-justificacion {
   font-size: var(--text-sm);
   color: var(--text-3);
   margin-top: var(--space-1);
   font-style: italic;
 }
 
-.prj-row-10 {
+.prj-fila-datos {
   display: flex;
   gap: var(--space-4);
   margin-top: var(--space-2);
@@ -370,20 +308,20 @@
   border-left: 3px solid var(--accent-glow);
 }
 
-.prj-stack-2 {
+.prj-pila-compacta {
   display: flex;
   flex-direction: column;
   gap: var(--space-1-5);
   flex-shrink: 0;
 }
 
-.prj-text-muted-xs-2 {
+.prj-fecha-solicitud {
   font-size: var(--text-xs);
   color: var(--text-3);
   text-align: right;
 }
 
-.prj-box-6 {
+.prj-bloque-separado {
   margin-top: var(--space-4);
   padding-top: var(--space-4);
   border-top: 1px solid var(--surface-4);
@@ -397,28 +335,19 @@
   margin-bottom: var(--space-3);
 }
 
-.prj-row-11 {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-3);
-  margin-top: var(--space-5);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--surface-4);
-}
-
-.prj-row-12 {
+.prj-barra-acciones {
   display: flex;
   justify-content: flex-end;
   margin-bottom: var(--space-4);
 }
 
-.prj-grid-4 {
+.prj-rejilla-plantillas {
   display: grid;
   grid-template-columns: repeat(auto-fill,minmax(320px,1fr));
   gap: var(--space-4);
 }
 
-.prj-row-13 {
+.prj-fila-plantilla {
   display: flex;
   gap: var(--space-3);
   align-items: flex-start;
@@ -429,7 +358,7 @@
   font-size: var(--text-2xl);
 }
 
-.prj-row-muted-2 {
+.prj-fila-metadatos {
   display: flex;
   gap: var(--space-4);
   font-size: var(--text-sm);
@@ -437,7 +366,7 @@
   margin-bottom: var(--space-4);
 }
 
-.prj-box-8 {
+.prj-fila-fase {
   padding: var(--space-1) 0;
   border-bottom: 1px solid color-mix(in srgb, var(--surface-4) 8%, transparent);
   font-size: var(--text-sm);
@@ -448,7 +377,7 @@
   margin-left: var(--space-2);
 }
 
-.prj-card-muted-2 {
+.prj-aviso-plantilla {
   background: var(--accent-muted);
   border: 1px solid var(--accent-border);
   border-radius: var(--radius-md);
@@ -457,11 +386,11 @@
   color: var(--text-2);
 }
 
-.prj-text-2 {
+.prj-margen-inferior {
   margin-bottom: var(--space-5);
 }
 
-.prj-box-9 {
+.prj-tarjeta-filtro {
   gap: var(--space-1);
 }
 
@@ -471,23 +400,23 @@
   line-height: 1.1;
 }
 
-.prj-box-10 {
+.prj-buscador {
   position: relative;
   flex: 2 1 240px;
   min-width: 200px;
 }
 
-.prj-input-5 {
+.prj-campo-filtro {
   flex: 1 1 160px;
   min-width: 140px;
 }
 
-.prj-box-11 {
+.prj-tarjeta-tabla {
   padding: 0;
   overflow-x: auto;
 }
 
-.prj-box-12 {
+.prj-tabla-ancho-minimo {
   min-width: 920px;
 }
 
@@ -503,14 +432,14 @@
   align-items: center;
 }
 
-.prj-row-14 {
+.prj-fila-cliente {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: var(--space-1-5);
 }
 
-.prj-grid-6 {
+.prj-rejilla-fila-proyecto {
   display: grid;
   gap: var(--space-4);
   padding: var(--space-4) var(--space-5);
@@ -519,7 +448,7 @@
   transition: background 0.15s;
 }
 
-.prj-btn-ghost-4 {
+.prj-boton-enlace {
   cursor: pointer;
   background: transparent;
   border: none;
@@ -534,7 +463,7 @@
   color: var(--text-2);
 }
 
-.prj-row-15 {
+.prj-barra-filtros {
   display: flex;
   gap: var(--space-2);
   margin-bottom: var(--space-5);
@@ -554,20 +483,20 @@
   font-family: inherit;
 }
 
-.prj-text-3 {
-  color: var(--prj-text-3-color);
+.prj-valor-coloreado {
+  color: var(--prj-valor-coloreado-color);
 }
 
-.prj-text-4 {
-  color: var(--prj-text-4-color);
+.prj-cifra-coloreada {
+  color: var(--prj-cifra-coloreada-color);
 }
 
-.prj-box-13 {
-  grid-template-columns: var(--prj-box-13-grid-template-columns);
+.prj-fila-cabecera-tabla {
+  grid-template-columns: var(--prj-fila-cabecera-tabla-grid-template-columns);
 }
 
-.prj-box-14 {
-  grid-template-columns: var(--prj-box-14-grid-template-columns);
+.prj-fila-proyecto {
+  grid-template-columns: var(--prj-fila-proyecto-grid-template-columns);
 }
 
 /* Añadidos a mano: sustituyen estilos en línea de componentes y los hover por JS. */
@@ -604,9 +533,8 @@
 /* PENDIENTE 94 (21-12-2026): el estado (activo, error…) va en una clase modificadora; antes era una variable CSS con valor fijo puesta en línea. */
 .prj-opcion-estado--actual { background: var(--accent-muted); color: var(--accent); }
 .prj-presupuesto-tarjeta--excedido { color: var(--danger); }
-.prj-pestana--activa { border-color: var(--accent); background: var(--accent-muted); color: var(--accent); }
 .ds-card.prj-solicitud--respondiendo { border-color: var(--accent); }
 .prj-presupuesto-fila--excedido { color: var(--danger); }
 .prj-modo-gantt--activo { border-color: var(--accent); background: var(--accent-muted); color: var(--accent); }
 /* PENDIENTE 94 (E, 21-12-2026): fila de la tabla de proyectos al pasar el puntero, en la hoja (antes, desde JS). */
-.prj-grid-6.prj-box-14:hover { background: var(--surface-3); }
+.prj-rejilla-fila-proyecto.prj-fila-proyecto:hover { background: var(--surface-3); }

@@ -72,17 +72,17 @@ export default function ConfigBiO365() {
           {t('bio365.config_graph')}
         </span>
       </div>
-      <div className="bio3pa-grid-3">
+      <div className="ui-rejilla-campos bio3pa-rejilla-configuracion">
         <Input label={t('bio365.tenant_id')} id={`${idCampo}-1`} type="text" value={configForm.tenant_id} onChange={e => setConfigForm(f => ({ ...f, tenant_id: e.target.value }))} />
         <Input label={t('bio365.client_id')} id={`${idCampo}-2`} type="text" value={configForm.client_id} onChange={e => setConfigForm(f => ({ ...f, client_id: e.target.value }))} />
         <div className="u-col-full">
-          <Input label={<>{t('bio365.client_secret')}{' '}<span className="bio3pa-txt-3">
+          <Input label={<>{t('bio365.client_secret')}{' '}<span className="bio3pa-aviso-advertencia">
               {t('bio365.secreto_ayuda')}
             </span></>} id={`${idCampo}-3`} type="password" value={configForm.client_secret} onChange={e => setConfigForm(f => ({ ...f, client_secret: e.target.value }))} placeholder={config?.secret_puesto ? t('bio365.secreto_puesto') : ''} autoComplete="off" />
         </div>
       </div>
-      <div className="bio3pa-row-5">
-        <Checkbox className="bio3pa-row-6" label={t('bio365.sincronizacion_habilitada')} checked={configForm.enabled} onChange={m => setConfigForm(f => ({ ...f, enabled: m }))} />
+      <div className="bio3pa-fila-configuracion">
+        <Checkbox className="bio3pa-casilla-sincronizar" label={t('bio365.sincronizacion_habilitada')} checked={configForm.enabled} onChange={m => setConfigForm(f => ({ ...f, enabled: m }))} />
         <Button
           onClick={() => saveConfigMutation.mutate(configForm)}
           disabled={saveConfigMutation.isPending}

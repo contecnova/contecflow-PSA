@@ -211,7 +211,7 @@ export function WorkflowTemplatesTab() {
                 </div>
 
                 {step.approver_type === 'role' && (
-                  <div className="apv-mt-8">
+                  <div className="apv-bloque-margen-superior">
                     <Select label={t('approvals.required_role')} placeholder={false} id={id(`step-role-${idx}`)} value={step.approver_role || ''} onChange={e => updateScratchStep(idx, 'approver_role', e.target.value)}>
                       <option value="">{t('approvals.select_role')}</option>
                       {roles.map(r => <option key={r.id} value={r.id}>{r.etiqueta}</option>)}
@@ -220,7 +220,7 @@ export function WorkflowTemplatesTab() {
                 )}
 
                 {step.approver_type === 'any_in_department' && (
-                  <div className="apv-mt-8">
+                  <div className="apv-bloque-margen-superior">
                     <Select label={t('approvals.department')} placeholder={false} id={id(`step-dept-${idx}`)} value={step.approver_department || ''} onChange={e => updateScratchStep(idx, 'approver_department', e.target.value)}>
                       <option value="">{t('approvals.sin_departamento')}</option>
                       {depts.filter(d => d.is_active !== false).map(d => <option key={d.id} value={d.name}>{d.name}</option>)}

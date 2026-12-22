@@ -1,5 +1,4 @@
 // Secciones de nivel de log y estado del sistema en Ajustes. 23-11-2026: troceado de SettingsAdvancedSections sin cambio de comportamiento.
-import type { CSSProperties } from 'react'
 import { useState, useEffect } from 'react'
 import { useToast } from '../../context/ToastContext'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -7,8 +6,7 @@ import { useAppLang } from '../../i18n/AppLangContext'
 import { extractErr } from '../../utils/helpers'
 import SeccionDeAjustes from './SeccionDeAjustes'
 import { settingsApi, type LogLevel, type SettingOut } from '../../services/api/settings'
-import { alpha } from '../../constants/theme'
-import { Pulsable, StatusBadge, Cargando, EmptyState, Aviso, Tabla } from '../../components/ui'
+import { StatusBadge, Cargando, EmptyState, Aviso, Tabla, Segmentado, Button } from '../../components/ui'
 import { formatearBytes } from '../../components/analitica/comun'
 import { AlertTriangle, BarChart3, Bot, FileText, Lock, MonitorSmartphone, Package, Phone, Plug, Server, ShieldAlert, Wrench, Zap } from 'lucide-react'
 
@@ -59,45 +57,34 @@ export function LogLevelSection() {
   }
 
   const LEVELS = ['DEBUG', 'INFO', 'WARNING', 'ERROR', 'CRITICAL']
-  const LEVEL_COLORS: Record<string, string> = { DEBUG: 'var(--text-2)', INFO: 'var(--accent)', WARNING: 'var(--warning)', ERROR: 'var(--danger)', CRITICAL: 'var(--danger)' }
 
   return (
     <SeccionDeAjustes icon={<FileText size={18} />} title={t('settingsadvanced.nivel_de_log')} description={t('settingsadvanced.controla_la_verbosidad_del_backend_y_frontend')}>
-      <div className="seadse-grid-3">
+      <div className="seadse-rejilla-ajustes">
         <div className="ds-card">
-          <div className="seadse-box-14 seadse-con-icono"><Server size={16} aria-hidden />{t('settingsadvanced.servidor_fastapi_uvicorn')}</div>
-          <div className="seadse-box-15">
+          <div className="seadse-titulo-con-icono seadse-con-icono"><Server size={16} aria-hidden />{t('settingsadvanced.servidor_fastapi_uvicorn')}</div>
+          <div className="seadse-descripcion-seccion">
             {t('settingsadvanced.cambia_el_nivel_en_tiempo_real_sin')}
           </div>
           {!isLoading && serverLevel && (
-            <div className="seadse-box-17">
+            <div className="seadse-mensaje-exito">
               {t('settingsadvanced.nivel_actual')} <strong>{serverLevel.contecflow}</strong>
             </div>
           )}
-          <div className="u-wrap-8">
-            {LEVELS.map(l => (
-              <Pulsable className="seadse-box-33 settings-advanced-sections-opcion-redondeada settings-advanced-sections-opcion-dinamica" key={l} onClick={() => handleSetBackend(l)} style={{ '--settings-advanced-sections-border': `1px solid ${backendLevel === l ? LEVEL_COLORS[l] : 'var(--surface-4)'}`, '--settings-advanced-sections-background': backendLevel === l ? (alpha(LEVEL_COLORS[l], '22')) : 'var(--surface-3)', '--settings-advanced-sections-color': backendLevel === l ? LEVEL_COLORS[l] : 'var(--text-2)' } as CSSProperties}>
-                {l}
-              </Pulsable>
-            ))}
-          </div>
+          <Segmentado aria-label={t('settingsadvanced.servidor_fastapi_uvicorn')} valor={backendLevel}
+            onChange={l => handleSetBackend(l)} opciones={LEVELS.map(l => ({ valor: l, etiqueta: l }))} />
         </div>
 
         <div className="ds-card">
-          <div className="seadse-box-14 seadse-con-icono"><MonitorSmartphone size={16} aria-hidden />{t('settingsadvanced.navegador_react_vite')}</div>
-          <div className="seadse-box-15">
+          <div className="seadse-titulo-con-icono seadse-con-icono"><MonitorSmartphone size={16} aria-hidden />{t('settingsadvanced.navegador_react_vite')}</div>
+          <div className="seadse-descripcion-seccion">
             {t('settingsadvanced.controla_la_consola_del_navegador_se_guarda')}
           </div>
-          <div className="seadse-box-17">
+          <div className="seadse-mensaje-exito">
             {t('settingsadvanced.nivel_actual')} <strong>{frontendLevel.toUpperCase()}</strong>
           </div>
-          <div className="u-wrap-8">
-            {['DEBUG', 'INFO', 'WARN', 'ERROR', 'SILENT'].map(l => (
-              <Pulsable className="seadse-box-33 settings-advanced-sections-opcion-redondeada settings-advanced-sections-opcion-dinamica" key={l} onClick={() => handleSetFrontend(l.toLowerCase())} style={{ '--settings-advanced-sections-border': `1px solid ${frontendLevel.toUpperCase() === l ? (LEVEL_COLORS[l] || LEVEL_COLORS['ERROR']) : 'var(--surface-4)'}`, '--settings-advanced-sections-background': frontendLevel.toUpperCase() === l ? (alpha((LEVEL_COLORS[l] || LEVEL_COLORS['ERROR']), '22')) : 'var(--surface-3)', '--settings-advanced-sections-color': frontendLevel.toUpperCase() === l ? (LEVEL_COLORS[l] || LEVEL_COLORS['ERROR']) : 'var(--text-2)' } as CSSProperties}>
-                {l}
-              </Pulsable>
-            ))}
-          </div>
+          <Segmentado aria-label={t('settingsadvanced.navegador_react_vite')} valor={frontendLevel.toUpperCase()}
+            onChange={l => handleSetFrontend(l.toLowerCase())} opciones={['DEBUG', 'INFO', 'WARN', 'ERROR', 'SILENT'].map(l => ({ valor: l, etiqueta: l }))} />
         </div>
       </div>
     </SeccionDeAjustes>
@@ -192,18 +179,18 @@ function SystemSettingItem({ setting }: { setting: FilaAjuste }) {
     : '—'
 
   return (
-    <div className="ds-card ds-card--compacto seadse-box-19">
-      <div className="seadse-row-4">
-        <code className="ds-codigo seadse-box-20">{setting.key}</code>
-        <Pulsable onClick={() => setExpanded(v => !v)} className="seadse-box-21">{expanded ? t('settingsadvanced.ocultar') : t('settingsadvanced.ver_completo')}</Pulsable>
+    <div className="ds-card ds-card--compacto seadse-tarjeta-contenido">
+      <div className="seadse-fila-extremos-centrada">
+        <code className="ds-codigo seadse-codigo-clave">{setting.key}</code>
+        <Button variant="link" aria-expanded={expanded} onClick={() => setExpanded(v => !v)}>{expanded ? t('settingsadvanced.ocultar') : t('settingsadvanced.ver_completo')}</Button>
       </div>
       {setting.description && (
-        <div className="seadse-box-22">
+        <div className="seadse-nota-ajuste">
           {setting.description}
         </div>
       )}
       <pre className={`ds-codigo ds-codigo--bloque ds-card ds-card--compacto settings-advanced-sections-json-vista ${expanded ? 'settings-advanced-sections-json-expandido' : 'settings-advanced-sections-json-recogido'}`}>{expanded ? (formatted || '—') : preview}</pre>
-      <div className="seadse-box-23">
+      <div className="seadse-detalle-ajuste">
         {isJson ? t('settingsadvanced.n_lineas_json', { n: lineCount }) : t('settingsadvanced.n_caracteres', { n: (setting.value || '').length })}
       </div>
     </div>
@@ -219,15 +206,15 @@ function AislamientoEnLaBase() {
     queryFn: () => settingsApi.dbIsolation().then(r => r.data),
   })
   if (!data) return null
-  const color = data.armed ? 'var(--success)' : 'var(--warning)'
   return (
-    <div className="seadse-box-34 settings-advanced-sections-boton-redondeado settings-advanced-sections-resultado-dinamico" role={data.armed ? undefined : 'alert'} style={{ '--settings-advanced-sections-background': `color-mix(in srgb, ${color} 8%, var(--surface-3))`, '--settings-advanced-sections-border': `1px solid color-mix(in srgb, ${color} 30%, var(--surface-4))` } as CSSProperties}>
-      <strong className="settings-advanced-sections-valor-coloreado" style={{ '--settings-advanced-sections-color': color } as CSSProperties}>{data.armed ? <Lock size={14} aria-hidden /> : <ShieldAlert size={14} aria-hidden />} {data.armed ? t('settingsadvanced.rls_armado') : t('settingsadvanced.rls_desarmado')}</strong>
-      <div className="seadse-box-24">
+    <Aviso className="seadse-aviso-superior" tono={data.armed ? 'exito' : 'aviso'}
+      icono={data.armed ? <Lock size={14} aria-hidden="true" /> : <ShieldAlert size={14} aria-hidden="true" />}
+      titulo={data.armed ? t('settingsadvanced.rls_armado') : t('settingsadvanced.rls_desarmado')}>
+      <div className="seadse-valor-ajuste">
         {t('settingsadvanced.rls_detalle', { rol: data.role ?? '—', n: data.tables_with_rls ?? 0, total: data.tables_expected ?? 0 })}
         {data.reason ? ` · ${data.reason}` : ''}
       </div>
-    </div>
+    </Aviso>
   )
 }
 
@@ -258,7 +245,7 @@ function CrecimientoDeLaBaseBloque() {
   const filas = otras.n ? [...conNombre, { nombre: t('settingsadvanced.crecimiento_otras', { n: otras.n }), ...otras }] : conNombre
   const numero = new Intl.NumberFormat()
   return (
-    <div className="seadse-stack-1">
+    <div className="seadse-pila-secciones">
       <strong className="seadse-con-icono"><Server size={14} aria-hidden /> {t('settingsadvanced.crecimiento_titulo')}</strong>
       <div className="u-text3-xs-mt2">
         {data.umbral_bytes
@@ -310,8 +297,8 @@ export function SystemStateSection() {
       {isLoading ? (
         <Cargando compacto />
       ) : internal.length === 0 ? <EmptyState compacto title={t('settingsadvanced.sin_estado_interno_registrado')} /> : (
-        <div className="seadse-stack-1">
-          <div className="ds-card ds-card--compacto seadse-box-26">
+        <div className="seadse-pila-secciones">
+          <div className="ds-card ds-card--compacto seadse-tarjeta-advertencia">
             <strong className="u-warning seadse-con-icono"><AlertTriangle size={14} aria-hidden />{t('settingsadvanced.vista_de_solo_lectura')}</strong>{' '}
             {t('settingsadvanced.estos_blobs_son_estado_interno_de_servicios')}{' '}
             {t('settingsadvanced.editarlos_directamente_puede_romper_el_modulo_correspondiente')}
@@ -322,9 +309,9 @@ export function SystemStateSection() {
             const items = grouped[label]
             return (
               <div key={label}>
-                <div className="seadse-row-5">
+                <div className="seadse-fila-extremos-ajustes">
                   <div>
-                    <div className="seadse-txt-1 seadse-con-icono">{meta?.icon || <Package size={16} />} {t(`settingsadvanced.${label}`)}</div>
+                    <div className="seadse-rotulo-grupo seadse-con-icono">{meta?.icon || <Package size={16} />} {t(`settingsadvanced.${label}`)}</div>
                     {meta && (
                       <div className="u-text3-xs-mt2">
                         {t(`settingsadvanced.${label}_desc`)}
@@ -333,7 +320,7 @@ export function SystemStateSection() {
                   </div>
                   <StatusBadge>{items.length}</StatusBadge>
                 </div>
-                <div className="seadse-grid-4">
+                <div className="seadse-rejilla-ajustes-ancha">
                   {items.map((s, idx) => {
                     const orgScope = s.organization_id ?? s.organizationId ?? 'global'
                     return <SystemSettingItem key={`${s.key}::${orgScope}::${idx}`} setting={s} />

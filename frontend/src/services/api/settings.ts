@@ -11,6 +11,12 @@ export interface GeneralSetting {
   description: string | null
 }
 
+/** PENDIENTE 97 (`app/services/idiomas_del_portal.py`): idiomas que ofrece el portal y el de por defecto. */
+export interface IdiomasDelPortal {
+  idiomas_activos: string[]
+  idioma_por_defecto: string
+}
+
 /** Alias histórico de `GeneralSetting` (antes en services/settingsApi.ts). */
 export type SettingOut = GeneralSetting
 
@@ -205,6 +211,12 @@ export const settingsApi = {
   branding: (orgId: string): Promise<AxiosResponse<unknown>> => api.get(`/orgs/${orgId}/branding`),
   saveBranding: (orgId: string, data: Record<string, string>): Promise<AxiosResponse<unknown>> => api.put(`/orgs/${orgId}/branding`, data),
   resetBranding: (orgId: string): Promise<AxiosResponse<unknown>> => api.delete(`/orgs/${orgId}/branding`),
+  /** PENDIENTE 96: logotipo de la empresa (PNG, JPEG o WebP; el servidor valida tipo y tamaño). */
+  subirLogotipo: (orgId: string, fichero: File): Promise<AxiosResponse<unknown>> => {
+    const fd = new FormData(); fd.append('file', fichero)
+    return api.post(`/orgs/${orgId}/branding/logotipo`, fd)
+  },
+  quitarLogotipo: (orgId: string): Promise<AxiosResponse<unknown>> => api.delete(`/orgs/${orgId}/branding/logotipo`),
 
   /** ¿Está armado el aislamiento entre empresas en la base (RLS)? */
   dbIsolation: (): Promise<AxiosResponse<{ armed: boolean; role?: string; tables_with_rls?: number; tables_expected?: number; reason?: string | null }>> =>
@@ -216,6 +228,13 @@ export const settingsApi = {
   /** Fusiona por clave; un texto vacío quita la personalización. Devuelve todas. */
   saveAppTranslations: (translations: Record<string, unknown>): Promise<AxiosResponse<Record<string, Record<string, Record<string, string>>>>> =>
     api.put('/settings/app-translations', { translations }),
+
+  /** PENDIENTE 97: idiomas que ofrece el portal de clientes de la empresa y el de por defecto. */
+  idiomasDelPortal: (): Promise<AxiosResponse<IdiomasDelPortal & { idiomas_del_portal: string[] }>> =>
+    api.get('/settings/portal-languages'),
+  /** Los dos a la vez; 422 con código si no queda ninguno activo o el de por defecto no está entre ellos. */
+  guardarIdiomasDelPortal: (datos: IdiomasDelPortal): Promise<AxiosResponse<IdiomasDelPortal>> =>
+    api.put('/settings/portal-languages', datos),
 
   integrations: (): Promise<AxiosResponse<{ providers: IntegrationStatus[] }>> =>
     api.get('/settings/integrations'),

@@ -61,7 +61,7 @@ function SelectorDeEmpresaDeMiembro() {
       value={data.current ?? ''}
       disabled={cambiando}
       onChange={e => { void cambiar(e.target.value) }}
-      className="sedeem-box-1"
+      className="sedeem-selector"
     >
       {data.items.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
     </Select>

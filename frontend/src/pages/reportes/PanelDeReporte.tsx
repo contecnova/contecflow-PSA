@@ -105,7 +105,7 @@ export function ReportPanel({ inicial, onSave }: { inicial?: ReportConfig | null
     <div>
       {/* Controls bar */}
       {/* Las opciones del informe son un formulario (métrica, filtros, color y gráfico): se aplican al momento. */}
-      <form className="ds-card rep-card-3" aria-label={traducir('reportes_ui.opciones_del_informe')} onSubmit={e => e.preventDefault()}>
+      <form className="ds-card rep-tarjeta-formulario" aria-label={traducir('reportes_ui.opciones_del_informe')} onSubmit={e => e.preventDefault()}>
         <div className={`rep-grid${narrow ? ' rep-grid--estrecho' : ''}`}>
           {/* Metric selector */}
           <div className={narrow ? 'rep-campo-ancho' : undefined}>
@@ -143,7 +143,7 @@ export function ReportPanel({ inicial, onSave }: { inicial?: ReportConfig | null
           {/* Color */}
           <div>
             <span className="rep-ls" id={`${idCampo}-eta746`}>{traducir('reportes_ui.color')}</span>
-            <div className="rep-row-6" role="group" aria-labelledby={`${idCampo}-eta746`}>
+            <div className="rep-grupo-botones" role="group" aria-labelledby={`${idCampo}-eta746`}>
               {PALETTE.slice(0, 5).map(c => (
                 <Pulsable type="button" className={`rep-btn${color === c ? ' rep-btn--activo' : ''}`} key={c} aria-label={traducir('reportes_ui.color_n', { c })} aria-pressed={color === c} onClick={() => setColor(c)}
                   style={{ '--rep-btn-background': c } as CSSProperties}>{null}</Pulsable>
@@ -153,12 +153,12 @@ export function ReportPanel({ inicial, onSave }: { inicial?: ReportConfig | null
           </div>
         </div>
 
-        <div className="rep-row-7">
+        <div className="rep-fila-controles">
           {/* Periodo (accesos rápidos y rango libre) */}
           <SelectorDePeriodo {...periodo.selector} sinGranularidad />
 
           {/* Chart type */}
-          <div className="rep-row-9">
+          <div className="rep-grupo-acciones-derecha">
             {CHART_TYPES.map(ct => (
               <Pulsable type="button" className={`rep-grafico${chartType === ct.id ? ' rep-grafico--activo' : ''}`} key={ct.id} onClick={() => setChartType(ct.id)} title={traducir(ct.label)} aria-label={traducir(ct.label)} aria-pressed={chartType === ct.id}>
                 <ct.Icon size={15} aria-hidden />
@@ -174,7 +174,7 @@ export function ReportPanel({ inicial, onSave }: { inicial?: ReportConfig | null
           <EmptyState icon={<BarChart3 />} title={traducir('reports.selecciona_una_metrica_para_empezar')}
             description={traducir('reportes_ui.elige_entre_metricas', { n: Object.values(catalogue || {}).flat().length || '…' })} />
           {/* Métricas populares como acceso rápido */}
-          <div className="rep-grid-2">
+          <div className="rep-rejilla-metricas">
             {[
               { id: 'hours_by_month', label: traducir('reportes_ui.m_horas_mes'), cat: 'Horas' },
               { id: 'margin_by_project', label: traducir('reportes_ui.m_margen_proyecto'), cat: 'Rentabilidad' },
@@ -185,7 +185,7 @@ export function ReportPanel({ inicial, onSave }: { inicial?: ReportConfig | null
               { id: 'tasks_overdue', label: traducir('reportes_ui.m_tareas_retraso'), cat: 'Agilidad' },
               { id: 'cost_vs_budget', label: traducir('reportes_ui.m_coste_presupuesto'), cat: 'Rentabilidad' },
             ].map(m => (
-              <Pulsable className="rep-btn-2" key={m.id} type="button" onClick={() => handleMetricChange(m.id)}>
+              <Pulsable className="rep-boton-metrica" key={m.id} type="button" onClick={() => handleMetricChange(m.id)}>
                 <div className="rep-icono-metrica"><IconoCategoria cat={m.cat} size={18} /></div>
                 <div className="u-text1-sm-600">{m.label}</div>
                 <div className="rep-text-muted-2xs">{etiquetaCategoria(m.cat, traducir)}</div>
@@ -199,7 +199,7 @@ export function ReportPanel({ inicial, onSave }: { inicial?: ReportConfig | null
         <EmptyState icon={<AlertTriangle />} title={traducir(`periodo_err.${errorDePeriodo.motivo}`, errorDePeriodo.params)} />
       ) : result ? (
         <div>
-          <div className="rep-row-10">
+          <div className="rep-fila-filtros">
             <div className="u-min0">
               <div className="u-wrap-center-8">
                 <h3 className="rep-title-lg-strong">{etiquetaMetrica(traducir, metric, result.meta?.label)}</h3>
@@ -212,8 +212,8 @@ export function ReportPanel({ inicial, onSave }: { inicial?: ReportConfig | null
             </div>
             <div className="u-wrap-8">
               {onSave && (
-                <div className="rep-row-11">
-                  <Input inputClassName="rep-input-2" aria-label={traducir('reports.report_name')} value={reportName} onChange={e => setReportName(e.target.value)} placeholder={traducir('reports.report_name')} />
+                <div className="rep-fila-compacta">
+                  <Input inputClassName="rep-campo-estrecho" aria-label={traducir('reports.report_name')} value={reportName} onChange={e => setReportName(e.target.value)} placeholder={traducir('reports.report_name')} />
                   <Button size="sm" icon={<Save />} onClick={() => onSave({ name: reportName || etiquetaMetrica(traducir, metric, result.meta?.label), metric, chartType, color, dateFrom: periodo.fechas.desde, dateTo: periodo.fechas.hasta, periodo: periodo.valor, projectId, userId, department, topN })} disabled={!metric}>{traducir('reportes_ui.guardar')}</Button>
                 </div>
               )}
@@ -238,7 +238,7 @@ export function ReportPanel({ inicial, onSave }: { inicial?: ReportConfig | null
 
           {/* Small data table below chart */}
           {chartType !== 'table' && result.rows.length > 0 && result.rows.length <= 30 && (
-            <div className="rep-text-2">
+            <div className="rep-margen-superior">
               <div className="rep-text-muted-xs-strong">{traducir('reportes_ui.datos')}</div>
               <TablaDeMetrica data={result.rows} isCurrency={esEjeDeMoneda(result.meta?.y_label, fmtMoneda)} isPercent={result.meta?.y_label?.includes('%')} />
             </div>

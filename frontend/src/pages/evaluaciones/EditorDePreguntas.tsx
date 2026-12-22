@@ -66,7 +66,7 @@ export function QuestionsEditor({ cycleId, cycleStatus, puedeEditar = true }: {
   if (isLoading) return <Spinner />
 
   return (
-    <div className="ds-card--inset perf-stack-2">
+    <div className="ds-card--inset perf-pila-tarjeta-interior">
       <div className="ds-row-between">
         <div className="ds-eyebrow performance-reviews-page-grupo-en-linea">
           <ListChecks size={12} /> {traducir('performancereviews.plantilla_de_preguntas')}{preguntas.length})

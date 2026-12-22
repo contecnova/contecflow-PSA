@@ -118,7 +118,7 @@ function Formulario({ editar, onHecho }: { editar: PeticionHe | null; onHecho: (
   return (
     <form className="hext-formulario" onSubmit={e => { e.preventDefault(); if (completa && !bloqueada && !faltaMotivo && !horasMal) guardar.mutate() }}>
       <div className="hext-formulario-datos">
-        <div className="hext-rejilla">
+        <div className="ui-rejilla-campos hext-rejilla">
           {enNombreDeOtro && (
             <FormField label={th('persona')} hint={th('persona_ayuda')}>
               <UserSelect value={b.user_id} placeholder={th('yo_mismo')} onChange={id => poner({ user_id: id })} />

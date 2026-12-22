@@ -218,6 +218,10 @@ ESCRITURAS_SIN_CAPACIDAD: dict[str, str] = {
         "Imputación o temporizador propio: `get_imputation_by_id(..., current_user)` y `validate_imputation_edit_allowed`, o la del usuario de la sesión",
     "POST /imputations/alerts/{alert_id}/dismiss":
         "Imputación o temporizador propio: `get_imputation_by_id(..., current_user)` y `validate_imputation_edit_allowed`, o la del usuario de la sesión",
+    "POST /imputations/import/confirm":
+        "Importar desde Excel imputaciones propias (PENDIENTE 99): lo mismo que `POST /imputations`; cada fila pasa por `crear_imputacion_validada` con el usuario de la sesión",
+    "POST /imputations/import/preview":
+        "Vista previa (no guarda) de la importación de imputaciones propias (PENDIENTE 99): mismas reglas que `POST /imputations` para el usuario de la sesión",
     "POST /imputations/timer/cancel":
         "Imputación o temporizador propio: `get_imputation_by_id(..., current_user)` y `validate_imputation_edit_allowed`, o la del usuario de la sesión",
     "POST /imputations/timer/pause":
@@ -343,6 +347,18 @@ LECTURAS_SENSIBLES_ABIERTAS: dict[str, str] = {
 
 #: Decisiones sin la regla «quien pide no aprueba» en el código que alcanzan.
 APROBACIONES_SIN_SOD: dict[str, str] = {
+    "POST /clients/import/confirm":
+        "Confirmar una importación desde Excel (PENDIENTE 98/99): da de alta lo que sube la propia persona tras su vista previa, con el mismo permiso que el alta; no aprueba nada de otro (los gastos entran en borrador y siguen su aprobación con SoD)",
+    "POST /expenses/import/confirm":
+        "Confirmar una importación desde Excel (PENDIENTE 98/99): da de alta lo que sube la propia persona tras su vista previa, con el mismo permiso que el alta; no aprueba nada de otro (los gastos entran en borrador y siguen su aprobación con SoD)",
+    "POST /imputations/import/confirm":
+        "Confirmar una importación desde Excel (PENDIENTE 98/99): da de alta lo que sube la propia persona tras su vista previa, con el mismo permiso que el alta; no aprueba nada de otro (los gastos entran en borrador y siguen su aprobación con SoD)",
+    "POST /projects/import/confirm":
+        "Confirmar una importación desde Excel (PENDIENTE 98/99): da de alta lo que sube la propia persona tras su vista previa, con el mismo permiso que el alta; no aprueba nada de otro (los gastos entran en borrador y siguen su aprobación con SoD)",
+    "POST /sd/cmdb/import/confirm":
+        "Confirmar una importación desde Excel (PENDIENTE 98/99): da de alta lo que sube la propia persona tras su vista previa, con el mismo permiso que el alta; no aprueba nada de otro (los gastos entran en borrador y siguen su aprobación con SoD)",
+    "POST /users/import/confirm":
+        "Confirmar una importación desde Excel (PENDIENTE 98/99): da de alta lo que sube la propia persona tras su vista previa, con el mismo permiso que el alta; no aprueba nada de otro (los gastos entran en borrador y siguen su aprobación con SoD)",
     "POST /ai-planning/estimate/{task_id}/accept":
         "Aceptar o validar una propuesta de la IA: no hay solicitante humano",
     "POST /ai-planning/triage/{ticket_id}/accept":

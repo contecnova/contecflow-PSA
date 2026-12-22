@@ -16,6 +16,7 @@ import { extractErr } from '../utils/helpers'
 import { EtiquetaDeCatalogo, OpcionesDeCatalogo } from '../components/catalogos/Catalogo'
 import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
 import { useAuth } from '../context/AuthContext'
+import BotonImportar from '../components/importar/BotonImportar'
 import { useColVisibility } from '../components/ui/ColVisibility'
 import { useAppT } from '../i18n/AppLangContext'
 import { useTono } from '../hooks/useOrgSettings'
@@ -130,6 +131,7 @@ export default function ProjectsPage() {
                 </Pulsable>
               ))}
             </div>
+            {puede('proyectos.dirigir') && <BotonImportar tipo="proyectos" />}
             {puede('proyectos.dirigir') && (
               <Button onClick={() => abrirAlta('1')}>
                 <Plus /> {traducir('projects.nuevo_proyecto')}
@@ -140,29 +142,29 @@ export default function ProjectsPage() {
       />
 
       {/* Stats strip */}
-      <div className="ds-grid-stats prj-text-2">
+      <div className="ds-grid-stats prj-margen-inferior">
         {[
           { label: traducir('proyectos_ui.stat_total'), value: stats.total, color: 'var(--text-1)', filtro: {} },
           { label: traducir('proyectos_ui.stat_activos'), value: stats.active, color: 'var(--accent)', filtro: { status: 'active' } },
           { label: traducir('proyectos_ui.stat_en_riesgo'), value: stats.atRisk, color: 'var(--warning)', filtro: { cifra: 'riesgo' } },
           { label: traducir('proyectos_ui.stat_sobre_presupuesto'), value: stats.overBudget, color: 'var(--danger)', filtro: { cifra: 'presupuesto' } },
         ].map(s => (
-          <Pulsable key={s.label} className="ds-card ds-card--compacto prj-box-9" aria-pressed={esFiltroActual(s.filtro)} onClick={() => filtrarPor(s.filtro)}>
-            <div className="prj-text-2xl-strong prj-text-4" style={{ '--prj-text-4-color': s.color } as CSSProperties}>{s.value}</div>
+          <Pulsable key={s.label} className="ds-card ds-card--compacto prj-tarjeta-filtro" aria-pressed={esFiltroActual(s.filtro)} onClick={() => filtrarPor(s.filtro)}>
+            <div className="prj-text-2xl-strong prj-cifra-coloreada" style={{ '--prj-cifra-coloreada-color': s.color } as CSSProperties}>{s.value}</div>
             <div className="ds-eyebrow">{s.label}</div>
           </Pulsable>
         ))}
       </div>
 
       {/* Toolbar */}
-      <div className="ds-toolbar prj-text-2">
-        <Buscador className="prj-box-10" value={search} onChange={setSearch} aria-label={traducir('projects.buscar_proyecto_por_nombre_o_codigo')} placeholder={traducir('projects.buscar_proyecto_por_nombre_o_codigo')} />
+      <div className="ds-toolbar prj-margen-inferior">
+        <Buscador className="prj-buscador" value={search} onChange={setSearch} aria-label={traducir('projects.buscar_proyecto_por_nombre_o_codigo')} placeholder={traducir('projects.buscar_proyecto_por_nombre_o_codigo')} />
         <Select suelto placeholder={false} aria-label={traducir('proyectos_ui.filtro_estado')} value={statusFilter} onChange={e => setStatusFilter(e.target.value)}
-          className="prj-input-5">
+          className="prj-campo-filtro">
           <option value="">{traducir('projects.todos_los_estados')}</option>
           {PROJECT_STATUSES.map(s => <option key={s.value} value={s.value}>{traducir(s.label)}</option>)}
         </Select>
-        <Select suelto placeholder={false} aria-label={traducir('proyectos_ui.filtro_tipo')} value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className="prj-input-5">
+        <Select suelto placeholder={false} aria-label={traducir('proyectos_ui.filtro_tipo')} value={typeFilter} onChange={e => setTypeFilter(e.target.value)} className="prj-campo-filtro">
           <option value="">{traducir('projects.todos_los_tipos')}</option>
           <OpcionesDeCatalogo catalogo="project-types" />
         </Select>
@@ -181,12 +183,12 @@ export default function ProjectsPage() {
           ))}
         </div>
       ) : view === 'list' ? (
-        <div data-export-table="projects-list" className="ds-card prj-box-11">
-          <div className="prj-box-12">
-          <div className="prj-grid-muted prj-box-13" style={{ '--prj-box-13-grid-template-columns': colTemplate } as CSSProperties}>
+        <div data-export-table="projects-list" className="ds-card prj-tarjeta-tabla">
+          <div className="prj-tabla-ancho-minimo">
+          <div className="prj-grid-muted prj-fila-cabecera-tabla" style={{ '--prj-fila-cabecera-tabla-grid-template-columns': colTemplate } as CSSProperties}>
             {(visibleCols as typeof PROJ_COLS).map(c => (
               c.id === 'risk'
-                ? <div className="prj-row-14" key={c.id}>
+                ? <div className="prj-fila-cliente" key={c.id}>
                     <SortableTH col={c.sortKey} sort={projSort} onSort={setProjSort}>{c.label}</SortableTH>
                     <ColToggle />
                   </div>
@@ -194,11 +196,11 @@ export default function ProjectsPage() {
             ))}
           </div>
           {sortedProjects.map(p => (
-            <div className="prj-grid-6 prj-box-14" key={p.id}
-              style={{ '--prj-box-14-grid-template-columns': colTemplate } as CSSProperties}
+            <div className="prj-rejilla-fila-proyecto prj-fila-proyecto" key={p.id}
+              style={{ '--prj-fila-proyecto-grid-template-columns': colTemplate } as CSSProperties}
             >
               {visCols.includes('name') && (
-                <Pulsable className="prj-btn-ghost-4" onClick={() => setSelected(p)}>
+                <Pulsable className="prj-boton-enlace" onClick={() => setSelected(p)}>
                   <div className="u-base-600">{p.name}</div>
                   <div className="u-text2-mono-xs">{p.code}</div>
                 </Pulsable>
@@ -220,7 +222,7 @@ export default function ProjectsPage() {
       {/* ─── GANTT VIEW ─── */}
       {view === 'gantt' && (
         <div>
-          <div className="prj-row-15">
+          <div className="prj-barra-filtros">
             {[['portfolio', traducir('proyectos_ui.gantt_portfolio')], ['project', traducir('proyectos_ui.gantt_por_proyecto')]].map(([m, label]) => (
               <Pulsable className={`prj-modo-gantt${ganttMode === m ? ' prj-modo-gantt--activo' : ''}`} aria-pressed={ganttMode === m} key={m} onClick={() => setGanttMode(m)}>
                 {label}

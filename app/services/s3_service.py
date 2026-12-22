@@ -76,6 +76,50 @@ def url_por_la_api(file_key: str, expiration_hours: Optional[int] = None) -> str
     return f"/api/v1/documents/file/{file_key}?access={token}"
 
 
+# ── Borrar una carpeta entera (PENDIENTE 99: la baja de una empresa) ─────────────────────────────────────────────────
+
+def validar_prefijo(prefijo: str) -> str:
+    """Un prefijo que se puede borrar entero: acaba en `/` y sus segmentos son seguros (nunca la raíz ni `..`)."""
+    segmentos = (prefijo or "").split("/")
+    if (not prefijo or not prefijo.endswith("/") or len(segmentos) < 2
+            or any(not _SEGMENTO_SEGURO.fullmatch(s) or s in (".", "..") for s in segmentos[:-1])):
+        raise ErrorConCodigo("valor_no_valido", detail=f"prefijo no válido: {prefijo!r}", valor=prefijo)
+    return prefijo
+
+
+def borrar_carpeta_local(raiz: Path, prefijo: str) -> int:
+    """Borra la carpeta `raiz/prefijo` con todo lo suyo; devuelve cuántos ficheros había (0 si no existía)."""
+    import shutil
+    base = raiz.resolve()
+    carpeta = (base / validar_prefijo(prefijo)).resolve()
+    if carpeta == base or not carpeta.is_relative_to(base):
+        raise PermissionError("Access denied: prefix outside upload root")
+    if not carpeta.is_dir():
+        return 0
+    ficheros = sum(1 for p in carpeta.rglob("*") if p.is_file())
+    shutil.rmtree(carpeta)
+    return ficheros
+
+
+def borrar_prefijo_s3(client, bucket: str, prefijo: str) -> int:
+    """Borra los objetos de `bucket` bajo `prefijo`: `list_objects_v2` paginado y `delete_objects` por página (las dos
+    van de 1.000 en 1.000). Sigue aunque falle alguno y al final, si alguno falló, lo dice con una excepción."""
+    validar_prefijo(prefijo)
+    borrados, errores = 0, []
+    for pagina in client.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=prefijo):
+        objetos = [{"Key": o["Key"]} for o in pagina.get("Contents") or []]
+        if not objetos:
+            continue
+        respuesta = client.delete_objects(Bucket=bucket, Delete={"Objects": objetos, "Quiet": True})
+        fallidos = respuesta.get("Errors") or []
+        errores.extend(fallidos)
+        borrados += len(objetos) - len(fallidos)
+    if errores:
+        raise RuntimeError(f"S3 no borró {len(errores)} objetos bajo {prefijo} ({borrados} sí); "
+                           f"primer error: {errores[0].get('Code')}")
+    return borrados
+
+
 class LocalFileStorage:
     """Stores files on the local filesystem under <project_root>/uploads/."""
 
@@ -126,13 +170,18 @@ class LocalFileStorage:
         from app.services.cifrado.sobres import descifrar_bytes   # PENDIENTE 54: lo cifrado sale en claro
         return descifrar_bytes(path.read_bytes())
 
-    def delete_file(self, file_key: str) -> bool:
+    def delete_file(self, file_key: str, estricto: bool = False) -> bool:
+        """`estricto` (PENDIENTE 99): mismo contrato que `S3Service`; en disco un fallo ya es una excepción."""
         path = _LOCAL_UPLOAD_ROOT / file_key
         if path.exists():
             path.unlink()
             logger.info(f"Local file deleted: {file_key}")
             return True
         return False
+
+    def delete_prefix(self, prefijo: str) -> int:
+        """Borra todo lo que cuelga de `prefijo` (`documents/<empresa>/`). PENDIENTE 99: la baja de una empresa."""
+        return borrar_carpeta_local(_LOCAL_UPLOAD_ROOT, prefijo)
 
     def get_file_size(self, file_key: str) -> Optional[int]:
         path = _LOCAL_UPLOAD_ROOT / file_key
@@ -303,7 +352,8 @@ class S3Service:
         except ClientError as e:
             raise ErrorConCodigo("servicio_externo_fallo", detail=f"Failed to generate presigned URL: {str(e)}", servicio="S3")
 
-    def delete_file(self, s3_key: str) -> bool:
+    def delete_file(self, s3_key: str, estricto: bool = False) -> bool:
+        """`estricto` (PENDIENTE 99): el fallo de S3 sube como excepción en vez de un `False` (la purga lo cuenta)."""
         if not self.is_available():
             return False
         try:
@@ -312,7 +362,15 @@ class S3Service:
             return True
         except ClientError as e:
             logger.error(f"Failed to delete S3 file: {e}")
+            if estricto:
+                raise
             return False
+
+    def delete_prefix(self, prefijo: str) -> int:
+        """Borra todos los objetos bajo `prefijo` (`documents/<empresa>/`), página a página. PENDIENTE 99."""
+        if not self.is_available():
+            return 0
+        return borrar_prefijo_s3(self.client, self.bucket, prefijo)
 
     def get_file_bytes(self, s3_key: str) -> bytes:
         """Los bytes del objeto, con el mismo contrato que `LocalFileStorage.get_file_bytes` (03-12-2026).
@@ -452,6 +510,19 @@ class AlmacenPorEmpresa:
     def put_bytes(self, file_key: str, contenido: bytes, content_type: str = "application/octet-stream",
                   organization_id: Optional[str] = None) -> int:
         return self._destinos(file_key, organization_id)[0].put_bytes(file_key, contenido, content_type)
+
+    def destinos_de_empresa(self, organization_id: str, db=None) -> list:
+        """Todos los destinos de la empresa (PENDIENTE 99). Con `db`, su configuración se lee con esa sesión: la
+        purga los fija ANTES de borrar las filas (después ya no sabría que tenía un destino propio)."""
+        if db is None:
+            return self._destinos(None, organization_id)
+        from app.services.almacen_por_empresa import destinos_con_sesion
+        return destinos_con_sesion(db, organization_id, self.plataforma)
+
+    def delete_prefix(self, prefijo: str, organization_id: Optional[str] = None) -> int:
+        """Borra el prefijo en todos los destinos de la empresa (PENDIENTE 99). Devuelve los ficheros borrados."""
+        return sum(int(d.delete_prefix(prefijo) or 0) for d in self._destinos(None, organization_id)
+                   if hasattr(d, "delete_prefix"))
 
 
 # ── Active backend — auto-selected at startup ──────────────────────────────────

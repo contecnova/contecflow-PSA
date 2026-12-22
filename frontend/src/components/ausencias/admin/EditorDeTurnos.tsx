@@ -111,7 +111,7 @@ function Formulario({ id, inicial, oficinas, onCerrar }: { id: string | null; in
   return (
     <Modal open onClose={onCerrar} title={id ? ta('editar_turno') : ta('nuevo_turno')}>
       <form className="ausadm-form" onSubmit={e => { e.preventDefault(); guardar.mutate() }}>
-        <div className="ausadm-grid-2">
+        <div className="ui-rejilla-campos">
           <div className="ausadm-campo-con-etiqueta">
             <Input label={ta('nombre')} aria-label={ta('nombre')} required value={d.nombre} onChange={e => cambiar({ nombre: e.target.value })} />
             <ErrorDeCampo texto={campos.de('nombre')} />
@@ -140,7 +140,7 @@ function Formulario({ id, inicial, oficinas, onCerrar }: { id: string | null; in
           </div>
           <span className="ausadm-ayuda">{ta('dias_vacio_todos')}</span>
         </fieldset>
-        <div className="ausadm-grid-2">
+        <div className="ui-rejilla-campos">
           <div className="ausadm-campo-con-etiqueta">
             <Select label={ta('equipo')} value={d.equipo ?? ''} onChange={e => cambiar({ equipo: e.target.value || null })} placeholder={ta('cualquiera')}>
               {(opciones?.equipos ?? []).map(x => <option key={x} value={x}>{x}</option>)}

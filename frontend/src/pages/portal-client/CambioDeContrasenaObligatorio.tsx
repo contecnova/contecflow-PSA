@@ -13,6 +13,7 @@ import { useMutation } from '@tanstack/react-query'
 import { KeyRound, LogOut } from 'lucide-react'
 import { CLIENT_API, useClientAuth, useErrorDelPortal, useLang } from './portalClientContext'
 import { PortalBanner, PortalButton, PortalCard, PortalField, PortalInput, PortalSection } from './PortalUI'
+import { PieDeModal } from '../../components/ui'
 import './CambioDeContrasenaObligatorio.css'
 
 /** Longitud mínima que exige el servidor (`MIN_PASSWORD_LENGTH`, 8 por defecto). */
@@ -55,7 +56,7 @@ export function CambioDeContrasenaObligatorio() {
               <PortalInput type="password" autoComplete="new-password" value={form.repetida} onChange={campo('repetida')} />
             </PortalField>
             {aviso && <PortalBanner tone="danger" title={aviso} />}
-            <div className="pcl-row-5">
+            <PieDeModal enLinea>
               <PortalButton type="submit" icon={<KeyRound />} loading={isPending}
                 disabled={!form.actual || !form.nueva || !form.repetida}>
                 {traducir('portal_cambio_obligatorio.guardar')}
@@ -63,7 +64,7 @@ export function CambioDeContrasenaObligatorio() {
               <PortalButton variant="ghost" icon={<LogOut />} onClick={() => { void sesion?.logout() }}>
                 {traducir('portalclientcontext.cerrar_sesion')}
               </PortalButton>
-            </div>
+            </PieDeModal>
           </form>
         </PortalSection>
       </PortalCard>

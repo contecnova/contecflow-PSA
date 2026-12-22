@@ -59,6 +59,16 @@ resumen: 选择公司使用哪种人工智能、用于什么以及用到什么�
 - {{settingsadvanced.tab_backoffice}}：在整个应用中更改某个词。如果贵公司把项目称为“工程”，请选择语言，搜索文本，输入新词并点击 {{settingsadvanced.guardar_traduccion}}。
 - {{settingsadvanced.tab_portal}}：对客户看到的内容也一样。
 
+### 门户提供哪些语言
+
+在{{settingsadvanced.tab_portal}}顶部的{{idiomas_del_portal.titulo}}中：
+
+1. 只勾选客户使用的语言，例如西班牙语和法语。
+2. 在{{idiomas_del_portal.por_defecto}}中选择其中一种。
+3. 点击 {{idiomas_del_portal.guardar}}。
+
+客户选择语言时只会看到这些语言。未选择语言或所选语言已被你移除的客户会看到默认语言，发给他们的通知和邮件也是如此。重新勾选其语言后，客户会恢复原来的语言。至少要保留一种。公司人员使用的语言不变。
+
 ## {{ajustes.s_traduccion}}：用另一种语言与客户沟通
 
 客户用法语写信，Luis 用西班牙语阅读并用西班牙语回复。

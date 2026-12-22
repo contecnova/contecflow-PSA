@@ -1,5 +1,5 @@
 /* GlobalChatPanel.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
-.glchpa-row-1 {
+.glchpa-envoltorio {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -8,13 +8,13 @@
   border-bottom: 1px solid var(--surface-4);
   background: var(--surface-2);
 }
-.glchpa-row-2 {
+.glchpa-cabecera-conversacion {
   display: inline-flex;
   gap: var(--space-2);
   align-items: center;
   min-width: 0;
 }
-.glchpa-box-1 {
+.glchpa-titulo-chat {
   font-size: var(--text-sm);
   font-weight: 700;
   white-space: nowrap;
@@ -22,33 +22,21 @@
   text-overflow: ellipsis;
   color: var(--text-1);
 }
-.glchpa-row-3 {
+.glchpa-acciones-cabecera {
   display: inline-flex;
   gap: var(--space-2);
 }
-.glchpa-row-4 {
-  background: transparent;
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-sm);
-  width: 28px;
-  height: 28px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-2);
-  cursor: pointer;
-}
-.glchpa-row-5 {
+.glchpa-cabecera-panel {
   padding: var(--space-3);
   border-bottom: 1px solid var(--surface-4);
   display: flex;
   gap: var(--space-2);
 }
-.glchpa-box-2 {
+.glchpa-buscador {
   position: relative;
   flex: 1;
 }
-.glchpa-row-6 {
+.glchpa-campo-mensaje {
   background: var(--surface-3);
   border: 1px solid var(--surface-4);
   border-radius: var(--radius-md);
@@ -59,7 +47,7 @@
   color: var(--text-2);
   cursor: pointer;
 }
-.glchpa-row-7 {
+.glchpa-fila-opciones {
   padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--surface-4);
   display: flex;
@@ -67,7 +55,7 @@
   align-items: flex-end;
   background: var(--surface-2);
 }
-.glchpa-row-8 {
+.glchpa-casilla-no-molestar {
   margin-left: auto;
   display: inline-flex;
   align-items: center;
@@ -75,12 +63,12 @@
   font-size: var(--text-xs);
   color: var(--text-3);
 }
-.glchpa-box-3 {
+.glchpa-barra-busqueda {
   padding: var(--space-3);
   border-bottom: 1px solid var(--surface-4);
   background: var(--surface-2);
 }
-.glchpa-stack-1 {
+.glchpa-lista-sugerencias {
   margin-top: var(--space-2);
   max-height: 120px;
   overflow-y: auto;
@@ -88,7 +76,7 @@
   flex-direction: column;
   gap: var(--space-1-5);
 }
-.glchpa-row-9 {
+.glchpa-sugerencia-usuario {
   width: 100%;
   text-align: left;
   background: var(--surface-1);
@@ -103,7 +91,7 @@
   align-items: center;
   gap: var(--space-2);
 }
-.glchpa-box-5 {
+.glchpa-nombre-conversacion {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -113,7 +101,7 @@
   gap: var(--space-1-5);
   min-width: 0;
 }
-.glchpa-row-10 {
+.glchpa-ultimo-mensaje {
   font-size: var(--text-xs);
   color: var(--text-3);
   margin-top: var(--space-0-5);
@@ -122,13 +110,13 @@
   justify-content: space-between;
   gap: var(--space-1-5);
 }
-.glchpa-stack-2 {
+.glchpa-columna-chat {
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
 }
-.glchpa-row-12 {
+.glchpa-titulo-grupo {
   padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--surface-4);
   font-size: var(--text-sm);
@@ -141,7 +129,7 @@
   gap: var(--space-2);
   color: var(--text-1);
 }
-.glchpa-stack-3 {
+.glchpa-lista-mensajes {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
@@ -151,26 +139,26 @@
   background: var(--surface-0);
 }
 
-.glchpa-row-14 {
+.glchpa-boton-flotante {
   position: fixed;
   right: 14px;
   bottom: 16px;
   z-index: calc(var(--z-mobile-nav) + 15);
   transition: transform .18s ease, opacity .18s ease;
 }
-.glchpa-box-10 {
+.glchpa-capa-movil {
   position: fixed;
   inset: 0;
   z-index: calc(var(--z-mobile-nav) + 14);
 }
-.glchpa-box-11 {
+.glchpa-zona-mensajes {
   flex: 1;
   min-height: 0;
 }
-.glchpa-box-12 {
+.glchpa-zona-desplazable {
   overflow-y: auto;
 }
-.glchpa-box-13 {
+.glchpa-elemento-conversacion {
   width: 100%;
   text-align: left;
   border: none;
@@ -266,17 +254,16 @@
   transform: translateY(0);
   opacity: 1;
 }
-h2.glchpa-box-1,
-h3.glchpa-row-12 { margin: 0; }
-.glchpa-box-5 svg,
-.glchpa-row-12 svg { flex-shrink: 0; color: var(--text-3); }
+h2.glchpa-titulo-chat,
+h3.glchpa-titulo-grupo { margin: 0; }
+.glchpa-nombre-conversacion svg,
+.glchpa-titulo-grupo svg { flex-shrink: 0; color: var(--text-3); }
 .glchpa-ellipsis {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.glchpa-row-4:hover,
-.glchpa-row-6:hover { background: var(--surface-3); color: var(--text-1); }
-.glchpa-box-13:hover { background: var(--surface-2); }
-.glchpa-box-13.global-chat-panel-pestana-activa:hover { background: var(--accent-muted); }
+.glchpa-campo-mensaje:hover { background: var(--surface-3); color: var(--text-1); }
+.glchpa-elemento-conversacion:hover { background: var(--surface-2); }
+.glchpa-elemento-conversacion.global-chat-panel-pestana-activa:hover { background: var(--accent-muted); }

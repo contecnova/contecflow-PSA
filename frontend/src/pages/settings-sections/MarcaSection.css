@@ -1,56 +1,37 @@
 /* MarcaSection.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
-.marcsect-grid-1 {
+.marcsect-envoltorio {
   display: grid;
   gap: var(--space-4);
   max-width: 640px;
 }
-.marcsect-box-1 {
+.marcsect-introduccion {
   margin: 0;
   font-size: var(--text-sm);
   color: var(--text-2);
 }
-.marcsect-row-1 {
+.marcsect-fila-color {
   display: flex;
   align-items: center;
   gap: var(--space-3);
   font-size: var(--text-sm);
 }
-.marcsect-box-2 {
+.marcsect-selector-color {
   width: 40px;
   height: 30px;
   border: none;
   background: none;
 }
-.marcsect-box-3 {
+.marcsect-vista-previa {
   border-radius: var(--radius-md);
   overflow: hidden;
   border: 1px solid var(--surface-4);
 }
-.marcsect-box-4 {
-  padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius-md);
-  border: none;
-  background: var(--accent);
-  color: var(--on-accent);
-  font-weight: 600;
-  cursor: pointer;
-  font-family: inherit;
-}
-.marcsect-box-5 {
-  padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--surface-4);
-  background: transparent;
-  color: var(--text-2);
-  cursor: pointer;
-  font-family: inherit;
-}
 
-.marcsect-box-6 {
+.marcsect-cabecera-vista-previa {
   padding: var(--space-3) var(--space-4);
   font-weight: 700;
 }
-.marcsect-box-7 {
+.marcsect-franja-color {
   height: 4px;
 }
 
@@ -58,6 +39,33 @@
 .marcsect-campo2 {
   width: 110px;
   font-variant-numeric: tabular-nums;
+}
+
+/* PENDIENTE 96: el logotipo de la empresa (vista previa sobre la superficie, sin deformar). */
+.marcsect-logotipo {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+.marcsect-logotipo-marco {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 160px;
+  height: 72px;
+  border: 1px solid var(--surface-4);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+.marcsect-logotipo-img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.marcsect-logotipo-acciones {
+  display: grid;
+  gap: var(--space-2);
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */

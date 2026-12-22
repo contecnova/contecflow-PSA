@@ -102,13 +102,5 @@
 }
 
 /* Modales */
-.okr-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
-  gap: var(--space-2);
-}
-.okr-grid-3 {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
-  gap: var(--space-2);
-}
+.okr-grid { --ancho-min-campo: 200px; }
+.okr-rejilla-objetivos { --ancho-min-campo: 140px; }

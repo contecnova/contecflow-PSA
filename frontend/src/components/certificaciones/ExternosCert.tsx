@@ -170,7 +170,7 @@ function FichaAuditor({ auditor, entidades, onClose }: { auditor: Auditor | null
     <Modal open title={auditor ? auditor.nombre : t('cert.auditor_nuevo')} subtitle={t('cert.auditor_ayuda_rgpd')} onClose={onClose} size="lg">
       <div className="u-stack-12">
         <SoloLectura si={!editable} className="u-stack-12">
-          <div className="cert-rejilla">
+          <div className="ui-rejilla-campos">
             <Input label={t('cert.nombre')} value={a.nombre} onChange={x => setA({ ...a, nombre: x.target.value })} required />
             <SelectRico label={t('cert.entidad')} valor={a.entidad_id} onChange={v => setA({ ...a, entidad_id: v })} opciones={[
               { valor: '', etiqueta: t('cert.ninguna') }, ...entidades.map(e => ({ valor: e.id, etiqueta: e.nombre }))]} />

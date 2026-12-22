@@ -74,16 +74,16 @@ export default function BiO365Panel() {
   return (
     <div className="ds-card">
       {/* Header */}
-      <div className="bio3pa-row-1">
+      <div className="bio3pa-envoltorio">
         <div className="u-row-center-10">
-          <div className="bio3pa-row-2">
+          <div className="bio3pa-icono-producto">
             <Cloud size={16} />
           </div>
           <div>
-            <h3 className="bio3pa-box-1">
+            <h3 className="bio3pa-titulo-panel">
               {t('bio365.titulo')}
             </h3>
-            <p className="bio3pa-box-2">{t('bio365.productividad_y_adopcion_de_microsoft_365')}</p>
+            <p className="bio3pa-descripcion-panel">{t('bio365.productividad_y_adopcion_de_microsoft_365')}</p>
           </div>
         </div>
         <div className="u-row-center-8">
@@ -134,16 +134,16 @@ export default function BiO365Panel() {
       {/* Adopción tab */}
       {tab === 'adoption' && (
         adoptionData?.total_users ? (
-          <div className="bio3pa-grid-1">
-            <div className="bio3pa-grid-2">
+          <div className="bio3pa-pila-secciones">
+            <div className="bio3pa-rejilla-indicadores">
               {([
                 ['bio365.usuarios', adoptionData.total_users.toLocaleString(localeActivo())],
                 ['bio365.activos', adoptionData.active_users.toLocaleString(localeActivo())],
                 ['bio365.adopcion', `${(adoptionData.adoption_rate ?? 0).toLocaleString(localeActivo())} %`],
               ] as const).map(([k, v]) => (
-                <div key={k} className="ds-card ds-card--inset bio3pa-box-4">
-                  <div className="bio3pa-box-5">{t(k)}</div>
-                  <div className="bio3pa-txt-1">{v}</div>
+                <div key={k} className="ds-card ds-card--inset bio3pa-tarjeta-centrada">
+                  <div className="bio3pa-rotulo-indicador">{t(k)}</div>
+                  <div className="bio3pa-cifra-indicador">{v}</div>
                 </div>
               ))}
             </div>
@@ -151,9 +151,9 @@ export default function BiO365Panel() {
               <div>
                 <div className="bio3pa-label">{t('bio365.licencias_por_producto')}</div>
                 {Object.entries(adoptionData.by_product ?? {}).sort((a, b) => b[1] - a[1]).map(([prod, n]) => (
-                  <div key={prod} className="bio3pa-row-4">
+                  <div key={prod} className="bio3pa-fila-producto">
                     <span className="u-text2">{prod}</span>
-                    <span className="bio3pa-txt-2">{n.toLocaleString(localeActivo())}</span>
+                    <span className="bio3pa-numero-tabular">{n.toLocaleString(localeActivo())}</span>
                   </div>
                 ))}
               </div>

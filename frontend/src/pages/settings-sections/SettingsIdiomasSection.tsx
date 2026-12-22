@@ -9,8 +9,9 @@ import { downloadBlob, extractErr } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import { portalClientsApi, settingsApi } from '../../services/api'
 import type { PortalDictionary } from '../../i18n/portalTranslations'
-import { BotonFichero, Buscador, Button, Pulsable, Select, Tabs, Input, Cargando } from '../../components/ui'
-import { Check, Download, Globe, Languages, MonitorSmartphone, Save, Upload } from 'lucide-react'
+import { BotonFichero, Buscador, Button, Select, Tabs, Input, Cargando, Chip } from '../../components/ui'
+import { Download, Globe, Languages, MonitorSmartphone, Save, Upload } from 'lucide-react'
+import IdiomasDelPortalActivos from './IdiomasDelPortalActivos'
 
 /** Textos por módulo y clave: `{módulo: {clave: texto}}`. */
 // 16-11-2026: los diccionarios pueden anidar (`almint.criterio.todos`); la
@@ -220,23 +221,22 @@ export function IdiomasSection() {
 
       {activeTab === 'operator' && (
         <div className="ds-card ds-card--plano">
-          <div className="seadse-box-1">
-            <div className="seadse-box-2">{t('settingsadvanced.idioma_del_operador_back_office')}</div>
+          <div className="seadse-cabecera-seccion">
+            <div className="seadse-titulo-idiomas">{t('settingsadvanced.idioma_del_operador_back_office')}</div>
             <div className="u-text2-sm">
               {t('settingsadvanced.idioma_de_la_interfaz_interna_cada_usuario')}
             </div>
           </div>
-          <div className="seadse-sp-1">
+          <div className="seadse-relleno-seccion">
             <div className="u-wrap-10">
               {/* Operator-facing picker: only well-covered locales (pl/zh hidden). */}
               {AVAILABLE_LANGUAGES.map(l => (
-                <Pulsable className={`seadse-box-31 settings-advanced-sections-boton-redondeado settings-idioma-operador${operatorLang === l.code ? ' settings-idioma-operador--activo' : ''}`} key={l.code} onClick={() => setOperatorLang(l.code)}>
+                <Chip key={l.code} activo={operatorLang === l.code} onClick={() => setOperatorLang(l.code)}>
                   {l.label}
-                  {operatorLang === l.code && <span className="seadse-box-3"><Check size={14} aria-hidden /></span>}
-                </Pulsable>
+                </Chip>
               ))}
             </div>
-            <div className="seadse-box-4">
+            <div className="seadse-bloque-resumen">
               {t('settingsadvanced.al_cambiar_el_idioma_los_menus_titulos')}
             </div>
           </div>
@@ -245,14 +245,14 @@ export function IdiomasSection() {
 
       {activeTab === 'app' && (
         <div>
-          <div className="seadse-row-2">
+          <div className="seadse-fila-cabecera">
             <div>
               <div className="u-text2-xs-mb4">{t('settingsadvanced.idioma_a_editar')}</div>
               <div className="u-row-6">
                 {APP_LANGUAGES.filter(l => l.code !== 'es').map(l => (
-                  <Pulsable className={`seadse-box-30 settings-advanced-sections-boton-redondeado-sm settings-idioma${appLang === l.code ? ' settings-idioma--activo' : ''}`} key={l.code} onClick={() => setAppLang(l.code)}>
+                  <Chip key={l.code} activo={appLang === l.code} onClick={() => setAppLang(l.code)}>
                     {l.label}
-                  </Pulsable>
+                  </Chip>
                 ))}
               </div>
             </div>
@@ -278,22 +278,22 @@ export function IdiomasSection() {
             </div>
           </div>
 
-          <div className="seadse-grid-1">
+          <div className="seadse-rejilla-traducciones-estrecha">
             <span>{t('settingsadvanced.col_modulo_clave')}</span>
             <span>{t('settingsadvanced.espanol_base')}</span>
             <span>{APP_LANGUAGES.find(l => l.code === appLang)?.label}</span>
           </div>
-          <div className="seadse-box-8">
+          <div className="seadse-tabla-detalle">
             {filteredKeys.slice(0, 200).map((item, idx) => {
               const currentVal = getAppVal(appLang, item.module, item.key)
               const isModified = leerRuta(appEdits[item.module], item.key) !== undefined
               return (
-                <div className={`seadse-grid-7 ${idx % 2 === 0 ? 'settings-advanced-sections-fila-normal' : 'settings-advanced-sections-fila-resaltada'}`} key={item.full_key}>
+                <div className={`seadse-fila-traduccion-estrecha ${idx % 2 === 0 ? 'settings-advanced-sections-fila-normal' : 'settings-advanced-sections-fila-resaltada'}`} key={item.full_key}>
                   <div>
-                    <span className="seadse-box-9">{item.module}</span>
-                    <span className={`ds-codigo seadse-txt-3 ${isModified ? 'settings-advanced-sections-texto-aviso' : 'settings-advanced-sections-texto-secundario'}`}>{item.key}</span>
+                    <span className="seadse-modulo-elemento">{item.module}</span>
+                    <span className={`ds-codigo seadse-codigo-valor ${isModified ? 'settings-advanced-sections-texto-aviso' : 'settings-advanced-sections-texto-secundario'}`}>{item.key}</span>
                   </div>
-                  <div className="seadse-box-10">
+                  <div className="seadse-texto-truncado">
                     {item.base_es}
                   </div>
                   <Input aria-label={item.full_key} value={currentVal} onChange={e => setAppVal(appLang, item.module, item.key, e.target.value)} placeholder={item.base_es} inputClassName={isModified ? 'settings-advanced-sections-campo-aviso' : 'settings-advanced-sections-campo-normal'} />
@@ -301,13 +301,13 @@ export function IdiomasSection() {
               )
             })}
             {filteredKeys.length > 200 && (
-              <div className="seadse-box-11">
+              <div className="seadse-aviso-vacio">
                 {t('settingsadvanced.mostrando_200_de_n', { n: filteredKeys.length })}
               </div>
             )}
           </div>
 
-          <div className="seadse-row-3">
+          <div className="seadse-fila-extremos">
             <div className="u-text2-sm">
               {t('settingsadvanced.claves_de_total', { n: filteredKeys.length, total: allKeys.length })}{hasUnsaved && <> · <span className="u-warning">{t('settingsadvanced.cambios_sin_guardar')}</span></>}
             </div>
@@ -322,14 +322,16 @@ export function IdiomasSection() {
 
       {activeTab === 'portal' && (
         <div>
-          <div className="seadse-row-2">
+          {/* PENDIENTE 97: qué idiomas ofrece el portal de la empresa y el de por defecto. */}
+          <IdiomasDelPortalActivos />
+          <div className="seadse-fila-cabecera">
             <div>
               <div className="u-text2-xs-mb4">{t('settingsadvanced.idioma_a_editar')}</div>
               <div className="u-row-6">
                 {PORTAL_LANGUAGES.filter(l => l.code !== 'es').map(l => (
-                  <Pulsable className={`seadse-box-30 settings-advanced-sections-boton-redondeado-sm settings-idioma${portalLang === l.code ? ' settings-idioma--activo' : ''}`} key={l.code} onClick={() => setPortalLang(l.code)}>
-                    <span className="u-text3-xs">{l.code.toUpperCase()}</span> {l.label}
-                  </Pulsable>
+                  <Chip key={l.code} activo={portalLang === l.code} onClick={() => setPortalLang(l.code)}>
+                    {l.label}
+                  </Chip>
                 ))}
               </div>
             </div>
@@ -349,12 +351,12 @@ export function IdiomasSection() {
             </div>
           </div>
 
-          <div className="seadse-grid-2">
+          <div className="seadse-rejilla-traducciones-ancha">
             <span>{t('settingsadvanced.col_clave')}</span>
             <span>{t('settingsadvanced.espanol_base')}</span>
             <span>{portalLang.toUpperCase()} · {PORTAL_LANGUAGES.find(l => l.code === portalLang)?.label}</span>
           </div>
-          <div className="seadse-box-8">
+          <div className="seadse-tabla-detalle">
             {getPortalKeys()
               .filter(({ key, base_es }) => !portalSearch ||
                 key.includes(portalSearch.toLowerCase()) ||
@@ -365,9 +367,9 @@ export function IdiomasSection() {
                   ?? TEXTOS_PORTAL[portalLang]?.[key] ?? ''
                 const isModified = portalEdits[key]?.[portalLang] !== undefined
                 return (
-                  <div className={`seadse-grid-8 ${idx % 2 === 0 ? 'settings-advanced-sections-fila-normal' : 'settings-advanced-sections-fila-resaltada'}`} key={key}>
-                    <span className={`ds-codigo seadse-txt-3 ${isModified ? 'settings-advanced-sections-texto-aviso' : 'settings-advanced-sections-texto-secundario'}`}>{key}</span>
-                    <span className="seadse-box-10">{base_es}</span>
+                  <div className={`seadse-fila-traduccion-ancha ${idx % 2 === 0 ? 'settings-advanced-sections-fila-normal' : 'settings-advanced-sections-fila-resaltada'}`} key={key}>
+                    <span className={`ds-codigo seadse-codigo-valor ${isModified ? 'settings-advanced-sections-texto-aviso' : 'settings-advanced-sections-texto-secundario'}`}>{key}</span>
+                    <span className="seadse-texto-truncado">{base_es}</span>
                     <Input aria-label={key} value={currentVal} onChange={e => {
                         setPortalEdits(prev => ({ ...prev, [key]: { ...(prev[key] || {}), [portalLang]: e.target.value } }))
                         setHasUnsaved(true)
@@ -377,10 +379,10 @@ export function IdiomasSection() {
               })}
           </div>
 
-          <div className="seadse-row-3">
+          <div className="seadse-fila-extremos">
             <div className="u-text2-sm">
               {getPortalKeys().length} {t('settingsadvanced.claves_8_idiomas')}
-              {hasUnsaved && <span className="seadse-box-12">{t('settingsadvanced.cambios_sin_guardar')}</span>}
+              {hasUnsaved && <span className="seadse-aviso-cambios">{t('settingsadvanced.cambios_sin_guardar')}</span>}
             </div>
             <div className="u-row-8">
               <Button icon={<Save />} loading={savingPortal} onClick={() => {

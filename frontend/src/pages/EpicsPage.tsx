@@ -10,7 +10,7 @@ import { epicsApi, tasksApi } from '../services/api'
 import { useListaDeProyectos } from '../hooks/useListas'
 import type { EpicaDelRoadmap, EpicaSerializada } from '../services/api/tipos-proyectos'
 import { useAuth } from '../context/AuthContext'
-import { Button, Spinner, EmptyState, Modal, KpiCard, Tabs, IconButton, Pulsable, Select, useErroresDeCampo, Input, Textarea, EstadoDeError, SelectorDeContexto } from '../components/ui'
+import { Button, Spinner, EmptyState, Modal, KpiCard, Tabs, IconButton, Pulsable, Select, useErroresDeCampo, Input, Textarea, EstadoDeError, SelectorDeContexto, PieDeModal, BarraDeProgreso } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { CalendarDays, CalendarRange, FolderKanban, Layers, List, ListChecks, Map as MapIcon, Pencil, Plus, Target, Trash2 } from 'lucide-react'
@@ -126,12 +126,12 @@ function EpicForm({ projectId, epic, onClose }: { projectId: string; epic?: Epic
               className="epics-input"/>
           </div>
         </div>
-        <div className="epics-row">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={()=>mutate(form)} disabled={isPending||!form.title} loading={isPending}>
             {isPending ? t('common.saving') : (isEdit ? t('common.save') : t('epics.new_epic'))}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -174,7 +174,7 @@ function EpicDetail({ id, canEdit, onEditar, onClose }: { id: string; canEdit: b
         <div className="u-text2-sm">{t('epics.avance_de_tareas', { hechas, total: enlazadas.length })}</div>
         {ficha.isLoading ? <Spinner /> : enlazadas.length === 0
           ? <EmptyState compacto title={t('epics.sin_tareas')} /> : enlazadas.map(x => (
-            <div key={x.id} className="epics-row-2">
+            <div key={x.id} className="epics-fila-historia">
               <span className="epics-label"><EnlaceAFicha tipo="tarea" id={x.id} codigo={x.code} nombre={x.title} /></span>
               <span className={`u-xs ${x.status === 'done' ? 'epics-page-estado-hecho' : 'epics-page-estado-pendiente'}`}>{etiquetaCodigo(t, 'estado', x.status)}</span>
               {canEdit && <Button size="sm" variant="ghost" onClick={() => openConfirmGlobal({
@@ -186,7 +186,7 @@ function EpicDetail({ id, canEdit, onEditar, onClose }: { id: string; canEdit: b
         {canEdit && (
           <div className="u-wrap-8">
             <Select suelto placeholder={false} aria-label={t('epics.anadir_tarea')} value={elegida} onChange={e => setElegida(e.target.value)}
-              className="epics-input-2">
+              className="epics-campo-flexible">
               <option value="">{t('epics.anadir_tarea')}</option>
               {libres.map(x => <option key={x.id} value={x.id}>{x.code} — {x.title}</option>)}
             </Select>
@@ -228,11 +228,11 @@ function RoadmapView({ epics, onAbrir, t }: { epics: EpicItem[]; onAbrir: (id: s
 
   return (
     <div className="u-scroll-x">
-      <div className="epics-box-2">
+      <div className="epics-hoja-ancho-minimo">
         {/* Cabecera meses */}
-        <div className="epics-row-3">
+        <div className="epics-cabecera-meses">
           {months.map((m,i)=>(
-            <div key={i} className="epics-box-3">{m}</div>
+            <div key={i} className="epics-mes-cabecera">{m}</div>
           ))}
         </div>
         {/* Épicas */}
@@ -240,19 +240,19 @@ function RoadmapView({ epics, onAbrir, t }: { epics: EpicItem[]; onAbrir: (id: s
           const left  = epic.start_date ? pct(epic.start_date) : 0
           const w     = epic.start_date && epic.end_date ? width(epic.start_date, epic.end_date) : 20
           return (
-            <div key={epic.id} className="epics-row-4">
-              <div className="epics-box-4">
+            <div key={epic.id} className="epics-fila-epica">
+              <div className="epics-nombre-epica-fijo">
                 <Pulsable className="ficha-enlace" title={epic.title} onClick={() => onAbrir(epic.id)}>{epic.title}</Pulsable>
               </div>
               <div className="epics-card">
-                <div className="epics-row-5 epics-page-barra-posicionada-coloreada" style={{ '--epics-page-left': `${left}%`, '--epics-page-width': `${w}%`, '--epics-page-background': epic.color||'var(--purple)' } as CSSProperties}>
-                  {w>8&&<span className="epics-label-2">{epic.title}</span>}
+                <div className="epics-tramo-epica epics-page-barra-posicionada-coloreada" style={{ '--epics-page-left': `${left}%`, '--epics-page-width': `${w}%`, '--epics-page-background': epic.color||'var(--purple)' } as CSSProperties}>
+                  {w>8&&<span className="epics-titulo-sobre-barra">{epic.title}</span>}
                 </div>
                 {(epic.progress ?? 0)>0&&(
-                  <div className="epics-card-2 epics-page-barra-posicionada" style={{ '--epics-page-left': `${left}%`, '--epics-page-width': `${w*(epic.progress ?? 0)/100}%` } as CSSProperties}/>
+                  <div className="epics-tramo-contraste epics-page-barra-posicionada" style={{ '--epics-page-left': `${left}%`, '--epics-page-width': `${w*(epic.progress ?? 0)/100}%` } as CSSProperties}/>
                 )}
               </div>
-              <div className="epics-box-5">{epic.progress||0}%</div>
+              <div className="epics-porcentaje">{epic.progress||0}%</div>
             </div>
           )
         })}
@@ -346,7 +346,7 @@ export default function EpicsPage(): JSX.Element {
 
       {project&&epics.length>0&&view==='roadmap'&&(
         <div className="ds-card epics-page-bloque">
-          <div className="epics-box-7">{t('epics.roadmap_title')} — {projects.find(p=>p.id===project)?.name}</div>
+          <div className="epics-titulo-hoja-ruta">{t('epics.roadmap_title')} — {projects.find(p=>p.id===project)?.name}</div>
           <RoadmapView epics={roadmapEpics} onAbrir={abrirEpica} t={t}/>
         </div>
       )}
@@ -374,27 +374,25 @@ export default function EpicsPage(): JSX.Element {
                 <div key={epic.id} role="button" tabIndex={0} className="epics-page-tarjeta-epica" style={{ '--epics-page-border': `1px solid ${alpha(epic.color, '30')}` } as CSSProperties}
                   onClick={()=>abrirEpica(epic.id)}
                   onKeyDown={e=>{ if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); abrirEpica(epic.id) } }}>
-                  <div className="epics-row-6">
-                    <div className="epics-box-9 epics-page-fondo-dinamico" style={{ '--epics-page-background': epic.color } as CSSProperties}/>
+                  <div className="epics-cabecera-epica">
+                    <div className="epics-barra-color-lateral epics-page-fondo-dinamico" style={{ '--epics-page-background': epic.color } as CSSProperties}/>
                     <div className="u-flex1">
-                      <div className="epics-row-7">
+                      <div className="epics-fila-titulo">
                         <span className="u-md-600">{epic.title}</span>
-                        <span className="epics-label-3 epics-page-etiqueta-dinamica" style={{ '--epics-page-background': st.bg, '--epics-page-color': st.color } as CSSProperties}>{st.label}</span>
+                        <span className="epics-etiqueta-estado epics-page-etiqueta-dinamica" style={{ '--epics-page-background': st.bg, '--epics-page-color': st.color } as CSSProperties}>{st.label}</span>
                         <span className="u-xs epics-page-fecha-coloreada" style={{ '--epics-page-color': pri.color } as CSSProperties}>{pri.label}</span>
                       </div>
-                      {epic.description&&<div className="epics-box-10">{epic.description}</div>}
-                      <div className="epics-row-8">
+                      {epic.description&&<div className="epics-descripcion-epica">{epic.description}</div>}
+                      <div className="epics-fila-datos">
                         {epic.start_date&&<span className="epics-dato"><CalendarDays size={14} aria-hidden /> {fmtDate(epic.start_date)} – {epic.end_date ? fmtDate(epic.end_date) : t('epics.no_end_date')}</span>}
                         <span className="epics-dato"><ListChecks size={14} aria-hidden /> {epic.task_count||0} {t('epics.tasks_count')}</span>
                         {(epic.task_count ?? 0)>0&&<span className="u-success">{progress}% {t('epics.completed_label')}</span>}
                       </div>
                       {(epic.task_count ?? 0)>0&&(
-                        <div className="epics-card-3">
-                          <div className="epics-box-11 epics-page-progreso-dinamico" style={{ '--epics-page-width': `${progress}%`, '--epics-page-background': epic.color } as CSSProperties}/>
-                        </div>
+                        <BarraDeProgreso className="epics-pista-progreso" alto="fino" valor={progress} color={epic.color || undefined} />
                       )}
                     </div>
-                    {canEdit && <div className="epics-row-9">
+                    {canEdit && <div className="epics-acciones-epica">
                       <IconButton variante="caja" ariaLabel={t('common.edit')} onClick={e=>{e.stopPropagation();setEditEpic(epic);setShowForm(true)}}><Pencil aria-hidden /></IconButton>
                       <IconButton variante="caja" tono="peligro" ariaLabel={t('common.delete')} onClick={e=>{e.stopPropagation();openConfirmGlobal({message:`${t('common.are_you_sure')} "${epic.title}"?`,onConfirm:()=>deleteEpic(epic.id),danger:true})}}><Trash2 aria-hidden /></IconButton>
                     </div>}

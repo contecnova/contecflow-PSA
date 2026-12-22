@@ -1,5 +1,5 @@
 /* Formación y certificaciones. Solo tokens del tema. */
-.trn-grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--space-3); }
+.trn-grid3 { --ancho-min-campo: 140px; }
 
 .trn-alert {
   display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap;

@@ -9,7 +9,7 @@ import type { ApiError } from '../../services/api'
 import PortalKbArticulo from './PortalKbArticulo'
 import PortalPreguntarALaDocumentacion, { useConocimientoDelPortalActivo, type CitaDelPortal, type TurnoDelPortal } from './PortalPreguntarALaDocumentacion'
 import { MarcaDeTraduccion, textoDe } from './TraduccionAutomatica'
-import { Buscador, Cargando, Pulsable } from '../../components/ui'
+import { Buscador, Cargando, EnlaceBoton, Pulsable } from '../../components/ui'
 import { PortalPageHeader, PortalCard, PortalSection, PortalEmpty, PortalBadge, PortalButton, PortalModal, PortalField, PortalInput, PortalProgress, PortalBanner, PortalTabs } from './PortalUI'
 import { isSafeUrl, sanitizeUrl } from '../../utils/security'
 import { type ClientDocument, type ClientProjectDetail, type KbArticle, type RoadmapDeliverable, type RoadmapMilestone, StatusBadge, type WikiPageDetail, type WikiPageSummary } from './PortalAdvancedComun'
@@ -65,7 +65,7 @@ export function PortalRoadmap() {
         <PortalEmpty icon={Map} title={traducir('portaladvanced.aun_sin_plan_publicado')}
           description={traducir('portaladvanced.el_equipo_todavia_no_ha_publicado_hitos')} />
       ) : (
-        <div className="poadse-grid-2">
+        <div className="poadse-rejilla-hojas-ruta">
           <PortalCard>
             <PortalSection title={traducir('pres.tipo_hitos')} hint={rellenar(t('pas_x_of_y_completed'), { x: completedMs, y: milestones.length })}>
               {milestones.length === 0 ? (
@@ -74,18 +74,18 @@ export function PortalRoadmap() {
                 <div className="u-stack-10">
                   <PortalProgress value={milestones.length ? (completedMs / milestones.length) * 100 : 0} color="var(--success)" />
                   {milestones.map((m, i) => (
-                    <div key={m.id} className="poadse-row-19">
-                      <div className="poadse-stack-2">
-                        <div className={`poadse-row-31 portal-advanced-sections-punto-circular portal-advanced-sections-hito${m.is_completed ? ' portal-advanced-sections-hito--hecho' : ''}`}>
+                    <div key={m.id} className="poadse-fila-hito">
+                      <div className="poadse-columna-marcador">
+                        <div className={`poadse-marcador-hito portal-advanced-sections-punto-circular portal-advanced-sections-hito${m.is_completed ? ' portal-advanced-sections-hito--hecho' : ''}`}>
                           {m.is_completed ? <CheckCircle2 size={14} /> : i + 1}
                         </div>
                         {i < milestones.length - 1 && (
-                          <div className={`poadse-box-30 ${m.is_completed ? 'portal-advanced-sections-barra-completa' : 'portal-advanced-sections-barra-pendiente'}`} />
+                          <div className={`poadse-linea-hito ${m.is_completed ? 'portal-advanced-sections-barra-completa' : 'portal-advanced-sections-barra-pendiente'}`} />
                         )}
                       </div>
-                      <div className="poadse-box-17">
-                        <Pulsable className={`ficha-enlace poadse-txt-8 ${m.is_completed ? 'portal-advanced-sections-tarea-hecha' : 'portal-advanced-sections-tarea-abierta'}`} onClick={() => setAbierto({ ...m, is_completed: !!m.is_completed })}>{m.name}</Pulsable>
-                        <div className="poadse-row-20">
+                      <div className="poadse-contenido-hito">
+                        <Pulsable className={`ficha-enlace poadse-titulo-hito ${m.is_completed ? 'portal-advanced-sections-tarea-hecha' : 'portal-advanced-sections-tarea-abierta'}`} onClick={() => setAbierto({ ...m, is_completed: !!m.is_completed })}>{m.name}</Pulsable>
+                        <div className="poadse-pie-hito">
                           {m.due_date && <span className="poadse-con-icono"><CalendarDays size={12} aria-hidden="true" />{fmtDate(m.due_date)}</span>}
                           {m.billing_pct && <span className="u-warning poadse-con-icono"><Wallet size={12} aria-hidden="true" />{m.billing_pct}%</span>}
                         </div>
@@ -104,10 +104,10 @@ export function PortalRoadmap() {
               ) : (
                 <div className="u-stack-8">
                   {deliverables.map(d => (
-                    <div key={d.id} className="ds-card ds-card--inset poadse-row-21">
+                    <div key={d.id} className="ds-card ds-card--inset poadse-tarjeta-documento">
                       <Package size={16} className="portal-advanced-sections-icono-paquete" />
                       <div className="u-flex1-min0">
-                        <Pulsable className="ficha-enlace poadse-box-18" onClick={() => setAbierto(d)}>{d.name}</Pulsable>
+                        <Pulsable className="ficha-enlace poadse-titulo-ficha-enlace" onClick={() => setAbierto(d)}>{d.name}</Pulsable>
                         <div className="u-text3-xs">
                           {d.format && `${d.format} · `}{fmtDate(d.planned_date)}
                         </div>
@@ -220,8 +220,8 @@ export function PortalDocuments({ resaltado }: { resaltado?: string | null } = {
           {citadoNoVisible && <PortalBanner tone="info" icon={<FileText size={16} />} title={t('pconoc.documento_no_disponible')} />}
           {enOrden.map(doc => (
             <PortalCard key={doc.id} accent={!!resaltado && String(doc.id) === resaltado}>
-              <div className="poadse-row-22">
-                <div className="poadse-row-23"><FileText size={18} /></div>
+              <div className="poadse-fila-documento">
+                <div className="poadse-icono-documento"><FileText size={18} /></div>
                 <div className="u-flex1-min0">
                   <div className="u-sm-700">{doc.title}</div>
                   {doc.description && <div className="u-text2-xs-mt2">{doc.description}</div>}
@@ -229,7 +229,7 @@ export function PortalDocuments({ resaltado }: { resaltado?: string | null } = {
                     {doc.file_name || (doc.category ? t(`doc_cat_${doc.category}`) : '')} · {fmtDate(doc.created_at)}
                   </div>
                 </div>
-                <div className="poadse-row-24">
+                <div className="poadse-acciones-documento">
                   {doc.requires_signature && !doc.signed_by_client && (
                     <PortalButton size="sm" icon={<FileSignature />}
                       onClick={() => { setSignModal({ id: doc.id, title: doc.title }); setSignJobTitle('') }}>
@@ -242,8 +242,9 @@ export function PortalDocuments({ resaltado }: { resaltado?: string | null } = {
                     </PortalBadge>
                   )}
                   {doc.file_url && isSafeUrl(doc.file_url) && (
-                    <a href={sanitizeUrl(doc.file_url)} target="_blank" rel="noopener noreferrer"
-                      className="poadse-row-25"><Download size={14} /> {traducir('aus.descargar')}</a>
+                    <EnlaceBoton href={sanitizeUrl(doc.file_url)} externo variant="secondary" size="sm" icon={<Download />}>
+                      {traducir('aus.descargar')}
+                    </EnlaceBoton>
                   )}
                 </div>
               </div>
@@ -343,23 +344,23 @@ export function PortalWiki({ onAbrirDocumento }: { onAbrirDocumento?: (id: strin
         />
         <PortalCard>
           <MarcaDeTraduccion origen={origen} verOriginal={wikiOriginal} onAlternar={() => setWikiOriginal(v => !v)} />
-          <div className="poadse-txt-7" lang={wikiOriginal ? origen ?? undefined : undefined}>
+          <div className="poadse-cuerpo-articulo" lang={wikiOriginal ? origen ?? undefined : undefined}>
             {typeof pageDetail.content === 'string' && (
               <p className="u-mb-10">{textoDe(pageDetail, 'content', pageDetail.content, wikiOriginal)}</p>
             )}
             {bloques.map((block, i) => {
               const contenido = textoDe(block, 'content', block.content, wikiOriginal)
-              if (block.type === 'heading1') return <h1 key={i} className="poadse-box-19">{contenido}</h1>
-              if (block.type === 'heading2') return <h2 key={i} className="poadse-box-20">{contenido}</h2>
-              if (block.type === 'heading3') return <h3 key={i} className="poadse-box-21">{contenido}</h3>
-              if (block.type === 'bullet') return <li key={i} className="poadse-sp-1">{contenido}</li>
-              if (block.type === 'code') return <pre key={i} className="ds-card ds-card--inset poadse-box-22">{contenido}</pre>
-              if (block.type === 'callout') return <div key={i} className="poadse-box-23">{contenido}</div>
-              if (block.type === 'separator') return <hr key={i} className="poadse-box-24" />
+              if (block.type === 'heading1') return <h1 key={i} className="poadse-titulo-articulo-principal">{contenido}</h1>
+              if (block.type === 'heading2') return <h2 key={i} className="poadse-titulo-articulo-secundario">{contenido}</h2>
+              if (block.type === 'heading3') return <h3 key={i} className="poadse-titulo-articulo-terciario">{contenido}</h3>
+              if (block.type === 'bullet') return <li key={i} className="poadse-elemento-lista">{contenido}</li>
+              if (block.type === 'code') return <pre key={i} className="ds-card ds-card--inset poadse-bloque-codigo">{contenido}</pre>
+              if (block.type === 'callout') return <div key={i} className="poadse-bloque-aviso">{contenido}</div>
+              if (block.type === 'separator') return <hr key={i} className="poadse-separador" />
               return <p key={i} className="u-mb-10">{contenido}</p>
             })}
           </div>
-          <div className="poadse-box-25">
+          <div className="poadse-pie-articulo">
             {traducir('portaladvanced.ultima_actualizacion')} {fmtDate(pageDetail.updated_at)}
           </div>
         </PortalCard>
@@ -392,15 +393,15 @@ export function PortalWiki({ onAbrirDocumento }: { onAbrirDocumento?: (id: strin
           ) : pages.length === 0 ? (
             <PortalEmpty icon={BookOpen} title={traducir('portaladvanced.sin_paginas')} description={traducir('portaladvanced.cuando_el_equipo_publique_documentacion_interna_la')} />
           ) : (
-            <div className="poadse-grid-3">
+            <div className="poadse-rejilla-articulos">
               {pages.map(p => (
                 <PortalCard key={p.id} onClick={() => setSelected(p.id)}>
-                  <div className="poadse-row-19">
-                    <div className="poadse-row-27">
+                  <div className="poadse-fila-hito">
+                    <div className="poadse-icono-articulo">
                       <FileText size={16} />
                     </div>
                     <div className="u-flex1-min0">
-                      <div className="poadse-box-2">{p.title}</div>
+                      <div className="poadse-titulo-elemento">{p.title}</div>
                       <div className="u-text3-xs">
                         {fmtDate(p.updated_at)}
                       </div>
@@ -417,7 +418,7 @@ export function PortalWiki({ onAbrirDocumento }: { onAbrirDocumento?: (id: strin
 
       {tab === 'kb' && (
         <>
-          <Buscador className="poadse-box-26" value={searchKB} onChange={setSearchKB} placeholder={traducir('portaladvanced.buscar_en_la_base_de_conocimiento')} />
+          <Buscador className="poadse-buscador-base-conocimiento" value={searchKB} onChange={setSearchKB} placeholder={traducir('portaladvanced.buscar_en_la_base_de_conocimiento')} />
           {loadingKB ? (
             <Cargando />
           ) : kbArticles.length === 0 ? (
@@ -426,11 +427,11 @@ export function PortalWiki({ onAbrirDocumento }: { onAbrirDocumento?: (id: strin
             <div className="u-stack-10">
               {kbArticles.map(a => (
                 <PortalCard key={a.id} onClick={() => setArticuloAbierto(a.id)}>
-                  <div className="poadse-row-28">
+                  <div className="poadse-cabecera-articulo">
                     <div className="u-sm-700">{a.title}</div>
                     <div className="u-text3-xs poadse-con-icono"><Eye size={12} aria-label={t('pas_views')} />{a.view_count ?? 0}<ThumbsUp size={12} aria-label={t('pas_helpful')} />{a.helpful_count ?? 0}</div>
                   </div>
-                  {a.summary && <p className="poadse-box-27">{a.summary}</p>}
+                  {a.summary && <p className="poadse-resumen-articulo">{a.summary}</p>}
                   {a.tags && <div className="u-text3-xs poadse-con-icono"><Tag size={12} aria-hidden="true" />{a.tags}</div>}
                 </PortalCard>
               ))}

@@ -1,5 +1,5 @@
 /* UserProfilePanel.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
-.usprpa-row-1 {
+.usprpa-envoltorio {
   padding: var(--space-4) var(--space-5);
   border-bottom: 1px solid var(--surface-4);
   display: flex;
@@ -7,7 +7,7 @@
   gap: var(--space-4);
   flex-shrink: 0;
 }
-.usprpa-box-1 {
+.usprpa-titulo-panel {
   font-size: var(--text-md-em);
   font-weight: 700;
   color: var(--text-1);
@@ -15,43 +15,35 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.usprpa-box-2 {
+.usprpa-rotulo-pequeno {
   font-size: var(--text-xs);
   color: var(--text-3);
 
   letter-spacing: 0.06em;
   margin-top: 1px;
 }
-.usprpa-box-3 {
-  background: none;
-  border: none;
-  color: var(--text-3);
-  cursor: pointer;
-  font-size: var(--text-xl);
-  padding: 0 var(--space-1);
-}
-.usprpa-box-4 {
+.usprpa-etiqueta-truncada {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.usprpa-box-5 {
+.usprpa-cuerpo-panel {
   flex: 1;
   overflow-y: auto;
   padding: var(--space-5);
 }
-.usprpa-box-6 {
+.usprpa-caja-gris {
   padding: var(--space-3) var(--space-4);
   background: var(--surface-3);
   border-radius: var(--radius-md);
   font-size: var(--text-sm);
   color: var(--text-2);
 }
-.usprpa-sp-1 {
+.usprpa-margen-superior-pequeno {
   margin-top: var(--space-1);
 }
-.usprpa-box-8 {
+.usprpa-avatar {
   width: 40px;
   height: 40px;
   border-radius: 50%;
@@ -59,7 +51,7 @@
   object-fit: cover;
   border: 2px solid var(--surface-4);
 }
-.usprpa-box-9 {
+.usprpa-rotulo-grupo {
   font-size: var(--text-sm);
   font-weight: 700;
   color: var(--text-2);
@@ -67,26 +59,26 @@
   letter-spacing: 0.07em;
   margin-bottom: var(--space-3);
 }
-.usprpa-box-10 {
+.usprpa-icono-tema {
   font-size: var(--text-xl);
   flex-shrink: 0;
 }
-.usprpa-box-11 {
+.usprpa-descripcion-tema {
   font-size: var(--text-xs);
   color: var(--text-3);
   margin-top: 1px;
 }
-.usprpa-txt-1 {
+.usprpa-marca-seleccion {
   color: var(--accent);
   font-size: var(--text-md);
 }
-.usprpa-grid-1 {
+.usprpa-rejilla-colores {
   display: grid;
   grid-template-columns: repeat(8, 1fr);
   gap: var(--space-1-5);
   margin-bottom: var(--space-3);
 }
-.usprpa-box-12 {
+.usprpa-selector-color {
   width: 36px;
   height: 36px;
   border: none;
@@ -95,42 +87,31 @@
   padding: 0;
   background: none;
 }
-.usprpa-txt-2 {
+.usprpa-codigo-numerico {
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
   color: var(--text-1);
 }
-.usprpa-row-2 {
+.usprpa-acciones-derecha {
   margin-left: auto;
   display: flex;
   gap: var(--space-1-5);
   align-items: center;
 }
-.usprpa-box-13 {
+.usprpa-muestra-clara {
   width: 28px;
   height: 28px;
   border-radius: var(--radius-sm);
   background: var(--accent);
 }
-.usprpa-box-14 {
+.usprpa-muestra-oscura {
   width: 28px;
   height: 28px;
   border-radius: var(--radius-sm);
   background: var(--accent-muted);
   border: 1px solid var(--accent);
 }
-.usprpa-box-15 {
-  padding: var(--space-3);
-  background: var(--accent);
-  border: none;
-  border-radius: var(--radius-md);
-  color: var(--on-accent-light);
-  cursor: pointer;
-  font-size: var(--text-base);
-  font-family: inherit;
-  font-weight: 600;
-}
-.usprpa-box-16 {
+.usprpa-aviso-informativo {
   padding: var(--space-3) var(--space-4);
   background: var(--accent-muted);
   border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent);
@@ -140,33 +121,33 @@
   line-height: 1.5;
   margin-bottom: var(--space-1);
 }
-.usprpa-txt-3 {
+.usprpa-texto-acento-negrita {
   color: var(--accent);
   font-weight: 700;
 }
-.usprpa-txt-4 {
+.usprpa-codigo-idioma {
   font-size: var(--text-2xl);
 }
-.usprpa-txt-5 {
+.usprpa-marca-seleccion-negrita {
   color: var(--accent);
   font-size: var(--text-md);
   font-weight: 700;
 }
-.usprpa-box-17 {
+.usprpa-caja-sesion {
   padding: var(--space-3) var(--space-4);
   background: var(--surface-3);
   border-radius: var(--radius-md);
   font-size: var(--text-sm);
 }
-.usprpa-box-18 {
+.usprpa-texto-sesion {
   color: var(--text-2);
   margin-bottom: var(--space-1-5);
 }
-.usprpa-box-19 {
+.usprpa-texto-sesion-secundario {
   color: var(--text-2);
   margin-top: var(--space-0-5);
 }
-.usprpa-box-20 {
+.usprpa-rotulo-seccion {
   font-size: var(--text-sm);
   font-weight: 700;
   color: var(--text-2);
@@ -174,70 +155,63 @@
   letter-spacing: 0.07em;
   margin-bottom: var(--space-0-5);
 }
-.usprpa-txt-6 {
+.usprpa-texto-error {
   font-size: var(--text-xs);
   color: var(--danger);
 }
-.usprpa-box-21 {
-  padding: var(--space-3) var(--space-4);
-  background: var(--surface-3);
-  border-radius: var(--radius-md);
-  font-size: var(--text-sm);
-  color: var(--text-2);
-}
-.usprpa-box-22 {
+.usprpa-caja-gris-notificaciones {
   padding: var(--space-3) var(--space-4);
   background: var(--surface-3);
   border-radius: var(--radius-md);
 }
-.usprpa-box-23 {
+.usprpa-titulo-caja {
   font-size: var(--text-base);
   font-weight: 600;
   margin-bottom: var(--space-1);
 }
-.usprpa-box-24 {
+.usprpa-descripcion-caja {
   font-size: var(--text-sm);
   color: var(--text-2);
   margin-bottom: var(--space-3);
 }
-.usprpa-grid-2 {
+.usprpa-cabecera-rejilla-notificaciones {
   display: grid;
   grid-template-columns: 1fr 70px 70px;
   font-size: var(--text-xs);
   color: var(--text-3);
   font-weight: 700;
 }
-.usprpa-txt-7 {
+.usprpa-texto-centrado {
   text-align: center;
 }
-.usprpa-grid-3 {
+.usprpa-fila-rejilla-notificaciones {
   display: grid;
   grid-template-columns: 1fr 70px 70px;
   align-items: center;
   font-size: var(--text-sm);
 }
-.usprpa-txt-8 {
+.usprpa-texto-apagado {
   color: var(--text-4);
 }
-.usprpa-row-3 {
+.usprpa-casilla-fila {
   display: flex;
   gap: var(--space-2);
   align-items: center;
   margin-top: var(--space-3);
   font-size: var(--text-sm);
 }
-.usprpa-sp-2 {
+.usprpa-margen-superior-medio {
   margin-top: var(--space-3);
 }
 
-.usprpa-grid-4 {
+.usprpa-rejilla-opciones {
   display: grid;
   gap: var(--space-1);
   padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--surface-4);
   flex-shrink: 0;
 }
-.usprpa-stack-1 {
+.usprpa-opcion-vertical {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -249,17 +223,7 @@
   cursor: pointer;
   font-family: inherit;
 }
-.usprpa-box-25 {
-  padding: var(--space-3);
-  background: var(--accent);
-  border: none;
-  border-radius: var(--radius-md);
-  color: var(--on-accent-light);
-  font-size: var(--text-base);
-  font-family: inherit;
-  font-weight: 600;
-}
-.usprpa-row-4 {
+.usprpa-fila-tema {
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -269,11 +233,11 @@
   font-family: inherit;
   width: 100%;
 }
-.usprpa-txt-9 {
+.usprpa-nombre-tema {
   font-size: var(--text-base);
   font-weight: 600;
 }
-.usprpa-box-26 {
+.usprpa-boton-acento-automatico {
   margin-bottom: var(--space-2);
   padding: var(--space-1-5) var(--space-3);
   border-radius: var(--radius-md);
@@ -282,14 +246,14 @@
   font-size: var(--text-sm);
   border: 1px solid var(--surface-4);
 }
-.usprpa-box-27 {
+.usprpa-muestra-color {
   aspect-ratio: 1;
   border-radius: var(--radius-md);
   border: none;
   cursor: pointer;
   transition: transform .1s;
 }
-.usprpa-box-28 {
+.usprpa-boton-segmento {
   flex: 1;
   padding: var(--space-2) var(--space-1);
   font-size: var(--text-xs);
@@ -297,7 +261,7 @@
   cursor: pointer;
   font-family: inherit;
 }
-.usprpa-row-5 {
+.usprpa-fila-idioma {
   display: flex;
   align-items: center;
   gap: var(--space-4);
@@ -308,23 +272,12 @@
   width: 100%;
   transition: all .15s;
 }
-.usprpa-box-29 {
+.usprpa-etiqueta-estado {
   font-size: var(--text-base);
   font-weight: 600;
   flex: 1;
 }
-.usprpa-box-30 {
-  padding: var(--space-3);
-  background: var(--accent);
-  border: none;
-  border-radius: var(--radius-md);
-  color: var(--on-accent-light);
-  font-size: var(--text-base);
-  font-family: inherit;
-  font-weight: 600;
-  margin-top: var(--space-1);
-}
-.usprpa-box-31 {
+.usprpa-boton-mfa {
   padding: var(--space-2) var(--space-4);
   border: none;
   border-radius: var(--radius-sm);
@@ -332,16 +285,6 @@
   cursor: pointer;
   font-family: inherit;
   font-weight: 600;
-}
-.usprpa-box-32 {
-  padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius-md);
-  border: none;
-  background: var(--accent);
-  color: var(--on-accent);
-  font-weight: 600;
-  cursor: pointer;
-  font-family: inherit;
 }
 
 /* ── Estilos estaticos extraidos de UserProfilePanel.tsx (#17) ── */
@@ -378,14 +321,6 @@
   background: var(--accent-muted);
   color: var(--accent);
 }
-.user-profile-panel-boton-ocupado {
-  cursor: wait;
-  opacity: 0.7;
-}
-.user-profile-panel-boton-libre {
-  cursor: pointer;
-  opacity: 1;
-}
 .user-profile-panel-valor-acento {
   color: var(--accent);
 }
@@ -402,10 +337,6 @@
 .user-profile-panel-muestra-normal {
   transform: scale(1);
 }
-.user-profile-panel-boton-inerte {
-  cursor: default;
-  opacity: 0.5;
-}
 .user-profile-panel-boton-secundario {
   background: var(--surface-4);
   color: var(--text-2);
@@ -413,12 +344,6 @@
 .user-profile-panel-boton-primario {
   background: var(--accent);
   color: var(--on-accent-light);
-}
-.user-profile-panel-boton-atenuado {
-  opacity: 0.6;
-}
-.user-profile-panel-boton-opaco {
-  opacity: 1;
 }
 /* <<< estilos-en-linea */
 

@@ -11,7 +11,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useListaDeUsuarios } from '../hooks/useListas'
 import { esFichaCompleta, webhooksApi, autoWorkflowsApi, gdprApi, emailApi, apiUrl } from '../services/api'
 import type { FlujoDeAutomatizacion, LimitacionRgpd, SolicitudRgpd } from '../services/api/tipos'
-import { Button, Modal, PieDeModal, Spinner, EmptyState, IconButton, Select, Input, Textarea } from '../components/ui'
+import { Button, Modal, PieDeModal, Spinner, EmptyState, IconButton, Select, Input, Textarea, Aviso } from '../components/ui'
 import Pagination from '../components/ui/Pagination'
 import type { AxiosResponse } from 'axios'
 import { History, Pencil, Plus, RefreshCw, ShieldCheck, Trash2, Webhook } from 'lucide-react'
@@ -58,11 +58,10 @@ export function WebhooksTab({ showCreate, setShowCreate }: AltaProps) {
   return (
     <div>
       {secreto && (
-        <div className="ent-card-9">
-          <div className="ent-box-22">{t('pagina_ent.secreto_del_webhook')}</div>
-          <code className="ds-codigo ent-card-10">{secreto}</code>
-          <div className="ent-cerrar-clave"><Button size="sm" variant="secondary" onClick={() => setSecreto(null)}>{t('pagina_ent.cerrar')}</Button></div>
-        </div>
+        <Aviso tono="exito" titulo={t('pagina_ent.secreto_del_webhook')}
+          accion={<Button size="sm" variant="secondary" onClick={() => setSecreto(null)}>{t('pagina_ent.cerrar')}</Button>}>
+          <code className="ds-codigo ent-codigo-clave-nueva">{secreto}</code>
+        </Aviso>
       )}
       <div className="ent-card">
         {traducir('enterprise.los_webhooks_entrantes_permiten_que_sistemas_externos')}
@@ -72,10 +71,10 @@ export function WebhooksTab({ showCreate, setShowCreate }: AltaProps) {
           action={<Button icon={<Plus />} onClick={() => setShowCreate(true)}>{traducir('enterprise.nuevo_webhook')}</Button>} />
       ) : triggers.map(trg => (
         <div key={trg.id} className="ds-card ds-card--compacto enterprise-page-bloque-separado">
-          <div className="ent-row-2">
+          <div className="ent-cabecera-fila">
             <div className="u-min0">
               <div className="ent-box">{trg.name}</div>
-              <code className="ds-codigo ent-card-2">POST {apiUrl(trg.endpoint)}</code>
+              <code className="ds-codigo ent-codigo-endpoint">POST {apiUrl(trg.endpoint)}</code>
               <span className="ent-label">{t('pagina_ent.disparos', { n: trg.fire_count })}</span>
               <div className="u-text2-sm">
                 {t('pagina_ent.workflow')}: {workflows.find(w => w.id === trg.workflow_id)?.name ?? traducir('enterprise.sin_workflow')}
@@ -110,7 +109,7 @@ export function WebhooksTab({ showCreate, setShowCreate }: AltaProps) {
                 <option value="">{traducir('enterprise.sin_workflow')}</option>
                 {workflows.map(w => <option key={w.id} value={w.id}>{w.name}</option>)}
               </Select>
-            <div className="ent-card-3">
+            <div className="ent-panel-instrucciones">
               {t('pagina_ent.url')}{' '}<code className="ds-codigo">POST {apiUrl(`/webhooks/fire/${form.slug || 'tu-slug'}`)}</code>
             </div>
             <PieDeModal>
@@ -190,9 +189,9 @@ export function GDPRTab({ showCreate, setShowCreate }: AltaProps) {
 
   return (
     <div>
-      <div className="ent-card-4">
+      <Aviso tono="aviso" className="ent-aviso-rgpd">
         {traducir('enterprise.gestion_de_solicitudes_rgpd_plazo_maximo_de')}
-      </div>
+      </Aviso>
       {isLoading ? <Spinner /> : requests.length === 0 ? (
         <EmptyState icon={<ShieldCheck />} title={traducir('enterprise.sin_solicitudes_rgpd')} description={t('pagina_ent.no_hay_solicitudes_de_privacidad_registradas')}
           action={<Button icon={<Plus />} onClick={() => setShowCreate(true)}>{traducir('enterprise.nueva_solicitud')}</Button>} />
@@ -200,10 +199,10 @@ export function GDPRTab({ showCreate, setShowCreate }: AltaProps) {
         <div className="ds-card ds-card--plano enterprise-page-tabla-desplazable">
           {requests.map(r => (
             <div key={r.id} className="ent-grid">
-              <span className="ent-label-3">{TYPE_LABELS[r.request_type] || r.request_type}</span>
-              <span className="ent-label-3 enterprise-page-valor-coloreado" style={{ '--enterprise-page-color': STATUS_COLORS[r.status] || 'var(--text-2)' } as CSSProperties}>{t(`pagina_ent.rgpd_estado_${r.status}`)}</span>
+              <span className="ent-etiqueta-tipo">{TYPE_LABELS[r.request_type] || r.request_type}</span>
+              <span className="ent-etiqueta-tipo enterprise-page-valor-coloreado" style={{ '--enterprise-page-color': STATUS_COLORS[r.status] || 'var(--text-2)' } as CSSProperties}>{t(`pagina_ent.rgpd_estado_${r.status}`)}</span>
               <div>
-                <div className="ent-box-3">{r.subject_bi ? t('pagina_ent.rgpd_interesado_bi') : r.subject_deleted ? t('pagina_ent.rgpd_persona_eliminada') : r.subject_name}</div>
+                <div className="ent-nombre-plantilla">{r.subject_bi ? t('pagina_ent.rgpd_interesado_bi') : r.subject_deleted ? t('pagina_ent.rgpd_persona_eliminada') : r.subject_name}</div>
                 {r.subject_email && <div className="u-text2-xs">{r.subject_email}</div>}
                 {r.notes && <div className="u-text2-xs">{r.notes}</div>}
               </div>
@@ -222,12 +221,12 @@ export function GDPRTab({ showCreate, setShowCreate }: AltaProps) {
       {paginas > 1 && <Pagination page={page} totalPages={paginas} onChange={setPage} />}
       {limitaciones.length > 0 && (
         <div className="ds-card ds-card--plano enterprise-page-tabla-desplazable">
-          <div className="ent-box-4">{t('pagina_ent.rgpd_limitaciones_vigentes')}</div>
+          <div className="ent-texto-rgpd">{t('pagina_ent.rgpd_limitaciones_vigentes')}</div>
           {limitaciones.map(l => (
             <div key={l.id} className="ent-grid">
-              <span className="ent-label-3">{TYPE_LABELS.restriction}</span>
+              <span className="ent-etiqueta-tipo">{TYPE_LABELS.restriction}</span>
               <div>
-                <div className="ent-box-3">{l.subject_label || t('pagina_ent.rgpd_interesado_bi')}</div>
+                <div className="ent-nombre-plantilla">{l.subject_label || t('pagina_ent.rgpd_interesado_bi')}</div>
                 {l.motivo && <div className="u-text2-xs">{l.motivo}</div>}
               </div>
               <span className="u-text2-sm">{t('pagina_ent.rgpd_desde', { fecha: fmtDate(l.desde) })}</span>
@@ -282,13 +281,13 @@ export function EmailTab({ showSend, setShowSend, showCreate, setShowCreate }: A
 
   return (
     <div>
-      <div className="ent-grid-2">
+      <div className="ent-rejilla-tarjetas">
         <div className="u-min0">
-          <div className="ent-box-4">{t('pagina_ent.plantillas')}{allTpl.length})</div>
+          <div className="ent-texto-rgpd">{t('pagina_ent.plantillas')}{allTpl.length})</div>
           <PlantillasDeCorreo plantillas={allTpl} />
         </div>
         <div>
-          <div className="ent-box-4">{traducir('enterprise.historial_de_envios')}</div>
+          <div className="ent-texto-rgpd">{traducir('enterprise.historial_de_envios')}</div>
           <EnviosDeCorreo />
         </div>
       </div>

@@ -378,7 +378,7 @@ function Pedir({ cid, onClose }: { cid: string; onClose: () => void }) {
         )}
         <Input label={t('internos.titulo')} required value={f.title} onChange={set('title')} />
         <Textarea label={t('internos.descripcion')} required value={f.description} onChange={set('description')} rows={4} />
-        <div className="int-rejilla">
+        <div className="ui-rejilla-campos int-rejilla">
           <Input label={t('internos.presupuesto_estimado')} type="number" min={0} step="any" value={f.estimated_budget} onChange={set('estimated_budget')} />
           <Input label={t('internos.inicio_deseado')} type="date" value={f.wanted_start} onChange={set('wanted_start')} />
           <Input label={t('internos.fin_deseado')} type="date" value={f.wanted_end} onChange={set('wanted_end')} />

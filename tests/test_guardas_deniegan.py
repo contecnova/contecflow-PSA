@@ -358,7 +358,23 @@ RUTAS = _rutas_guardadas()
 # recurrentes pasan de reservas.* a facturacion.gestionar sin cambiar el recuento. Antes 1702.
 # 21-12-2026 (PENDIENTE 94): -1 = POST /automations/test-trigger (automatizacion.gestionar), falso endpoint «test
 # only» retirado. Antes 1705.
-RUTAS_ESPERADAS = 1704
+# 21-12-2026 (PENDIENTE 97): +2 = GET y PUT /settings/portal-languages (org.administrar), idiomas del portal
+# por empresa. Antes 1704.
+# 21-12-2026 (PENDIENTE 96): +2 = POST y DELETE /orgs/{org_id}/branding/logotipo (org.administrar), logotipo de la
+# empresa (el GET de la imagen va con sesión y `assert_org_id_is_own`, sin capacidad: no cuenta). Antes 1706.
+# 21-12-2026 (PENDIENTE 98): +8 = POST …/import/preview y …/import/confirm de /clients (clientes.gestionar), /users
+# (personas.administrar), /projects (proyectos.dirigir) y /sd/cmdb (cmdb.gestionar): importar desde Excel (los GET
+# de la plantilla no cuentan). Antes 1708.
+# 21-12-2026 (PENDIENTE 99): -2 = fuera POST /billing-reports/import/validate y /import/execute
+# (integraciones.importar, la importación CSV antigua). Las nuevas de imputaciones (/imputations/import/preview y
+# /confirm: solo sesión, como POST /imputations) y gastos (/expenses/import/*: gastos.trabajar, de todos los roles)
+# no se sondean; las de clientes pasan de clientes.gestionar a clientes.dirigir (siguen sondeándose con empleado).
+# Medido en la prueba final: 1713, no 1714 (el +2 del 97 contaba el GET de /settings/portal-languages, y aquí
+# solo cuentan las escrituras: era +1). Antes 1716.
+RUTAS_ESPERADAS = 1713
+# Anterior: 1714
+# Anterior: 1716
+# Anterior: 1708
 # Anterior: 1705
 # Anterior: 1702
 # Anterior: 1671

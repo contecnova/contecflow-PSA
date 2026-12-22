@@ -4,6 +4,180 @@ Cambios que afectan a quien implanta, configura o usa contecflow, de lo más rec
 
 Para actualizar una instalación: [README §11](README.md#11-actualizar-a-una-versión-nueva) y [docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
+## 21-12-2026 — Importar desde Excel (PENDIENTE 98 y 99)
+
+- **Importar** en las listas de Clientes, Proyectos, CMDB y Configuración › Usuarios y roles: carga desde un Excel
+  (.xlsx) de **clientes y contactos**, **personas** (rol, departamento y responsable), **proyectos y tareas** y
+  **activos de la CMDB**. Plantilla con la cabecera en el idioma de quien la pide (es, en o zh), una fila de ejemplo y
+  la hoja «Valores admitidos». La revisión no guarda nada: por fila, nueva, ya existe (no se duplica) o con errores
+  (columna y motivo traducidos); las referencias van por código, nombre, NIF o correo, nunca por identificador.
+- Al importar: una sola transacción (todas las filas nuevas o ninguna; si una falla, dice cuál), con los servicios de
+  alta de cada ficha (validaciones, numeración, cupos del plan, permisos) y un `CREATE` por registro en la cadena de
+  auditoría (`origen: importacion`) más un `IMPORT` con el resumen. El fichero no se guarda (el de personas lleva datos
+  personales y se avisa).
+- **Una sola importación (PENDIENTE 99).** Dos tipos más, los que solo tenía la importación CSV antigua:
+  **imputaciones de horas** (fecha, proyecto y tarea por su código, horas, descripción, facturable, tipo de trabajo) y
+  **gastos** (fecha, categoría del catálogo de la empresa por su nombre o clave, descripción, importe, moneda, proyecto,
+  facturable, país, ciudad, notas). Son **de quien importa**, como su alta a mano: cada fila pasa por
+  `crear_imputacion_validada` (cierre de periodo, fecha futura, pertenencia, estado del proyecto y la tarea, tarifa,
+  topes diario y semanal, duplicados, horas extra, coste congelado y hoja semanal) o por `create_expense_record`
+  (importe > 0, proyecto cerrado o inactivo, externos solo en sus proyectos, numeración EXP); los gastos entran en
+  **borrador** y las políticas y la aprobación se aplican al enviarlos desde «Mis gastos». La vista previa ya aplica
+  esas reglas sin guardar (fecha, pertenencia y estados, horas, importe, moneda, categoría).
+- Botón **Importar** también en **Tiempo** (`/time`, mis imputaciones) y **Gastos** (`/expenses`, mis gastos).
+- **Ajustes › Importar datos** pasa a ser el lanzador del mismo asistente para los seis tipos (cada uno solo para quien
+  puede darlo de alta a mano), con el **historial**: cada importación confirmada (o que no entra) deja su trabajo en
+  `import_jobs` con el tipo, las filas, lo dado de alta, los errores (código traducible), quién y cuándo; sin el
+  fichero ni su nombre. Mismo menú, misma ruta y mismos roles que antes.
+- **Permisos coherentes:** importar cada tipo pide exactamente lo mismo que darlo de alta. Clientes pasa de
+  `clientes.gestionar` (jefes de equipo y RRHH veían el botón y cada fila fallaba: el alta es de admin y PM) a
+  `clientes.dirigir`; imputaciones, solo la sesión (como `POST /imputations`); gastos, `gastos.trabajar` (como
+  `POST /expenses`).
+- Documentación: [docs/IMPORTAR_DESDE_EXCEL.md](docs/IMPORTAR_DESDE_EXCEL.md); UAT-CLI-156/157, UAT-PRY-357/358,
+  UAT-SOP-104, UAT-CFG-303/304 y (99) UAT-MIT-266/267 (imputaciones y gastos), UAT-CFG-137 (pantalla lanzadora e
+  historial; antes, la CSV) y UAT-CLI-157 (permiso de clientes); manual `/ayuda` «Importar desde Excel» (ahora para
+  todos: también horas y gastos propios) e «Integraciones» (es; en y zh traducidas a mano, «sin revisar»);
+  `docs/INVENTARIO_GRC_BPM.md` §7.51 y `docs/BPM.md` §33.
+
+### Avisos al actualizar
+
+- **Sin migración.**
+- Rutas nuevas (12): `GET …/import/template`, `POST …/import/preview` y `POST …/import/confirm` (multipart, campo
+  `file`) bajo `/clients` (`clientes.gestionar`; desde el 99, `clientes.dirigir`), `/users` (`personas.administrar`), `/projects` (`proyectos.dirigir`)
+  y `/sd/cmdb` (`cmdb.gestionar`).
+- Ajustes nuevos: `IMPORTAR_MAX_FILAS` (2000) e `IMPORTAR_MAX_MB` (5).
+- Códigos de error nuevos `importar_*` (13), en es, en y zh.
+- La lectura de .xlsx de las tablas de referencia de las políticas pasa al lector común
+  (`app/services/importacion/lector.py`): mismo resultado, 422 `fichero_ilegible` si está dañado.
+- **Se retira la importación CSV antigua (PENDIENTE 99)**: fuera `GET /billing-reports/import/template/{entity_type}`,
+  `POST /billing-reports/import/validate` y `POST /billing-reports/import/execute` (insertaban por debajo, sin los
+  servicios de alta), su servicio `app/services/billing_reports_service/importacion.py`, el perfil de subida
+  `CSV_IMPORT` y `importApi` del frontend. Quien las llamara por la API pasa a las de Excel de cada tipo
+  (`…/import/template|preview|confirm`). Los proyectos, tareas y personas antes importables por CSV tienen ya su
+  importación desde Excel; las imputaciones y gastos ya no se importan en nombre de otra persona (el alta a mano
+  tampoco lo permite).
+- Se queda `GET /billing-reports/import/jobs` (`integraciones.importar`), ahora con `created_by_name`, `creados` y
+  `repetidas`; los trabajos antiguos siguen visibles (su tipo en inglés: projects, tasks, users, imputations, expenses).
+- Rutas nuevas (99, 6): `GET /imputations/import/template`, `POST /imputations/import/preview` y `/confirm` (solo
+  sesión) y `GET /expenses/import/template`, `POST /expenses/import/preview` y `/confirm` (`gastos.trabajar`). Las 3 de
+  `/clients/import` pasan de `clientes.gestionar` a `clientes.dirigir`.
+- Ajuste nuevo (99): `IMPORTAR_ERRORES_EN_HISTORIAL` (50), errores que guarda como mucho el historial de cada
+  importación. **Sin migración** (la tabla `import_jobs` ya existía).
+
+## 21-12-2026 — Restos del 95 (PENDIENTE 99, migración 381)
+
+- **Correo o usuario de otra empresa → 409, no 500.** Dar de alta (pantalla, SCIM, externos) o cambiar el correo de una
+  persona al de alguien de otra empresa acababa en `IntegrityError` (500): las comprobaciones solo ven a las personas de
+  la empresa propia. Ahora lo frena el índice único dentro de un punto de guardado (`user_service.guardar_usuario`) y
+  responde 409 `email_ya_registrado` / `usuario_ya_existe`, sin decir de quién es; en un trabajador subcontratado el
+  correo simplemente no cambia.
+- **Migración 381:** crea los índices `ix_portal_api_claves_creado_por` e `ix_portal_integraciones_creado_por`, que el
+  modelo declaraba desde el 13-12 y la 340 no creaba (la paridad Alembic ↔ modelos en PostgreSQL daba 2 diferencias
+  reales). La 379 (reglas SoD) quedó probada en PostgreSQL: sube y las pruebas de RLS pasan.
+- **Idioma por defecto del portal en la ficha del cliente:** solo ofrece los idiomas activos de la empresa (PENDIENTE 97);
+  uno inactivo → 422 `portal_idioma_por_defecto_inactivo`.
+- **Catálogo de errores:** 21 códigos y 1 entidad escritos a mano dentro del bloque generado pasan a su fuente
+  (`scripts/codemods/errores_con_codigo/restos_a_mano_2026_12_21.json`): `--sincronizar` ya no se para.
+- **Clases CSS sin significado (resto del 95):** 1.819 clases `-box-N`, `-row-N`, `-txt-N`, `-grid-N`… pasan a nombres que
+  dicen qué son (`.grc-fila-capa`, `.portui-barra-superior`…) en CSS, JSX, pruebas y e2e; se borran 281 reglas CSS sin ningún uso
+  y se fusionan 8 reglas idénticas. Solo cambia el nombre: sin cambios visibles.
+- **Piezas hechas a mano → kit (resto del 95):** pies, botones, barras, celdas, insignias, avisos, esqueletos y
+  rejillas con CSS propio pasan a `PieDeModal` (nuevo `enLinea`), `Button`/`IconButton`/`Tabs`/`Segmentado`/`Chip`,
+  `BarraDeProgreso` (nueva; `LoadBar` la usa), la densidad de la tabla, `StatusBadge`, `Aviso`, `Esqueleto` y
+  `ui-rejilla-campos`; se borran 219 clases CSS muertas en 77 hojas y el relleno propio de 122 clases de celda. Vigilante
+  nuevo `piezas` (6 reglas a 0) y sexta regla de rejillas (GUIA_DE_DISENO §8.12). Mismo aspecto con los tokens del kit.
+- **Vigilante del kit a 0 tras el renombrado (22-12):** los nombres nuevos destaparon 14 piezas a mano y pasan al kit,
+  sin tocar reglas ni cupos: botones de la cabecera del chat flotante → `IconButton variante="caja" tamano="xs"`;
+  «Crear» y «Comando de voz» de la barra superior y «Crear» del portal → `IconButton variante="caja"` (32 px; solo el
+  color propio en la hoja); «Cerrar sesión» y «Desplegar menú» del lateral del portal → `Button secondary` e
+  `IconButton caja md`; «Esc» de la búsqueda global → `Button secondary sm` (con nombre accesible); «Descargar» de
+  documentos del portal → `EnlaceBoton`; interruptor «Facturable» de Imputar → `Switch`; acciones de la ficha de
+  factura → `footer` del `Modal` (Borrar a la izquierda, principal al final); casillas NPS al `--alto-control`; trampa
+  del acceso → `u-sr-only`; el círculo del micrófono se llama `vocomo-indicador-microfono` (no es un botón); iconos
+  sin `size` dentro de botones y sin `size` en el pie en línea del RGPD del portal. Se borra el CSS muerto.
+- **La baja de una empresa borra también sus ficheros (RGPD).** La purga tras la cuarentena borraba todas sus filas y
+  dejaba en los almacenes sus documentos y versiones, adjuntos del chat, logotipo, actas, justificantes, informes y
+  certificados del portal y audio de reuniones. Ahora (`app/services/ficheros_de_empresa.py`), antes de borrar las
+  filas recoge las claves de las 7 columnas que las guardan (lista única `COLUMNAS_CON_FICHERO`, una consulta por
+  tabla) y sus destinos (también su S3 propio); tras el `commit` las borra en todos los destinos y barre sus carpetas
+  (`documents/<empresa>/`, `portal_valor/<empresa>/`, las del chat y las de reuniones) con `delete_prefix` nuevo en
+  disco y S3 (`list_objects_v2` paginado + `delete_objects`). Una clave que también apunta otra empresa no se toca. Un
+  fichero que falla no deshace la purga: queda en el registro con su clave, se cuenta y la tarea diaria no queda en
+  SUCCESS. El resumen (filas y ficheros: borrados, en carpetas, fallidos, compartidos) va al registro y al resultado
+  de la tarea. Con un bloqueo legal activo no se borra nada. Las grabaciones del portal guardadas en el servidor llevan
+  ya la empresa en la clave. Vigilante: `tests/test_ficheros_de_empresa_99.py` (columna con nombre de clave sin
+  declarar, o fichero nuevo que escribe en un almacén sin decir dónde guarda la clave).
+
+- **Arreglos que destapó la prueba final:**
+  - Rectificativas: aprobar una rectificativa de hoy desde la bandeja entre la medianoche local y la UTC daba «fecha
+    no válida» (se comparaba con el día UTC del servidor); ahora cuenta el día de la empresa.
+  - Importar desde Excel: con SQLite, soltar el punto de guardado de un alta confirmaba lo anterior y rompía el «todo
+    o nada»; la importación va dentro de un punto de guardado exterior. Un fallo no previsto en una fila da 422 con su
+    fila (antes 500) y la vista previa enseña todos los errores de cada fila a la vez.
+  - Ciclos de imports cortados (cobros ↔ rectificativas, presupuestos, importación) y el mes en curso de los
+    presupuestos en `presupuestos_mes`; reservas recurrentes con la capacidad literal del catálogo.
+  - `scripts/probar_lo_tocado.py`: eslint por tandas (con cientos de ficheros Windows cortaba la línea de comandos).
+
+### Avisos al actualizar
+
+- `alembic upgrade head` (381): solo crea dos índices; sin pérdida de datos.
+- Quien dependiera del 500 al repetir un correo de otra empresa recibe ahora 409.
+- `baja_de_empresa_service.purgar` devuelve ahora `{"filas": {...}, "ficheros": {...}}` (antes solo las filas por
+  tabla); cada entrada del resultado de la tarea diaria lleva además `files`. Las empresas ya purgadas antes de esta
+  versión dejaron sus ficheros: sus carpetas `documents/<id>/` se pueden borrar a mano (ya no hay fila que las use).
+
+## 21-12-2026 — Logotipo de cada empresa (PENDIENTE 96, migración 380)
+
+- **Configuración › Empresa › Marca:** cada empresa sube su logotipo (PNG, JPEG o WebP; tamaño máximo en el ajuste
+  `MARCA_LOGOTIPO_MAX_MB`, 1 MB de fábrica, también por empresa), lo cambia o lo quita. Sale en la **cabecera** de la
+  aplicación, en los **PDF** (facturas, informes tabulares y programados, cuaderno, resumen de demanda, informes y
+  certificados del portal) y en el **portal de clientes** (si la empresa cliente no tiene logotipo propio). Sin
+  logotipo, todo como antes.
+- Seguridad: se valida el tipo real por sus bytes y abriendo la imagen (SVG no: puede llevar script); el fichero va al
+  almacén de la empresa con la empresa en la ruta y solo lo sirve la API a la gente de esa empresa (otra empresa: 404)
+  y a sus clientes del portal (la empresa sale de su sesión). Subir y quitar quedan en la cadena de auditoría con tipo,
+  tamaño y huella SHA-256.
+- Rendimiento: la URL del logotipo viaja en la marca que la cabecera ya pedía (ninguna petición ni consulta más); la
+  imagen lleva versión en la URL y caché privada del navegador (`MARCA_LOGOTIPO_CACHE_S`), y los bytes van a la caché
+  común (Redis o memoria) para los PDF.
+- Documentación: UAT-CFG-300 a UAT-CFG-302 nuevos y UAT-CFG-012 y UAT-CFG-022 al día (`docs/uat/19_configuracion.md`);
+  manual `/ayuda` «Empresa» (es, en y zh, traducidas a mano y «sin revisar»); `docs/INVENTARIO_GRC_BPM.md` §7.50.
+
+### Avisos al actualizar
+
+- **Migración 380** (`380_logotipo_de_empresa`): columna `org_brandings.logo_clave` (nula). Con `downgrade`.
+- Rutas nuevas: `GET`, `POST` (multipart, campo `file`) y `DELETE /orgs/{org_id}/branding/logotipo` (subir y quitar con
+  `org.administrar`) y `GET /portal/servicio/marca/logotipo` (sesión del portal). `GET /orgs/{org_id}/branding` trae
+  `tiene_logotipo`, `logotipo_url`, `logotipo_max_mb` y `logotipo_tipos`; `GET /portal/servicio/marca` da en
+  `logo_url` la ruta del logotipo subido si lo hay (si no, el enlace externo de antes). `DELETE /orgs/{org_id}/branding`
+  borra también el fichero del logotipo.
+- Errores con código de siempre: `fichero_vacio` (400), `fichero_demasiado_grande` (413), `subida_extension_no_permitida`
+  y `subida_tipo_no_permitido` (415), `no_encontrado` (404).
+- Ajustes nuevos en `Settings`: `MARCA_LOGOTIPO_MAX_MB` (también en vivo, grupo `ui_branding`) y `MARCA_LOGOTIPO_CACHE_S`.
+
+## 21-12-2026 — Idiomas del portal por empresa (PENDIENTE 97)
+
+- **Configuración › Idiomas › Portal:** cada empresa marca cuáles de los 8 idiomas del portal de clientes ofrece
+  (al menos uno) y elige el de por defecto entre los marcados. Los idiomas de la aplicación interna (español, inglés y
+  chino) no cambian: siempre activos.
+- **Portal de clientes:** el selector de idioma solo enseña los activos. Un cliente que tenía guardado un idioma que
+  se desactiva ve el de por defecto; quien no eligió, el de su navegador si está activo y, si no, el de por defecto.
+- **Avisos y correos al cliente** (campana del portal, invitación y restablecimiento de contraseña): en su idioma si
+  está activo; si no, en el de por defecto.
+- Sin migración: dos ajustes por empresa (`PORTAL_LANGUAGES` y `PORTAL_DEFAULT_LANGUAGE`, grupo `portal_idiomas`),
+  leídos con la caché de ajustes (ninguna consulta más por petición del portal). Cambio auditado en la cadena.
+
+### Avisos al actualizar
+
+- De fábrica no cambia nada: sin elegir, el portal ofrece los 8 idiomas.
+- Nuevas rutas `GET` y `PUT /settings/portal-languages` (capacidad `org.administrar`). El `PUT` guarda los dos ajustes a
+  la vez y responde 422 con código (`portal_idiomas_sin_activos`, `portal_idioma_por_defecto_inactivo`,
+  `portal_idioma_no_admitido`); por `PUT /settings/runtime/portal_idiomas/{clave}` rige la misma regla.
+- `/portal/auth/me` y la entrada al portal traen `idiomas_activos` e `idioma_por_defecto`; `language`,
+  `idioma_de_la_empresa` e `idioma_de_la_instalacion` salen ya dentro de los activos. El eslabón de la empresa es el
+  idioma del portal de la empresa cliente si está activo y, si no, el de por defecto del portal (antes podía ser
+  cualquiera de los 8).
+
 ## 21-12-2026 — Reglas SoD con código y nombre (migración 379)
 
 - **GRC › Separación de funciones:** cada regla tiene código (SOD-001…, con su serie en Configuración › Numeración),

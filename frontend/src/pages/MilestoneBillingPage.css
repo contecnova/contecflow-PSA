@@ -135,8 +135,4 @@
   flex-direction: column;
   gap: var(--space-3);
 }
-.mbill-form__dos {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
-  gap: var(--space-3);
-}
+.mbill-form__dos { --ancho-min-campo: 180px; }

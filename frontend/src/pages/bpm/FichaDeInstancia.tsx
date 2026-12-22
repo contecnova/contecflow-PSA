@@ -151,7 +151,7 @@ function Contenido({ inst, paso, onCompletar }: { inst: InstanciaBpmn; paso: Pas
           { clave: 'cuando', etiqueta: t('bpm.ficha_iniciada'), valor: fmtDateTime(inst.started_at) },
           ...(inst.ended_at ? [{ clave: 'fin', etiqueta: t('bpm.ficha_terminada'), valor: fmtDateTime(inst.ended_at) }] : []),
         ]} />
-        {motivo && <div role="alert" className="bprupa-box-2">{motivo}</div>}
+        {motivo && <div role="alert" className="bprupa-mensaje-error">{motivo}</div>}
       </div>
 
       {sigue && (

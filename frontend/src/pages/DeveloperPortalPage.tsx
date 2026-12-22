@@ -6,7 +6,7 @@ import type { ChangeEvent } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { developerAppsApi, apiUrl, apiUrlAbsoluta } from '../services/api'
 import type { AplicacionOAuth, SecretoRotado } from '../services/api/tipos-plataforma'
-import { Button, Modal, EmptyState, Spinner, StatusBadge, Pulsable, useErroresDeCampo, Input, Textarea } from '../components/ui'
+import { Button, Modal, EmptyState, Spinner, StatusBadge, Pulsable, useErroresDeCampo, Input, Textarea, PieDeModal, Aviso } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { AlertTriangle, AppWindow, Code2, Copy, Plus, RotateCw } from 'lucide-react'
@@ -116,12 +116,12 @@ function AppModal({ app, onClose }: { app?: AplicacionOAuth | null; onClose: () 
             ))}
           </div>
         </div>
-        <div className="devp-row">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('developer.cancel_btn')}</Button>
           <Button onClick={() => mutate(f)} disabled={isPending || !f.name || f.scopes.length === 0} loading={isPending}>
             {isEdit ? t('developer.save_btn') : t('developer.create_btn')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -157,7 +157,7 @@ function AppDetail({ app, onClose, onRotated }: { app: AplicacionOAuth; onClose:
         </div>
         <div>
           <label className="developer-portal-page-etiqueta-campo">{t('developer.client_secret')}</label>
-          <p className="devp-text-2">{t('developer.secret_not_shown')}</p>
+          <p className="devp-nota-secreto">{t('developer.secret_not_shown')}</p>
           <Button variant="secondary" icon={<RotateCw />} onClick={() => openConfirmGlobal({
             title: t('developer.rotate_confirm_title'),
             message: t('developer.rotate_confirm_message'),
@@ -174,7 +174,7 @@ function AppDetail({ app, onClose, onRotated }: { app: AplicacionOAuth; onClose:
           <label className="developer-portal-page-etiqueta-campo">{t('developer.userinfo_endpoint')}</label>
           <code className="ds-codigo ds-card ds-card--inset developer-portal-page-valor-secreto">{apiUrlAbsoluta('/developer/userinfo')}</code>
         </div>
-        <div className="devp-card-2">
+        <div className="devp-caja-credenciales">
           <strong>{t('developer.client_credentials_example')}</strong>
           <pre className="ds-codigo ds-codigo--bloque devp-box">{`POST ${apiUrl('/developer/token')}
 Content-Type: application/json
@@ -234,18 +234,18 @@ export default function DeveloperPortalPage(): JSX.Element {
         <div data-export-table="developer-apps-list" className="devp-grid">
           {apps.map(app => (
             <div key={app.id} className="ds-card">
-              <div className="devp-row-2">
-                <div className="devp-box-2">{app.name}</div>
+              <div className="devp-cabecera-aplicacion">
+                <div className="devp-nombre-aplicacion">{app.name}</div>
                 <StatusBadge kind={app.is_active ? 'success' : 'neutral'}>{app.is_active ? t('developer.app_card_active') : t('developer.app_card_inactive')}</StatusBadge>
               </div>
-              {app.description && <p className="devp-text-3">{app.description}</p>}
+              {app.description && <p className="devp-descripcion-aplicacion">{app.description}</p>}
               <div className="u-mb-10">
-                <div className="devp-box-3">{t('developer.client_id')}</div>
+                <div className="devp-rotulo-cliente">{t('developer.client_id')}</div>
                 <code className="ds-codigo u-text2-mono-xs">{app.client_id}</code>
               </div>
-              <div className="devp-row-3">
+              <div className="devp-fila-ambitos">
                 {app.scopes?.map(s => (
-                  <span key={s} className="devp-card-4">{AVAILABLE_SCOPES.includes(s) ? t(`developer.scope_${s}`) : s}</span>
+                  <StatusBadge caps={false} key={s}>{AVAILABLE_SCOPES.includes(s) ? t(`developer.scope_${s}`) : s}</StatusBadge>
                 ))}
               </div>
               <div className="u-wrap-8">
@@ -268,13 +268,10 @@ export default function DeveloperPortalPage(): JSX.Element {
       {rotatedSecret && (
         <Modal open title={t('developer.new_secret_generated')} onClose={() => { setRotatedSecret(null); setViewCreds(null) }} size="sm">
           <div className="u-stack-12">
-            <div className="devp-card-5">
-              <p className="devp-text-4">
-                <AlertTriangle size={14} aria-hidden /> {t('developer.save_new_secret')}
-              </p>
+            <Aviso tono="aviso" titulo={t('developer.save_new_secret')}>
               <label className="developer-portal-page-etiqueta-credencial">{t('developer.client_secret')}</label>
               <code className="ds-codigo ds-card ds-card--inset developer-portal-page-valor-secreto">{rotatedSecret.client_secret}</code>
-            </div>
+            </Aviso>
             <Button onClick={() => { setRotatedSecret(null); setViewCreds(null) }}>{t('developer.understood_btn')}</Button>
           </div>
         </Modal>

@@ -96,7 +96,7 @@ export function EscalationConfig() {
 
   return (
     <div className="u-stack-20">
-      <div className="coesya-row-1">
+      <div className="coesya-fila-chips">
         <div className="coesya-intro">{t('sd_cfg.esc_intro')}</div>
         <Button icon={<Plus />} onClick={() => setEditando('nueva')}>{t('sd_cfg.esc_new')}</Button>
       </div>
@@ -287,7 +287,7 @@ export function NotificationsConfig() {
 
   return (
     <div className="u-stack-20">
-      <div className="coesya-row-1">
+      <div className="coesya-fila-chips">
         <div className="coesya-intro">{t('sd_cfg.ntf_intro')}</div>
         <div role="group" aria-label={t('sd_cfg.ntf_language')} className="u-row-6">
           {idiomas.map(i => <Chip key={i} activo={idioma === i} onClick={() => setIdioma(i)}>{i.toUpperCase()}</Chip>)}
@@ -374,7 +374,7 @@ function FormularioAviso({ texto, pendiente, onCancelar, onGuardar, onRestaurar 
   }
 
   return (
-    <div className="coesya-grid-1">
+    <div className="ui-rejilla-campos coesya-rejilla-campos">
       <div className="u-stack-12">
         <div>
           <Input label={t('sd_cfg.ntf_subject')} id="ntf-subject" aria-label={t('sd_cfg.ntf_subject')} value={subject} onChange={e => setSubject(e.target.value)} />

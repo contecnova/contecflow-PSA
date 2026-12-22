@@ -1,11 +1,11 @@
 import { openConfirmGlobal } from '../context/ConfirmContext'
 import { extractErr, fmtNumber, formatearMoneda, localeActivo } from '../utils/helpers'
-import { useState, type CSSProperties } from 'react'
+import { useState } from 'react'
 import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { predictiveObservabilityApi, aiProvidersApi } from '../services/api'
 import type { ProveedorIa as AiProvider, CatalogoIa as ProviderCatalog, EstadisticasIa as AiStats, DiagnosticoIa as Diagnostics } from '../services/api/tipos-grc'
-import { Button, Spinner, Tabs, Page, KpiCard, EmptyState, EstadoDeError, StatusBadge, SelectorDePeriodo, IconButton } from '../components/ui'
+import { Button, Spinner, Tabs, Page, KpiCard, EmptyState, EstadoDeError, StatusBadge, SelectorDePeriodo, IconButton, BarraDeProgreso } from '../components/ui'
 import { sanitizeUrl } from '../utils/security'
 import { usePeriodo } from '../hooks/usePeriodo'
 import { CON_HORA, codigoDeErrorDePeriodo } from '../utils/periodo'
@@ -368,9 +368,7 @@ export default function AIHubPage(): JSX.Element {
                           <span className="u-text2">{traducir('aihub.score_de_salud')}</span>
                           <span className="aih-score-value">{fmtNumber(data.score * 100, 0)}%</span>
                         </div>
-                        <div className="aih-bar" role="progressbar" aria-label={traducir('aihub.score_de_salud')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.min(data.score * 100, 100))}>
-                          <div className="aih-bar-fill" style={{ '--pct': `${Math.min(data.score * 100, 100)}%` } as CSSProperties} />
-                        </div>
+                        <BarraDeProgreso valor={Math.min(data.score * 100, 100)} color="var(--aih-color, var(--accent))" etiqueta={traducir('aihub.score_de_salud')} />
                       </div>
                     )}
                     <div className="aih-facts">

@@ -21,13 +21,13 @@ export default function LlamadasDelWebhook({ id }: { id: string }) {
   if (isLoading) return <Spinner />
   if (!llamadas.length) return <EmptyState compacto title={t('enterprise.sin_llamadas_aun')} />
   return (
-    <div className="ent-box-2">
+    <div className="ent-pie-llamadas">
       {llamadas.map(l => (
         <details key={l.id}>
-          <summary className="ent-row-3">
+          <summary className="ent-resumen-llamada">
             <span className={l.status === 'ok' || l.status === 'pendiente' ? 'enterprise-page-estado-ok' : 'enterprise-page-estado-error'}>{t(ETIQUETA[l.status] ?? 'pagina_ent.llamada_error')}</span>
             <span className="u-text2">{fmtDateTime(l.received_at)}</span>
-            <span className="ent-label-2">{l.error ? t(`err_srv.${l.error}`, l.error) : l.payload_preview}</span>
+            <span className="ent-mensaje-error-llamada">{l.error ? t(`err_srv.${l.error}`, l.error) : l.payload_preview}</span>
           </summary>
           {l.error && <p className="u-danger">{t(`err_srv.${l.error}`, l.error)}</p>}
           {!!l.intentos && l.intentos > 1 && <p className="u-text2-sm">{t('pagina_ent.llamada_intentos', { n: l.intentos })}</p>}

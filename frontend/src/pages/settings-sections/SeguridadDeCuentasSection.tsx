@@ -116,7 +116,7 @@ function PoliticaPanel() {
       )}
       {BLOQUES.map(b => (
         <Section key={b.id} title={t(`seguridad_cuentas.b_${b.id}`)} subtitle={t(`seguridad_cuentas.b_${b.id}_d`)}>
-          <div className="segc-campos">
+          <div className="ui-rejilla-campos segc-campos">
             {b.campos.map(c => {
               const v = valor(c)
               const rec = d.recommended[c]

@@ -19,6 +19,10 @@
     "en": "sin_revisar",
     "zh": "sin_revisar"
   },
+  "admin-integraciones": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
   "admin-personas-y-permisos": {
     "en": "sin_revisar",
     "zh": "sin_revisar"
@@ -136,6 +140,10 @@
     "zh": "sin_revisar"
   },
   "gestionar-el-portal": {
+    "en": "sin_revisar",
+    "zh": "sin_revisar"
+  },
+  "importar-desde-excel": {
     "en": "sin_revisar",
     "zh": "sin_revisar"
   },

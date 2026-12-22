@@ -1,7 +1,7 @@
 """
 billing_reports_service — business logic extracted from billing_reports.py router.
 Covers: invoice helpers, SLA helpers, workflow/scheduled-report
-serializers, SmartMatch, template instantiation, bulk import helpers.
+serializers, SmartMatch, template instantiation.
 
 Auditoria 2026-11 (#24): eran 1959 lineas en un fichero. Se partio en
 submodulos por responsabilidad, sin cambiar el codigo:
@@ -13,7 +13,7 @@ submodulos por responsabilidad, sin cambiar el codigo:
 - `workflows`: Flujos de automatizacion: alta, edicion, listado y serializacion.
 - `plantillas`: Plantillas de proyecto: alta, listado e instanciacion.
 - `smartmatch`: SmartMatch: puntuacion de candidatos por habilidades y disponibilidad.
-- `importacion`: Importacion de datos por CSV: plantillas, validacion y ejecucion.
+- (PENDIENTE 99, 21-12-2026: fuera `importacion`, la importacion CSV antigua; ahora `app/services/importacion/`.)
 """
 
 from app.services.billing_reports_service._comun import (  # noqa: F401
@@ -93,27 +93,6 @@ from app.services.billing_reports_service.smartmatch import (  # noqa: F401
     _mapas_de_habilidades,
     _puntuar_candidato,
     smartmatch,
-)
-
-from app.services.billing_reports_service.importacion import (  # noqa: F401
-    IMPORT_TEMPLATES,
-    MAX_IMPORT_BYTES,
-    _CAMPOS_OBLIGATORIOS,
-    _CAMPOS_NUMERICOS,
-    _FILAS_QUE_SE_VALIDAN,
-    _errores_de_fila,
-    _leer_csv,
-    validate_import_csv,
-    _FilaRechazada,
-    _defectos_de_proyecto,
-    _crear_proyecto,
-    _crear_usuario,
-    _crear_imputacion,
-    _CONSTRUCTORES,
-    _PREPARACION,
-    _importar_filas,
-    _estado_del_trabajo,
-    execute_import_csv,
 )
 
 from app.services.audit import audit_log  # noqa: F401

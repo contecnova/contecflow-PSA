@@ -274,18 +274,18 @@ export default function AIInlineEditor({ value, onChange, rows = 4, placeholder,
   });
 
   return (
-    <div className="aiinedit-box-1" ref={cajaRef}>
+    <div className="aiinedit-envoltorio" ref={cajaRef}>
       <Textarea id={inputId} ref={textareaRef} value={value} onChange={handleChange} onKeyDown={handleKeyDown} rows={rows} aria-label={ariaLabel} placeholder={placeholder || t('ai_inline.default_placeholder')} disabled={disabled || loading} style={style} inputClassName={`${className ?? 'ai-inline-editor-campo'} ${loading ? 'ai-inline-editor-campo--cargando' : ''}`} />
 
       {/* Loading overlay */}
       {loading && (
-        <div className="aiinedit-box-2" aria-live="polite">
+        <div className="aiinedit-indicador-estado" aria-live="polite">
           {t('ai_inline.processing')}
         </div>
       )}
 
       {anterior !== null && !loading && (
-        <div className="aiinedit-row-1">
+        <div className="aiinedit-pista-pie">
           <span>{t('ai_inline.aplicado')}</span>
           <Button variant="link" size="sm" onClick={() => { onChange(anterior); setAnterior(null) }}>
             {t('ai_inline.deshacer')}
@@ -295,10 +295,10 @@ export default function AIInlineEditor({ value, onChange, rows = 4, placeholder,
 
       {/* Error */}
       {error && (
-        <div className="aiinedit-row-2" role="alert">
+        <div className="aiinedit-mensaje-error" role="alert">
           <span className="aiinedit-msg"><AlertTriangle size={14} aria-hidden="true" /> <span>{error}</span></span>
           <IconButton onClick={() => setError('')} ariaLabel={t('traduccion_ui.editor.cerrar_aviso')}
-            className="aiinedit-box-4">
+            className="aiinedit-boton-peligro">
             <X size={14} aria-hidden="true" />
           </IconButton>
         </div>
@@ -309,7 +309,7 @@ export default function AIInlineEditor({ value, onChange, rows = 4, placeholder,
         <div className="aiinedit-row-aviso" role="status">
           <span className="aiinedit-msg"><Info size={14} aria-hidden="true" /> <span>{aviso}</span></span>
           <IconButton onClick={() => setAviso('')} ariaLabel={t('traduccion_ui.editor.cerrar_aviso')}
-            className="aiinedit-box-4 aiinedit-box-4--neutro">
+            className="aiinedit-boton-peligro aiinedit-boton-peligro--neutro">
             <X size={14} aria-hidden="true" />
           </IconButton>
         </div>
@@ -318,10 +318,10 @@ export default function AIInlineEditor({ value, onChange, rows = 4, placeholder,
       {/* Command palette */}
       {palette && submenu === 'comandos' && filtered.length > 0 && (
         <div className="ai-inline-editor-paleta" role="menu" aria-label={t('ai_inline.commands_title')}>
-          <div className="aiinedit-row-3">
-            <Sparkles size={14} aria-hidden="true" /> <strong className="aiinedit-txt-1">{t('ai_inline.commands_title')}</strong>
+          <div className="aiinedit-cabecera-comandos">
+            <Sparkles size={14} aria-hidden="true" /> <strong className="aiinedit-titulo-comandos">{t('ai_inline.commands_title')}</strong>
             {filter && <span>- {t('ai_inline.searching')} &quot;{filter}&quot;</span>}
-            <span className="aiinedit-box-5">{t('ai_inline.esc_cancel')}</span>
+            <span className="aiinedit-atajo-cancelar">{t('ai_inline.esc_cancel')}</span>
           </div>
           {filtered.map(cmd => (
             <IconButton
@@ -331,12 +331,12 @@ export default function AIInlineEditor({ value, onChange, rows = 4, placeholder,
               title={t(`traduccion_ui.editor.hint.${cmd.id}`)}
               aria-haspopup={cmd.id === 'traducir' ? 'menu' : undefined}
               onMouseDown={(e) => { e.preventDefault(); if (cmd.id === 'traducir') abrirIdiomas(); else runCommand(cmd.id); }}
-              className="aiinedit-row-4"
+              className="aiinedit-fila-comando"
             >
-              <span className="aiinedit-box-6">{cmd.icono}</span>
+              <span className="aiinedit-icono-comando">{cmd.icono}</span>
               <div>
-                <div className="aiinedit-txt-2">{t(`traduccion_ui.editor.cmd.${cmd.id}`)}</div>
-                <div className="aiinedit-box-7">{t(`traduccion_ui.editor.hint.${cmd.id}`)}</div>
+                <div className="aiinedit-nombre-comando">{t(`traduccion_ui.editor.cmd.${cmd.id}`)}</div>
+                <div className="aiinedit-pista-comando">{t(`traduccion_ui.editor.hint.${cmd.id}`)}</div>
               </div>
             </IconButton>
           ))}
@@ -346,13 +346,13 @@ export default function AIInlineEditor({ value, onChange, rows = 4, placeholder,
       {/* Submenú de /traducir: cualquier idioma de la configuración */}
       {palette && submenu === 'idiomas' && (
         <div className="ai-inline-editor-paleta" role="menu" aria-label={t('traduccion_ui.editor.traducir_a')}>
-          <div className="aiinedit-row-3">
+          <div className="aiinedit-cabecera-comandos">
             <IconButton className="aiinedit-volver" ariaLabel={t('traduccion_ui.editor.volver')}
               onMouseDown={(e) => { e.preventDefault(); setSubmenu('comandos'); }}>
               <ChevronLeft size={14} aria-hidden="true" />
             </IconButton>
-            <Languages size={14} aria-hidden="true" /> <strong className="aiinedit-txt-1">{t('traduccion_ui.editor.traducir_a')}</strong>
-            <span className="aiinedit-box-5">{t('ai_inline.esc_cancel')}</span>
+            <Languages size={14} aria-hidden="true" /> <strong className="aiinedit-titulo-comandos">{t('traduccion_ui.editor.traducir_a')}</strong>
+            <span className="aiinedit-atajo-cancelar">{t('ai_inline.esc_cancel')}</span>
           </div>
           <div className="aiinedit-idiomas">
             {cargandoIdiomas && <Cargando compacto texto={t('traduccion_ui.editor.cargando_idiomas')} />}
@@ -363,10 +363,10 @@ export default function AIInlineEditor({ value, onChange, rows = 4, placeholder,
                 key={codigo}
                 ariaLabel={nombreDeIdioma(codigo, lang)}
                 onMouseDown={(e) => { e.preventDefault(); runTraducir(codigo); }}
-                className="aiinedit-row-4 aiinedit-idioma"
+                className="aiinedit-fila-comando aiinedit-idioma"
               >
-                <span className="aiinedit-txt-2">{nombreDeIdioma(codigo, lang)}</span>
-                {codigo === lang && <span className="aiinedit-box-7">{t('traduccion_ui.editor.tu_idioma')}</span>}
+                <span className="aiinedit-nombre-comando">{nombreDeIdioma(codigo, lang)}</span>
+                {codigo === lang && <span className="aiinedit-pista-comando">{t('traduccion_ui.editor.tu_idioma')}</span>}
               </IconButton>
             ))}
           </div>

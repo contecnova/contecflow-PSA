@@ -20,7 +20,7 @@ import { forecastApi } from '../services/api'
 import type { MapaDeCarga, ProyeccionDePersona, ResumenDeCapacidad } from '../services/api/tipos-personas'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
-import { Card, Chip, Pulsable, EmptyState, KpiCard, RejillaPersonaDia, SelectorDePeriodo, Tabs, columnasDeSemanas, TablaSimple, Input, Cargando } from '../components/ui'
+import { Card, Chip, Pulsable, EmptyState, KpiCard, RejillaPersonaDia, SelectorDePeriodo, Tabs, columnasDeSemanas, TablaSimple, Input, Cargando, BarraDeProgreso } from '../components/ui'
 import type { TonoDeRejilla } from '../components/ui'
 import { fmtNumber } from '../utils/helpers'
 import { usePeriodo } from '../hooks/usePeriodo'
@@ -119,9 +119,9 @@ function UserDetailPanel({ userId, weeks, periodo }: { userId: string | number; 
           <thead>
             <tr>
               <th className="rfc-th">{t('prevision_recursos_ui.col_semana')}</th>
-              <th className="rfc-th-2">{t('prevision_recursos_ui.col_carga')}</th>
-              <th className="rfc-th-2">{t('prevision_recursos_ui.col_comprometido')}</th>
-              <th className="rfc-th-2">{t('prevision_recursos_ui.col_disponible')}</th>
+              <th className="rfc-cabecera-derecha">{t('prevision_recursos_ui.col_carga')}</th>
+              <th className="rfc-cabecera-derecha">{t('prevision_recursos_ui.col_comprometido')}</th>
+              <th className="rfc-cabecera-derecha">{t('prevision_recursos_ui.col_disponible')}</th>
               <th className="rfc-th">{t('prevision_recursos_ui.col_proyectos')}</th>
             </tr>
           </thead>
@@ -134,7 +134,7 @@ function UserDetailPanel({ userId, weeks, periodo }: { userId: string | number; 
                   <td className="rfc-td-strong" style={{ '--rfc-td-strong-color': color } as CSSProperties}>{w.load_pct}%</td>
                   <td className="rfc-td">{w.committed_hours}h</td>
                   <td className="rfc-td-success">{w.available_hours}h</td>
-                  <td className="rfc-td-muted-2">
+                  <td className="rfc-celda-secundaria">
                     {(w.breakdown ?? []).length === 0 ? '—' : w.breakdown.map((b, i) => (
                       <Fragment key={b.project_id}>{i > 0 && ', '}<EnlaceAFicha tipo="proyecto" id={b.project_id}>{b.project_name} ({b.hours}h)</EnlaceAFicha></Fragment>
                     ))}
@@ -224,7 +224,7 @@ export default function ResourceForecastPage() {
       )}
 
       {/* Vista y filtros, bajo la cabecera */}
-      <div className="ds-toolbar rfc-row-3">
+      <div className="ds-toolbar rfc-barra-herramientas">
         <Tabs
           ariaLabel={t('prevision_recursos_ui.vista')}
           items={[
@@ -236,7 +236,7 @@ export default function ResourceForecastPage() {
         />
         <div className="ds-toolbar__spacer" />
         <SelectorDePeriodo {...periodo.selector} presets={presetsHorizonte} sinGranularidad />
-        <Input inputClassName="rfc-input-2"
+        <Input inputClassName="rfc-campo-ancho"
           aria-label={t('prevision_recursos_ui.departamento')}
           placeholder={t('prevision_recursos_ui.departamento_ph')}
           value={department}
@@ -254,7 +254,7 @@ export default function ResourceForecastPage() {
       {/* Vista heatmap: rejilla única persona × semana del kit */}
       {view === 'heatmap' && (
         loadingHeatmap ? (
-          <div className="rfc-state-muted-2">{t('resourceforecast.calculando_proyeccion')}</div>
+          <div className="rfc-state-estado-vacio">{t('resourceforecast.calculando_proyeccion')}</div>
         ) : users.length === 0 ? (
           <EmptyState icon={<LineChart />} title={t('resourceforecast.sin_datos_de_prevision')}
             description={t('prevision_recursos_ui.sin_datos_desc')} />
@@ -326,13 +326,11 @@ export default function ResourceForecastPage() {
               return (
                 <Pulsable key={w.week} type="button" className="u-row-center-10 rfc-semana" aria-label={t('prevision_recursos_ui.ver_semana', { semana: w.week })}
                   onClick={() => { setSemana(w.week); setView('heatmap') }}>
-                  <div className="rfc-box-muted-mono-2">
+                  <div className="rfc-codigo-recurso">
                     {w.week}
                   </div>
-                  <div className="rfc-card-5">
-                    <div className="rfc-box-5" style={{ '--rfc-box-5-width': `${Math.min(pct, 100)}%`, '--rfc-box-5-background': color } as CSSProperties} />
-                  </div>
-                  <div className="rfc-box-mono-2" style={{ '--rfc-box-mono-2-color': color } as CSSProperties}>
+                  <BarraDeProgreso className="rfc-pista-barra" alto="grueso" valor={Math.min(pct, 100)} color={color} />
+                  <div className="rfc-valor-mono" style={{ '--rfc-valor-mono-color': color } as CSSProperties}>
                     {pct}%
                   </div>
                   <span className="rfc-text-danger-2xs" title={enRiesgo ? t('prevision_recursos_ui.semana_en_riesgo') : undefined}>

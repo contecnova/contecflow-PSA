@@ -708,7 +708,7 @@ def nombre_de_marca(db=None, org_id: Optional[str] = None) -> str:
             propia = db = SessionLocal()
             from app.db.contexto_de_tenant import fijar_contexto as _fijar_contexto
             _fijar_contexto(db, org_id, "marca de la empresa")  # auditoría 22-11-2026: TENANT_SESION_SIN_CONTEXTO=cerrar
-        return marca_de_organizacion(db, org_id, nombre_por_defecto=NOMBRE_DEL_PRODUCTO).nombre \
+        return marca_de_organizacion(db, org_id, nombre_por_defecto=NOMBRE_DEL_PRODUCTO, con_logotipo=False).nombre \
             or NOMBRE_DEL_PRODUCTO
     except Exception:
         logger.debug("nombre_de_marca: marca no legible", exc_info=True)
@@ -727,3 +727,8 @@ TEXTOS.update(_TEXTOS_PV)
 from app.services.textos_de_salida_portal_servicio import TEXTOS_PORTAL_SERVICIO as _TEXTOS_PS  # noqa: E402
 
 TEXTOS.update(_TEXTOS_PS)
+
+# PENDIENTE 98 (21-12-2026, docs/IMPORTAR_DESDE_EXCEL.md): importar desde Excel (cabeceras, opciones y plantilla).
+from app.services.textos_de_salida_importar import TEXTOS_IMPORTAR as _TEXTOS_IMPORTAR  # noqa: E402
+
+TEXTOS.update(_TEXTOS_IMPORTAR)

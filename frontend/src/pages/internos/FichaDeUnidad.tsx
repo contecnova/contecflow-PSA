@@ -255,7 +255,7 @@ function FormularioDeAdopcion({ cid, item, onClose }: { cid: string; item: Eleme
   return (
     <Modal open onClose={onClose} title={item ? t('internos.editar_adopcion') : t('internos.nueva_adopcion')}>
       <div className="u-stack-8">
-        <div className="int-rejilla">
+        <div className="ui-rejilla-campos int-rejilla">
           <Select label={t('internos.col_tipo')} value={f.kind} placeholder={false} onChange={set('kind')}
             options={TIPOS_DE_ADOPCION.map(k => ({ value: k, label: etiquetaInterna(t, 'adopcion_', k) }))} />
           <Select label={t('internos.col_estado')} value={f.status} placeholder={false} onChange={set('status')}

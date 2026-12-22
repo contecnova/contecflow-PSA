@@ -21,10 +21,6 @@
 .prv-numero--pos { color: var(--success); }
 .prv-puntuacion { font-size: var(--text-3xl); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-1); }
 .prv-dimension { display: grid; grid-template-columns: minmax(120px, 1fr) 3fr auto; gap: var(--space-3); align-items: center; font-size: var(--text-sm); }
-.prv-barra-progreso { height: 8px; border-radius: var(--radius-xs); background: var(--surface-4); overflow: hidden; }
-.prv-barra-progreso-relleno { height: 100%; width: var(--prv-pct, 0%); background: var(--accent); border-radius: var(--radius-xs); }
-.prv-barra-progreso-relleno--bajo { background: var(--danger); }
-.prv-barra-progreso-relleno--medio { background: var(--warning); }
 .prv-tareas-seleccion { max-height: 260px; overflow-y: auto; display: flex; flex-direction: column; gap: var(--space-1); }
 .prv-proveedor-en-tarea { display: inline-flex; align-items: center; gap: var(--space-1-5); font-size: var(--text-sm); font-weight: 600; color: var(--text-1); }
 @media (width <= 720px) {

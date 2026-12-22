@@ -594,7 +594,7 @@ export function GovernedConversationInbox({
                   <div className="u-text3-xs">
                     {t(v.change_type === 'delete' ? 'governedconversations.historial_borrado' : 'governedconversations.historial_edicion')} · {v.edited_at || ''}
                   </div>
-                  <div className="goveconv-txt-4">{v.raw_body || v.body || ''}</div>
+                  <div className="goveconv-cuerpo-mensaje">{v.raw_body || v.body || ''}</div>
                 </li>
               ))}
             </ol>

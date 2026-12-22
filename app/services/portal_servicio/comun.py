@@ -141,7 +141,9 @@ def avisar_usuario(db, org: str, client_user, clave: str, seccion: str, **datos)
     """Campana del portal (bandeja `notifications`) en el idioma del usuario y, si la tiene, push de la PWA."""
     from app.services.avisos_del_portal import avisar_al_cliente
     from app.services.textos_de_salida import texto
-    titulo = texto(clave, getattr(client_user, "language", None), **datos)[:200]
+    from app.services.idiomas_del_portal import idioma_para_el_cliente
+    # PENDIENTE 97: su idioma si su empresa lo ofrece en el portal; si no, el de por defecto del portal.
+    titulo = texto(clave, idioma_para_el_cliente(db, client_user), **datos)[:200]
     avisar_al_cliente(db, organization_id=org, client_user_id=client_user.id, titulo=titulo, tipo="system",
                       seccion=seccion)
     try:

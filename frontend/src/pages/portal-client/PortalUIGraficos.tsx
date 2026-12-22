@@ -4,6 +4,7 @@ import { useLang } from './portalClientContext'
 import { formatearMoneda } from '../../utils/helpers'
 import { px } from '../../utils/estilos'
 
+import { BarraDeProgreso } from '../../components/ui'
 // ── Donut chart (lightweight SVG) ────────────────────────────────────────────
 export interface PortalDonutSegment {
   value?: number | null
@@ -25,7 +26,7 @@ export function PortalDonut({ size = 110, stroke = 12, segments = [], centerTop,
   const total = segments.reduce((s, x) => s + Math.max(0, x.value || 0), 0)
   let offset = 0
   return (
-    <div className="portui-box-33 portal-ui-imagen-dinamica" style={{ '--portal-ui-width': px(size), '--portal-ui-height': px(size) } as CSSProperties}>
+    <div className="portui-imagen-posicionada portal-ui-imagen-dinamica" style={{ '--portal-ui-width': px(size), '--portal-ui-height': px(size) } as CSSProperties}>
       <svg width={size} height={size} role="img" aria-label={traducir('portalui.distribucion')}>
         <circle cx={size/2} cy={size/2} r={radius} fill="none" stroke="var(--surface-4)" strokeWidth={stroke} />
         {total > 0 && segments.map((seg, i) => {
@@ -42,9 +43,9 @@ export function PortalDonut({ size = 110, stroke = 12, segments = [], centerTop,
           )
         })}
       </svg>
-      <div className="portui-stack-4">
-        {centerTop && <div className="portui-txt-6">{centerTop}</div>}
-        {centerBottom && <div className="portui-txt-1">{centerBottom}</div>}
+      <div className="portui-capa-centrada">
+        {centerTop && <div className="portui-cifra-centro">{centerTop}</div>}
+        {centerBottom && <div className="portui-lema-menu">{centerBottom}</div>}
       </div>
     </div>
   )
@@ -95,13 +96,11 @@ export function PortalBars({ items = [] }: { items?: PortalBarItem[] }) {
     <div className="u-stack-10">
       {items.map((it, idx) => (
         <div key={idx}>
-          <div className="portui-row-21">
-            <span className="portui-txt-7">{it.label}</span>
-            <span className="portui-txt-11 portal-ui-tendencia-coloreada" style={{ '--portal-ui-color': it.color || 'var(--text-1)' } as CSSProperties}>{it.value}{it.suffix || ''}</span>
+          <div className="portui-fila-leyenda">
+            <span className="portui-etiqueta-leyenda">{it.label}</span>
+            <span className="portui-valor-numerico portal-ui-tendencia-coloreada" style={{ '--portal-ui-color': it.color || 'var(--text-1)' } as CSSProperties}>{it.value}{it.suffix || ''}</span>
           </div>
-          <div className="portui-box-24">
-            <div className="portui-box-31 portal-ui-barra-dinamica" style={{ '--portal-ui-width': `${((it.value || 0) / max) * 100}%`, '--portal-ui-background': it.color || 'var(--accent)' } as CSSProperties} />
-          </div>
+          <BarraDeProgreso valor={it.value || 0} max={max} color={it.color || undefined} etiqueta={typeof it.label === 'string' ? it.label : undefined} />
         </div>
       ))}
     </div>

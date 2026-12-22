@@ -22,9 +22,6 @@
 .spl-util-head { display: flex; justify-content: space-between; margin-bottom: var(--space-1-5); font-size: var(--text-sm); }
 .spl-util-head--sm { margin-bottom: var(--space-1); font-size: var(--text-xs); color: var(--text-2); }
 .spl-util-pct { font-weight: 700; color: var(--spl-c); }
-.spl-bar { height: 10px; background: var(--surface-4); border-radius: var(--radius-sm); overflow: hidden; }
-.spl-bar--sm { height: 8px; border-radius: var(--radius-xs); }
-.spl-bar__fill { height: 100%; width: var(--spl-pct); background: var(--spl-c); border-radius: inherit; transition: width .5s; }
 
 .spl-eyebrow { font-size: var(--text-xs); color: var(--text-2); font-weight: 600; margin-bottom: var(--space-2); }
 .spl-eyebrow--tight { margin-bottom: var(--space-1-5); }

@@ -115,6 +115,10 @@ EXENTAS_REVISADAS = {
     # `test_user_update_authorization`. Una guarda de rol encima romperia que
     # un empleado edite sus propios datos.
     "PATCH /api/v1/users/me": "editar el perfil propio",
+    # 21-12-2026 (PENDIENTE 99): importar desde Excel imputaciones PROPIAS, como `POST /imputations` (solo sesión):
+    # cada fila pasa por `crear_imputacion_validada` con el usuario de la sesión (nadie imputa en nombre de otro).
+    "POST /api/v1/imputations/import/preview": "vista previa (no guarda) de la importación de imputaciones propias",
+    "POST /api/v1/imputations/import/confirm": "importar imputaciones propias (cada fila por el alta común, como POST /imputations)",
     # 23-11-2026 (SAML SLO): cierra la sesión propia como `POST /auth/logout` (llama a
     # esa misma función con `current_user`) y devuelve la URL de SLO de su IdP.
     "POST /api/v1/auth/saml/{config_id}/logout": "cerrar la sesión propia (la de current_user) y obtener la URL de SLO del IdP",

@@ -30,6 +30,15 @@ export function apiUrl(path: string): string {
   return `${API_BASE_URL}${path.startsWith('/') ? path : `/${path}`}`
 }
 
+/**
+ * `src` de una imagen que puede venir del servidor como ruta de la API (`/api/v1/…`, p. ej. el logotipo de la
+ * empresa, PENDIENTE 96) o como enlace externo: la primera pasa por la base del cliente; el resto, tal cual.
+ */
+export function srcDeLaApi(url: string | null | undefined): string | undefined {
+  if (!url) return undefined
+  return url.startsWith(PREFIJO_API_SERVIDOR) ? apiUrl(sinPrefijoDelServidor(url)) : url
+}
+
 /** URL absoluta, con origen: para enseñarla o copiarla (webhooks, OAuth…). */
 export function apiUrlAbsoluta(path: string): string {
   return new URL(apiUrl(path), window.location.origin).href

@@ -130,7 +130,7 @@ function ConfigEditor({ config, onSave, saving }: { config: VoiceAgentConfig | u
     <div className="u-stack-16">
       <Textarea label={t('sd.voice.greeting')} id={`${id}-saludo`} rows={2} value={draft.greeting} onChange={e => setField('greeting', e.target.value)} />
 
-      <div className="vap-dos">
+      <div className="ui-rejilla-campos vap-dos">
         <Select label={t('voiceagent.idioma_bcp_47')} placeholder={false} id={`${id}-idioma`} value={draft.language} onChange={e => setField('language', e.target.value)}>
             {VOICE_LANGUAGES.map(([code, nombre]) => <option key={code} value={code}>{nombre}</option>)}
           </Select>

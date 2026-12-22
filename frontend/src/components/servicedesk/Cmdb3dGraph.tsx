@@ -14,7 +14,7 @@ import { cmdb3dApi } from '../../services/api'
 import type { SdGrafo3d, SdNodo3d, SdRadioDeImpacto } from '../../services/api/tipos-sd'
 import { useAppT } from '../../i18n/AppLangContext'
 import { Network } from 'lucide-react'
-import { Card, Button, EmptyState, Select, StatusBadge, Cargando } from '../ui'
+import { Card, Button, EmptyState, Select, StatusBadge, Cargando, Aviso } from '../ui'
 import './Cmdb3dGraph.css'
 import EnlaceAFicha from '../fichas/EnlaceAFicha'
 import SelectorDeCi from '../cmdb/SelectorDeCi'
@@ -167,8 +167,8 @@ export default function Cmdb3dGraph({ className = '' }: { className?: string }) 
 
   return (
     <Card className={`${className} cmdb3d-graph-tarjeta`}>
-      <div className="cmdb3d-row-1">
-        <h2 className="cmdb3d-box-1">
+      <div className="cmdb3d-envoltorio">
+        <h2 className="cmdb3d-titulo-panel">
           {t('cmdb3dgraph.titulo')}
         </h2>
         <div className="u-row-center-8">
@@ -186,10 +186,10 @@ export default function Cmdb3dGraph({ className = '' }: { className?: string }) 
         </div>
       </div>
 
-      <div className="cmdb3d-row-2">
+      <div className="cmdb3d-leyenda">
         {LAYER_KEYS.map((clave, i) => (
-          <span key={clave} className="cmdb3d-row-3">
-            <span className="cmdb3d-box-8 cmdb3d-graph-fondo-dinamico" aria-hidden style={{ '--cmdb3d-graph-background': LAYER_COLORS[i] } as CSSProperties} />
+          <span key={clave} className="cmdb3d-elemento-leyenda">
+            <span className="cmdb3d-punto-leyenda cmdb3d-graph-fondo-dinamico" aria-hidden style={{ '--cmdb3d-graph-background': LAYER_COLORS[i] } as CSSProperties} />
             {t(`cmdb3dgraph.${clave}`)}
           </span>
         ))}
@@ -201,28 +201,28 @@ export default function Cmdb3dGraph({ className = '' }: { className?: string }) 
         // El backend ya no inventa CIs de demostración: un CMDB vacío se dice.
         <EmptyState icon={<Network />} title={t('cmdb3dgraph.vacio_titulo')} description={t('cmdb3dgraph.vacio_desc')} />
       ) : (
-        <div className="ds-card ds-card--plano cmdb3d-box-2">
+        <div className="ds-card ds-card--plano cmdb3d-tarjeta-plana">
           <svg
             ref={svgRef}
-            className="cmdb3d-box-3"
+            className="cmdb3d-lienzo"
             role="img"
             aria-label={t('cmdb3dgraph.aria')}
           />
         </div>
       )}
 
-      <div className="ds-card ds-card--inset cmdb3d-box-4">
+      <div className="ds-card ds-card--inset cmdb3d-tarjeta-impacto">
         <SelectorDeCi etiqueta={t('cmdb3dgraph.radio_impacto')} elegido={elegido} onElegir={ci => { void calcularImpacto(ci.id) }} />
 
         {blastError && (
-          <div className="cmdb3d-box-9" role="alert">{blastError}</div>
+          <Aviso tono="peligro" className="cmdb3d-mensaje-error">{blastError}</Aviso>
         )}
         {blastResult && (() => {
           const list = blastResult.impacted_cis
           const total = blastResult.impacted_count
           return (
-            <div className="cmdb3d-box-5">
-              <div className="cmdb3d-sp-1">
+            <div className="cmdb3d-texto-impacto">
+              <div className="cmdb3d-margen-inferior">
                 <strong className="u-text1"><EnlaceAFicha tipo="ci" id={blastResult.ci_id} nombre={blastResult.ci_name || t('legible.sin_nombre')} /></strong>
                 {` ${t('cmdb3dgraph.afecta_a')} `}
                 <strong className={`${total > 0 ? 'cmdb3d-graph-dependientes-con-impacto' : 'cmdb3d-graph-dependientes-sin-impacto'}`}>{total}</strong>

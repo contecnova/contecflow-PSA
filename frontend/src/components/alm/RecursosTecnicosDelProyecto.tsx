@@ -174,7 +174,7 @@ function AsignarModal({ projectId, datos, onClose }: { projectId: string; datos:
   return (
     <Modal open onClose={onClose} title={t('almint.asignar')} subtitle={t('almint.asignar_sub')}>
       <div className="almint-form">
-        <div className="almint-fila">
+        <div className="ui-rejilla-campos almint-fila">
           <Select error={campos.de('recurso')} label={t('almint.que_asignar')} value={f.recurso} onChange={e => setF({ ...f, recurso: e.target.value, id: '', parent_id: '' })}
             options={[{ value: 'license', label: t('almint.una_licencia') }, { value: 'asset', label: t('almint.un_equipo') }]} />
           <Select error={campos.de('holder_type')} label={t('almint.a_quien')} value={f.holder_type} onChange={e => setF({ ...f, holder_type: e.target.value, holder_id: '', parent_id: '' })}
@@ -190,7 +190,7 @@ function AsignarModal({ projectId, datos, onClose }: { projectId: string; datos:
         {f.holder_type === 'user' && f.recurso === 'license' && bolsas.length > 0 &&
           <Select error={campos.de('parent_id')} label={t('almint.de_la_bolsa')} value={f.parent_id} onChange={e => setF({ ...f, parent_id: e.target.value })}
             options={bolsas.map(b => ({ value: b.id, label: t('almint.bolsa_uso', { usados: b.used_in_pool ?? 0, total: b.quantity }) }))} />}
-        <div className="almint-fila">
+        <div className="ui-rejilla-campos almint-fila">
           {f.recurso === 'license' && f.holder_type === 'project' && <div className="almint-campo"><Input label={t('almint.asientos')} type="number" min={1} value={f.quantity} onChange={e => setF({ ...f, quantity: e.target.value })} />{msg('quantity')}</div>}
           <div className="almint-campo"><DateInput label={f.recurso === 'asset' ? t('almint.devolver_antes_de') : t('almint.hasta')} value={f.valid_to} onChange={e => setF({ ...f, valid_to: e.target.value })} />{msg('valid_to')}</div>
         </div>

@@ -92,17 +92,17 @@ export default class RouteBoundary extends Component<RouteBoundaryProps, RouteBo
     return (
       <div
         role="alert"
-        className="routboun-stack-1"
+        className="routboun-envoltorio"
       >
-        <div className="routboun-txt-1">⚠️</div>
-        <h3 className="routboun-box-1">
+        <div className="routboun-icono">⚠️</div>
+        <h3 className="routboun-titulo">
           {traducirSinHook('routeboundary.esta_seccion_tuvo_un_error')}
           {section ? ` (${section})` : ''}
         </h3>
-        <p className="routboun-box-2">
+        <p className="routboun-descripcion">
           {traducirSinHook('routeboundary.algo_salio_mal_al_cargar')}
         </p>
-        <div className="routboun-row-1">
+        <div className="routboun-fila-botones">
           <Button variant="secondary" onClick={this.handleRetry}>
             {traducirSinHook('routeboundary.reintentar')}
           </Button>
@@ -112,7 +112,7 @@ export default class RouteBoundary extends Component<RouteBoundaryProps, RouteBo
         </div>
         {isDev && (
           <pre
-            className="routboun-box-5"
+            className="routboun-detalle-error"
           >
             {String(this.state.error?.stack || this.state.error)}
           </pre>

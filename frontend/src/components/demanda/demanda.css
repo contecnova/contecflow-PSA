@@ -24,7 +24,7 @@
 .dem-fase__meta { font-size: var(--text-xs); color: var(--text-3); }
 .dem-paso { border-top: 1px solid var(--surface-3); padding-top: var(--space-1-5); display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--text-sm); color: var(--text-2); }
 .dem-paso__acciones { display: flex; flex-wrap: wrap; gap: var(--space-1); }
-.dem-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-3); }
+.dem-campos { --ancho-min-campo: 260px; }
 .dem-campo--ancho { grid-column: 1 / -1; }
 .dem-campo__marca { font-size: var(--text-xs); color: var(--text-3); margin-left: var(--space-1-5); }
 .dem-campo__marca--critico { color: var(--warning); }
@@ -37,7 +37,7 @@
 .dem-acciones { display: flex; gap: var(--space-2); justify-content: flex-end; flex-wrap: wrap; }
 .dem-editor { display: flex; flex-direction: column; gap: var(--space-3); }
 .dem-bloque__titulo { font-weight: 600; font-size: var(--text-base); color: var(--text-1); }
-.dem-rejilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-3); }
+.dem-rejilla { --ancho-min-campo: 200px; }
 .dem-json { font-size: var(--text-sm); min-height: 360px; }
 .dem-errores { margin: 0; padding-left: var(--space-5); font-size: var(--text-sm); color: var(--danger); }
 .dem-errores--ok { color: var(--success); list-style: none; padding-left: 0; }

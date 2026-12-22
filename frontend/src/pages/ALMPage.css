@@ -72,8 +72,7 @@ textarea.alm-input { resize: vertical; }
 .alm-kpis { margin-bottom: var(--space-5); }
 /* KPI que abre su pestaña: la tarjeta del kit dentro de un botón sin estilo propio. */
 .alm-kpi-link {
-  display: block; width: 100%; padding: 0; border: none; background: none;
-  font: inherit; color: inherit; text-align: left; cursor: pointer; border-radius: var(--radius-lg);
+  display: block; width: 100%; text-align: left; border-radius: var(--radius-lg);
 }
 .alm-kpi-link > .ds-card { height: 100%; transition: border-color 0.15s; }
 .alm-kpi-link:hover > .ds-card { border-color: var(--accent); }
@@ -212,15 +211,6 @@ textarea.alm-input { resize: vertical; }
   margin-bottom: var(--space-1);
 }
 .alm-seats__count { font-weight: 700; }
-.alm-seats__track { height: 5px; background: var(--surface-4); border-radius: var(--radius-xs); }
-.alm-seats__fill {
-  height: 100%;
-  width: var(--pct, 0%);
-  background: var(--success);
-  border-radius: var(--radius-xs);
-}
-.alm-seats__fill.alm-tone--warning { background: var(--warning); }
-.alm-seats__fill.alm-tone--danger  { background: var(--danger); }
 
 /* ── Activos ───────────────────────────────────────────────────────────── */
 .alm-subhead {
@@ -320,7 +310,6 @@ textarea.alm-input { resize: vertical; }
 .alm-issue__name { font-size: var(--text-md); font-weight: 700; margin-bottom: var(--space-1); }
 
 /* 30-11-2026: la separación de las pestañas la da el hueco de la página (sin margen propio que lo duplique). */
-
 
 @media (width <= 700px) {
   .alm-dash-grid { grid-template-columns: minmax(0, 1fr); }

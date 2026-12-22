@@ -5,10 +5,9 @@
  * margen (`ALM_REBILL_MARKUP_PCT`).
  */
 import { useState } from 'react'
-import type { CSSProperties } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Coins, PackageX, Receipt, Wallet } from 'lucide-react'
-import { DataTable, EmptyState, KpiCard, Section, SelectorDePeriodo, Spinner, Tabs, Select } from '../../components/ui'
+import { DataTable, EmptyState, KpiCard, Section, SelectorDePeriodo, Spinner, Tabs, Select, BarraDeProgreso } from '../../components/ui'
 import type { ColumnaDeTabla } from '../../components/ui'
 import { usePeriodo } from '../../hooks/usePeriodo'
 import { SIN_HORA, codigoDeErrorDePeriodo } from '../../utils/periodo'
@@ -100,9 +99,7 @@ export default function CostesTab() {
                 <div key={g.key} className="ds-card ds-card--compacto almf-grupo">
                   <span className="almf-grupo__nombre">{nombreDeGrupo(g.key, g.name)}</span>
                   <strong className="almf-importe">{fmtCurrency(g.amount, moneda)}</strong>
-                  <div className="almf-barra" aria-hidden="true">
-                    <div className="almf-barra__relleno" style={{ '--almf-pct': `${r.total ? (g.amount / r.total) * 100 : 0}%` } as CSSProperties} />
-                  </div>
+                  <BarraDeProgreso className="almf-barra" valor={g.amount} max={r.total || 1} etiqueta={nombreDeGrupo(g.key, g.name)} />
                   <span className="almf-grupo__sub">
                     {t('alm.cost_group_lines', { n: g.lines })}{g.idle > 0 ? ` · ${t('alm.cost_idle')}: ${fmtCurrency(g.idle, moneda)}` : ''}
                   </span>

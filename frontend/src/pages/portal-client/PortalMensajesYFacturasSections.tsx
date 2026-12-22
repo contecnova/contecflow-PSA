@@ -130,21 +130,21 @@ export function PortalInvoices({ incrustada = false }: { incrustada?: boolean } 
             const reason = reasonByInvoice[inv.id] || ''
             return (
               <PortalCard key={inv.id}>
-                <div className="poadse-row-16">
+                <div className="poadse-cabecera-factura">
                   <div className="u-flex1-min0">
                     <div className="u-text3-mono-xs">{inv.number ? `#${inv.number}` : '—'}</div>
-                    <div className="poadse-txt-2">{inv.client_name || t('pas_invoice')}</div>
-                    <div className="poadse-row-17">
+                    <div className="poadse-nombre-cliente-factura">{inv.client_name || t('pas_invoice')}</div>
+                    <div className="poadse-detalle-factura">
                       <span>{traducir('portaladvanced.emitida')} {fmtDate(inv.issue_date)}</span>
                       <span>{traducir('portaladvanced.vence')} {fmtDate(inv.due_date)}</span>
                     </div>
                   </div>
-                  <div className="poadse-txt-5">
-                    <div className="poadse-txt-6">{formatMoney(inv.total, cur)}</div>
+                  <div className="poadse-texto-derecha">
+                    <div className="poadse-importe-factura">{formatMoney(inv.total, cur)}</div>
                     <StatusBadge status={inv.status} />
                   </div>
                 </div>
-                <div className="poadse-box-16">
+                <div className="poadse-subtitulo-mensual">
                   {traducir('portaladvanced.base_iva', { base: formatMoney(inv.subtotal, cur), iva: formatMoney(inv.tax_amount, cur) })}
                 </div>
                 {inv.client_approval_status === 'pending' && (
@@ -156,7 +156,7 @@ export function PortalInvoices({ incrustada = false }: { incrustada?: boolean } 
                         placeholder={traducir('portaladvanced.motivo_si_rechazas_observaciones')}
                       />
                     </PortalField>
-                    <div className="poadse-row-18">
+                    <div className="poadse-acciones-factura">
                       <PortalButton variant="danger" size="sm" loading={isPending}
                         onClick={() => approveInvoice({ invoiceId: inv.id, approved: false, reason })}>{traducir('aus.rechazar')}</PortalButton>
                       <PortalButton size="sm" icon={<CheckCircle2 />} loading={isPending}

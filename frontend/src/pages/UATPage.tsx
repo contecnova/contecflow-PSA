@@ -13,7 +13,7 @@ import { useId, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { uatApi, tasksApi } from '../services/api'
 import type { CasoUat, InformeUat } from '../services/api/tipos-proyectos'
-import { Spinner, EmptyState, Button, Modal, PieDeModal, KpiCard, IconButton, Pulsable, StatusBadge, Select, Input, Textarea, SelectorDeContexto } from '../components/ui'
+import { Spinner, EmptyState, Button, Modal, PieDeModal, KpiCard, IconButton, Pulsable, StatusBadge, Select, Input, Textarea, SelectorDeContexto, Toolbar } from '../components/ui'
 import type { StatusBadgeKind } from '../components/ui/StatusBadge'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
@@ -95,7 +95,7 @@ function CaseFormModal({ open, onClose, onSave, initial, tasks = [] }: { open: b
       <div className="u-stack-14">
         <Input label={traducir('uat.titulo')} id={`${idPrefix}-title`} value={form.title} onChange={s('title')} placeholder={traducir('uat.titulo_del_caso_uat')} />
 
-        <div className="uat-grid3">
+        <div className="ui-rejilla-campos uat-grid3">
           <Select label={traducir('uat.estado')} placeholder={false} id={`${idPrefix}-status`} value={form.status} onChange={s('status')}>
               {Object.entries(STATUS_META).map(([v, m]) => (
                 <option key={v} value={v}>{traducir(m.label)}</option>
@@ -169,11 +169,11 @@ function ExportModal({ open, onClose, report }: { open: boolean; onClose: () => 
   }
   return (
     <Modal open={open} onClose={onClose} title={traducir('uat.exportar_plan')} size="lg">
-      <div className="uat-export-bar">
+      <Toolbar dense right={
         <Button variant="secondary" icon={copied ? <Check /> : <Copy />} onClick={handleCopy}>
           <span aria-live="polite">{copied ? traducir('uat.copiado') : traducir('uat.copiar_texto')}</span>
         </Button>
-      </div>
+      } />
       <pre className="ds-codigo uat-export-pre" tabIndex={0}>
         {report?.text || ''}
       </pre>

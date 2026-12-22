@@ -1,23 +1,12 @@
 /* BiGdprPanel.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
-.bigdpa-txt-1 {
-  font-size: var(--text-xl-em);
-  font-weight: 800;
-  color: var(--text-1);
-  line-height: 1;
-}
-.bigdpa-row-1 {
+
+.bigdpa-fila-etiquetas {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1-5);
   margin-bottom: var(--space-4);
 }
-.bigdpa-box-1 {
-  font-size: var(--text-sm);
-  color: var(--text-3);
-  padding: var(--space-5) 0;
-  text-align: center;
-}
-.bigdpa-row-2 {
+.bigdpa-pie-fila {
   font-size: var(--text-xs);
   color: var(--text-3);
   margin-top: var(--space-1);
@@ -25,13 +14,13 @@
   flex-wrap: wrap;
   gap: var(--space-3);
 }
-.bigdpa-row-3 {
+.bigdpa-grupo-fijo {
   display: flex;
   align-items: center;
   gap: var(--space-1-5);
   flex-shrink: 0;
 }
-.bigdpa-box-2 {
+.bigdpa-pista-barra-resumen {
   margin-top: var(--space-3);
   background: var(--surface-4);
   border-radius: var(--radius-md);
@@ -41,35 +30,29 @@
   color: var(--text-2);
   overflow-x: auto;
 }
-.bigdpa-sp-1 {
+.bigdpa-bloque-codigo {
   margin: 0;
 }
-.bigdpa-box-3 {
-  font-size: var(--text-sm);
-  color: var(--text-3);
-  text-align: center;
-  padding: var(--space-6) 0;
-}
-.bigdpa-sp-2 {
+.bigdpa-etiqueta-codigo {
   margin-right: var(--space-2);
 }
-.bigdpa-row-5 {
+.bigdpa-cabecera-fila {
   display: flex;
   align-items: center;
   justify-content: space-between;
   margin-bottom: var(--space-3);
 }
-.bigdpa-txt-2 {
+.bigdpa-titulo-fila {
   font-size: var(--text-base);
   font-weight: 700;
   color: var(--text-1);
 }
-.bigdpa-stack-1 {
+.bigdpa-pila-compacta {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
 }
-.bigdpa-row-6 {
+.bigdpa-fila-historial {
   display: flex;
   gap: var(--space-3);
   font-size: var(--text-xs);
@@ -77,53 +60,41 @@
   padding: var(--space-1) 0;
   border-bottom: 1px solid var(--surface-4);
 }
-.bigdpa-box-4 {
+.bigdpa-fecha-historial {
   margin-left: auto;
   color: var(--text-3);
 }
-.bigdpa-txt-3 {
+.bigdpa-campo-dataset {
   font-size: var(--text-sm);
   font-variant-numeric: tabular-nums;
   color: var(--text-1);
 }
-.bigdpa-box-5 {
+.bigdpa-fecha-actualizacion {
   font-size: var(--text-xs);
   color: var(--text-3);
   margin-left: auto;
 }
-.bigdpa-row-7 {
-  display: flex;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-  margin-bottom: var(--space-5);
-}
-.bigdpa-box-6 {
-  flex: 1;
-  height: 8px;
-  background: var(--surface-4);
-  border-radius: var(--radius-xs);
-  overflow: hidden;
-}
-.bigdpa-box-7 {
+.bigdpa-pista-barra { flex: 1; }
+.bigdpa-contador {
   font-size: var(--text-sm);
   font-weight: 700;
   color: var(--text-1);
   min-width: 24px;
   text-align: right;
 }
-.bigdpa-box-8 {
+.bigdpa-titulo-riesgo {
   font-size: var(--text-base);
   font-weight: 700;
   color: var(--danger);
   margin-bottom: var(--space-1-5);
 }
-.bigdpa-row-8 {
+.bigdpa-fila-resumen {
   display: flex;
   align-items: center;
   gap: var(--space-3);
   margin-bottom: var(--space-4);
 }
-.bigdpa-row-9 {
+.bigdpa-icono-resumen {
   width: 32px;
   height: 32px;
   border-radius: var(--radius-md);
@@ -133,66 +104,36 @@
   justify-content: center;
   color: var(--accent);
 }
-.bigdpa-box-9 {
+.bigdpa-titulo-seccion {
   margin: 0;
   font-size: var(--text-md-em);
   font-weight: 700;
   color: var(--text-1);
 }
-.bigdpa-row-10 {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-0-5);
-  border-bottom: 1px solid var(--surface-4);
-  margin-bottom: var(--space-5);
-}
-
-.bigdpa-row-11 {
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius-md);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-.bigdpa-grid-1 {
+.bigdpa-rejilla-campos-separada {
   display: grid;
   gap: var(--space-2);
   margin-bottom: var(--space-4);
 }
-.bigdpa-row-12 {
+.bigdpa-fila-consentimiento {
   display: flex;
   align-items: center;
   gap: var(--space-3);
 }
-.bigdpa-grid-2 {
+.bigdpa-rejilla-campos {
   display: grid;
   gap: var(--space-2);
 }
-.bigdpa-row-13 {
+.bigdpa-boton-consentimiento {
   background: none;
   border: none;
   cursor: pointer;
   padding: var(--space-1);
   display: flex;
 }
-.bigdpa-box-10 {
+.bigdpa-etiqueta-accion {
   font-weight: 700;
   width: 60px;
-}
-.bigdpa-box-11 {
-  height: 100%;
-  border-radius: var(--radius-xs);
-}
-.bigdpa-box-12 {
-  padding: var(--space-2) var(--space-4);
-  font-size: var(--text-sm);
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  font-family: inherit;
-  margin-bottom: -1px;
 }
 
 /* ── Estilos estaticos extraidos de BiGdprPanel.tsx (#17) ── */
@@ -238,10 +179,6 @@
 }
 .bi-gdpr-panel-titulo-tipos {
   margin-bottom: var(--space-3);
-}
-.bi-gdpr-panel-barra-dinamica {
-  width: var(--bi-gdpr-panel-width);
-  background: var(--bi-gdpr-panel-background);
 }
 .bi-gdpr-panel-fila-borde-peligro {
   border-color: var(--danger-border);

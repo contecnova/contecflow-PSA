@@ -128,17 +128,6 @@
 }
 
 /* Barras de puntuación: ancho en --pct */
-.rsc-track { height: 4px; background: var(--surface-2); border-radius: var(--radius-xs); overflow: hidden; }
-.rsc-track--lg { height: 6px; border-radius: var(--radius-xs); }
-.rsc-fill {
-  height: 100%;
-  border-radius: inherit;
-  width: var(--pct, 0%);
-  background: var(--success);
-}
-.rsc-fill--warning { background: var(--warning); }
-.rsc-fill--danger { background: var(--danger); }
-.rsc-track--lg .rsc-fill { transition: width 0.4s; }
 .rsc-scorebar__head { display: flex; justify-content: space-between; margin-bottom: var(--space-1); font-size: var(--text-sm); }
 .rsc-scorebar__value { font-weight: 500; color: var(--success); }
 .rsc-scorebar__value--warning { color: var(--warning); }

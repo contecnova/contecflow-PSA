@@ -44,7 +44,7 @@ export function DevPlansTab({ subjectId, subjectName }: { subjectId?: string; su
   })
 
   return (
-    <div className="ds-stack perf-box-3">
+    <div className="ds-stack perf-pila-separada">
       <div className="ds-row-between">
         <div className="ds-eyebrow performance-reviews-page-grupo-en-linea">
           <MapIcon size={12} /> {traducir('performancereviews.planes_de_desarrollo_de')} {subjectName}
@@ -64,7 +64,7 @@ export function DevPlansTab({ subjectId, subjectName }: { subjectId?: string; su
             const cfg = PLAN_STATUS_CFG[p.status as keyof typeof PLAN_STATUS_CFG] || PLAN_STATUS_CFG.draft
             return (
               // Auditoría 2026-08 (P1-6): tarjeta clicable sin vía de teclado.
-              <div key={p.id} className="ds-card perf-box-34" onClick={() => setOpenPlanId(p.id)}
+              <div key={p.id} className="ds-card perf-tarjeta-plan-clicable" onClick={() => setOpenPlanId(p.id)}
                 role="button"
                 tabIndex={0}
                 aria-label={t('pagina_perf.abrir_plan', { title: p.title })}
@@ -77,8 +77,8 @@ export function DevPlansTab({ subjectId, subjectName }: { subjectId?: string; su
                     <div className="performance-reviews-page-cifra-grande">
                       {p.title}
                     </div>
-                    <div className="ds-row-wrap perf-box-4">
-                      <span className="perf-label-11 performance-reviews-page-valor-coloreado" style={{ '--performance-reviews-page-color': cfg.color } as CSSProperties}>
+                    <div className="ds-row-wrap perf-fila-ajustable-margen">
+                      <span className="perf-valor-resaltado performance-reviews-page-valor-coloreado" style={{ '--performance-reviews-page-color': cfg.color } as CSSProperties}>
                         {t(cfg.label)}
                       </span>
                       <span className="ds-muted u-xs">
@@ -90,15 +90,15 @@ export function DevPlansTab({ subjectId, subjectName }: { subjectId?: string; su
                         </span>
                       )}
                       {p.next_review_at && (
-                        <span className="perf-label-12">
+                        <span className="perf-texto-acento">
                           {traducir('performancereviews.proxima_revision')} {p.next_review_at}
                         </span>
                       )}
                     </div>
                   </div>
-                  <div className="perf-input-2">
+                  <div className="perf-campo-estrecho">
                     <ScoreBar value={p.progress_pct / 20} max={5} />
-                    <div className={`perf-box-33 ${p.progress_pct >= 70 ? 'performance-reviews-page-estado-enviado' : 'performance-reviews-page-texto-secundario'}`}>
+                    <div className={`perf-valor-derecha ${p.progress_pct >= 70 ? 'performance-reviews-page-estado-enviado' : 'performance-reviews-page-texto-secundario'}`}>
                       {p.progress_pct}%
                     </div>
                   </div>
@@ -184,17 +184,17 @@ function NewDevPlanModal({ subjectId, plan, onClose }: { subjectId?: string; pla
         </div>
         {!plan && <div className="ds-field" role="group" aria-labelledby={`${idCampo}-objetivos-et`}>
           <div id={`${idCampo}-objetivos-et`} className="ds-field__label">
-            <Flag size={12} className="perf-box-38" />{' '}{t('pagina_perf.objetivos_iniciales')}
+            <Flag size={12} className="perf-icono-alineado" />{' '}{t('pagina_perf.objetivos_iniciales')}
           </div>
           {form.goals.map((g, idx) => (
-            <div key={idx} className="perf-row-15">
+            <div key={idx} className="perf-fila-objetivo">
               <Input aria-label={t('pagina_perf.objetivo_2', { v1: idx + 1 })} value={g.title}
                 onChange={e => setGoal(idx, 'title', e.target.value)}
                 inputClassName="u-flex1" placeholder={t('pagina_perf.objetivo_2', { v1: idx + 1 })}
                  />
               <DateInput value={g.due_date}
                 onChange={e => setGoal(idx, 'due_date', e.target.value)}
-                className="ds-input perf-box-39" />
+                className="ds-input perf-campo-ancho-fijo" />
               {form.goals.length > 1 && (
                 <IconButton variante="caja" tono="peligro" onClick={() => removeRow(idx)}
                   ariaLabel={t('pagina_perf.quitar')}>
@@ -268,11 +268,11 @@ function DevPlanModal({ planId, onClose }: { planId: string; onClose: () => void
         <MapIcon size={16} /> {plan.title}
       </span>}
       subtitle={t('pagina_perf.completado_2', { subject_name: plan.subject_name, progress_pct: plan.progress_pct })}>
-      <div className="ds-stack perf-box-3">
+      <div className="ds-stack perf-pila-separada">
         <div className="ds-row-wrap">
           {Object.entries(PLAN_STATUS_CFG).map(([k, v]) => (
             <Pulsable key={k} onClick={() => setStatus(k)}
-              className={`perf-btn-3 performance-reviews-page-boton-redondeado performance-reviews-page-opcion${plan.status === k ? ' performance-reviews-page-opcion--activa' : ''}`}>
+              className={`perf-boton-estado performance-reviews-page-boton-redondeado performance-reviews-page-opcion${plan.status === k ? ' performance-reviews-page-opcion--activa' : ''}`}>
               {t(v.label)}
             </Pulsable>
           ))}
@@ -286,7 +286,7 @@ function DevPlanModal({ planId, onClose }: { planId: string; onClose: () => void
         {editando && <NewDevPlanModal subjectId={plan.subject_id} plan={plan} onClose={() => setEditando(false)} />}
 
         {plan.summary && (
-          <div className="ds-card--inset perf-box-14">
+          <div className="ds-card--inset perf-tarjeta-interior-bloque">
             <div className="ds-eyebrow">{t('pagina_perf.contexto')}</div>
             <div className="u-text2-sm">
               {plan.summary}
@@ -294,13 +294,13 @@ function DevPlanModal({ planId, onClose }: { planId: string; onClose: () => void
           </div>
         )}
 
-        <div className="ds-card--inset perf-box-14">
+        <div className="ds-card--inset perf-tarjeta-interior-bloque">
           <div className="ds-eyebrow">{t('pagina_perf.objetivos')}</div>
           {plan.goals.length === 0 ? <EmptyState compacto title={traducir('performancereviews.sin_objetivos_aun')} /> : (
             <div className="ds-stack-sm">
               {plan.goals.map(g => {
                 return (
-                  <div key={g.id} className="ds-row-between ds-card ds-card--inset perf-card-3">
+                  <div key={g.id} className="ds-row-between ds-card ds-card--inset perf-tarjeta-interior-bloque">
                     <div className="performance-reviews-page-columna-flexible">
                       <div className="performance-reviews-page-valor-medio">
                         {g.title}
@@ -309,7 +309,7 @@ function DevPlanModal({ planId, onClose }: { planId: string; onClose: () => void
                         {g.completed_at && t('pagina_perf.completado_3', { completed_at: fmtDate(g.completed_at) })}
                       </div>
                     </div>
-                    <DateInput aria-label={t('pagina_perf.fecha_objetivo')} value={g.due_date?.slice(0, 10) ?? ''} className="ds-input perf-box-39"
+                    <DateInput aria-label={t('pagina_perf.fecha_objetivo')} value={g.due_date?.slice(0, 10) ?? ''} className="ds-input perf-campo-ancho-fijo"
                       onChange={e => cambiarObjetivo({ id: g.id, due_date: e.target.value || null })} />
                     <IconButton variante="caja" ariaLabel={t('pagina_perf.editar_objetivo', { nombre: g.title })} title={t('pagina_perf.editar_objetivo', { nombre: g.title })}
                       onClick={async () => {
@@ -317,7 +317,7 @@ function DevPlanModal({ planId, onClose }: { planId: string; onClose: () => void
                         if (title?.trim()) cambiarObjetivo({ id: g.id, title: title.trim() })
                       }}><Pencil /></IconButton>
                     <Select suelto placeholder={false} value={g.status}
-                      onChange={e => cambiarObjetivo({ id: g.id, status: e.target.value })} className="perf-input-3">
+                      onChange={e => cambiarObjetivo({ id: g.id, status: e.target.value })} className="perf-campo-mediano">
                       {Object.entries(GOAL_STATUS_CFG).map(([k, v]) => (
                         <option key={k} value={k}>{t(v.label)}</option>
                       ))}
@@ -332,7 +332,7 @@ function DevPlanModal({ planId, onClose }: { planId: string; onClose: () => void
               })}
             </div>
           )}
-          <div className="perf-row-16">
+          <div className="perf-fila-nuevo-objetivo">
             <Input aria-label={traducir('performancereviews.anadir_nuevo_objetivo_y_pulsar_enter')} value={newGoal}
               onChange={e => setNewGoal(e.target.value)}
               onKeyDown={e => e.key === 'Enter' && newGoal.trim() && addG(newGoal.trim())}

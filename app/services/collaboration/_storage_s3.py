@@ -91,12 +91,20 @@ class S3FileStorage(FileStorage):
             logger.debug("exists: excepcion ignorada", exc_info=True)
             return False
 
-    def delete(self, key: str) -> None:
+    def delete(self, key: str, estricto: bool = False) -> None:
+        """`estricto` (PENDIENTE 99): el fallo sube (la baja de una empresa lo cuenta); si no, se ignora."""
         try:
             self._client.delete_object(Bucket=self._bucket, Key=self._full(key))
         # intentional: cleanup path, logging would cascade
         except Exception:
+            if estricto:
+                raise
             logger.debug("delete: fallo best-effort ignorado", exc_info=True)
+
+    def delete_prefix(self, prefijo: str) -> int:
+        """Borra los objetos bajo `prefijo` (con el prefijo del chat delante). PENDIENTE 99: la baja de una empresa."""
+        from app.services.s3_service import borrar_prefijo_s3, validar_prefijo
+        return borrar_prefijo_s3(self._client, self._bucket, self._full(validar_prefijo(prefijo)))
 
     def size(self, key: str) -> int:
         try:

@@ -29,8 +29,9 @@ Casos de aceptación del grupo «Mi trabajo» del menú lateral: panel de trabaj
 | Mi departamento (portal de la unidad interna) | `/mi-departamento` | UAT-MIT-236 a UAT-MIT-246, UAT-MIT-252 (12) |
 | Calendario y videollamada | `/calendar`, `/chat/call/:callId` | UAT-MIT-249 a UAT-MIT-251 (3) |
 | Todo se abre, se edita y se enlaza | varias | UAT-MIT-257 a UAT-MIT-261 (5) |
+| Importar mis horas y mis gastos desde Excel | `/time`, `/expenses` | UAT-MIT-266 a UAT-MIT-267 (2) |
 
-Total: 261 casos.
+Total: 263 casos.
 
 ## Mi panel de trabajo («Mi día») (`/work-dashboard`)
 
@@ -2980,4 +2981,35 @@ El portal del proveedor es para personas externas con acceso concedido; el detal
   1. Vaciar el campo obligatorio, cambiar el título y pulsar «Guardar».
 - **Esperado:**
   - El campo se marca con «Este campo es obligatorio» y no se guarda nada (ni el título).
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+## Importar mis horas y mis gastos desde Excel (`/time`, `/expenses`)
+
+### UAT-MIT-266 · Importar mis imputaciones de horas desde Excel
+- **Ruta:** `/time` (botón «Importar») · **Rol:** employee (luis.vega) · **Tipo:** funcional
+- **Precondición:** `luis.vega` es miembro de un proyecto activo con una tarea abierta y tiene ya una imputación de 2 h ese proyecto el lunes pasado; hay un periodo cerrado anterior. PENDIENTE 99.
+- **Pasos:**
+  1. Pulsar «Importar» y «Descargar plantilla»; abrir el Excel.
+  2. Rellenar: fila 2 el lunes pasado, el proyecto por su código y la tarea por su código, 2 h (la que ya existe); fila 3 el martes, 7,5 h; fila 4 el miércoles, 25 h; fila 5 una fecha del periodo cerrado; fila 6 un proyecto del que no es miembro; fila 7 igual que la 3.
+  3. Subirlo y pulsar «Revisar».
+  4. Corregir las filas 4 a 7 (quitarlas), volver a subirlo y pulsar «Importar 1 filas».
+- **Esperado:**
+  - El asistente avisa de que se importan sus propias horas con las reglas de imputar a mano.
+  - Revisión: fila 2 «Ya existe»; fila 4 «Con errores» (más de 24 h en un día); fila 5 (periodo cerrado); fila 6 (no es miembro del proyecto); fila 7 (repetida en el fichero). El botón de importar sigue desactivado mientras haya errores.
+  - Tras corregir, el resultado dice «Imputaciones: 1» y la imputación del martes sale en «Tiempo» a su nombre. Auditoría: «CREATE» de la imputación con origen importación y un «IMPORT» con el resumen; el historial de importaciones (visto por un PM) la lista con quién y cuándo, sin nombre de fichero.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-MIT-267 · Importar mis gastos desde Excel (entran en borrador)
+- **Ruta:** `/expenses` (botón «Importar») · **Rol:** employee (luis.vega) · **Tipo:** funcional
+- **Precondición:** existen la categoría «Viajes y transporte» y un proyecto cerrado. PENDIENTE 99.
+- **Pasos:**
+  1. Pulsar «Importar», descargar la plantilla y mirar la hoja «Valores admitidos».
+  2. Rellenar: fila 2 un taxi de 23,40 EUR en «Viajes y transporte»; fila 3 importe 0; fila 4 categoría «Golf»; fila 5 facturable al proyecto cerrado; fila 6 igual que la 2.
+  3. Subirlo y pulsar «Revisar»; quitar las filas 3 a 6 e importar.
+  4. Abrir «Mis gastos» y enviar el gasto importado.
+- **Esperado:**
+  - La plantilla trae las categorías y monedas por su nombre en el idioma de la persona (repetir en inglés y chino), nunca códigos técnicos.
+  - Revisión: filas 3 a 6 «Con errores» con su columna y motivo (importe no válido, categoría no permitida, proyecto cerrado, repetida en el fichero); nada se guarda mientras haya errores.
+  - El resultado dice «Gastos: 1»; el gasto sale en «Mis gastos» en borrador con su código. Al enviarlo se aplican las políticas de gasto y entra en aprobación como uno hecho a mano. Auditoría: «CREATE» del gasto y un «IMPORT».
+  - Volver a importar el mismo fichero: la fila sale «Ya existe» y no se duplica.
 - **Resultado:** ☐ OK ☐ KO — notas:

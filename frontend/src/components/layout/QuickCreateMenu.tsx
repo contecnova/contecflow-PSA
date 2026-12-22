@@ -9,7 +9,7 @@ import { useAppLang } from '../../i18n/AppLangContext'
 import { alpha } from '../../constants/theme'
 import { STALE_DEFAULT_MS } from '../../constants/timings'
 import { SELECTOR_LIST_SIZE } from '../../constants/pagination'
-import { IconButton, Pulsable, Select, Input, useCambiosSinGuardar, confirmarDescarte } from '../ui'
+import { IconButton, Select, Input, useCambiosSinGuardar, confirmarDescarte, Button } from '../ui'
 import './QuickCreateMenu.css'
 import { useAuth } from '../../context/AuthContext'
 import { puedeAbrir } from '../../permisos/navegacion'
@@ -69,11 +69,11 @@ function CreateTaskForm({ onClose }: { onClose: () => void }) {
   })
 
   return (
-    <form className="qucrme-stack-1" onSubmit={e => { e.preventDefault(); if (title.trim() && !isPending) create() }}>
-      <div className="qucrme-box-1">{t('quickcreatemenu.nueva_tarea')}</div>
-      <Input aria-label={t('quickcreatemenu.titulo_de_la_tarea')} ref={inputRef} value={title} onChange={e => setTitle(e.target.value)} placeholder={t('quickcreatemenu.titulo_de_la_tarea')} inputClassName="qucrme-box-2" />
+    <form className="qucrme-formulario" onSubmit={e => { e.preventDefault(); if (title.trim() && !isPending) create() }}>
+      <div className="qucrme-titulo-menu">{t('quickcreatemenu.nueva_tarea')}</div>
+      <Input aria-label={t('quickcreatemenu.titulo_de_la_tarea')} ref={inputRef} value={title} onChange={e => setTitle(e.target.value)} placeholder={t('quickcreatemenu.titulo_de_la_tarea')} inputClassName="qucrme-campo-titulo" />
       {projects.length > 0 && (
-        <Select suelto className={`qucrme-box-5 ${projectId ? 'quick-create-menu-proyecto-elegido' : 'quick-create-menu-proyecto-vacio'}`}
+        <Select suelto className={`qucrme-selector-proyecto ${projectId ? 'quick-create-menu-proyecto-elegido' : 'quick-create-menu-proyecto-vacio'}`}
           value={projectId}
           onChange={e => setProjectId(e.target.value)}
           placeholder={t('quickcreatemenu.sin_proyecto')}
@@ -82,14 +82,13 @@ function CreateTaskForm({ onClose }: { onClose: () => void }) {
         </Select>
       )}
       <div className="u-actions-8">
-        <Pulsable onClick={onClose} className="qucrme-box-3">
+        <Button variant="secondary" onClick={onClose}>
           {t('common.cancel')}
-        </Pulsable>
-        <Pulsable type="submit" className={`qucrme-box-6 ${title.trim() ? 'quick-create-menu-boton-crear-activo' : 'quick-create-menu-boton-crear-bloqueado'}`}
-          disabled={!title.trim() || isPending}
-        >
+        </Button>
+        <Button type="submit"
+          disabled={!title.trim() || isPending}>
           {isPending ? t('quickcreatemenu.creando') : t('quickcreatemenu.crear_tarea')}
-        </Pulsable>
+        </Button>
       </div>
     </form>
   )
@@ -126,7 +125,7 @@ export default function QuickCreateMenu({ onClose }: { onClose: () => void }) {
   return (
     <>
       <div role="presentation" onMouseDown={pedirCierre}
-        className="qucrme-box-4" />
+        className="qucrme-capa-cierre" />
       <div ref={panelRef}
         role="region"
         aria-label={t('quickcreatemenu.crear_nuevo')} className="quick-create-menu-ventana"
@@ -144,16 +143,16 @@ export default function QuickCreateMenu({ onClose }: { onClose: () => void }) {
           />
         ) : (
           <>
-            <div className="qucrme-row-1">
+            <div className="qucrme-cabecera-seccion">
               <span>{t('quickcreatemenu.crear_nuevo')}</span>
               <IconButton variante="caja" onClick={pedirCierre} ariaLabel={t('common.close')}>
                 <X />
               </IconButton>
             </div>
-            <div role="menu" aria-label={t('quickcreatemenu.crear_nuevo')} className="qucrme-stack-2">
+            <div role="menu" aria-label={t('quickcreatemenu.crear_nuevo')} className="qucrme-pila-campos">
               {acciones.map(({ id, icon: Icon, color }) => { const label = t(`quickcreatemenu.accion_${id}`); return (
-                <IconButton key={id} ariaLabel={label} title={label} role="menuitem" onClick={() => handleAction(id)} className="qucrme-row-3">
-                  <div className="qucrme-row-4 quick-create-menu-opcion-redondeada quick-create-menu-tarjeta-dinamica" style={{ '--quick-create-menu-background': alpha(color, '15'), '--quick-create-menu-border': `1px solid ${alpha(color, '30')}` } as CSSProperties}>
+                <IconButton key={id} ariaLabel={label} title={label} role="menuitem" onClick={() => handleAction(id)} className="qucrme-fila-opcion">
+                  <div className="qucrme-icono-opcion quick-create-menu-opcion-redondeada quick-create-menu-tarjeta-dinamica" style={{ '--quick-create-menu-background': alpha(color, '15'), '--quick-create-menu-border': `1px solid ${alpha(color, '30')}` } as CSSProperties}>
                     <Icon size={15} color={color} />
                   </div>
                   <span className="u-text1-base-600">{label}</span>

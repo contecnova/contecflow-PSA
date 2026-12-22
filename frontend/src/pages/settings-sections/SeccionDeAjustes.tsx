@@ -8,10 +8,10 @@ import './SeccionDeAjustes.css'
  */
 export default function SeccionDeAjustes({ icon, title, description, children }: { icon?: ReactNode; title?: ReactNode; description?: ReactNode; children?: ReactNode }) {
   return (
-    <div className="ds-card sedeaj-sp-1">
-      <div className="ds-stack-sm sedeaj-sp-2">
-        <div className="sedeaj-row-1">
-          {icon && <span className="sedeaj-row-2">{icon}</span>}
+    <div className="ds-card sedeaj-tarjeta-seccion">
+      <div className="ds-stack-sm sedeaj-pila-contenido">
+        <div className="sedeaj-cabecera-seccion">
+          {icon && <span className="sedeaj-icono-seccion">{icon}</span>}
           <span>{title}</span>
         </div>
         {description && <div className="ds-muted">{description}</div>}

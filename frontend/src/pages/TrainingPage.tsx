@@ -74,7 +74,7 @@ function CourseModal({ course, onClose }: { course?: CourseItem | null; onClose:
           <Input label={t('training.titulo')} id={`${idCampo}-1`} value={form.title} onChange={e => { camposB.limpiar('title'); setForm(f => ({ ...f, title: e.target.value })) }} autoFocus />{msgB('title')}</div>
         <div>
           <Input label={t('training.provider')} id={`${idCampo}-a104`} value={form.provider} onChange={e => { camposB.limpiar('provider'); setForm(f => ({ ...f, provider: e.target.value })) }} placeholder={t('training.nombre_del_proveedor')} />{msgB('provider')}</div>
-        <div className="trn-grid3">
+        <div className="ui-rejilla-campos trn-grid3">
           <div>
             <Input label={t('training.category')} id={`${idCampo}-cat`} value={form.category} onChange={e => { camposB.limpiar('category'); setForm(f => ({ ...f, category: e.target.value })) }} placeholder={t('training.category')} />{msgB('category')}</div>
           <div>

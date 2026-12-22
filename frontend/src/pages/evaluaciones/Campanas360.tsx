@@ -7,7 +7,7 @@ import { useAppLang, useAppT } from '../../i18n/AppLangContext'
 import { type CSSProperties, useState, useEffect, useMemo, useId } from 'react'
 import { useQuery, useQueries, useMutation, useQueryClient } from '@tanstack/react-query'
 import { performanceApi, usersApi } from '../../services/api'
-import { Button, Checkbox, Modal, Pulsable, Select, Spinner, EmptyState, Input } from '../../components/ui'
+import { Button, Checkbox, Modal, Pulsable, Select, Spinner, EmptyState, Input, PieDeModal } from '../../components/ui'
 import {
   Plus,
   User,
@@ -144,7 +144,7 @@ export function New360CampaignModal({ cycle, onClose }: { cycle: Cycle; onClose:
         <Target size={16} /> {traducir('performancereviews.nueva_campana_360')}
       </span>}
       subtitle={t('pagina_perf.ciclo', { name: cycle.name })}>
-      <div className="ds-stack perf-box-2">
+      <div className="ds-stack perf-pila-separada-grande">
         {/* Subject */}
         <Select label={t('pagina_perf.persona_evaluada')} placeholder={false} id={`${idCampo}-1`} value={subjectId}
             onChange={e => setSubjectId(e.target.value)}>
@@ -153,16 +153,16 @@ export function New360CampaignModal({ cycle, onClose }: { cycle: Cycle; onClose:
           </Select>
 
         {!subjectId ? (
-          <div className="ds-card--inset perf-box-5">
+          <div className="ds-card--inset perf-tarjeta-centrada">
             <div className="ds-muted">{traducir('performancereviews.selecciona_primero_la_persona_a_evaluar_para')}</div>
           </div>
         ) : (
           <>
             {/* Self */}
-            <div className="ds-card--inset perf-row-4">
-              <Checkbox id="self-review-cb" className="perf-label-3" checked={!!selfReview} onChange={setSelfReview}
-                label={<div className="perf-box-7">
-                  <User size={12} className="perf-box-38" /> {traducir('performancereviews.autoevaluacion')}
+            <div className="ds-card--inset perf-tarjeta-fila-centrada">
+              <Checkbox id="self-review-cb" className="perf-etiqueta-casilla" checked={!!selfReview} onChange={setSelfReview}
+                label={<div className="perf-etiqueta-pregunta">
+                  <User size={12} className="perf-icono-alineado" /> {traducir('performancereviews.autoevaluacion')}
                 </div>}
                 ayuda={traducir('performancereviews.la_propia_persona_se_evalua_recomendado_en')} />
             </div>
@@ -170,7 +170,7 @@ export function New360CampaignModal({ cycle, onClose }: { cycle: Cycle; onClose:
             {/* Manager */}
             <div className="ds-field">
               <label id={`${idCampo}-manager-et`} htmlFor={`${idCampo}-manager`} className="ds-field__label">
-                <Crown size={12} className="perf-box-38" />{' '}{t('pagina_perf.manager')}
+                <Crown size={12} className="perf-icono-alineado" />{' '}{t('pagina_perf.manager')}
               </label>
               {managerData?.reason_blocked ? (
                 <div className="performance-reviews-page-aviso-faltan">
@@ -189,8 +189,8 @@ export function New360CampaignModal({ cycle, onClose }: { cycle: Cycle; onClose:
             {/* Peers */}
             <div className="ds-field">
               <label className="ds-field__label">
-                <UsersIcon size={12} className="perf-box-38" />{' '}{t('pagina_perf.pares')}
-                <span className="ds-muted perf-label-4">
+                <UsersIcon size={12} className="perf-icono-alineado" />{' '}{t('pagina_perf.pares')}
+                <span className="ds-muted perf-etiqueta-secundaria">
                   {t('pagina_perf.pares_seleccionados', { n: peerIds.length, total: peerOptions.length })}
                 </span>
               </label>
@@ -199,14 +199,14 @@ export function New360CampaignModal({ cycle, onClose }: { cycle: Cycle; onClose:
                   <AlertCircle size={12} /> {t(claveDeBloqueo('peer'))}
                 </div>
               ) : peerOptions.length === 0 ? <EmptyState compacto title={traducir('performancereviews.sin_pares_elegibles')} /> : (
-                <div className="ds-row-wrap perf-box-8">
+                <div className="ds-row-wrap perf-fila-ajustable">
                   {peerOptions.map(u => {
                     const sel = peerIds.includes(u.id)
                     return (
                       <Pulsable key={u.id} onClick={() => togglePeer(u.id)}
-                        className={`perf-btn-3 performance-reviews-page-boton-redondeado performance-reviews-page-opcion${sel ? ' performance-reviews-page-opcion--activa' : ''}`}>
+                        className={`perf-boton-estado performance-reviews-page-boton-redondeado performance-reviews-page-opcion${sel ? ' performance-reviews-page-opcion--activa' : ''}`}>
                         {u.full_name}
-                        {u.team && <span className="perf-label-5">· {u.team}</span>}
+                        {u.team && <span className="perf-equipo-usuario">· {u.team}</span>}
                       </Pulsable>
                     )
                   })}
@@ -217,22 +217,22 @@ export function New360CampaignModal({ cycle, onClose }: { cycle: Cycle; onClose:
             {/* Upward */}
             <div className="ds-field">
               <label className="ds-field__label">
-                <ArrowUp size={12} className="perf-box-38" />{' '}{t('pagina_perf.reportes_directos_upward')}
-                <span className="ds-muted perf-label-4">
+                <ArrowUp size={12} className="perf-icono-alineado" />{' '}{t('pagina_perf.reportes_directos_upward')}
+                <span className="ds-muted perf-etiqueta-secundaria">
                   ({upwardIds.length}/{upwardOptions.length})
                 </span>
               </label>
               {upwardData?.reason_blocked ? (
-                <div className="perf-row-5">
+                <div className="perf-fila-inline-secundaria">
                   <AlertCircle size={12} /> {t(claveDeBloqueo('upward'))}
                 </div>
               ) : upwardOptions.length === 0 ? <EmptyState compacto title={traducir('performancereviews.sin_reportes_directos')} /> : (
-                <div className="ds-row-wrap perf-box-8">
+                <div className="ds-row-wrap perf-fila-ajustable">
                   {upwardOptions.map(u => {
                     const sel = upwardIds.includes(u.id)
                     return (
                       <Pulsable key={u.id} onClick={() => toggleUpward(u.id)}
-                        className={`perf-btn-3 performance-reviews-page-boton-redondeado performance-reviews-page-opcion${sel ? ' performance-reviews-page-opcion--activa' : ''}`}>
+                        className={`perf-boton-estado performance-reviews-page-boton-redondeado performance-reviews-page-opcion${sel ? ' performance-reviews-page-opcion--activa' : ''}`}>
                         {u.full_name}
                       </Pulsable>
                     )
@@ -243,7 +243,7 @@ export function New360CampaignModal({ cycle, onClose }: { cycle: Cycle; onClose:
 
             {/* Anonimización */}
             <div className="ds-field">
-              <Input label={<><Lock size={12} className="perf-box-38" />{traducir('performancereviews.umbral_de_anonimizacion')}</>} id={`${idCampo}-2`} type="number" min={1} max={20} value={threshold} onChange={e => setThreshold(e.target.value)} />
+              <Input label={<><Lock size={12} className="perf-icono-alineado" />{traducir('performancereviews.umbral_de_anonimizacion')}</>} id={`${idCampo}-2`} type="number" min={1} max={20} value={threshold} onChange={e => setThreshold(e.target.value)} />
               <div className="ds-field__hint">
                 {traducir('performancereviews.cuando_un_grupo_pares_upward_tenga_menos')}
               </div>
@@ -251,11 +251,11 @@ export function New360CampaignModal({ cycle, onClose }: { cycle: Cycle; onClose:
           </>
         )}
 
-        <div className="ds-row-between perf-box-9">
+        <div className="ds-row-between perf-cabecera-centrada">
           <div className="ds-muted u-sm">
             {t('pagina_perf.total')}{' '}<strong className="u-text1">{totalReviewers}</strong>{' '}{t('pagina_perf.evaluador_es')}
           </div>
-          <div className="perf-row-6">
+          <div className="perf-fila-simple">
             <Button variant="secondary" onClick={onClose}>{t('pagina_perf.cancelar')}</Button>
             <Button onClick={() => create()} disabled={!canCreate} loading={isPending}>
               <Target /> {traducir('performancereviews.crear_campana_360')}
@@ -316,21 +316,21 @@ export function Campaign360Dashboard({ campaignId, onClose, onOpenHistory }: {
         <BarChart3 size={16} />{' '}{t('pagina_perf.dashboard_360_2')}{' '}{c.subject_name}
       </span>}
       subtitle={t('pagina_perf.respuestas_umbral', { enviadas: data.total_submitted, total: data.total_assigned, umbral: data.anonymity_threshold })} size="lg">
-      <div className="ds-stack perf-box-2">
+      <div className="ds-stack perf-pila-separada-grande">
         {/* Resumen por grupo */}
-        <div className="ds-grid-cards perf-box-10">
+        <div className="ds-grid-cards perf-rejilla-resumen">
           {GROUP_META.map(({ id, label, Icon }) => {
             const g = groups[id] || { count: 0, anonymized: false }
             return (
-              <div key={id} className="ds-card--inset perf-box-5">
-                <div className="perf-row-5">
+              <div key={id} className="ds-card--inset perf-tarjeta-centrada">
+                <div className="perf-fila-inline-secundaria">
                   <Icon size={11} /> {label}
                 </div>
-                <div className="perf-box-11">
+                <div className="perf-valor-resumen">
                   {g.count}
                 </div>
                 {g.anonymized && (
-                  <div className="perf-row-7">
+                  <div className="perf-aviso-minimo">
                     <Lock size={12} />{' '}{t('pagina_perf.anonimizado')}
                   </div>
                 )}
@@ -364,12 +364,12 @@ export function Campaign360Dashboard({ campaignId, onClose, onOpenHistory }: {
               }
               return (
                 <div key={q.id}>
-                  <div className="ds-row-between perf-box-12">
+                  <div className="ds-row-between perf-cabecera-tarjeta">
                     <div className="performance-reviews-page-valor-medio">
                       {q.label}
                     </div>
                     {gapBadge && (
-                      <span className="perf-label-6 performance-reviews-page-valor-coloreado" style={{ '--performance-reviews-page-color': gapBadge.color } as CSSProperties}>
+                      <span className="perf-valor-pequeno performance-reviews-page-valor-coloreado" style={{ '--performance-reviews-page-color': gapBadge.color } as CSSProperties}>
                         {gapBadge.text}
                       </span>
                     )}
@@ -380,15 +380,15 @@ export function Campaign360Dashboard({ campaignId, onClose, onOpenHistory }: {
                       const v = cmp[key]
                       if (v == null) {
                         return (
-                          <div key={id} className="ds-row perf-box-13">
-                            <span className="perf-label-7">{label}</span>
+                          <div key={id} className="ds-row perf-fila-centrada">
+                            <span className="perf-etiqueta-ancho-fijo">{label}</span>
                             <span className="ds-muted u-xs">—</span>
                           </div>
                         )
                       }
                       return (
-                        <div key={id} className="ds-row perf-box-13">
-                          <span className="perf-label-7">{label}</span>
+                        <div key={id} className="ds-row perf-fila-centrada">
+                          <span className="perf-etiqueta-ancho-fijo">{label}</span>
                           <div className="u-flex1">
                             <ScoreBar value={v} max={max} />
                           </div>
@@ -407,8 +407,8 @@ export function Campaign360Dashboard({ campaignId, onClose, onOpenHistory }: {
           <div className="ds-stack-sm">
             <div className="ds-eyebrow">{t('pagina_perf.comentarios_cualitativos')}</div>
             {textQs.map(q => (
-              <div key={q.id} className="ds-card--inset perf-box-14">
-                <div className="perf-box-15">
+              <div key={q.id} className="ds-card--inset perf-tarjeta-interior-bloque">
+                <div className="perf-titulo-seccion">
                   {q.label}
                 </div>
                 {GROUP_META.map(({ id, label, Icon }) => {
@@ -416,18 +416,18 @@ export function Campaign360Dashboard({ campaignId, onClose, onOpenHistory }: {
                   if (!g) return null
                   const items = g.text_by_question?.[q.key] || []
                   return (
-                    <div key={id} className="perf-box-16">
-                      <div className="ds-row perf-box-17">
+                    <div key={id} className="perf-elemento-con-margen">
+                      <div className="ds-row perf-fila-etiqueta-destacada">
                         <Icon size={11} /> {label}
                         {g.anonymized && (
-                          <span className="perf-row-8">
+                          <span className="perf-aviso-inline">
                             <Lock size={12} />{' '}{t('pagina_perf.oculto_umbral', { n: g.count, umbral: data.anonymity_threshold })}
                           </span>
                         )}
                       </div>
                       {!g.anonymized && items.length === 0 && <EmptyState compacto title={traducir('performancereviews.sin_respuestas')} />}
                       {!g.anonymized && items.map((it, idx: number) => (
-                        <div key={idx} className="perf-box-19">
+                        <div key={idx} className="perf-respuesta-con-borde">
                           {String(it.text)}
                         </div>
                       ))}
@@ -439,8 +439,8 @@ export function Campaign360Dashboard({ campaignId, onClose, onOpenHistory }: {
           </div>
         )}
 
-        <div className="perf-row-9">
-          <div className="perf-row-6">
+        <div className="perf-fila-entre-extremos">
+          <div className="perf-fila-simple">
             {data.can_view_history !== false && (
             <Button variant="secondary"
               onClick={() => onOpenHistory?.(c.subject_id, c.subject_name ?? '')}>
@@ -497,16 +497,16 @@ export function History360Modal({ subjectId, subjectName, onClose }: {
           title={traducir('performancereviews.sin_historico_aun')}
           description={t('pagina_perf.cuando_se_cierren_campanas_con_respuestas')} />
       ) : (
-        <div className="ds-stack perf-box-3">
+        <div className="ds-stack perf-pila-separada">
           {/* Cabecera con cycles */}
-          <div className="perf-grid-2 performance-reviews-page-rejilla-dinamica" style={{ '--performance-reviews-page-grid-template-columns': `220px repeat(${series.length}, 1fr)` } as CSSProperties}>
-            <div className="ds-eyebrow perf-box-20">{t('pagina_perf.pregunta_2')}</div>
+          <div className="perf-rejilla-resultado performance-reviews-page-rejilla-dinamica" style={{ '--performance-reviews-page-grid-template-columns': `220px repeat(${series.length}, 1fr)` } as CSSProperties}>
+            <div className="ds-eyebrow perf-pregunta-sin-sangria">{t('pagina_perf.pregunta_2')}</div>
             {series.map(s => (
-              <div key={s.campaign_id} className="perf-box-21">
-                <div className="perf-box-22">
+              <div key={s.campaign_id} className="perf-columna-centrada">
+                <div className="perf-nombre-truncado">
                   {s.cycle_name}
                 </div>
-                <div className="ds-muted perf-box-23">
+                <div className="ds-muted perf-nota-minima">
                   {s.created_at}
                 </div>
               </div>
@@ -515,31 +515,31 @@ export function History360Modal({ subjectId, subjectName, onClose }: {
 
           {/* Filas: una por pregunta de rating */}
           {allQs.map(q => (
-            <div key={q.key} className="perf-grid-3 performance-reviews-page-rejilla-dinamica" style={{ '--performance-reviews-page-grid-template-columns': `220px repeat(${series.length}, 1fr)` } as CSSProperties}>
+            <div key={q.key} className="perf-rejilla-pregunta performance-reviews-page-rejilla-dinamica" style={{ '--performance-reviews-page-grid-template-columns': `220px repeat(${series.length}, 1fr)` } as CSSProperties}>
               <div className="performance-reviews-page-valor-medio">
                 {q.label}
               </div>
               {series.map(s => {
                 const r = s.ratings?.[q.key]
                 if (!r) {
-                  return <div key={s.campaign_id} className="ds-muted perf-box-24"
+                  return <div key={s.campaign_id} className="ds-muted perf-nota-centrada"
                    >—</div>
                 }
                 const others = r.others
                 const self   = r.self
                 return (
-                  <div key={s.campaign_id} className="perf-stack-3">
+                  <div key={s.campaign_id} className="perf-pila-compacta">
                     {others != null && (
-                      <div className="perf-row-10">
-                        <span className="perf-label-8">{t('pagina_perf.otros')}</span>
+                      <div className="perf-fila-compacta">
+                        <span className="perf-etiqueta-minima">{t('pagina_perf.otros')}</span>
                         <div className="u-flex1">
                           <ScoreBar value={others} max={q.max} />
                         </div>
                       </div>
                     )}
                     {self != null && (
-                      <div className="perf-row-10">
-                        <span className="perf-label-8">{t('pagina_perf.autoevaluacion')}</span>
+                      <div className="perf-fila-compacta">
+                        <span className="perf-etiqueta-minima">{t('pagina_perf.autoevaluacion')}</span>
                         <div className="u-flex1">
                           <ScoreBar value={self} max={q.max} />
                         </div>
@@ -552,11 +552,11 @@ export function History360Modal({ subjectId, subjectName, onClose }: {
           ))}
         </div>
       )}
-      <div className="perf-row-11">
+      <PieDeModal>
         <Button variant="secondary" onClick={onClose}>
           <X />{' '}{t('pagina_perf.cerrar')}
         </Button>
-      </div>
+      </PieDeModal>
     </Modal>
   )
 }
@@ -580,7 +580,7 @@ export function CampaignsList({ cycle, isManager, onCreate, onOpenDashboard }: {
   })
 
   return (
-    <div className="ds-card--inset perf-stack-2">
+    <div className="ds-card--inset perf-pila-tarjeta-interior">
       <div className="ds-row-between">
         <div className="ds-eyebrow performance-reviews-page-grupo-en-linea">
           <Target size={12} /> {traducir('performancereviews.campanas_360')}{campaigns.length})
@@ -619,9 +619,9 @@ export function CampaignsList({ cycle, isManager, onCreate, onOpenDashboard }: {
                       .map(([t, n]) => `${t}:${n}`).join(' ')}
                   </div>
                 </div>
-                <div className="perf-row-12">
+                <div className="perf-enlace-acento">
                   <BarChart3 size={14} />
-                  <span className="perf-label-9">{t('pagina_perf.dashboard')}</span>
+                  <span className="perf-etiqueta-panel">{t('pagina_perf.dashboard')}</span>
                   {isManager && camp.status !== 'closed' && (
                     <Button size="sm" variant="secondary" loading={cerrando}
                       onClick={async e => {

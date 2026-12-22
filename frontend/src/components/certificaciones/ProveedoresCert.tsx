@@ -62,7 +62,7 @@ function FichaProveedor({ proveedor: p, programaId, onClose }: { proveedor: Prov
     <Modal open title={p ? p.nombre : t('cert.proveedor_nuevo')} subtitle={t('cert.proveedor_ayuda')} onClose={onClose} size="lg">
       <div className="u-stack-12">
         <SoloLectura si={!editable} className="u-stack-12">
-          <div className="cert-rejilla">
+          <div className="ui-rejilla-campos">
             <Input label={t('cert.nombre')} value={f.nombre} onChange={e => setF({ ...f, nombre: e.target.value })} />
             <SelectRico label={t('cert.ficha_de_proveedor')} valor={f.subcontractor_id} hint={t('cert.ficha_de_proveedor_ayuda')}
               placeholder={t('cert.tercero_por_nombre')} onChange={v => setF({ ...f, subcontractor_id: v })}

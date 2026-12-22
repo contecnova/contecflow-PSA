@@ -9,7 +9,7 @@ import type { ResultadoDeBusqueda } from '../../services/api/tipos-analitica'
 import { INPUT_DEBOUNCE_MS } from '../../constants/timings'
 import { useAppT } from '../../i18n/AppLangContext'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
-import { Input, Pulsable } from '../ui'
+import { Button, Input, Pulsable, StatusBadge } from '../ui'
 import { useAuth } from '../../context/AuthContext'
 import { puedeAbrir } from '../../permisos/navegacion'
 import { Calendar, CheckSquare, Clock, FileText, FolderOpen, Megaphone, NotebookPen, Receipt, Search, Settings, Ticket, Timer, User } from 'lucide-react'
@@ -135,40 +135,40 @@ export default function GlobalSearch({ onClose }: Props) {
       onMouseDown={onClose}>
       <div role="dialog" aria-modal="true" aria-label={t('globalsearch.busqueda_global')} className="global-search-caja"
         onMouseDown={e => e.stopPropagation()}>
-        <div className="globsear-row-1">
-          <span className="globsear-txt-1"><Search size={16} aria-hidden /></span>
+        <div className="globsear-envoltorio">
+          <span className="globsear-icono-busqueda"><Search size={16} aria-hidden /></span>
           <Input aria-label={t('global_search.placeholder')}
             ref={inputRef}
             value={q}
             onChange={e => setQ(e.target.value)}
             placeholder={t('global_search.placeholder')}
             className="u-flex1-min0"
-            inputClassName="globsear-box-1"
+            inputClassName="globsear-campo-busqueda"
             onKeyDown={handleKeyDown}
           />
           {isLoading && <span className="u-text3-sm">{t('common.searching')}</span>}
-          <Pulsable onClick={onClose} className="globsear-box-2">Esc</Pulsable>
+          <Button variant="secondary" size="sm" onClick={onClose} title={t('common.close')} aria-label={t('common.close')}>Esc</Button>
         </div>
 
-        <div ref={listRef} className="globsear-box-3" role="presentation">
+        <div ref={listRef} className="globsear-lista-resultados" role="presentation">
           {debouncedQ.length < 2 ? (
             <div>
-              <div className="globsear-box-4">
+              <div className="globsear-titulo-grupo">
                 {t('globalsearch.acciones_rapidas')}
               </div>
-              <div className="globsear-grid-1">
+              <div className="globsear-rejilla-acciones">
                 {acciones.map((action, idx) => {
                   const isSelected = selectedIdx === idx
                   return (
-                    <Pulsable className={`globsear-row-3 global-search-resultado-redondeado ${isSelected ? 'global-search-resultado-activo' : 'global-search-resultado-inactivo'}`} key={action.clave}
+                    <Pulsable className={`globsear-fila-accion global-search-resultado-redondeado ${isSelected ? 'global-search-resultado-activo' : 'global-search-resultado-inactivo'}`} key={action.clave}
                       data-nav-item="1"
                       data-sel={isSelected ? '1' : undefined}
                       onClick={() => runAction(action.path)}
                     >
-                      <span className="globsear-box-5"><action.Icono size={16} aria-hidden /></span>
+                      <span className="globsear-icono-accion"><action.Icono size={16} aria-hidden /></span>
                       <div>
-                        <div className={`globsear-txt-2 ${isSelected ? 'global-search-icono-activo' : 'global-search-icono-normal'}`}>{t(`globalsearch.accion_${action.clave}`)}</div>
-                        <div className="globsear-box-6">{t(`globalsearch.pista_${action.clave}`)}</div>
+                        <div className={`globsear-titulo-accion ${isSelected ? 'global-search-icono-activo' : 'global-search-icono-normal'}`}>{t(`globalsearch.accion_${action.clave}`)}</div>
+                        <div className="globsear-pista-accion">{t(`globalsearch.pista_${action.clave}`)}</div>
                       </div>
                     </Pulsable>
                   )
@@ -176,31 +176,31 @@ export default function GlobalSearch({ onClose }: Props) {
               </div>
             </div>
           ) : results.length === 0 && !isLoading ? (
-            <div className="globsear-box-7">
+            <div className="globsear-estado-vacio">
               {t('global_search.no_results_for')} &quot;{debouncedQ}&quot;
             </div>
           ) : (
             Object.entries(grouped).filter(([, items]) => items?.length > 0).map(([type, items]) => (
               <div key={type}>
-                <div className="globsear-box-8">
+                <div className="globsear-titulo-grupo-secundario">
                   {etiquetaCodigo(t, 'busqueda_tipo', type)}
                 </div>
                 {(items || []).map(item => {
                   const idx = resultCursor++
                   const isSelected = selectedIdx === idx
                   return (
-                    <Pulsable className={`globsear-row-4 ${isSelected ? 'global-search-fila-activa' : 'global-search-fila-inactiva'}`} key={item.id}
+                    <Pulsable className={`globsear-fila-resultado ${isSelected ? 'global-search-fila-activa' : 'global-search-fila-inactiva'}`} key={item.id}
                       data-nav-item="1"
                       data-sel={isSelected ? '1' : undefined}
                       onClick={() => { if (item.url) navigate(item.url); onClose() }}
                     >
-                      <span className="globsear-box-9">{(() => { const Icono = item.type ? ICON_MAP[item.type] : undefined; return Icono ? <Icono size={14} aria-hidden /> : '•' })()}</span>
+                      <span className="globsear-icono-resultado">{(() => { const Icono = item.type ? ICON_MAP[item.type] : undefined; return Icono ? <Icono size={14} aria-hidden /> : '•' })()}</span>
                       <div className="u-flex1-min0">
-                        <div className={`globsear-box-12 ${isSelected ? 'global-search-titulo-activo' : 'global-search-titulo-normal'}`}>{item.title}</div>
-                        {item.subtitle && <div className="globsear-box-10">{item.subtitle}</div>}
+                        <div className={`globsear-titulo-resultado ${isSelected ? 'global-search-titulo-activo' : 'global-search-titulo-normal'}`}>{item.title}</div>
+                        {item.subtitle && <div className="globsear-subtitulo-resultado">{item.subtitle}</div>}
                       </div>
                       {item.status && (
-                        <span className="globsear-box-11">{etiquetaDeCodigo(t, 'estado', item.status)}</span>
+                        <StatusBadge className="globsear-etiqueta-estado" caps={false}>{etiquetaDeCodigo(t, 'estado', item.status)}</StatusBadge>
                       )}
                     </Pulsable>
                   )
@@ -211,15 +211,15 @@ export default function GlobalSearch({ onClose }: Props) {
         </div>
 
         {debouncedQ.length >= 2 && puedeVerTodo && (
-          <Pulsable className="globsear-row-4 global-search-fila-inactiva" onClick={verTodos}>
-            <span className="globsear-box-9"><Search size={14} aria-hidden /></span>
+          <Pulsable className="globsear-fila-resultado global-search-fila-inactiva" onClick={verTodos}>
+            <span className="globsear-icono-resultado"><Search size={14} aria-hidden /></span>
             <div className="u-flex1-min0">
-              <div className="globsear-box-12 global-search-titulo-normal">{t('globalsearch.ver_todos', { q: debouncedQ })}</div>
+              <div className="globsear-titulo-resultado global-search-titulo-normal">{t('globalsearch.ver_todos', { q: debouncedQ })}</div>
             </div>
           </Pulsable>
         )}
 
-        <div className="globsear-row-2">
+        <div className="globsear-pie">
           <span>{`↑↓ ${t('common.navigate')}`}</span><span>{`↵ ${t('common.open')}`}</span><span>{`Esc ${t('common.close').toLowerCase()}`}</span>
         </div>
       </div>

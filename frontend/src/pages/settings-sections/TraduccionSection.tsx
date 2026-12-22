@@ -109,7 +109,7 @@ function IaQueTraduce() {
   const cambiado = (proveedorId || '') !== (ruta?.provider_id ?? '') || (modelo || '') !== (ruta?.model ?? '')
   return (
     <Section title={t('traduccion_admin.ia_titulo')} subtitle={t('traduccion_admin.ia_desc')}>
-      <div className="trad-admin__fila">
+      <div className="ui-rejilla-campos trad-admin__fila">
         <div className="ds-field">
           <Select label={t('traduccion_admin.ia_proveedor')} id="trad-admin-ia" value={proveedorId}
             onChange={e => { setProveedorId(e.target.value); setModelo('') }}
@@ -276,7 +276,7 @@ function AjustesDeTraduccion() {
         )}
 
         {otros.length > 0 && (
-          <div className="trad-admin__numeros">
+          <div className="ui-rejilla-campos">
             {otros.map(it => (
               <div key={it.key} className="ds-field">
                 <Input label={etiqueta(it)} id={`trad-admin-${it.key}`} type={it.type === 'int' || it.type === 'float' ? 'number' : 'text'} step={it.type === 'float' ? 'any' : it.type === 'int' ? '1' : undefined} min={it.type === 'int' || it.type === 'float' ? 0 : undefined} value={borrador[it.key] ?? ''} onChange={e => poner(it.key, e.target.value)} />
@@ -335,7 +335,7 @@ function ProbarProveedor() {
   return (
     <Section title={t('traduccion_admin.probar_titulo')} subtitle={t('traduccion_admin.probar_desc')}>
       <div className="ds-card trad-admin__tarjeta">
-        <div className="trad-admin__numeros">
+        <div className="ui-rejilla-campos">
           <Select label={t('traduccion_admin.ajuste.TRANSLATION_PROVIDER')} id="trad-admin-probar-proveedor" value={proveedor} onChange={e => setProveedor(e.target.value as Proveedor | '')}
               placeholder={t('traduccion_admin.proveedor_actual')}>
               {PROVEEDORES.map(p => <option key={p} value={p}>{t(`traduccion_admin.proveedor.${p}`)}</option>)}

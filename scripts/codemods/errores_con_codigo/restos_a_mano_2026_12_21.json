@@ -1,0 +1,119 @@
+{
+  "_nota": "21-12-2026, PENDIENTE 99: códigos escritos a mano dentro del bloque generado; pasados a fuente para que --sincronizar no aborte.",
+  "codigos": {
+    "cert_evidencia_no_editable": {
+      "es": "Solo se corrigen las evidencias registradas a mano; las del sistema, las tareas y el GRC son medidas",
+      "en": "Only manually recorded evidence can be corrected; evidence from the system, tasks and GRC is a measurement",
+      "zh": "只能更正手动登记的证据；来自系统、任务和 GRC 的证据是测量结果"
+    },
+    "ci_fusion_no_valida": {
+      "es": "Solo se fusionan dos CIs distintos de la misma empresa",
+      "en": "Only two different CIs of the same company can be merged",
+      "zh": "只能合并同一公司的两个不同配置项"
+    },
+    "ci_ya_retirado": {
+      "es": "Uno de los dos CIs ya está retirado",
+      "en": "One of the two CIs is already retired",
+      "zh": "其中一个配置项已停用"
+    },
+    "tipo_de_cambio_comun": {
+      "es": "Este tipo de cambio es común a todas las empresas: no se puede borrar",
+      "en": "This exchange rate is shared by all companies: it cannot be deleted",
+      "zh": "该汇率由所有公司共用，无法删除"
+    },
+    "ventana_con_cambios": {
+      "es": "Esta ventana tiene cambios programados y no se puede borrar",
+      "en": "This window has scheduled changes and cannot be deleted",
+      "zh": "该窗口已安排变更，无法删除"
+    },
+    "cobro_de_rectificativa": {
+      "es": "Es la compensación con una factura rectificativa: no se quita ni se concilia.",
+      "en": "This is the offset against a credit note: it cannot be removed or reconciled.",
+      "zh": "这是与红字发票的冲抵：不能删除，也不能对账。"
+    },
+    "factura_cantidad_negativa": {
+      "es": "La cantidad no puede ser negativa. Para devolver un importe, rectifica la factura.",
+      "en": "The quantity cannot be negative. To give money back, correct the invoice with a credit note.",
+      "zh": "数量不能为负。如需退还金额，请开具红字发票。"
+    },
+    "factura_no_rectificable": {
+      "es": "Esta factura no se puede rectificar: tiene que estar emitida y quedarle importe por rectificar.",
+      "en": "This invoice cannot be corrected: it must be issued and still have an amount left to correct.",
+      "zh": "该发票无法更正：必须已开具，且仍有可更正的金额。"
+    },
+    "factura_sin_nada_por_cobrar": {
+      "es": "La factura no tiene nada pendiente de cobro.",
+      "en": "The invoice has nothing left to collect.",
+      "zh": "该发票没有待收金额。"
+    },
+    "rectificativa_emitida_no_se_anula": {
+      "es": "Una factura rectificativa emitida no se anula. Si está mal, haz una factura nueva por la diferencia.",
+      "en": "An issued credit note cannot be cancelled. If it is wrong, create a new invoice for the difference.",
+      "zh": "已开具的红字发票不能作废。如有错误，请按差额新开一张发票。"
+    },
+    "rectificativa_en_negativo": {
+      "es": "Las cantidades de una factura rectificativa van en negativo y el total tiene que ser menor que cero.",
+      "en": "Credit note quantities are negative, and the total must be below zero.",
+      "zh": "红字发票的数量为负数，合计必须小于零。"
+    },
+    "rectificativa_fecha_no_valida": {
+      "es": "La fecha de la rectificativa no puede ser futura ni anterior a la de la factura original.",
+      "en": "The credit note date cannot be in the future or before the original invoice date.",
+      "zh": "红字发票的日期不能晚于今天，也不能早于原发票日期。"
+    },
+    "rectificativa_motivo_no_valido": {
+      "es": "Elige el motivo de la rectificación.",
+      "en": "Choose the reason for the correction.",
+      "zh": "请选择更正原因。"
+    },
+    "rectificativa_supera_original": {
+      "es": "La rectificativa suma {importe} y a la factura original solo le quedan {maximo} por rectificar.",
+      "en": "The credit note adds up to {importe}, but the original invoice only has {maximo} left to correct.",
+      "zh": "红字发票合计 {importe}，但原发票只剩 {maximo} 可更正。"
+    },
+    "rectificativa_ya_en_borrador": {
+      "es": "Ya hay una rectificativa en borrador, la {numero}. Termínala o bórrala antes de hacer otra.",
+      "en": "There is already a draft credit note, {numero}. Finish or delete it before creating another.",
+      "zh": "已有一张红字发票草稿 {numero}。请先完成或删除它，再新建。"
+    },
+    "prompt_marcadores": {
+      "es": "El texto lleva llaves que no son las del contexto: escribe las demás dobles",
+      "en": "The text has braces other than the context one: double any others",
+      "zh": "文本中有上下文以外的花括号:其他请写成双括号"
+    },
+    "sso_grupos_no_disponibles": {
+      "es": "Microsoft Entra no ha devuelto los grupos: revisa las credenciales del proveedor",
+      "en": "Microsoft Entra did not return the groups: check the provider credentials",
+      "zh": "Microsoft Entra 未返回组：请检查提供方的凭据"
+    },
+    "sso_grupos_sin_configurar": {
+      "es": "Guarda antes el proveedor con su inquilino, su Client ID y su secreto o certificado",
+      "en": "First save the provider with its tenant, its Client ID and its secret or certificate",
+      "zh": "请先保存提供方，并填写租户、Client ID 以及密钥或证书"
+    },
+    "sso_grupos_sin_permiso": {
+      "es": "La aplicación no tiene en Entra el permiso GroupMember.Read.All con el consentimiento del administrador",
+      "en": "The application does not have the GroupMember.Read.All permission with admin consent in Entra",
+      "zh": "该应用在 Entra 中没有经管理员同意的 GroupMember.Read.All 权限"
+    },
+    "tiempo_de_otro": {
+      "es": "Solo quien registró ese tiempo, o quien administra el servicio, puede corregirlo",
+      "en": "Only the person who logged that time, or a service administrator, can correct it",
+      "zh": "只有登记该工时的人或服务管理员可以修改"
+    },
+    "tiempo_en_partes": {
+      "es": "Ese tiempo ya está en los partes de horas: corrígelo allí",
+      "en": "That time is already in the timesheets: correct it there",
+      "zh": "该工时已计入工时表，请在工时表中修改"
+    }
+  },
+  "que": {
+    "tipo_de_cambio": {
+      "es": "Tipo de cambio",
+      "en": "Exchange rate",
+      "zh": "汇率"
+    }
+  },
+  "textos": {},
+  "entidades": {}
+}

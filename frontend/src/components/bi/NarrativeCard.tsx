@@ -1,4 +1,4 @@
-import React, { type CSSProperties, useState } from 'react'
+import React, { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { analyticsApi } from '../../services/api'
 import { Sparkles, RefreshCw, ChevronDown, ChevronUp, AlertCircle } from 'lucide-react'
@@ -7,7 +7,7 @@ import { useAppLang } from '../../i18n/AppLangContext'
 import MarkdownText from '../ui/MarkdownText'
 import { STALE_AI_NARRATIVE_MS } from '../../constants/timings'
 import './NarrativeCard.css'
-import { IconButton } from '../ui'
+import { IconButton, Esqueleto, StatusBadge } from '../ui'
 import { etiquetaDeCodigo } from '../../lib/legible'
 
 
@@ -37,7 +37,7 @@ export default function NarrativeCard({ lang: langFuera, style = {} }: Narrative
   return (
     <div className="ds-card ds-card--plano narrative-card-contenido-recortado" style={style}>
       {/* Header bar */}
-      <div className={`narrcard-row-2 ${expanded ? 'narrative-card-bloque-con-separador' : 'narrative-card-bloque-sin-separador'}`}
+      <div className={`narrcard-cabecera ${expanded ? 'narrative-card-bloque-con-separador' : 'narrative-card-bloque-sin-separador'}`}
         role="button"
         tabIndex={0}
         onClick={() => setExpanded(e => !e)}
@@ -49,11 +49,11 @@ export default function NarrativeCard({ lang: langFuera, style = {} }: Narrative
         }}
       >
         <div className="u-row-center-10">
-          <span className="narrcard-row-3 narrative-card-etiqueta-acento">
+          <span className="narrcard-etiqueta-tono narrative-card-etiqueta-acento">
             <Sparkles size={14} color={COLOR.accent} />
           </span>
           <div>
-            <div className="narrcard-txt-1">
+            <div className="narrcard-texto-narrativa">
               {t('narrativecard.resumen_ejecutivo_ia')}
             </div>
             {data?.cached && (
@@ -75,15 +75,15 @@ export default function NarrativeCard({ lang: langFuera, style = {} }: Narrative
 
       {/* Body */}
       {expanded && (
-        <div className="narrcard-sp-1">
+        <div className="narrcard-contenido">
           {isLoading || isFetching ? (
             <div className="u-stack-10">
               {[80, 100, 65, 90, 55].map((w, i) => (
-                <div className="narrcard-box-2 narrative-card-barra-dinamica" key={i} style={{ '--narrative-card-width': `${w}%` } as CSSProperties} />
+                <Esqueleto key={i} alto="linea" ancho={`${w}%`} />
               ))}
             </div>
           ) : isError ? (
-            <div className="narrcard-row-5 narrative-card-error-generar">
+            <div className="narrcard-aviso-error narrative-card-error-generar">
               <AlertCircle size={14} />
               {t('narrativecard.error_al_generar_la_narrativa_verifica_la')}
             </div>
@@ -93,11 +93,11 @@ export default function NarrativeCard({ lang: langFuera, style = {} }: Narrative
                 text={data.narrative}
                 className="narrative-card-texto-markdown"
               />
-              <div className="narrcard-row-1">
+              <div className="narrcard-fila-acciones">
                 {data.source && (
-                  <span className="narrcard-box-1">
+                  <StatusBadge caps={false}>
                     {t('narrativecard.fuente')} {etiquetaDeCodigo(t, 'legible.origen', data.source)}
-                  </span>
+                  </StatusBadge>
                 )}
                 {data.kpis?.hours_mtd != null && (
                   <span className="u-text3-2xs">

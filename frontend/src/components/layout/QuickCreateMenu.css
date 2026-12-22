@@ -1,17 +1,17 @@
 /* QuickCreateMenu.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
-.qucrme-stack-1 {
+.qucrme-formulario {
   padding: var(--space-4) var(--space-5);
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
 }
-.qucrme-box-1 {
+.qucrme-titulo-menu {
   font-size: var(--text-base);
   font-weight: 700;
   color: var(--text-1);
   margin-bottom: var(--space-0-5);
 }
-.qucrme-box-2 {
+.qucrme-campo-titulo {
   width: 100%;
   box-sizing: border-box;
   background: var(--surface-3);
@@ -23,22 +23,12 @@
   outline: none;
   font-family: inherit;
 }
-.qucrme-box-3 {
-  padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius-md);
-  background: transparent;
-  border: 1px solid var(--surface-4);
-  color: var(--text-2);
-  cursor: pointer;
-  font-size: var(--text-sm);
-  font-family: inherit;
-}
-.qucrme-box-4 {
+.qucrme-capa-cierre {
   position: fixed;
   inset: 0;
   z-index: calc(var(--z-popover) + 100);
 }
-.qucrme-row-1 {
+.qucrme-cabecera-seccion {
   padding: var(--space-3) var(--space-4) var(--space-2);
   font-size: var(--text-xs);
   font-weight: 700;
@@ -50,21 +40,13 @@
   align-items: center;
   justify-content: space-between;
 }
-.qucrme-row-2 {
-  background: none;
-  border: none;
-  cursor: pointer;
-  color: var(--text-3);
-  display: flex;
-  padding: var(--space-0-5);
-}
-.qucrme-stack-2 {
+.qucrme-pila-campos {
   padding: var(--space-1-5) var(--space-2) var(--space-2);
   display: flex;
   flex-direction: column;
   gap: var(--space-0-5);
 }
-.qucrme-row-3 {
+.qucrme-fila-opcion {
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -78,7 +60,7 @@
   width: 100%;
 }
 
-.qucrme-box-5 {
+.qucrme-selector-proyecto {
   width: 100%;
   background: var(--surface-3);
   border: 1px solid var(--surface-4);
@@ -89,17 +71,7 @@
   font-family: inherit;
   cursor: pointer;
 }
-.qucrme-box-6 {
-  padding: var(--space-2) var(--space-5);
-  border-radius: var(--radius-md);
-  background: var(--accent);
-  border: none;
-  color: var(--on-accent-light);
-  font-size: var(--text-sm);
-  font-weight: 700;
-  font-family: inherit;
-}
-.qucrme-row-4 {
+.qucrme-icono-opcion {
   width: 32px;
   height: 32px;
   flex-shrink: 0;
@@ -136,19 +108,11 @@
 .quick-create-menu-proyecto-vacio {
   color: var(--text-3);
 }
-.quick-create-menu-boton-crear-activo {
-  cursor: pointer;
-  opacity: 1;
-}
-.quick-create-menu-boton-crear-bloqueado {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
 /* <<< estilos-en-linea */
 
 /* Entradas del menú (IconButton con role="menuitem"): sin el line-height: 0 del botón de icono. */
-.icon-button.qucrme-row-3 { line-height: inherit; }
+.icon-button.qucrme-fila-opcion { line-height: inherit; }
 /* PENDIENTE 94 (E, 21-12-2026): foco y paso del ratón en la hoja (antes, onFocus/onBlur y onMouseEnter/onMouseLeave
    tocaban el estilo desde JS). El campo con foco lleva el borde de acento entero sobre el anillo del kit. */
-.uiinde-box-18.ui-campo-borde.qucrme-box-2:focus { border-color: var(--accent); }
-.icon-button.qucrme-row-3:hover { background: var(--surface-3); }
+.uiinde-campo-texto.ui-campo-borde.qucrme-campo-titulo:focus { border-color: var(--accent); }
+.icon-button.qucrme-fila-opcion:hover { background: var(--surface-3); }

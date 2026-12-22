@@ -528,9 +528,9 @@ export default function AutomationsPage(): JSX.Element {
                 </div>
               ))}
             </div>
-            <div className="aut-test-foot">
+            <PieDeModal>
               <Button onClick={() => setTestResult(null)}>{t('common.close')}</Button>
-            </div>
+            </PieDeModal>
           </div>
         </Modal>
       )}

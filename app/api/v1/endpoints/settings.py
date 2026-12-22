@@ -3,6 +3,9 @@ settings — thin router delegating to app.services.settings_service
 """
 from fastapi import APIRouter, Depends, Request, Query
 from app.core.constantes import MAX_TAMANO_DE_PAGINA
+from app.core.topes_de_texto import TextoCodigo
+from app.services.traduccion.idiomas import IDIOMAS_DEL_PORTAL
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from typing import Optional
 import logging
@@ -100,6 +103,31 @@ def put_menu_default(payload: dict, request: Request, db: Session = Depends(get_
     return APIResponse.ok(data=_menu.guardar(
         db, current_user.organization_id, payload, current_user,
         ip=extract_client_ip(request), agente=request.headers.get("user-agent")))
+
+
+# ── Idiomas del portal de clientes (PENDIENTE 97, 21-12-2026, docs/DECISIONES.md §14) ─────────────────────
+# Cuáles de sus 8 idiomas ofrece el portal de la empresa y el de por defecto. Los dos a la vez (validados juntos,
+# 422 con código) para no pasar por un estado intermedio sin idioma por defecto activo. Los de operador no se tocan.
+class IdiomasDelPortalIn(BaseModel):
+    idiomas_activos: list[TextoCodigo] = Field(..., max_length=len(IDIOMAS_DEL_PORTAL))
+    idioma_por_defecto: TextoCodigo
+
+
+@router.get("/portal-languages", summary="Idiomas que ofrece el portal de clientes de la empresa (admin)")
+def get_portal_languages(db: Session = Depends(get_db), current_user: User = Depends(requiere_capacidad("org.administrar"))):
+    from app.services import idiomas_del_portal
+    return APIResponse.ok(data={**idiomas_del_portal.ficha(db, current_user.organization_id),
+                                "idiomas_del_portal": list(IDIOMAS_DEL_PORTAL)})
+
+
+@router.put("/portal-languages", summary="Guardar los idiomas del portal y el de por defecto (admin; auditado)")
+def put_portal_languages(payload: IdiomasDelPortalIn, request: Request, db: Session = Depends(get_db),
+                         current_user: User = Depends(requiere_capacidad("org.administrar"))):
+    from app.core.network import extract_client_ip
+    from app.services import idiomas_del_portal
+    return APIResponse.ok(data=idiomas_del_portal.guardar(
+        db, current_user.organization_id, payload.idiomas_activos, payload.idioma_por_defecto,
+        usuario=current_user, ip=extract_client_ip(request), agente=request.headers.get("user-agent")))
 
 
 # ── General settings ──────────────────────────────────────────────────────────

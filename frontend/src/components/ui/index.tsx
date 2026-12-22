@@ -11,6 +11,7 @@ import { px } from '../../utils/estilos'
 import { CampoFecha } from './SelectorDeFecha'
 import { eventoDeCambio } from './DateInput'
 import StatusBadge, { type StatusBadgeKind } from './StatusBadge'
+import BarraDeProgreso from './BarraDeProgreso'
 import { Tabla } from './Tabla'
 import { useTamanoDeBoton, ZonaDeBotones } from './tamanoDeBoton'
 
@@ -39,6 +40,11 @@ export { default as Page } from './Page'
 export { default as Section } from './Section'
 export { default as Avanzado } from './Avanzado'
 export { default as StatusBadge } from './StatusBadge'
+export { default as BarraDeProgreso, tonoDeCarga, tonoDeToken } from './BarraDeProgreso'
+export type { BarraDeProgresoProps, SegmentoDeBarra, TonoDeBarra } from './BarraDeProgreso'
+// 21-12-2026 (PENDIENTE 99): la pieza de un esqueleto (forma, alto con nombre y ancho), para cargas propias.
+export { Esqueleto } from './Skeletons'
+export type { EsqueletoProps, AltoDeEsqueleto } from './Skeletons'
 // PENDIENTE 54: marca de clasificación de la información (nivel de la empresa y prototipo).
 export { default as MarcaDeClasificacion } from './MarcaDeClasificacion'
 export type { MarcaDeClasificacionDatos } from './MarcaDeClasificacion'
@@ -180,18 +186,15 @@ interface LoadBarProps {
   label?: string
   /** `carga` (por defecto): verde, ámbar al 85 % y rojo al pasarse. `avance`: más es mejor, siempre en el color de acento. */
   modo?: 'carga' | 'avance'
+  /** Color de un dato (gana sobre `modo`). Antes se pasaba y se ignoraba (ProjectDetailPage). */
+  color?: string
 }
 
-export function LoadBar({ value, max = 100, height = 5, label, modo = 'carga' }: LoadBarProps) {
-  const pct   = Math.min((value / max) * 100, 100)
-  const color = modo === 'avance' ? 'var(--accent)' : value > max ? 'var(--danger)' : value / max > 0.85 ? 'var(--warning)' : 'var(--success)'
-  return (
-    <div className="uiinde-box-14 ui-alto-dinamico" role="progressbar" aria-valuenow={Math.round(value)} aria-valuemin={0} aria-valuemax={max}
-      aria-label={label || `${Math.round(pct)}%`}
-      style={{ '--ui-index-height': px(height) } as CSSProperties}>
-      <div className="uiinde-box-15 ui-barra-dinamica" style={{ '--ui-index-width': `${pct}%`, '--ui-index-background': color } as CSSProperties} />
-    </div>
-  )
+/** Barra de carga o avance de siempre; desde el 21-12-2026 (PENDIENTE 99) la pinta `BarraDeProgreso`
+ *  (`height` ≤ 4 → `fino`, ≤ 6 → `normal`, más → `grueso`). */
+export function LoadBar({ value, max = 100, height = 5, label, modo = 'carga', color }: LoadBarProps) {
+  const alto = height <= 4 ? 'fino' : height <= 6 ? 'normal' : 'grueso'
+  return <BarraDeProgreso valor={value} max={max} alto={alto} etiqueta={label} color={color} tono={modo === 'avance' ? 'acento' : 'carga'} />
 }
 
 // ── Avatar ────────────────────────────────────────────────────────────────────
@@ -211,9 +214,9 @@ export function Avatar({ name = '', size = 34, url }: AvatarProps) {
   ]
   const [from, to] = palettes[name.charCodeAt(0) % palettes.length]
   return url ? (
-    <img className="uiinde-box-16 ui-imagen-dinamica" src={url} alt={name} loading="lazy" decoding="async" style={{ '--ui-index-width': px(size), '--ui-index-height': px(size) } as CSSProperties} />
+    <img className="uiinde-imagen-avatar ui-imagen-dinamica" src={url} alt={name} loading="lazy" decoding="async" style={{ '--ui-index-width': px(size), '--ui-index-height': px(size) } as CSSProperties} />
   ) : (
-    <div className="uiinde-row-6 ui-avatar-dinamico"
+    <div className="uiinde-avatar-iniciales ui-avatar-dinamico"
       role="img"
       aria-label={name || 'Usuario'}
       style={{ '--ui-index-width': px(size), '--ui-index-height': px(size), '--ui-index-font-size': px(Math.round(size * 0.36)), '--ui-index-background': `linear-gradient(145deg, ${from}, ${to})` } as CSSProperties}>
@@ -319,7 +322,7 @@ export function KpiCard({ icon, label, value, sub, accent, danger, warning, tren
         {(icono || trend !== undefined) && (
           <div className="ui-kpi__extra">
             {trend !== undefined && (
-              <span className="uiinde-txt-6 ui-tendencia-coloreada" style={{ '--ui-index-color': trendColor } as CSSProperties}>
+              <span className="uiinde-valor-tendencia ui-tendencia-coloreada" style={{ '--ui-index-color': trendColor } as CSSProperties}>
                 {trend > 0 ? '↑' : trend < 0 ? '↓' : '—'} {Math.abs(trend)}%
               </span>
             )}
@@ -404,8 +407,8 @@ export function Button({ children, onClick, variant = 'primary', size, disabled 
       style={style}
     >
       {loading ? (
-        <span className="uiinde-box-2" />
-      ) : iconoFinal ? <span className="uiinde-txt-3">{iconoFinal}</span> : null}
+        <span className="uiinde-punto-giratorio" />
+      ) : iconoFinal ? <span className="uiinde-icono-boton">{iconoFinal}</span> : null}
       {texto}
     </button>
   )
@@ -502,7 +505,7 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(function Inp
   }
   const adornos = Boolean(icono || iconoFinal || onLimpiar)
   const conValor = value != null && String(value) !== ''
-  const clases = ['uiinde-box-18 ui-redondeado-md ui-campo-borde', error ? 'ui-campo-borde--error' : '', icono ? 'ui-input--icono-ini' : '', (iconoFinal || onLimpiar) ? 'ui-input--icono-fin' : '', inputClassName ?? ''].filter(Boolean).join(' ')
+  const clases = ['uiinde-campo-texto ui-redondeado-md ui-campo-borde', error ? 'ui-campo-borde--error' : '', icono ? 'ui-input--icono-ini' : '', (iconoFinal || onLimpiar) ? 'ui-input--icono-fin' : '', inputClassName ?? ''].filter(Boolean).join(' ')
   const campo = (
     <input className={clases}
       ref={unirRef}
@@ -618,7 +621,7 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(fun
           {label}{required && <span className="u-danger" aria-hidden="true"> *</span>}
         </label>
       )}
-      <textarea className={`uiinde-box-18 ui-redondeado-md ui-campo-borde${error ? ' ui-campo-borde--error' : ''} ui-textarea${inputClassName ? ` ${inputClassName}` : ''}`}
+      <textarea className={`uiinde-campo-texto ui-redondeado-md ui-campo-borde${error ? ' ui-campo-borde--error' : ''} ui-textarea${inputClassName ? ` ${inputClassName}` : ''}`}
         ref={ref}
         rows={rows}
         {...resto}
@@ -687,7 +690,7 @@ export function Select({ label, value, onChange, options = [], children, classNa
   const conVaciaPropia = options.some(o => o.value === '') || React.Children.toArray(children).some(c =>
     React.isValidElement<{ value?: unknown }>(c) && c.type === 'option' && c.props.value === '')
   const control = (
-    <select className={`uiinde-box-19 ui-redondeado-md ui-campo-borde${error || ariaInvalid ? ' ui-campo-borde--error' : ''} ${vacio ? 'ui-select-vacio' : 'ui-select-con-valor'}${tamano === 'sm' ? ' ui-select--sm' : ''}${suelto ? ' ui-select--suelto' : ''}${suelto && className ? ` ${className}` : ''}`}
+    <select className={`uiinde-campo-desplegable ui-redondeado-md ui-campo-borde${error || ariaInvalid ? ' ui-campo-borde--error' : ''} ${vacio ? 'ui-select-vacio' : 'ui-select-con-valor'}${tamano === 'sm' ? ' ui-select--sm' : ''}${suelto ? ' ui-select--suelto' : ''}${suelto && className ? ` ${className}` : ''}`}
       {...resto}
       id={suelto ? id : base}
       value={value} onChange={onChange}
@@ -727,7 +730,7 @@ interface SpinnerProps {
 export function Spinner({ size = 22, color = 'var(--accent)', label }: SpinnerProps) {
   const t = useTextoUi()
   return (
-    <div className="uiinde-box-20 ui-spinner-dinamico" role="status" aria-label={label ?? t('uikit.cargando')} style={{ '--ui-index-width': px(size), '--ui-index-height': px(size), '--ui-index-border-top-color': color } as CSSProperties} />
+    <div className="uiinde-rueda-carga ui-spinner-dinamico" role="status" aria-label={label ?? t('uikit.cargando')} style={{ '--ui-index-width': px(size), '--ui-index-height': px(size), '--ui-index-border-top-color': color } as CSSProperties} />
   )
 }
 
@@ -817,7 +820,7 @@ export function EmptyState({ icon = null, svgIcon = null, title = '', descriptio
       <div className="empty-state-title">{title}</div>
       {description && <div className="empty-state-desc">{description}</div>}
       {(action || (ctaLabel && onCta)) && (
-        <div className="uiinde-sp-1">
+        <div className="uiinde-margen-superior">
           {/* El estado vacío siempre con botones md, aunque esté dentro de una fila o sección (paso 4). */}
           <ZonaDeBotones tamano={null}>
             {action || (
@@ -840,8 +843,15 @@ const ANCHOS_DE_MODAL: Record<'sm' | 'md' | 'lg' | 'xl', string> = {
 /** Pie de un diálogo (24-11-2026, paso 3): los botones siempre en el mismo sitio y
  *  orden, el secundario («Cancelar») a la izquierda del principal y todo a la
  *  derecha. Se pasa como `footer` de Modal/PortalModal o va al final del contenido. */
-export function PieDeModal({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={`modal-pie${className ? ` ${className}` : ''}`}>{children}</div>
+export function PieDeModal({ children, className, enLinea = false }: {
+  children: React.ReactNode
+  className?: string
+  /** 21-12-2026 (PENDIENTE 99): pie de un formulario incrustado (tarjeta, pestaña, panel, respuesta en línea)
+   *  y no de un diálogo: mismos botones, mismo orden y a la derecha, sin la línea de arriba y más cerca del
+   *  contenido. Sustituye a las filas propias `*-pie-acciones`, `*-botonera`, `*-foot`. */
+  enLinea?: boolean
+}) {
+  return <div className={`modal-pie${enLinea ? ' modal-pie--en-linea' : ''}${className ? ` ${className}` : ''}`}>{children}</div>
 }
 
 interface ModalProps {
@@ -881,7 +891,7 @@ export function Modal({ open, onClose, title, children, width, size, subtitle, f
       onMouseDown={e => { if (e.target === e.currentTarget) e.preventDefault(); pedirCierre() }}
       role="presentation" className="ui-fondo-modal"
     >
-      <div className="uiinde-box-21 ui-sombra-dialogo ui-ancho-maximo-dinamico"
+      <div className="uiinde-dialogo ui-sombra-dialogo ui-ancho-maximo-dinamico"
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
@@ -889,16 +899,16 @@ export function Modal({ open, onClose, title, children, width, size, subtitle, f
         onMouseDown={e => e.stopPropagation()}
         style={{ '--ui-index-max-width': px(anchoFinal) } as CSSProperties}
       >
-        <div className="uiinde-row-3">
+        <div className="uiinde-cabecera-pagina">
           <div>
-            <h2 className="uiinde-txt-5">{title}</h2>
-            {subtitle && <p className="uiinde-box-4">{subtitle}</p>}
+            <h2 className="uiinde-titulo-dialogo">{title}</h2>
+            {subtitle && <p className="uiinde-subtitulo-cabecera">{subtitle}</p>}
           </div>
           <button
             type="button"
             onClick={pedirCierre}
             aria-label={t('uikit.cerrar')}
-            className="uiinde-row-4"
+            className="uiinde-boton-paginacion"
           ><X size={14} aria-hidden="true" /></button>
         </div>
         {/* Un diálogo vuelve al tamaño de botón por defecto (md) aunque se abra desde una fila o sección (paso 4). */}
@@ -946,7 +956,7 @@ export function DataTable<T>({ columns, data = [], loading, emptyIcon = 'inbox',
       {data.length > pageSize && (
         <div className="u-mb-12">
           <input data-sin-guardar="ignorar" aria-label={t('uikit.filtrar')} value={filter} onChange={e => { setFilter(e.target.value); setPage(0) }}
-            placeholder={t('uikit.filtrar')} className="uiinde-box-5" />
+            placeholder={t('uikit.filtrar')} className="uiinde-campo-buscador" />
         </div>
       )}
       <Tabla<T>
@@ -958,10 +968,10 @@ export function DataTable<T>({ columns, data = [], loading, emptyIcon = 'inbox',
         vacio={{ icono: iconoDeVacio(emptyIcon), titulo: emptyTitle ?? t('uikit.sin_datos') }}
       />
       {pages > 1 && (
-        <div className="uiinde-row-5">
+        <div className="uiinde-acciones-cabecera">
           <span className="u-text3-xs">{t('uikit.n_registros', { n: sorted.length })}</span>
           <button type="button" aria-label={t('pagination.anterior')} className={`uiinde-btnbase ${page === 0 ? 'ui-boton-inactivo' : 'ui-boton-activo'}`} onClick={() => setPage(p => Math.max(0, p-1))} disabled={page === 0}>‹</button>
-          <span className="uiinde-box-10">{page+1} / {pages}</span>
+          <span className="uiinde-indicador-pagina">{page+1} / {pages}</span>
           <button type="button" aria-label={t('pagination.siguiente')} className={`uiinde-btnbase ${page === pages-1 ? 'ui-boton-inactivo' : 'ui-boton-activo'}`} onClick={() => setPage(p => Math.min(pages-1, p+1))} disabled={page === pages-1}>›</button>
         </div>
       )}

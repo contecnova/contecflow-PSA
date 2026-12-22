@@ -273,7 +273,7 @@ export default function GanttPage({ projectId: proyectoFijo }: { projectId?: str
           description={t('gantt.no_tasks_desc')}
         />
       ) : (
-        <div className="gantt-box-2">
+        <div className="gantt-zona-desplazable">
           <GanttChart
             abre="tarea"
             tasks={filas}

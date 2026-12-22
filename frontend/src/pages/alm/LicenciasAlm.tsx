@@ -2,13 +2,13 @@
  * Pestaña de licencias, su modal y esquema de validación.
  * Troceado de ALMPage.tsx sin cambio de comportamiento (23-11-2026).
  */
-import { useId, useMemo, useState, type CSSProperties } from 'react'
+import { useId, useMemo, useState } from 'react'
 import { openConfirmGlobal } from '../../context/ConfirmContext'
 import { useToast } from '../../context/ToastContext'
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query'
 import { z } from 'zod'
 import { licensesApi, vendorsApi, almExtApi } from '../../services/api'
-import { AccionesDeFila, Buscador, Button, Spinner, EmptyState, Modal, PieDeModal, Pulsable, Select, Checkbox, useErroresDeCampo, Input, Textarea, IconButton } from '../../components/ui'
+import { AccionesDeFila, Buscador, Button, Spinner, EmptyState, Modal, PieDeModal, Select, Checkbox, useErroresDeCampo, Input, Textarea, IconButton, BarraDeProgreso, tonoDeToken } from '../../components/ui'
 import Pagination from '../../components/ui/Pagination'
 import {
   Building2,
@@ -271,7 +271,7 @@ export function LicensesTab() {
             const ocupados = lic.metric === 'concurrent' ? (lic.concurrent_peak ?? 0) : lic.used_seats
             const pctUsed = lic.total_seats ? (ocupados / lic.total_seats) * 100 : 0
             const tonoUso = `alm-tone--${pctUsed > 90 ? 'danger' : pctUsed > 75 ? 'warning' : 'success'}`
-            const tonoBarra = `alm-tone--${pctUsed > 100 ? 'danger' : pctUsed > 75 ? 'warning' : 'success'}`
+            const tonoBarra = tonoDeToken(pctUsed > 100 ? 'danger' : pctUsed > 75 ? 'warning' : 'success')
             const daysLeft = lic.days_to_expiry
             return (
               <div key={lic.id} className="ds-card alm-license">
@@ -279,7 +279,7 @@ export function LicensesTab() {
                   <div className="alm-license__icon" aria-hidden="true">{LICENSE_TYPES[lic.type]?.icon ?? ICONO_LICENCIA_DEFECTO}</div>
                   <div className="u-flex1-min0">
                     <div className="alm-row-item__title">
-                      <Pulsable type="button" className="alm-link-btn u-md-700" onClick={() => setFicha(lic.id)}>{lic.name}</Pulsable>
+                      <Button variant="link" className="u-md-700" onClick={() => setFicha(lic.id)}>{lic.name}</Button>
                       <StatusBadge status={lic.status} cfg={LICENSE_STATUS_CFG} prefijo="license_status" />
                       {lic.tier && <span className="alm-compliance-tag">{lic.tier}</span>}
                       {lic.pending_count > 0 && <span className="alm-flag">{t('alm.pending_n', { n: lic.pending_count })}</span>}
@@ -307,10 +307,7 @@ export function LicensesTab() {
                             {ocupados}/{lic.total_seats}
                           </span>
                         </div>
-                        <div className="alm-seats__track" role="progressbar" aria-label={t('alm.licenses_seats_used')}
-                          aria-valuemin={0} aria-valuemax={lic.total_seats} aria-valuenow={ocupados}>
-                          <div className={`alm-seats__fill ${tonoBarra}`} style={{ '--pct': `${Math.min(100, pctUsed)}%` } as CSSProperties} />
-                        </div>
+                        <BarraDeProgreso valor={ocupados} max={lic.total_seats} tono={tonoBarra} etiqueta={t('alm.licenses_seats_used')} />
                       </div>
                     )}
                   </div>

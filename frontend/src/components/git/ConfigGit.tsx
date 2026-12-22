@@ -59,11 +59,11 @@ export default function ConfigGit(): JSX.Element {
         <p className="gitp-text">
           {t('git_integration.auto_link_desc')}
         </p>
-        <ul className="gitp-box-2">
-          <li>{t('git_integration.auto_link_code')}: <code className="gitp-box-3">PROJ-123</code> {t('git_integration.auto_link_code_desc')}</li>
-          <li>{t('git_integration.auto_link_id')}: <code className="gitp-box-3">#456</code></li>
+        <ul className="gitp-lista-ayuda">
+          <li>{t('git_integration.auto_link_code')}: <code className="gitp-codigo-acento">PROJ-123</code> {t('git_integration.auto_link_code_desc')}</li>
+          <li>{t('git_integration.auto_link_id')}: <code className="gitp-codigo-acento">#456</code></li>
         </ul>
-        <p className="gitp-text-2">
+        <p className="gitp-descripcion">
           {t('git_integration.auto_link_example')}: <code className="u-success">feature/PROJ-42-add-login</code>
         </p>
       </Card>
@@ -88,31 +88,31 @@ function ProveedorGit({ title, icon, webhook, clave, events, steps }: { title: s
     <Card>
       <h3 className="gitp-title">{icon}{title}</h3>
       <div className="u-mb-12">
-        <div className="ds-eyebrow gitp-box-5">{t('git_integration.webhook_url_label')}</div>
+        <div className="ds-eyebrow gitp-rotulo-webhook">{t('git_integration.webhook_url_label')}</div>
         <div className="u-row-center-8">
-          <code className="ds-card ds-card--compacto gitp-card-5">{url}</code>
+          <code className="ds-card ds-card--compacto gitp-codigo-url">{url}</code>
           <Button size="sm" variant="secondary" onClick={copy} icon={copied ? <Check /> : <Copy />}>
             {copied ? t('git_integration.copied') : t('git_integration.copy')}
           </Button>
         </div>
       </div>
       <div className="u-mb-12">
-        <div className="ds-eyebrow gitp-box-5">{t('git_integration.secreto_label')}</div>
-        <div className={`gitp-box-4 ${webhook?.secreto ? 'git-page-estado-exito' : 'git-page-estado-aviso'}`}>
+        <div className="ds-eyebrow gitp-rotulo-webhook">{t('git_integration.secreto_label')}</div>
+        <div className={`gitp-texto-webhook ${webhook?.secreto ? 'git-page-estado-exito' : 'git-page-estado-aviso'}`}>
           {t(webhook?.secreto ? 'git_integration.secreto_puesto' : 'git_integration.secreto_falta', { clave })}
         </div>
       </div>
       <div className="u-mb-12">
-        <div className="ds-eyebrow gitp-box-5">{t('git_integration.events_label')}</div>
+        <div className="ds-eyebrow gitp-rotulo-webhook">{t('git_integration.events_label')}</div>
         <div className="u-wrap-6">
           {events.map(e => (
-            <span key={e} className="ds-codigo gitp-card-6">{e}</span>
+            <span key={e} className="ds-codigo gitp-codigo-evento">{e}</span>
           ))}
         </div>
       </div>
       <div>
-        <div className="ds-eyebrow gitp-box-5">{t('git_integration.steps_label')}</div>
-        <ol className="gitp-box-6">
+        <div className="ds-eyebrow gitp-rotulo-webhook">{t('git_integration.steps_label')}</div>
+        <ol className="gitp-lista-pasos">
           {steps.map((s, i) => <li key={i}>{s}</li>)}
         </ol>
       </div>

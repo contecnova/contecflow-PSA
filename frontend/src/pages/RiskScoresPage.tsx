@@ -8,14 +8,14 @@
  * la barra; "Recalcular todo" a la cabecera; niveles, recomendaciones y
  * cerrar con iconos lucide; vacíos con EmptyState e icono.
  */
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { extractErr, fmtDate, fmtDateTime, formateadorDeFecha } from '../utils/helpers'
 import { useTono } from '../hooks/useOrgSettings'
 import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { predictionsApi, puntuacionesDeRiesgoApi } from '../services/api'
 import type { ModeloDePrediccion, RegistroDePrediccion, RiesgoDeLaCartera } from '../services/api/tipos-analitica'
-import { Spinner, EmptyState, Button, KpiCard, Tabs, Select, Pulsable, IconButton, Cargando } from '../components/ui'
+import { Spinner, EmptyState, Button, KpiCard, Tabs, Select, Pulsable, IconButton, Cargando, BarraDeProgreso, tonoDeToken } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { AlertCircle, AlertOctagon, AlertTriangle, Brain, CheckCircle2, Lightbulb, RefreshCw, Search, ShieldAlert, ShieldCheck, X } from 'lucide-react'
@@ -87,7 +87,6 @@ const useTonoDeRiesgo = () => {
   const tonoDe = useTono()
   return (v: number) => tonoDe('riesgo', v) ?? 'success'
 }
-const anchura = (v: number) => ({ '--pct': `${Math.min(Math.max(v, 0), 100)}%` }) as CSSProperties
 
 function ScoreBar({ value, label }: { value: number; label: string }) {
   const tn = useTonoDeRiesgo()(value)
@@ -97,9 +96,7 @@ function ScoreBar({ value, label }: { value: number; label: string }) {
         <span className="u-text2">{label}</span>
         <span className={`rsc-scorebar__value rsc-scorebar__value--${tn}`}>{Math.round(value)}%</span>
       </div>
-      <div className="rsc-track rsc-track--lg" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value)}>
-        <div className={`rsc-fill rsc-fill--${tn}`} style={anchura(value)} />
-      </div>
+      <BarraDeProgreso valor={Math.min(Math.max(value, 0), 100)} tono={tonoDeToken(tn)} etiqueta={label} />
     </div>
   )
 }
@@ -399,9 +396,7 @@ export default function RiskScoresPage() {
                             return (
                               <div key={d.key}>
                                 <div className="rsc-dim__label">{d.label}</div>
-                                <div className="rsc-track">
-                                  <div className={`rsc-fill rsc-fill--${tono(val)}`} style={anchura(val)} />
-                                </div>
+                                <BarraDeProgreso alto="fino" valor={Math.min(Math.max(val, 0), 100)} tono={tonoDeToken(tono(val))} />
                                 <div className="rsc-dim__value">{Math.round(val)}%</div>
                               </div>
                             )

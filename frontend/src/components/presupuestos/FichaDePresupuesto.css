@@ -1,23 +1,23 @@
 /* FichaDePresupuesto.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
-.fidepr-stack-1 {
+.fidepr-envoltorio {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
   min-width: 0;
 }
-.fidepr-row-1 {
+.fidepr-fila-cabecera {
   display: flex;
   gap: var(--space-3);
   align-items: center;
   flex-wrap: wrap;
 }
-.fidepr-row-2 {
+.fidepr-acciones-derecha {
   margin-left: auto;
   display: flex;
   gap: var(--space-1-5);
   flex-wrap: wrap;
 }
-.fidepr-row-3 {
+.fidepr-fila-estado {
   display: flex;
   gap: var(--space-2);
   align-items: center;
@@ -25,124 +25,87 @@
   font-size: var(--text-sm);
   color: var(--text-2);
 }
-.fidepr-txt-1 {
+.fidepr-aviso-advertencia {
   font-size: var(--text-sm);
   color: var(--warning);
   display: flex;
   align-items: center;
   gap: var(--space-1-5);
 }
-.fidepr-txt-2 {
+.fidepr-aviso-rechazo {
   font-size: var(--text-sm);
   color: var(--danger);
 }
-.fidepr-row-4 {
+.fidepr-fila-datos {
   display: flex;
   gap: var(--space-2);
   align-items: center;
   flex-wrap: wrap;
   font-size: var(--text-sm);
 }
-.fidepr-stack-2 {
+.fidepr-pila-contenido {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   min-width: 0;
 }
-.fidepr-box-1 {
+.fidepr-titulo-grupo {
   font-size: var(--text-xs);
   font-weight: 700;
   color: var(--text-2);
 
   margin: var(--space-1) 0;
 }
-.fidepr-box-2 {
+.fidepr-tabla-fija {
   width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
 }
-.fidepr-box-3 {
+.fidepr-columna-importe {
   width: 120px;
 }
-.fidepr-box-4 {
+.fidepr-icono-nota {
   margin-left: var(--space-1-5);
   color: var(--text-3);
 }
-.fidepr-box-5 {
-  margin-left: var(--space-1-5);
-  font-size: var(--text-2xs);
-  color: var(--accent);
-  border: 1px solid currentcolor;
-  border-radius: var(--radius-xs);
-  padding: 0 var(--space-1);
-}
-.fidepr-grid-1 {
+.fidepr-etiqueta-capex { margin-left: var(--space-1-5); }
+.fidepr-rejilla-indicadores {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr));
   gap: var(--space-3);
 }
-.fidepr-txt-3 {
+.fidepr-importe {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-.fidepr-box-6 {
+.fidepr-grafico-alto {
   height: 240px;
 }
-.fidepr-grid-2 {
+.fidepr-rejilla-resumen {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
   gap: var(--space-4);
 }
-.fidepr-box-7 {
-  background: none;
-  border: none;
-  padding: 0;
-  color: var(--accent);
-  cursor: pointer;
-  font-family: inherit;
-  font-size: var(--text-sm);
-}
-.fidepr-row-5 {
+.fidepr-fila-extremos {
   display: flex;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--space-2);
   font-size: var(--text-sm);
 }
-.fidepr-box-8 {
-  margin-top: var(--space-2);
-  height: 8px;
-  border-radius: var(--radius-full);
-  background: var(--surface-3);
-  overflow: hidden;
-}
-.fidepr-box-9 {
-  cursor: pointer;
-}
-.fidepr-stack-3 {
+.fidepr-barra-techo { margin-top: var(--space-2); }
+.fidepr-pila-estrecha {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   max-width: 560px;
 }
-
-.fidepr-box-13 {
-  border: 1px solid currentcolor;
-  border-radius: var(--radius-full);
-  padding: 1px var(--space-3);
-  font-size: var(--text-xs);
-  font-weight: 600;
-}
-.fidepr-txt-4 {
+.fidepr-margen {
   font-size: var(--text-sm);
-}
-.fidepr-box-14 {
-  height: 100%;
 }
 
 .fidepr-th {
   text-align: left;
-  padding: var(--space-1-5) var(--space-2);
   font-size: var(--text-xs);
   color: var(--text-3);
   font-weight: 600;
@@ -159,13 +122,11 @@
   max-width: 100%;
 }
 .fidepr-td {
-  padding: var(--space-1-5) var(--space-2);
   font-size: var(--text-sm);
   border-bottom: 1px solid var(--surface-2);
 }
 
 .fidepr-th2 {
-  padding: var(--space-1-5) var(--space-2);
   font-size: var(--text-xs);
   color: var(--text-3);
   font-weight: 600;
@@ -174,32 +135,27 @@
   text-align: right;
 }
 .fidepr-td2 {
-  padding: var(--space-1-5) var(--space-2);
   font-size: var(--text-sm);
   border-bottom: 1px solid var(--surface-2);
   overflow-wrap: anywhere;
 }
 .fidepr-td3 {
-  padding: var(--space-1-5) var(--space-2);
   font-size: var(--text-sm);
   border-bottom: 1px solid var(--surface-2);
   white-space: nowrap;
   text-align: right;
 }
 .fidepr-td4 {
-  padding: var(--space-1-5) var(--space-2);
   font-size: var(--text-sm);
   border-bottom: 1px solid var(--surface-2);
   white-space: nowrap;
 }
 .fidepr-td5 {
-  padding: var(--space-1-5) var(--space-2);
   font-size: var(--text-sm);
   border-bottom: 1px solid var(--surface-2);
   font-weight: 700;
 }
 .fidepr-td6 {
-  padding: var(--space-1-5) var(--space-2);
   font-size: var(--text-sm);
   border-bottom: 1px solid var(--surface-2);
 }
@@ -227,7 +183,6 @@
   padding: var(--space-3);
 }
 .ficha-de-presupuesto-celda-desviacion {
-  padding: var(--space-1-5) var(--space-2);
   font-size: var(--text-sm);
   border-bottom: 1px solid var(--surface-2);
   text-align: right;
@@ -236,19 +191,13 @@
   color: var(--ficha-de-presupuesto-color);
 }
 .ficha-de-presupuesto-celda-dato {
-  padding: var(--space-1-5) var(--space-2);
   font-size: var(--text-sm);
   border-bottom: 1px solid var(--surface-2);
   text-align: right;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.ficha-de-presupuesto-barra-dinamica {
-  width: var(--ficha-de-presupuesto-width);
-  background: var(--ficha-de-presupuesto-background);
-}
 .ficha-de-presupuesto-celda-texto {
-  padding: var(--space-1-5) var(--space-2);
   font-size: var(--text-sm);
   border-bottom: 1px solid var(--surface-2);
   text-align: right;

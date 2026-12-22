@@ -60,7 +60,7 @@ export default function ConfigCorreoEntrante() {
     <div className="u-stack-20">
       <div className="cocoen-intro">{t('sd_cfg.mail_intro')}</div>
 
-      <div className="cocoen-grid-1">
+      <div className="cocoen-rejilla-campos">
         <div className="ds-card">
           <span className="cocoen-ls">{t('sd_cfg.mail_mailbox')}</span>
           <div className="u-text2-sm">{t('sd_cfg.mail_mailbox_help')}</div>

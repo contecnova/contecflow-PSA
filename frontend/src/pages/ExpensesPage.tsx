@@ -44,6 +44,7 @@ import { POLL_FREQUENT_MS } from '../constants/timings'
 import { useCatalogo } from '../hooks/useCatalogo'
 import { useFichaEnUrl } from '../hooks/useFichaEnUrl'
 import EnlaceAFicha from '../components/fichas/EnlaceAFicha'
+import BotonImportar from '../components/importar/BotonImportar'
 import './ExpensesPage.css'
 
 // ── Config ────────────────────────────────────────────────────────────────────
@@ -673,6 +674,7 @@ export default function ExpensesPage(): JSX.Element {
   const { puede } = useAuth()
   const isManager = puede('gastos.gestionar')
   const toast = useToast()
+  const qc = useQueryClient()
   const [tab, setTab] = useState('my')
   const [crear, abrirAlta, cerrarAlta] = useFichaEnUrl('create')
   const [idAbierto, , cerrarFicha] = useFichaEnUrl()
@@ -708,6 +710,10 @@ export default function ExpensesPage(): JSX.Element {
             }}>
             {t('expenses.exportar_excel')}
           </Button>
+          {/* PENDIENTE 99: importar mis gastos desde Excel (entran en borrador; la misma capacidad que el alta). */}
+          {puede('gastos.trabajar') && (
+            <BotonImportar tipo="gastos" onImportado={() => { setTab('my'); void qc.invalidateQueries({ queryKey: ['expenses-my'] }) }} />
+          )}
           <Button icon={<Plus />} onClick={() => { setTab('my'); abrirAlta('1') }}>{t('expenses.nuevo_gasto')}</Button>
         </>}
       />

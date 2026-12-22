@@ -1,6 +1,6 @@
 /* ConfigGuardiasYMonitor.tsx (#17). 16-11-2026 (pasada de diseño): tarjetas `ds-card`,
    campos `ds-input`, estados con StatusBadge. Solo tokens de index.css. */
-.coguym-stack-1 {
+.coguym-envoltorio {
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
@@ -18,19 +18,19 @@
   font-size: var(--text-sm);
   color: var(--text-2);
 }
-.coguym-row-1 {
+.coguym-fila-guardia {
   font-size: var(--text-sm);
   display: flex;
   gap: var(--space-2);
   flex-wrap: wrap;
 }
-.coguym-row-2 {
+.coguym-fila-filtros {
   display: flex;
   gap: var(--space-2) var(--space-3);
   align-items: center;
   flex-wrap: wrap;
 }
-.coguym-row-3 {
+.coguym-fila-monitor {
   display: flex;
   gap: var(--space-3);
   align-items: center;
@@ -58,12 +58,8 @@
   font-variant-numeric: tabular-nums;
 }
 .coguym-fecha {
-  padding: var(--space-2) var(--space-2);
   color: var(--text-2);
   white-space: nowrap;
-}
-.coguym-celda {
-  padding: var(--space-2) var(--space-2);
 }
 .coguym-enlace {
   color: var(--accent);

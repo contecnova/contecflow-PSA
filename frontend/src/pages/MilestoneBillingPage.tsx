@@ -266,7 +266,7 @@ function FormularioDeHito({ projectId, hito, onClose, onSave }: { projectId: str
           <DateInput value={form.due_date} onChange={e => { campos.limpiar('due_date'); setForm(f => ({ ...f, due_date: e.target.value })) }} />
         </FormField>
         {msg('due_date')}
-        <div className="mbill-form__dos">
+        <div className="ui-rejilla-campos mbill-form__dos">
           <Input error={campos.de('billing_amount')} type="number" label={`${t('pagina_mbill.importe_a_facturar_2')} (${fmtMoneda.simbolo})`} value={form.billing_amount} disabled={importeFijo}
             onChange={e => { campos.limpiar('billing_amount'); setForm(f => ({ ...f, billing_amount: e.target.value })) }} placeholder={t('pagina_mbill.importe_a_facturar_2')} />
           <Input error={campos.de('billing_pct')} type="number" label={t('milestonebilling.o_del_contrato')} value={form.billing_pct} disabled={importeFijo}

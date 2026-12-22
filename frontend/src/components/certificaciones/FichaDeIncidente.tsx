@@ -64,7 +64,7 @@ export function FormularioDeIncidente({ incidente: i, programaId, onHecho, onCan
   })
   return (
     <div className="u-stack-12">
-      <div className="cert-rejilla">
+      <div className="ui-rejilla-campos">
         {!i && <Input label={t('cert.ticket')} value={d.ticket} hint={t('cert.ticket_ayuda')} onChange={e => set({ ticket: e.target.value })} />}
         <Input label={t('cert.detectado')} type="datetime-local" value={d.detectado_en}
           onChange={e => set({ detectado_en: e.target.value })} hint={i ? t('cert.detectado_relojes') : t('cert.detectado_ayuda')} />
@@ -110,7 +110,7 @@ function NuevaComunicacion({ incidente: inc }: { incidente: Incidente }) {
   return (
     <Card>
       <h3 className="cert-bloque__titulo"><Send size={16} aria-hidden />{t('cert.registrar_comunicacion')}</h3>
-      <div className="cert-rejilla">
+      <div className="ui-rejilla-campos">
         <SelectRico label={t('cert.tipo')} valor={c.tipo} onChange={v => setC({ ...c, tipo: v })}
           opciones={TIPOS.map(x => ({ valor: x, etiqueta: t(`cert.comunicacion_${x}`) }))} />
         <Input label={t('cert.destinatario')} value={c.destinatario} placeholder={inc.autoridad ?? ''}
@@ -178,7 +178,7 @@ export default function FichaDeIncidente({ id, onClose }: { id: string; onClose:
     <Modal open title={`${inc.codigo} · ${inc.titulo}`} onClose={onClose} size="lg">
       {editando ? <FormularioDeIncidente incidente={inc} onHecho={() => setEditando(false)} onCancelar={() => setEditando(false)} /> : (
         <div className="u-stack-16">
-          <div className="cert-rejilla">
+          <div className="ui-rejilla-campos">
             {(['alerta', 'notificacion', 'informe_final'] as const).map(k => (
               <Card key={k}><h4 className="cert-bloque__titulo">{t(`cert.reloj_${k}`)}</h4><CeldaReloj reloj={inc.relojes[k]} /></Card>))}
           </div>

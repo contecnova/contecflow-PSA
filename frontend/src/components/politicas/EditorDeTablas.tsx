@@ -89,7 +89,7 @@ function Tabla({ id, onVolver, onCreada }: { id: string | null; onVolver: () => 
         {id && <Button variant="danger" icon={<Trash2 />}
           onClick={async () => { if (await confirmar({ title: t('pol.borrar'), danger: true, message: t('pol.borrar_tabla_confirmar') })) borrar.mutate() }}>{t('pol.borrar')}</Button>}
       </div>
-      <section className="ds-card ds-card--compacto pol-tarjeta pol-grid-2" aria-label={t('pol.cabecera_de_tabla')}>
+      <section className="ds-card ds-card--compacto pol-tarjeta ui-rejilla-campos pol-rejilla-campos" aria-label={t('pol.cabecera_de_tabla')}>
         <Input label={t('pol.nombre')} required value={cab.nombre ?? ''} onChange={e => setCab({ ...cab, nombre: e.target.value })} />
         <Select label={t('pol.tipo_de_valor')} value={cab.tipo_de_valor} onChange={e => setCab({ ...cab, tipo_de_valor: e.target.value as 'importe' | 'numero' })} placeholder={false}>
             <option value="importe">{t('pol.valor_importe')}</option><option value="numero">{t('pol.valor_numero')}</option>

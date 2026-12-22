@@ -163,7 +163,8 @@ def conciliar_cobro(invoice_id: str, cobro_id: str, payload: ConciliacionIn, db:
 @router.delete("/{invoice_id}/cobros/{cobro_id}", summary="Quitar un cobro mal apuntado (no conciliado)")
 def quitar_cobro(invoice_id: str, cobro_id: str, db: Session = Depends(get_db),
                  current_user: User = Depends(requiere_capacidad("facturacion.gestionar"))):
-    return APIResponse.ok(data=cobros_service.quitar_cobro(db, current_user, invoice_id, cobro_id))
+    from app.services import rectificativas_service  # quita y compensa con la rectificativa (PENDIENTE 99)
+    return APIResponse.ok(data=rectificativas_service.quitar_cobro(db, current_user, invoice_id, cobro_id))
 
 
 @router.post("/stripe/webhook", summary="Webhook de Stripe (cobro de facturas)")

@@ -18,6 +18,11 @@
 // `.rc-grid`, `.crtimo-grid-1`… (39 rejillas). Ahora se cruza el .css con el .tsx: ninguna clase propia de columnas fijas
 // puede contener campos del kit CON ETIQUETA (`label=`) como hijos o nietos. Sin etiqueta (filas de tabla editables,
 // cabeceras con casilla) no cuenta: esas no son formularios.
+// Sexta regla (21-12-2026, PENDIENTE 99): lo mismo con las rejillas FLUIDAS propias (`repeat(auto-fit|auto-fill, minmax(`):
+// al dar nombre a las clases salieron 36 (`ausadm-rejilla-campos`, `cert-rejilla`, `dem-rejilla`, `pol-rejilla-campos`…) que
+// copiaban la rejilla del kit sin su alineación por filas (subgrid). Ninguna clase propia de rejilla fluida puede contener
+// campos del kit con etiqueta: va `ui-rejilla-campos`, y la clase propia, si queda, solo da `--ancho-min-campo` o márgenes.
+// `ds-opciones` (index.css) es la rejilla de opciones-tarjeta del kit y queda fuera, como `ui-*`.
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, it, expect } from 'vitest'
@@ -32,6 +37,33 @@ const EXCEPCIONES: Record<string, string> = {
 
 /** `fichero::selector` → motivo. Diseños de dos zonas (formulario + panel lateral), no rejillas de campos. */
 const FIJAS_PERMITIDAS: Record<string, string> = {
+  'components/layout/GlobalSearch.css::.globsear-rejilla-acciones': 'accesos rápidos del buscador (botones), no campos (PENDIENTE 99: el nombre con sentido la destapó)',
+  'components/layout/UserProfilePanel.css::.usprpa-rejilla-colores': 'muestras de color del acento (botones), no campos (PENDIENTE 99: el nombre con sentido la destapó)',
+  'components/layout/UserProfilePanel.css::.usprpa-cabecera-rejilla-notificaciones': 'cabecera de una tabla de avisos por canal, no campos (PENDIENTE 99: el nombre con sentido la destapó)',
+  'components/layout/UserProfilePanel.css::.usprpa-fila-rejilla-notificaciones': 'fila de una tabla de avisos por canal (casillas alineadas a la cabecera) (PENDIENTE 99: el nombre con sentido la destapó)',
+  'components/lecciones/FichaDeLeccion.css::.fidele-rejilla-contenido': 'fila de alta en línea de una lista (acción, responsable, fecha, botón), no un formulario (PENDIENTE 99: el nombre con sentido la destapó)',
+  'components/ui/ProjectRiskBadge.css::.uiprriba-rejilla-senales': 'señales de riesgo (datos), no campos (PENDIENTE 99: el nombre con sentido la destapó)',
+  'components/ui/Skeletons.css::.uiskel-rejilla-seis-columnas': 'esqueleto de carga del kit (PENDIENTE 99: el nombre con sentido la destapó)',
+  'components/ui/Skeletons.css::.uiskel-rejilla-tres-columnas': 'esqueleto de carga del kit (PENDIENTE 99: el nombre con sentido la destapó)',
+  'components/ui/Skeletons.css::.uiskel-rejilla-principal-lateral': 'esqueleto de carga del kit (dos zonas) (PENDIENTE 99: el nombre con sentido la destapó)',
+  'components/ui/Skeletons.css::.uiskel-rejilla-tabla': 'esqueleto de carga del kit (tabla) (PENDIENTE 99: el nombre con sentido la destapó)',
+  'components/ui/Skeletons.css::.uiskel-rejilla-menu-contenido': 'esqueleto de carga del kit (dos zonas) (PENDIENTE 99: el nombre con sentido la destapó)',
+  'components/ui/Skeletons.css::.uiskel-rejilla-cuatro-columnas': 'esqueleto de carga del kit (PENDIENTE 99: el nombre con sentido la destapó)',
+  'components/ui/Skeletons.css::.uiskel-rejilla-dos-paneles': 'esqueleto de carga del kit (dos zonas) (PENDIENTE 99: el nombre con sentido la destapó)',
+  'pages/clients/ClientsPageTabs.css::.clpata-rejilla-dos-columnas': 'dos zonas (tarjetas de ajustes y de facturas), no campos (PENDIENTE 99: el nombre con sentido la destapó)',
+  'pages/clients/PortalUsersTab.css::.pousta-rejilla-dos-columnas': 'lista de permisos con casilla (opciones), no campos (PENDIENTE 99: el nombre con sentido la destapó)',
+  'pages/EnterprisePage.css::.ent-rejilla-claves': 'tabla de claves (datos), no campos (PENDIENTE 99: el nombre con sentido la destapó)',
+  'pages/InvoicesPage.css::.invs-rejilla-linea': 'fila de un editor de líneas de factura (columnas alineadas a la cabecera) (PENDIENTE 99: el nombre con sentido la destapó)',
+  'pages/portal-client/portalClientContext.css::.poclco-rejilla-dos-columnas': 'tarjetas de bienvenida del portal, no campos (PENDIENTE 99: el nombre con sentido la destapó)',
+  'pages/portal-client/PortalDashboard.css::.portdash-rejilla-paneles': 'paneles del tablero del portal, no campos (PENDIENTE 99: el nombre con sentido la destapó)',
+  'pages/portal-client/PortalDashboard.css::.portdash-rejilla-paneles-inferior': 'paneles del tablero del portal, no campos (PENDIENTE 99: el nombre con sentido la destapó)',
+  'pages/portal-client/PortalSupportDesk.css::.posude-rejilla-datos': 'tarjetas de datos de solo lectura del ticket, no campos (PENDIENTE 99: el nombre con sentido la destapó)',
+  'pages/PortalPublicViewPage.css::.ppv-rejilla-dos-columnas': 'dos zonas (hitos y entregables) de solo lectura (PENDIENTE 99: el nombre con sentido la destapó)',
+  'pages/service-desk/CreateTicketModal.css::.crtimo-rejilla-linea': 'fila de un editor de líneas (campos generados), columnas alineadas (PENDIENTE 99: el nombre con sentido la destapó)',
+  'pages/settings-sections/SettingsAdvancedSections.css::.seadse-rejilla-traducciones-estrecha': 'tabla de traducciones (clave, base, idioma) alineada a su cabecera (PENDIENTE 99: el nombre con sentido la destapó)',
+  'pages/settings-sections/SettingsAdvancedSections.css::.seadse-rejilla-traducciones-ancha': 'tabla de traducciones (clave, base, idioma) alineada a su cabecera (PENDIENTE 99: el nombre con sentido la destapó)',
+  'pages/settings-sections/SettingsAdvancedSections.css::.seadse-rejilla-valor-corto': 'filas clave-valor de ajustes alineadas (tabla editable), no un formulario suelto (PENDIENTE 99: el nombre con sentido la destapó)',
+  'pages/settings-sections/SettingsAdvancedSections.css::.seadse-rejilla-valor-largo': 'filas clave-valor de ajustes alineadas (tabla editable), no un formulario suelto (PENDIENTE 99: el nombre con sentido la destapó)',
   'components/ausencias/ausencias.css::.aus-formulario': 'dos zonas (campos + resumen lateral), no una rejilla de campos',
   'components/horas-extra/horas-extra.css::.hext-formulario': 'dos zonas (campos + resumen lateral), no una rejilla de campos',
   'components/lecciones/FormularioDeLeccion.css::.formulario-de-leccion-rejilla-con-panel': 'dos zonas (campos + lateral de 320px), no una rejilla de campos',
@@ -116,20 +148,24 @@ function columnasFijasConCampos(tsx: string): string[] {
   return malas
 }
 
-/** Clases propias (selector de UNA clase) con columnas fijas en algún .css → hoja donde se declaran. */
-function clasesDeColumnasFijas(hojasCss: { rel: string; css: string }[]): Map<string, string> {
+/** Clases propias (selector de UNA clase) con columnas fijas (o, con `patron`, fluidas) en algún .css → hoja donde se
+ *  declaran. Las del kit (`ui-*`, `u-grid*` y, en las fluidas, `ds-*`) quedan fuera. */
+function clasesDeColumnasFijas(hojasCss: { rel: string; css: string }[], patron = COLUMNAS_FIJAS, kit = /^(ui-|u-grid)/): Map<string, string> {
   const salida = new Map<string, string>()
   for (const { rel, css } of hojasCss) {
     for (const r of reglas(css)) {
-      if (!COLUMNAS_FIJAS.test(r.cuerpo)) continue
+      if (!patron.test(r.cuerpo)) continue
       for (const sel of r.selector.split(',')) {
         const m = sel.trim().match(/^\.([\w-]+)$/)
-        if (m && !/^(ui-|u-grid)/.test(m[1])) salida.set(m[1], rel)
+        if (m && !kit.test(m[1])) salida.set(m[1], rel)
       }
     }
   }
   return salida
 }
+
+/** Clases propias de rejilla FLUIDA (`repeat(auto-fit|auto-fill, minmax(`) → hoja (sexta regla). */
+const clasesDeRejillaFluida = (hojasCss: { rel: string; css: string }[]) => clasesDeColumnasFijas(hojasCss, REJILLA_FLUIDA, /^(ui-|u-grid|ds-)/)
 
 const campoConEtiqueta = (linea: string) => CAMPO_DE_FORMULARIO.test(linea) && /(^|\s)label=/.test(linea)
 
@@ -154,14 +190,19 @@ function clasesFijasConCampos(tsx: string, clases: Map<string, string>): string[
 /** `fichero.tsx::clase` → motivo. Diseños de dos zonas, o pendientes con motivo y fecha. */
 const FIJAS_CON_CAMPOS_PERMITIDAS: Record<string, string> = {
   'pages/ClientsPage.tsx::cli-layout': 'dos zonas (lista de clientes de 320 px + ficha), no una rejilla de campos',
-  'pages/InvoicesPage.tsx::invs-grid-4': 'PENDIENTE 73: fichero en edición por otro agente el 13-12 (cobros); migrar a `ui-rejilla-campos`',
-  'pages/settings-sections/SeccionUsuariosYRoles.tsx::set-grid-2-1': 'PENDIENTE 73: fichero en edición por otro agente el 13-12; migrar',
-  'pages/settings-sections/SeccionUsuariosYRoles.tsx::set-grid-3': 'PENDIENTE 73: fichero en edición por otro agente el 13-12; migrar',
 }
 
-function clasesFijasConCamposEnSrc(): string[] {
-  const clases = clasesDeColumnasFijas(hojas(RAIZ).map(h => ({
-    rel: path.relative(RAIZ, h).split(path.sep).join('/'), css: fs.readFileSync(h, 'utf8') })))
+/** `fichero.tsx::clase` → motivo (sexta regla). Filas que no son una rejilla de campos aunque lleven campos con etiqueta. */
+const FLUIDAS_CON_CAMPOS_PERMITIDAS: Record<string, string> = {
+  'components/pir/FichaDePir.tsx::pir-fila-editable':
+    'fila de lista editable (KPI, beneficios, satisfacción) con la papelera al final; es la de EXCEPCIONES (alineada por abajo a propósito)',
+  'components/servicedesk/IncidentAssignmentPanel.tsx::iap-grid':
+    'dos zonas (pedir recomendación a la izquierda, resultado a la derecha), cada una con su pila; no una rejilla de campos',
+}
+
+function clasesFijasConCamposEnSrc(fluidas = false): string[] {
+  const hojasCss = hojas(RAIZ).map(h => ({ rel: path.relative(RAIZ, h).split(path.sep).join('/'), css: fs.readFileSync(h, 'utf8') }))
+  const clases = fluidas ? clasesDeRejillaFluida(hojasCss) : clasesDeColumnasFijas(hojasCss)
   const salida: string[] = []
   for (const f of hojas(RAIZ, [], '.tsx')) {
     if (f.includes(`${path.sep}__tests__${path.sep}`)) continue
@@ -218,6 +259,45 @@ describe('rejillas de formulario: la del kit', () => {
   it('las excepciones de clases fijas con campos siguen existiendo', () => {
     const vivas = new Set(clasesFijasConCamposEnSrc())
     expect(Object.keys(FIJAS_CON_CAMPOS_PERMITIDAS).filter(k => !vivas.has(k)), 'quita de FIJAS_CON_CAMPOS_PERMITIDAS lo que ya no existe')
+      .toEqual([])
+  })
+
+  it('detecta clases propias de rejilla fluida con campos con etiqueta (sin falsos positivos)', () => {
+    const clases = clasesDeRejillaFluida([{ rel: 'x.css', css: `
+      .a-rejilla { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+      .b-lista { grid-template-columns: repeat(auto-fill, minmax(min(160px, 100%), 1fr)); }
+      .c-fija { grid-template-columns: 1fr 1fr; }
+      .ds-opciones { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+      .a-rejilla--ancha { --ancho-min-campo: 300px; }
+    ` }])
+    expect([...clases.keys()]).toEqual(['a-rejilla', 'b-lista'])
+    expect(clasesFijasConCampos(`
+      <div className="a-rejilla">
+        <Input label="a" />
+      </div>
+      <div className="b-lista">
+        <div className="ds-card">
+          <div className="u-stack">
+            <div><Input label="tarjeta" /></div>
+          </div>
+        </div>
+      </div>
+      <div className="ui-rejilla-campos a-rejilla--ancha">
+        <Select label="b"><option /></Select>
+      </div>
+    `, clases)).toEqual(['2: a-rejilla'])
+  })
+
+  it('ninguna clase propia de rejilla fluida lleva campos con etiqueta (usa `ui-rejilla-campos`)', () => {
+    const malas = clasesFijasConCamposEnSrc(true).filter(k => !FLUIDAS_CON_CAMPOS_PERMITIDAS[k])
+    expect(malas, 'una rejilla fluida propia con campos repite la del kit sin alinear etiquetas, cajas y ayudas: usa '
+      + '`className="ui-rejilla-campos"` (otro ancho mínimo con `--ancho-min-campo` en una clase propia); si no es una rejilla de '
+      + 'campos, añádela a FLUIDAS_CON_CAMPOS_PERMITIDAS con el motivo').toEqual([])
+  })
+
+  it('las excepciones de rejillas fluidas con campos siguen existiendo', () => {
+    const vivas = new Set(clasesFijasConCamposEnSrc(true))
+    expect(Object.keys(FLUIDAS_CON_CAMPOS_PERMITIDAS).filter(k => !vivas.has(k)), 'quita de FLUIDAS_CON_CAMPOS_PERMITIDAS lo que ya no existe')
       .toEqual([])
   })
 

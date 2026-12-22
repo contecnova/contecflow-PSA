@@ -1,11 +1,11 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { alertsApi } from '../../services/api'
 import type { Alerta } from '../../services/api/tipos-documentos'
-import { X, Bell, ExternalLink } from 'lucide-react'
+import { X, Bell, Check, ExternalLink } from 'lucide-react'
 import { fmtRelative } from '../../utils/helpers'
 import { useAuth } from '../../context/AuthContext'
 import { useAppLang } from '../../i18n/AppLangContext'
-import { Drawer, Pulsable, IconButton, EnlaceBoton } from '../ui'
+import { Drawer, IconButton, EnlaceBoton, StatusBadge, Button } from '../ui'
 import { POLL_FREQUENT_MS } from '../../constants/timings'
 import { queryKeys } from '../../constants/queryKeys'
 import './AlertsDrawer.css'
@@ -72,12 +72,12 @@ export default function AlertsDrawer({ onClose }: Props) {
     // Fondo, Esc, trampa de foco y devolucion del foco: los pone <Drawer>.
     <Drawer onClose={onClose} ariaLabel={t('layoutshell.alertas_activas')} variant="borde" zIndex={200}>
         {/* Header */}
-        <div className="alerdraw-row-1">
+        <div className="alerdraw-envoltorio">
           <div className="u-row-center-10">
             <Bell size={16} color="var(--text-1)" />
-            <span className="alerdraw-txt-1">{t('layoutshell.alertas_activas')}</span>
+            <span className="alerdraw-titulo-panel">{t('layoutshell.alertas_activas')}</span>
             {alerts.length > 0 && (
-              <span className="alerdraw-box-1">{alerts.length}</span>
+              <StatusBadge kind="danger">{alerts.length}</StatusBadge>
             )}
           </div>
           <IconButton variante="caja" onClick={onClose} ariaLabel={t('common.close')} data-cierra-dialogo="">
@@ -87,66 +87,66 @@ export default function AlertsDrawer({ onClose }: Props) {
 
         {/* Severity summary */}
         {alerts.length > 0 && (
-          <div className="alerdraw-row-3">
+          <div className="alerdraw-fila-pestanas">
             {[
               { label: t('alerts.critical_count'), count: critical.length, color: 'var(--danger)' },
               { label: t('alerts.warning_count'),  count: warning.length,  color: 'var(--warning)' },
               { label: t('alerts.info_count'),     count: info.length,     color: 'var(--accent)' },
             ].map(({ label, count, color }) => count > 0 && (
-              <div key={label} className="alerdraw-box-2">
-                <div className="alerdraw-txt-7 alerts-drawer-texto-coloreado" style={{ '--alerts-drawer-color': color } as CSSProperties}>{count}</div>
-                <div className="alerdraw-txt-2">{label}</div>
+              <div key={label} className="alerdraw-pestana">
+                <div className="alerdraw-cifra-resumen alerts-drawer-texto-coloreado" style={{ '--alerts-drawer-color': color } as CSSProperties}>{count}</div>
+                <div className="alerdraw-rotulo-pestana">{label}</div>
               </div>
             ))}
           </div>
         )}
 
         {/* Alert list */}
-        <div className="alerdraw-box-3">
+        <div className="alerdraw-lista-alertas">
           {isLoading ? (
-            <div className="alerdraw-row-4">
-              <div className="alerdraw-box-4" />
+            <div className="alerdraw-carga-centrada">
+              <div className="alerdraw-rueda-carga" />
             </div>
           ) : alerts.length === 0 ? (
-            <div className="alerdraw-box-5">
-              <div className="alerdraw-box-6">✅</div>
-              <div className="alerdraw-txt-3">{t('alertsdrawer.sin_alertas_activas')}</div>
-              <div className="alerdraw-box-7">{t('alertsdrawer.todo_esta_en_orden')}</div>
+            <div className="alerdraw-estado-vacio">
+              <div className="alerdraw-icono-vacio">✅</div>
+              <div className="alerdraw-titulo-vacio">{t('alertsdrawer.sin_alertas_activas')}</div>
+              <div className="alerdraw-texto-vacio">{t('alertsdrawer.todo_esta_en_orden')}</div>
             </div>
           ) : (
             alerts.slice(0, 20).map(alert => {
               const cfg = SEVERITY_CFG[alert.severity] || SEVERITY_CFG.info
               return (
-                <div className="alerdraw-sp-1 alerts-drawer-tarjeta-redondeada alerts-drawer-tarjeta-severidad"
+                <div className="alerdraw-tarjeta-resumen alerts-drawer-tarjeta-redondeada alerts-drawer-tarjeta-severidad"
                   key={alert.id}
                   style={{ '--alerts-drawer-background': alert.is_read ? 'var(--surface-2)' : cfg.bg, '--alerts-drawer-border': `1px solid ${alert.is_read ? 'var(--surface-4)' : cfg.border}` } as CSSProperties}
                 >
-                  <div className="alerdraw-row-5">
-                    <div className="alerdraw-box-12 alerts-drawer-insignia-dinamica" style={{ '--alerts-drawer-background': cfg.dot } as CSSProperties} />
+                  <div className="alerdraw-fila-alerta">
+                    <div className="alerdraw-punto-severidad alerts-drawer-insignia-dinamica" style={{ '--alerts-drawer-background': cfg.dot } as CSSProperties} />
                     <div className="u-flex1-min0">
-                      <div className="alerdraw-row-6">
-                        <span className="alerdraw-txt-4">{(alert.alert_type && TYPE_ICONS[alert.alert_type]) || '🔔'}</span>
-                        <span className="alerdraw-txt-5">{alert.title}</span>
+                      <div className="alerdraw-fila-titulo-alerta">
+                        <span className="alerdraw-icono-tipo">{(alert.alert_type && TYPE_ICONS[alert.alert_type]) || '🔔'}</span>
+                        <span className="alerdraw-titulo-alerta">{alert.title}</span>
                       </div>
                       {alert.description && (
-                        <p className="alerdraw-box-8">
+                        <p className="alerdraw-descripcion-alerta">
                           {alert.description}
                         </p>
                       )}
-                      <div className="alerdraw-row-7">
-                        <span className="alerdraw-txt-6">
+                      <div className="alerdraw-cabecera-alerta">
+                        <span className="alerdraw-rotulo-metadato">
                           {fmtRelative(alert.created_at)}
                         </span>
-                        <div className="alerdraw-row-8">
+                        <div className="alerdraw-acciones-alerta">
                           {!alert.is_read && (
-                            <Pulsable onClick={() => markRead(alert.id)} className="alerdraw-box-9">
+                            <Button variant="secondary" size="sm" onClick={() => markRead(alert.id)}>
                               {t('alertsdrawer.leida')}
-                            </Pulsable>
+                            </Button>
                           )}
                           {puede('alertas.ver') && (
-                            <Pulsable onClick={() => resolve(alert.id)} className="alerdraw-box-10">
+                            <Button variant="secondary" size="sm" icon={<Check />} onClick={() => resolve(alert.id)}>
                               {t('layoutshell.resolver')}
-                            </Pulsable>
+                            </Button>
                           )}
                         </div>
                       </div>
@@ -159,7 +159,7 @@ export default function AlertsDrawer({ onClose }: Props) {
         </div>
 
         {/* Footer */}
-        <div className="alerdraw-box-11">
+        <div className="alerdraw-pie-panel">
           {/* Paso 4 (24-11-2026): enlace del kit con aspecto de botón secundario (antes una tarjeta a mano). */}
           <EnlaceBoton to="/alerts" onClick={onClose} icon={<ExternalLink />} className="alertsdr-ver-todas">
             {t('alertsdrawer.ver_todas_las_alertas')}

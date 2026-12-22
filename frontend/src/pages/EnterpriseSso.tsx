@@ -135,7 +135,7 @@ export function SSOTab({ showCreate, setShowCreate }: AltaProps) {
 
   return (
     <div>
-      <div className="ent-row-10">
+      <div className="ent-cabecera-entre-extremos">
         <div className="u-min0">
           <div className="u-md-700">{t('pagina_ent.single_sign_on_sso')}</div>
           <div className="u-text2-sm">{t('pagina_ent.configura_azure_ad_entra_id_okta')}</div>
@@ -144,11 +144,11 @@ export function SSOTab({ showCreate, setShowCreate }: AltaProps) {
 
       {/* Información de integración */}
       <div className="enterprise-page-bloque-tarjeta">
-        <div className="ent-box-23">{traducir('enterprise.como_integrar_sso')}</div>
-        <div className="ent-box-24">
+        <div className="ent-titulo-instrucciones">{traducir('enterprise.como_integrar_sso')}</div>
+        <div className="ent-texto-instrucciones">
           {traducir('enterprise.1_registra_contecflow_como_aplicacion_en_tu')}<br/>
-          {traducir('enterprise.2_configura_el')} <strong className="u-text1">{t('pagina_ent.redirect_uri')}</strong>: <code className="ds-codigo ent-card-11">{window.location.origin}/login</code><br/>
-          {traducir('enterprise.sso_redirect_portal')}: <code className="ds-codigo ent-card-11">{window.location.origin}/portal</code><br/>
+          {traducir('enterprise.2_configura_el')} <strong className="u-text1">{t('pagina_ent.redirect_uri')}</strong>: <code className="ds-codigo ent-codigo-url">{window.location.origin}/login</code><br/>
+          {traducir('enterprise.sso_redirect_portal')}: <code className="ds-codigo ent-codigo-url">{window.location.origin}/portal</code><br/>
           {traducir('enterprise.3_copia_el_client_id_y_client')}<br/>
           {traducir('enterprise.4_anade_el_boton_de_login_sso')}
         </div>
@@ -157,8 +157,8 @@ export function SSOTab({ showCreate, setShowCreate }: AltaProps) {
       {/* Formulario de creación */}
       {showCreate && (
         <div className="ds-card ds-card--compacto enterprise-page-bloque-destacado">
-          <div className="ent-box-25">{editId ? traducir('enterprise.sso_editar') : traducir('enterprise.nuevo_proveedor_sso')}</div>
-          <div className="ent-grid-10 ui-rejilla-campos">
+          <div className="ent-titulo-formulario">{editId ? traducir('enterprise.sso_editar') : traducir('enterprise.nuevo_proveedor_sso')}</div>
+          <div className="ent-rejilla-campos-formulario ui-rejilla-campos">
             <Select label={t('pagina_ent.proveedor')} placeholder={false} id={`${idCampo}-1`} value={form.provider} disabled={!!editId} onChange={e => {
                 const info: { label?: string; discovery?: string } = PROVIDER_INFO[e.target.value] || {}
                 setForm(f => ({ ...f, provider: e.target.value, oidc_discovery_url: info.discovery || '' }))
@@ -203,11 +203,11 @@ export function SSOTab({ showCreate, setShowCreate }: AltaProps) {
               </Select>
             <Input label={traducir('enterprise.sso_claim_grupos')} id={`${idCampo}-8`} value={form.groups_claim} onChange={e => setForm(f=>({...f,groups_claim:e.target.value}))} />
             <MapeoDeRoles filas={form.mapeo} cambiar={mapeo => setForm(f => ({ ...f, mapeo }))} roles={roles} entra={gruposEntra} />
-            <label className="ent-label-9">
+            <label className="ent-etiqueta-casilla">
               <Checkbox aria-label={traducir('enterprise.sso_autocrear')} checked={form.auto_create_users} onChange={(_, e) => setForm(f=>({...f,auto_create_users:e.target.checked}))} />
               {traducir('enterprise.sso_autocrear')}
             </label>
-            <label className="ent-label-9">
+            <label className="ent-etiqueta-casilla">
               <Checkbox aria-label={traducir('enterprise.sso_activo')} checked={form.is_active} onChange={(_, e) => setForm(f=>({...f,is_active:e.target.checked}))} />
               {traducir('enterprise.sso_activo')}
             </label>
@@ -230,10 +230,10 @@ export function SSOTab({ showCreate, setShowCreate }: AltaProps) {
           const info = PROVIDER_INFO[c.provider] || { label: c.provider }
           return (
             <div key={c.id} className="ds-card ds-card--compacto enterprise-page-bloque-aire">
-              <div className="ent-row-11">
-                <div className="ent-row-7">
-                  <span className="ent-label-10" aria-hidden><KeyRound size={20} /></span>
-                  <div className="ent-box-29">
+              <div className="ent-cabecera-superior">
+                <div className="ent-fila-izquierda">
+                  <span className="ent-icono-clave" aria-hidden><KeyRound size={20} /></span>
+                  <div className="ent-contenido-ajustable">
                     <div className="u-md-700">{c.name || info.label}</div>
                     <div className="u-text2-xs">
                       {c.provider === 'saml'
@@ -242,7 +242,7 @@ export function SSOTab({ showCreate, setShowCreate }: AltaProps) {
                       {' '}<StatusBadge kind={c.is_active ? 'success' : 'neutral'}>{c.is_active ? t('pagina_ent.activo') : t('pagina_ent.inactivo')}</StatusBadge>
                     </div>
                     {c.oidc_discovery_url && (
-                      <div className="ent-box-30">{c.oidc_discovery_url.slice(0, 60)}...</div>
+                      <div className="ent-url-descubrimiento">{c.oidc_discovery_url.slice(0, 60)}...</div>
                     )}
                   </div>
                 </div>
@@ -265,13 +265,13 @@ export function SSOTab({ showCreate, setShowCreate }: AltaProps) {
       {/* Resultado del test */}
       {testResult && (
         <div className={`ds-card ds-card--compacto enterprise-page-bloque-aire ${testResult.valid ? 'enterprise-page-resultado-correcto' : 'enterprise-page-resultado-fallido'}`}>
-          <div className={`ent-box-31 ent-resultado ${testResult.valid ? 'enterprise-page-texto-exito' : 'enterprise-page-texto-peligro'}`}>
+          <div className={`ent-titulo-resultado-prueba ent-resultado ${testResult.valid ? 'enterprise-page-texto-exito' : 'enterprise-page-texto-peligro'}`}>
             {testResult.valid ? <CheckCircle2 size={14} aria-hidden /> : <XCircle size={14} aria-hidden />}
             {testResult.valid ? t('pagina_ent.configuracion_valida') : t('pagina_ent.configuracion_incompleta')}
           </div>
           {(testResult.issues?.length ?? 0) > 0 && (
-            <ul className="ent-box-32">
-              {testResult.issues!.map((i: string, idx: number) => <li key={idx} className="ent-box-33">{i}</li>)}
+            <ul className="ent-lista-errores">
+              {testResult.issues!.map((i: string, idx: number) => <li key={idx} className="ent-error-prueba">{i}</li>)}
             </ul>
           )}
           <div className="ent-cerrar-clave"><Button size="sm" variant="secondary" onClick={() => setTestResult(null)}>{t('pagina_ent.cerrar')}</Button></div>

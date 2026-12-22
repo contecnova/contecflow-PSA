@@ -53,29 +53,31 @@ export function PortalSettingsTab({ cid }: { cid: string }) {
 
   const toggleModule = (mod: string) => setModules(m => m.includes(mod) ? m.filter(x => x !== mod) : [...m, mod])
 
-  // 23-11-2026: los idiomas del portal salen de su catálogo único (8 idiomas).
-  const languages = PORTAL_LANGUAGES
+  // 23-11-2026: los idiomas del portal salen de su catálogo único (8 idiomas); 21-12-2026 (PENDIENTE 99):
+  // solo los que la empresa tiene activos en el portal (Configuración › Idiomas).
+  const activos = cfg?.idiomas_activos
+  const languages = activos?.length ? PORTAL_LANGUAGES.filter(l => activos.includes(l.code)) : PORTAL_LANGUAGES
 
   if (isLoading) return <Spinner />
   return (
-    <div className="clpata-grid-3">
+    <div className="clpata-rejilla-dos-columnas">
       <div className="u-stack-16">
         <div className="ds-card clpata-panel5">
-          <div className="clpata-box-22">{traducir('clients.modulos_del_portal')}</div>
-          <div className="clpata-box-23">{traducir('clients.que_secciones_puede_ver_el_cliente_en')}</div>
+          <div className="clpata-titulo-modulos">{traducir('clients.modulos_del_portal')}</div>
+          <div className="clpata-descripcion-modulos">{traducir('clients.que_secciones_puede_ver_el_cliente_en')}</div>
           {MODULES.map(m => (
-            <label key={m.id} className="clpata-row-12">
-              <Checkbox checked={modules.includes(m.id)} onChange={() => toggleModule(m.id)} className="clpata-box-24" />
-              <span className="clpata-txt-4" aria-hidden="true"><m.Icon size={15} /></span>
-              <span className={`clpata-txt-6 ${modules.includes(m.id) ? 'clients-page-tabs-valor-activo' : 'clients-page-tabs-valor-inactivo'}`}>{traducir(`clientstabs.mod_${m.id}`)}</span>
+            <label key={m.id} className="clpata-fila-modulo">
+              <Checkbox checked={modules.includes(m.id)} onChange={() => toggleModule(m.id)} className="clpata-casilla-modulo" />
+              <span className="clpata-icono-opcion" aria-hidden="true"><m.Icon size={15} /></span>
+              <span className={`clpata-icono-modulo-texto ${modules.includes(m.id) ? 'clients-page-tabs-valor-activo' : 'clients-page-tabs-valor-inactivo'}`}>{traducir(`clientstabs.mod_${m.id}`)}</span>
             </label>
           ))}
         </div>
 
         <div className="ds-card clpata-panel5">
-          <div className="clpata-box-22 clpata-ico"><Ticket size={16} aria-hidden="true" />{traducir('clientstabs.mod_support')}</div>
-          <label className="clpata-row-13">
-            <Checkbox aria-label={traducir('clients.acceso_sin_proyecto_vinculado')} checked={sdWithout} onChange={(_, e) => setSdWithout(e.target.checked)} className="clpata-box-25" />
+          <div className="clpata-titulo-modulos clpata-ico"><Ticket size={16} aria-hidden="true" />{traducir('clientstabs.mod_support')}</div>
+          <label className="clpata-etiqueta-modulo">
+            <Checkbox aria-label={traducir('clients.acceso_sin_proyecto_vinculado')} checked={sdWithout} onChange={(_, e) => setSdWithout(e.target.checked)} className="clpata-casilla-opcion" />
             <div>
               <div className="u-base-600">{traducir('clients.acceso_sin_proyecto_vinculado')}</div>
               <div className="u-text2-xs">{traducir('clients.puede_abrir_tickets_aunque_no_tenga_proyectos')}</div>
@@ -86,12 +88,12 @@ export function PortalSettingsTab({ cid }: { cid: string }) {
 
       <div className="u-stack-16">
         <div className="ds-card clpata-panel5">
-          <div className="clpata-box-22 clpata-ico"><Globe size={16} aria-hidden="true" />{traducir('clientstabs.idioma_y_sla')}</div>
+          <div className="clpata-titulo-modulos clpata-ico"><Globe size={16} aria-hidden="true" />{traducir('clientstabs.idioma_y_sla')}</div>
           <div className="u-mb-14">
             <Select label={traducir('clients.idioma_por_defecto_del_portal')} placeholder={false} id={`${idCampo}-1`} value={defaultLang} onChange={e => setDefaultLang(e.target.value)}>
               {languages.map(l => <option key={l.code} value={l.code}>{l.label}</option>)}
             </Select>
-            <div className="clpata-box-26">{traducir('clients.se_aplica_a_nuevos_usuarios_cada_usuario')}</div>
+            <div className="clpata-nota-opcion">{traducir('clients.se_aplica_a_nuevos_usuarios_cada_usuario')}</div>
           </div>
           <div>
             <Select label={traducir('clientstabs.tier_sla')} placeholder={false} id={`${idCampo}-2`} value={slaTier} onChange={e => setSlaTier(e.target.value)}>
@@ -101,28 +103,28 @@ export function PortalSettingsTab({ cid }: { cid: string }) {
               <option value="gold">{traducir('clientstabs.sla_gold')}</option>
               <option value="enterprise">{traducir('clientstabs.sla_enterprise')}</option>
             </Select>
-            {slaTier && <div className="clpata-box-34 clients-page-tabs-etiqueta-dinamica" style={{ '--clients-page-tabs-background': alpha((SLA_COLOR[slaTier] || 'var(--text-2)'), '15'), '--clients-page-tabs-color': SLA_COLOR[slaTier] || 'var(--text-2)' } as CSSProperties}>
+            {slaTier && <div className="clpata-aviso-etiqueta clients-page-tabs-etiqueta-dinamica" style={{ '--clients-page-tabs-background': alpha((SLA_COLOR[slaTier] || 'var(--text-2)'), '15'), '--clients-page-tabs-color': SLA_COLOR[slaTier] || 'var(--text-2)' } as CSSProperties}>
               {traducir('clientstabs.tier_activo')} <strong>{traducir(`clientstabs.sla_${slaTier}`).split(' — ')[0]}</strong>
             </div>}
           </div>
         </div>
 
         <div className="ds-card clpata-panel5">
-          <div className="clpata-box-22">{traducir('clients.perfil_del_cliente')}</div>
-          <div className="clpata-box-23">{traducir('clients.define_que_puede_modificar_el_cliente_desde')}</div>
+          <div className="clpata-titulo-modulos">{traducir('clients.perfil_del_cliente')}</div>
+          <div className="clpata-descripcion-modulos">{traducir('clients.define_que_puede_modificar_el_cliente_desde')}</div>
           {[
             { key: 'allowEdit', val: allowEdit, set: setAllowEdit, label: traducir('clientstabs.puede_editar_perfil'), desc: traducir('clientstabs.puede_editar_perfil_desc') },
             { key: 'allowPwd', val: allowPwd, set: setAllowPwd, label: traducir('clientstabs.puede_cambiar_pwd'), desc: traducir('clientstabs.puede_cambiar_pwd_desc') },
           ].map(opt => (
-            <label className={`clpata-row-15 clients-page-tabs-etiqueta-redondeada clients-page-tabs-opcion${opt.val ? ' clients-page-tabs-opcion--activa' : ''}`} key={opt.key}>
-              <Checkbox checked={opt.val} onChange={(_, e) => opt.set(e.target.checked)} className="clpata-box-27" />
+            <label className={`clpata-etiqueta-opcion clients-page-tabs-etiqueta-redondeada clients-page-tabs-opcion${opt.val ? ' clients-page-tabs-opcion--activa' : ''}`} key={opt.key}>
+              <Checkbox checked={opt.val} onChange={(_, e) => opt.set(e.target.checked)} className="clpata-casilla-opcion-alta" />
               <div>
-                <div className={`clpata-txt-7 ${opt.val ? 'clients-page-tabs-nombre-principal' : 'clients-page-tabs-nombre-secundario'}`}>{opt.label}</div>
+                <div className={`clpata-titulo-opcion ${opt.val ? 'clients-page-tabs-nombre-principal' : 'clients-page-tabs-nombre-secundario'}`}>{opt.label}</div>
                 <div className="u-text3-xs">{opt.desc}</div>
               </div>
             </label>
           ))}
-          <div className="clpata-sp-2">
+          <div className="clpata-margen-superior">
             <Input label={traducir('clients.max_usuarios_de_portal')} id={`${idCampo}-3`} type="number" min={1} max={100} value={maxUsers} onChange={e => setMaxUsers(+e.target.value)} />
           </div>
         </div>

@@ -5,7 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useToast } from '../../context/ToastContext'
 import { useAuth } from '../../context/AuthContext'
 import { portalApi, wsApi, apiWsUrl } from '../../services/api'
-import { Button, Spinner, EmptyState, Pulsable, Tabs, Select, SelectorDeContexto } from '../../components/ui'
+import { AccionesDeFila, Button, Spinner, EmptyState, Pulsable, Tabs, Select, SelectorDeContexto, Aviso } from '../../components/ui'
 import { BadgeWithTooltip } from '../../components/ui/BadgeWithTooltip'
 import { IconFR, IconCR } from '../../components/ui/FRCRIcons'
 import { fmtDate, fmtDateTime, extractErr } from '../../utils/helpers'
@@ -98,9 +98,9 @@ export function PortalUATTab({ _cid, projects }: { _cid?: string; projects: Clie
           ) : (
             sessions.map(s => (
               <div key={s.id} className="ds-card ds-card--compacto clpata-panel2">
-                <div className="clpata-row-7">
+                <div className="clpata-cabecera-solicitud">
                   <div>
-                    <div className="clpata-row-8">
+                    <div className="clpata-fila-datos">
                       <span className="u-text2-mono-xs">{s.code}</span>
                       <Pulsable className="ficha-enlace u-md-700" onClick={() => setAbierta(s.id)}>{s.title}</Pulsable>
                     </div>
@@ -110,20 +110,20 @@ export function PortalUATTab({ _cid, projects }: { _cid?: string; projects: Clie
                       {s.deadline && ` · ${traducir('clientstabs.limite', { fecha: fmtDate(s.deadline) })}`}
                     </div>
                   </div>
-                  <span className="clpata-box-32 clients-page-tabs-etiqueta-dinamica" style={{ '--clients-page-tabs-background': alpha((statusColor[s.status] || 'var(--text-2)'), '20'), '--clients-page-tabs-color': statusColor[s.status] || 'var(--text-2)' } as CSSProperties}>
+                  <span className="clpata-etiqueta-estado-ancha clients-page-tabs-etiqueta-dinamica" style={{ '--clients-page-tabs-background': alpha((statusColor[s.status] || 'var(--text-2)'), '20'), '--clients-page-tabs-color': statusColor[s.status] || 'var(--text-2)' } as CSSProperties}>
                     {statusLabel[s.status] || s.status}
                   </span>
                 </div>
                 {s.test_environment && (
-                  <div className="clpata-box-11">
+                  <div className="clpata-nota-proyecto">
                     {/* 23-11-2026 (A3 del 04b): enlace solo si es http(s); si no, el texto tal cual. */}
                     {isSafeUrl(s.test_environment) && /^https?:/i.test(s.test_environment.trim())
-                      ? <a href={sanitizeUrl(s.test_environment)} target="_blank" rel="noopener noreferrer" className="clpata-txt-1">{traducir('clients.entorno_de_pruebas')}</a>
-                      : <span className="clpata-txt-1">{s.test_environment}</span>}
+                      ? <a href={sanitizeUrl(s.test_environment)} target="_blank" rel="noopener noreferrer" className="clpata-enlace-acento">{traducir('clients.entorno_de_pruebas')}</a>
+                      : <span className="clpata-enlace-acento">{s.test_environment}</span>}
                   </div>
                 )}
                 {s.issues_count > 0 && (
-                  <Pulsable className="clpata-box-12 clpata-ico" onClick={() => setAbierta(s.id)}>
+                  <Pulsable className="clpata-aviso-error-carpeta clpata-ico" onClick={() => setAbierta(s.id)}>
                     <TriangleAlert size={14} aria-hidden="true" />{traducir('clientstabs.n_incidencias', { n: s.issues_count })}
                   </Pulsable>
                 )}
@@ -232,7 +232,7 @@ export function PortalSolicitudesTab({ cid }: { cid: string; projects?: ClientPr
 
   return (
     <div>
-      <div className="clpata-row-9">
+      <div className="clpata-fila-ancha">
         <span className="u-text2-base">{filteredFrs.length} {traducir('clients.solicitud_es_del_cliente')}</span>
         <Select suelto placeholder={false} aria-label={traducir('clientstabs.filtrar_por_cr')} value={crFilter} onChange={e => setCrFilter(e.target.value)} className="clpata-inp2">
           {crStates.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
@@ -242,18 +242,18 @@ export function PortalSolicitudesTab({ cid }: { cid: string; projects?: ClientPr
         <EmptyState icon={<Lightbulb />} title={traducir('clients.sin_solicitudes')} description={traducir('clientstabs.sin_solicitudes_cliente')} />
       ) : filteredFrs.map(fr => (
         <div className={`ds-card ds-card--compacto clpata-panel4 clients-page-tabs-tarjeta-borde-dinamico ${fr.cr_status ? 'clients-page-tabs-tarjeta-elevada' : ''}`} key={fr.id} style={{ '--clients-page-tabs-border-left': fr.cr_status_color ? `6px solid ${fr.cr_status_color}` : '6px solid var(--text-3)' } as CSSProperties}>
-          <div className="clpata-row-7">
+          <div className="clpata-cabecera-solicitud">
             <div className="u-flex1">
-              <div className="clpata-row-8">
+              <div className="clpata-fila-datos">
                 <IconFR />
                 <span className="u-text2-mono-xs">{fr.code}</span>
                 <Pulsable className="ficha-enlace u-md-700" onClick={() => setAbierta(fr)}>{fr.title}</Pulsable>
               </div>
-              {fr.project_name && <div className="clpata-box-13 clpata-ico"><FolderOpen size={14} aria-hidden="true" /><EnlaceAFicha tipo="proyecto" id={fr.project_id} nombre={fr.project_name} /></div>}
+              {fr.project_name && <div className="clpata-ruta-carpeta clpata-ico"><FolderOpen size={14} aria-hidden="true" /><EnlaceAFicha tipo="proyecto" id={fr.project_id} nombre={fr.project_name} /></div>}
             </div>
-            <div className="clpata-row-10">
-              <span className="clpata-box-33 clients-page-tabs-etiqueta-dinamica" style={{ '--clients-page-tabs-background': alpha((prioColor[fr.priority] || 'var(--text-2)'), '20'), '--clients-page-tabs-color': prioColor[fr.priority] || 'var(--text-2)' } as CSSProperties}>{etiquetaCodigo(traducir, 'estado', fr.priority)}</span>
-              <span className="clpata-box-33 clients-page-tabs-etiqueta-dinamica" style={{ '--clients-page-tabs-background': alpha((statusColor[fr.status] || 'var(--text-2)'), '20'), '--clients-page-tabs-color': statusColor[fr.status] || 'var(--text-2)' } as CSSProperties}>{statusLabel[fr.status] || fr.status}</span>
+            <div className="clpata-acciones-fijas">
+              <span className="clpata-etiqueta-estado-pequena clients-page-tabs-etiqueta-dinamica" style={{ '--clients-page-tabs-background': alpha((prioColor[fr.priority] || 'var(--text-2)'), '20'), '--clients-page-tabs-color': prioColor[fr.priority] || 'var(--text-2)' } as CSSProperties}>{etiquetaCodigo(traducir, 'estado', fr.priority)}</span>
+              <span className="clpata-etiqueta-estado-pequena clients-page-tabs-etiqueta-dinamica" style={{ '--clients-page-tabs-background': alpha((statusColor[fr.status] || 'var(--text-2)'), '20'), '--clients-page-tabs-color': statusColor[fr.status] || 'var(--text-2)' } as CSSProperties}>{statusLabel[fr.status] || fr.status}</span>
               {fr.cr_status ? (
                 <BadgeWithTooltip
                   label={`${traducir('clientstabs.peticion_de_cambio')}: ${fr.cr_status_label || fr.cr_status}`}
@@ -273,31 +273,31 @@ export function PortalSolicitudesTab({ cid }: { cid: string; projects?: ClientPr
               )}
             </div>
           </div>
-          <p className="clpata-txt-2 u-prewrap">{fr.description}</p>
+          <p className="clpata-descripcion-solicitud u-prewrap">{fr.description}</p>
           {fr.pm_response && (
-            <div className="clpata-box-14">
-              <strong className="u-success">{traducir('clients.respuesta_del_equipo')}</strong> {fr.pm_response}
-              {fr.estimated_cost && <span className="clpata-box-15">· {fmtMoneda(fr.estimated_cost)}</span>}
-              {fr.estimated_delivery_weeks && <span className="clpata-box-16">· {traducir('clientstabs.n_semanas', { n: fr.estimated_delivery_weeks })}</span>}
-            </div>
+            <Aviso tono="exito" titulo={traducir('clients.respuesta_del_equipo')}>
+              {fr.pm_response}
+              {fr.estimated_cost && <span className="clpata-importe-estimado">· {fmtMoneda(fr.estimated_cost)}</span>}
+              {fr.estimated_delivery_weeks && <span className="clpata-etiqueta-nueva">· {traducir('clientstabs.n_semanas', { n: fr.estimated_delivery_weeks })}</span>}
+            </Aviso>
           )}
-          {fr.client_approved === true && <div className="clpata-box-17">{traducir('clients.cliente_aprobo_el')} {fmtDate(fr.client_approved_at)}</div>}
-          {fr.client_approved === false && <div className="clpata-box-18">{traducir('clients.cliente_rechazo')}</div>}
-          <div className="clpata-row-11">
-            {seResponde(fr) && <Button size="sm" icon={<MessageSquare />} onClick={() => setRespondiendo(fr)}>{traducir('clientstabs.responder')}</Button>}
-            {seCorrige(fr) && <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => setRespondiendo(fr)}>{traducir('portaleq.corregir_respuesta')}</Button>}
+          {fr.client_approved === true && <div className="clpata-mensaje-aprobada">{traducir('clients.cliente_aprobo_el')} {fmtDate(fr.client_approved_at)}</div>}
+          {fr.client_approved === false && <div className="clpata-mensaje-rechazada">{traducir('clients.cliente_rechazo')}</div>}
+          <AccionesDeFila>
+            {seResponde(fr) && <Button icon={<MessageSquare />} onClick={() => setRespondiendo(fr)}>{traducir('clientstabs.responder')}</Button>}
+            {seCorrige(fr) && <Button variant="secondary" icon={<Pencil />} onClick={() => setRespondiendo(fr)}>{traducir('portaleq.corregir_respuesta')}</Button>}
             {fr.status === 'approved' && (
-              <Button size="sm" variant="secondary" icon={<Rocket />} onClick={() => updateStatus({ id: fr.id, status: 'in_development' })}>
+              <Button variant="secondary" icon={<Rocket />} onClick={() => updateStatus({ id: fr.id, status: 'in_development' })}>
                 {traducir('clientstabs.iniciar_desarrollo')}
               </Button>
             )}
             {fr.status === 'in_development' && (
-              <Button size="sm" variant="secondary" icon={<Check />} onClick={() => updateStatus({ id: fr.id, status: 'done' })}>
+              <Button variant="secondary" icon={<Check />} onClick={() => updateStatus({ id: fr.id, status: 'done' })}>
                 {traducir('clientstabs.marcar_completada')}
               </Button>
             )}
-          </div>
-          <div className="clpata-box-19">{fmtDateTime(fr.submitted_at)}</div>
+          </AccionesDeFila>
+          <div className="clpata-fecha-solicitud">{fmtDateTime(fr.submitted_at)}</div>
         </div>
       ))}
 

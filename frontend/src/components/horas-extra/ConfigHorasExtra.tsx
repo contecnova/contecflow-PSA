@@ -63,7 +63,7 @@ function Ajustes({ c }: { c: ConfigHe }) {
   const defectoValido = v.compensaciones.includes(v.compensacion_por_defecto)
   return (
     <Section title={th('config_titulo')} subtitle={c.updated_at ? th('config_actualizada', { cuando: fechaHora(c.updated_at), quien: c.updated_by ?? '—' }) : th('config_ayuda')}>
-      <div className="hext-rejilla">
+      <div className="ui-rejilla-campos hext-rejilla">
         <Switch className="hext-rejilla--ancho" label={th('activo')} ayuda={th('activo_ayuda')} checked={v.activo} disabled={soloLectura}
           onChange={m => poner({ activo: m })} />
         <Select label={th('control_imputacion')} value={v.control_imputacion} placeholder={false} disabled={soloLectura}
@@ -168,7 +168,7 @@ function EditorDePresupuesto({ id, inicial, onCerrar }: { id: string | null; ini
   const valido = v.horas > 0 && (v.ambito === 'empresa' || Boolean(v.valor))
   return (
     <Modal open onClose={onCerrar} title={id ? th('editar_presupuesto') : th('nuevo_presupuesto')}>
-      <div className="hext-rejilla">
+      <div className="ui-rejilla-campos hext-rejilla">
         <Select label={th('ambito')} value={v.ambito} placeholder={false}
           onChange={e => poner({ ambito: e.target.value as AmbitoPresupuesto, valor: null })}
           options={AMBITOS_HE.map(x => ({ value: x, label: th(`ambito_${x}`) }))} />

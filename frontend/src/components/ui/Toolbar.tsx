@@ -23,12 +23,12 @@ export default function Toolbar({ left, right, children, dense = false, style, c
       {children ?? (
         <>
           {left && (
-            <div className="uitool-row-2">
+            <div className="uitool-grupo-izquierda">
               {left}
             </div>
           )}
           {right && (
-            <div className="uitool-row-1">
+            <div className="uitool-envoltorio">
               {right}
             </div>
           )}

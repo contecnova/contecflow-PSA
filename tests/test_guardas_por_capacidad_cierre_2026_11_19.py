@@ -44,7 +44,7 @@ RUTAS_MIGRADAS = {
     ("POST", "/api/v1/rate-cards"): "tarifas.gestionar",
     ("POST", "/api/v1/forms"): "portal.formularios",
     ("POST", "/api/v1/developer/apps"): "integraciones.desarrollo",
-    ("POST", "/api/v1/billing-reports/import/execute"): "integraciones.importar",
+    # PENDIENTE 99: fuera POST /billing-reports/import/execute (importación CSV antigua retirada); queda el historial.
     ("GET", "/api/v1/billing-reports/import/jobs"): "integraciones.importar",
     ("GET", "/api/v1/alm/dashboard"): "alm.gestionar",
     ("GET", "/api/v1/alm/config"): "alm.consultar",

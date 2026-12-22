@@ -118,11 +118,7 @@
   font-size: var(--text-sm);
 }
 
-.almint-fila {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: var(--space-3);
-}
+.almint-fila { --ancho-min-campo: 160px; }
 
 .almint-subtitulo {
   margin: var(--space-2) 0 0;
@@ -178,19 +174,4 @@
   gap: var(--space-2);
   align-items: flex-end;
   margin-bottom: var(--space-3);
-}
-
-.almint-boton-enlace {
-  background: none;
-  border: none;
-  padding: 0;
-  color: var(--accent);
-  font: inherit;
-  cursor: pointer;
-  text-align: left;
-  overflow-wrap: anywhere;
-}
-
-.almint-boton-enlace:hover {
-  text-decoration: underline;
 }

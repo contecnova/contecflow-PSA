@@ -61,7 +61,7 @@ export function Drawer({
   return (
     <>
       {/* El fondo es un atajo de raton; la via accesible es Esc o el boton de cerrar. */}
-      <div className="uidraw-box-1 drawer-capa-dinamica"
+      <div className="uidraw-capa-dinamica drawer-capa-dinamica"
         role="presentation"
         onMouseDown={e => { e.preventDefault(); pedirCierre() }}
         style={{ '--drawer-z-index': zIndex, '--drawer-background': backdrop } as CSSProperties}

@@ -229,10 +229,10 @@ export default function ChangeRolloutPanel() {
 
   return (
     <Card className="change-rollout-panel-tarjeta">
-      <div className="chropa-row-1">
+      <div className="chropa-fila-plan">
         <div className="u-row-center-8">
           <GitBranch size={18} className="change-rollout-panel-icono-titulo" aria-hidden />
-          <h2 className="chropa-box-1">{t('changerollout.titulo')}</h2>
+          <h2 className="chropa-titulo-panel">{t('changerollout.titulo')}</h2>
         </div>
         <Button onClick={() => setShowCreate(v => !v)} variant={showCreate ? 'secondary' : 'primary'} icon={showCreate ? <X /> : <Plus />}>
           {showCreate ? t('common.close') : t('changerollout.nuevo_plan')}
@@ -244,9 +244,9 @@ export default function ChangeRolloutPanel() {
       </div>
 
       {showCreate && (
-        <div className="ds-card ds-card--compacto chropa-box-8">
+        <div className="ds-card ds-card--compacto chropa-tarjeta-margen-inferior">
           <div className="chropa-fieldlabel">{t('changerollout.nuevo_plan_titulo')}</div>
-          <div className="chropa-grid-1">
+          <div className="ui-rejilla-campos chropa-rejilla-planes">
             <Select suelto aria-label={t('changerollout.id_cambio')} placeholder={t('changerollout.filtra_por_change_request_id')} value={form.change_request_id} onChange={e => setForm(f => ({ ...f, change_request_id: e.target.value }))} className="chropa-col-full">{opcionesDeCambio}</Select>
             <Input aria-label={t('changerollout.nombre_del_plan_opcional')} type="text" placeholder={t('changerollout.nombre_del_plan_opcional')} value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
             <Select
@@ -260,7 +260,7 @@ export default function ChangeRolloutPanel() {
                 <option key={id} value={id}>{etiqueta(t, 'estrategia', id)}</option>
               ))}
             </Select>
-            <div className="chropa-row-2">
+            <div className="chropa-fila-etiquetas">
               <Input label={t('changerollout.fases')} id="chropa-fases" type="number" min={1} max={10} value={form.phases} onChange={e => setForm(f => ({ ...f, phases: Number(e.target.value) }))} className="chropa-fases" />
               <span className="u-text2-xs">{t('changerollout.vista_previa')} {vistaPrevia}</span>
             </div>
@@ -278,7 +278,7 @@ export default function ChangeRolloutPanel() {
         </div>
       )}
 
-      <div className="chropa-grid-2">
+      <div className="chropa-rejilla-detalle">
         {/* Plans list */}
         <div>
           <div className="chropa-fieldlabel">{t('changerollout.planes')}</div>
@@ -300,13 +300,13 @@ export default function ChangeRolloutPanel() {
                     aria-pressed={isSel}
                     onClick={() => { setSelectedId(isSel ? null : plan.id); setSimulate(null) }}
                   >
-                    <div className="chropa-row-4">
+                    <div className="chropa-cabecera-plan">
                       <span className="u-text1-sm-600 chropa-wrap">
                         {plan.title || plan.name || t('legible.sin_nombre')}
                       </span>
                       <StatusBadge kind={STATUS_KIND[status] ?? 'neutral'} caps={false}>{etiqueta(t, 'estado', status)}</StatusBadge>
                     </div>
-                    <div className="chropa-row-5">
+                    <div className="chropa-fila-metadatos">
                       <span>{t('changerollout.fase_n_de', { actual: (plan.current_phase_index ?? 0) + (plan.status === 'completed' ? 0 : 1), total: totalPhases || '—' })}</span>
                       {plan.created_at && (
                         <span>{t('changerollout.creado_el', { fecha: fmtDate(plan.created_at) })}</span>
@@ -322,10 +322,10 @@ export default function ChangeRolloutPanel() {
         {/* Plan detail */}
         {selectedPlan && (
           <div className="ds-card ds-card--inset">
-            <div className="chropa-box-3">
+            <div className="chropa-titulo-elemento">
               {selectedPlan.title || selectedPlan.name || t('legible.sin_nombre')}
             </div>
-            <div className="chropa-box-4">
+            <div className="chropa-descripcion-elemento">
               <EnlaceARuta a={`/service-desk?tab=changes&cambio=${selectedPlan.change_request_id}`}>{cambioDelPlan ? `${cambioDelPlan.number} · ${cambioDelPlan.title}` : t('changerollout.ver_cambio')}</EnlaceARuta>
             </div>
 
@@ -341,14 +341,14 @@ export default function ChangeRolloutPanel() {
                       : phaseStatus === 'ready' ? 'var(--accent)'
                       : 'var(--text-3)'
                     return (
-                      <div key={phase.id || i} className="ds-card ds-card--compacto chropa-row-6">
-                        <div className="chropa-row-10 change-rollout-panel-punto-estado" style={{ '--change-rollout-panel-color': color } as CSSProperties}>
+                      <div key={phase.id || i} className="ds-card ds-card--compacto chropa-tarjeta-fila">
+                        <div className="chropa-punto-numerado change-rollout-panel-punto-estado" style={{ '--change-rollout-panel-color': color } as CSSProperties}>
                           {phaseStatus === 'completed' ? <Check size={12} aria-hidden /> : i + 1}
                         </div>
                         <div className="u-flex1-min0">
                           <div className="u-text1-sm-600">
                             {phase.name}
-                            <span className="chropa-box-5">
+                            <span className="chropa-nota-elemento">
                               {phase.target_pct}% · {t('changerollout.n_min', { n: phase.duration_minutes ?? 0 })}
                             </span>
                           </div>
@@ -404,8 +404,8 @@ export default function ChangeRolloutPanel() {
 
             {/* Simulation result */}
             {simulate && (
-              <div className="ds-card ds-card--compacto chropa-box-6">
-                <div className="chropa-row-7">
+              <div className="ds-card ds-card--compacto chropa-tarjeta-margen-superior">
+                <div className="chropa-fila-extremos">
                   <div className="chropa-fieldlabel2">{t('changerollout.simulacion')}</div>
                   {simulate.risk_label && (
                     <StatusBadge kind={RISK_KIND[simulate.risk_label] ?? 'neutral'} caps={false}>
@@ -414,7 +414,7 @@ export default function ChangeRolloutPanel() {
                     </StatusBadge>
                   )}
                 </div>
-                <div className="chropa-row-8">
+                <div className="chropa-fila-datos">
                   {simulate.estimated_duration_minutes != null && (
                     <span><span className="u-text3">{t('changerollout.duracion_estimada')}</span> <strong>{t('changerollout.n_min', { n: simulate.estimated_duration_minutes })}</strong></span>
                   )}
@@ -426,9 +426,9 @@ export default function ChangeRolloutPanel() {
                   )}
                 </div>
                 {Array.isArray(simulate.recommendations) && simulate.recommendations.length > 0 && (
-                  <div className="chropa-stack-1">
+                  <div className="chropa-pila-compacta">
                     {simulate.recommendations.map((r, i) => (
-                      <div key={i} className="chropa-row-9">
+                      <div key={i} className="chropa-fila-paso">
                         <AlertTriangle size={12} className="change-rollout-panel-icono-aviso" aria-hidden />
                         <span>{r}</span>
                       </div>

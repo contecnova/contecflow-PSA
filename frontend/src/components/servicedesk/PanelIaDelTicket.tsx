@@ -7,7 +7,6 @@
  * que ya existían sin pantalla, más `duplicate-candidates`.
  */
 import { useState } from 'react'
-import type { CSSProperties } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Brain, GitMerge, ShieldAlert, Sparkles, UserCheck, Wand2 } from 'lucide-react'
 import { useAppT } from '../../i18n/AppLangContext'
@@ -15,7 +14,7 @@ import { useToast } from '../../context/ToastContext'
 import { confirmar } from '../../context/ConfirmContext'
 import { extractErr } from '../../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
-import { Button, Spinner, StatusBadge, Section, EmptyState } from '../ui'
+import { Button, Spinner, StatusBadge, Section, EmptyState, BarraDeProgreso } from '../ui'
 import type { StatusBadgeKind } from '../ui/StatusBadge'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
 import EnlaceAFicha from '../fichas/EnlaceAFicha'
@@ -31,9 +30,7 @@ const NIVEL: Record<string, StatusBadgeKind> = { critical: 'danger', high: 'dang
 function Barra({ valor, etiqueta }: { valor: number; etiqueta: string }) {
   const v = Math.max(0, Math.min(1, valor || 0))
   return (
-    <div className="sdm-bar" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(v * 100)} aria-label={etiqueta}>
-      <span className="sdm-bar__fill" style={{ '--sdm-w': `${v * 100}%` } as CSSProperties} />
-    </div>
+    <BarraDeProgreso valor={v * 100} etiqueta={etiqueta} />
   )
 }
 

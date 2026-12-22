@@ -1,9 +1,7 @@
 /* Casos UAT. Solo tokens del tema. */
 .uat-input--project { width: 280px; max-width: 100%; }
 .uat-input--status { width: 180px; max-width: 100%; }
-.uat-grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-3); }
-
-.uat-export-bar { margin-bottom: var(--space-3); display: flex; justify-content: flex-end; gap: var(--space-2); }
+.uat-grid3 { --ancho-min-campo: 160px; }
 .uat-export-pre {
   background: var(--surface-1); border: 1px solid var(--surface-4); border-radius: var(--radius-md);
   padding: var(--space-4) var(--space-5); font-size: var(--text-sm); color: var(--text-1); white-space: pre-wrap;

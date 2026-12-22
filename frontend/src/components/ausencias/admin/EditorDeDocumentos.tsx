@@ -71,7 +71,7 @@ function Formulario({ id, inicial, onCerrar }: { id: string | null; inicial: Tip
   return (
     <Modal open onClose={onCerrar} title={id ? ta('editar_documento') : ta('nuevo_documento')}>
       <form className="ausadm-form" onSubmit={e => { e.preventDefault(); guardar.mutate() }}>
-        <div className="ausadm-grid-2">
+        <div className="ui-rejilla-campos">
           <div className="ausadm-campo-con-etiqueta">
             <Input label={ta('clave')} aria-label={ta('clave')} required pattern="[a-z0-9_]{2,50}" value={d.clave} onChange={e => setD({ ...d, clave: e.target.value.toLowerCase() })} />
             <span className="ausadm-ayuda">{ta('clave_ayuda')}</span>

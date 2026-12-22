@@ -118,20 +118,20 @@ export function IntegrationsTab() {
 
   return (
     <div>
-      <div className="ent-box-6">{t('pagina_ent.integraciones_nativas')}</div>
-      <div className="ent-box-7">{traducir('enterprise.conecta_contecflow_con_tus_herramientas_de_trabajo')}</div>
+      <div className="ent-titulo-integracion">{t('pagina_ent.integraciones_nativas')}</div>
+      <div className="ent-descripcion-conexion">{traducir('enterprise.conecta_contecflow_con_tus_herramientas_de_trabajo')}</div>
 
       {/* Integraciones activas */}
       {integrations.length > 0 && (
         <div className="u-mb-20">
-          <div className="ent-box-8">{t('pagina_ent.configuradas')}</div>
+          <div className="ent-rotulo-configurada">{t('pagina_ent.configuradas')}</div>
           {integrations.map(integ => {
             const cat = CATALOG.find((c) => c.type === integ.integration_type) || { type: '', label: integ.integration_type, icon: '' }
             const Icono = iconoIntegracion(integ.integration_type)
             return (
-              <div key={integ.id} className="ds-card ds-card--compacto ent-row-6">
-                <div className="ent-row-7">
-                  <span className="ent-label-6" aria-hidden><Icono size={20} /></span>
+              <div key={integ.id} className="ds-card ds-card--compacto ent-fila-tarjeta-ajustable">
+                <div className="ent-fila-izquierda">
+                  <span className="ent-icono-tipo" aria-hidden><Icono size={20} /></span>
                   <div>
                     <div className="u-base-700">{integ.name || cat.label}</div>
                     <div className={`u-xs ${integ.is_active ? 'enterprise-page-texto-exito' : 'enterprise-page-texto-peligro'}`}>
@@ -158,7 +158,7 @@ export function IntegrationsTab() {
 
           {/* Test result */}
           {testResult && (
-            <div className={`ent-row-8 enterprise-page-tarjeta-redondeada enterprise-page-resultado${testResult.ok ? '' : ' enterprise-page-resultado--error'}`}>
+            <div className={`ent-tarjeta-resultado-fila enterprise-page-tarjeta-redondeada enterprise-page-resultado${testResult.ok ? '' : ' enterprise-page-resultado--error'}`}>
               <span className="ent-resultado">{testResult.ok ? <CheckCircle2 size={14} aria-hidden /> : <XCircle size={14} aria-hidden />} {testResult.message}</span>
               <IconButton ariaLabel={t('pagina_ent.cerrar')} onClick={() => setTestResult(null)}><X size={14} aria-hidden /></IconButton>
             </div>
@@ -167,17 +167,17 @@ export function IntegrationsTab() {
       )}
 
       {/* Catálogo para añadir */}
-      <div className="ent-box-8">
+      <div className="ent-rotulo-configurada">
         {integrations.length === 0 ? t('pagina_ent.disponibles') : t('pagina_ent.anadir_otra')}
       </div>
-      <div className="ent-grid-4">
+      <div className="ent-rejilla-integraciones">
         {CATALOG.map((cat) => { const Icono = iconoIntegracion(cat.type); return (
           <Pulsable key={cat.type} aria-pressed={configuring?.type === cat.type} onClick={() => configurar(cat, integrations.find(i => i.integration_type === cat.type))}
             type="button"
-            className="ent-btn-8 enterprise-page-boton-redondeado ent-catalogo"
+            className="ent-boton-tarjeta enterprise-page-boton-redondeado ent-catalogo"
           >
-            <div className="ent-box-9" aria-hidden><Icono size={22} /></div>
-            <div className="ent-box-10">{cat.label}</div>
+            <div className="ent-icono-grande" aria-hidden><Icono size={22} /></div>
+            <div className="ent-titulo-categoria">{cat.label}</div>
             <div className="u-text2-xs">{t(`pagina_ent.int_desc_${cat.type}`, cat.desc)}</div>
           </Pulsable>
         ) })}
@@ -185,11 +185,11 @@ export function IntegrationsTab() {
 
       {/* Formulario de configuración */}
       {configuring && (
-        <div className="ds-card ent-card-7">
-          <div className="ent-box-11">
+        <div className="ds-card ent-tarjeta-resaltada">
+          <div className="ent-titulo-acento">
             {t('pagina_ent.configurar')}{' '}{configuring.label}
           </div>
-          <div className="ent-grid-5">
+          <div className="ent-rejilla-una-columna">
             <Input label={traducir('enterprise.nombre_de_la_integracion')} id={`${idCampo}-1`} value={form.name} onChange={e => setForm(f=>({...f,name:e.target.value}))} />
             {configuring.fields?.map(field => (
               <div key={field.key}>

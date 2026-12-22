@@ -211,7 +211,7 @@ function BookingPanel({ booking, position, projects, onSave, onDelete, onClose, 
       <Input label={t('resource_scheduler.hours_per_day')} id={`${idCampo}-2`} type="number" min={1} max={24} value={hoursPerDay} onChange={e => setHours(Number(e.target.value))} />
 
       <span className="rsch-label-muted-xs" id={`${idCampo}-et3`}>{t('resource_scheduler.type')}</span>
-      <div className="rsch-row-2" role="group" aria-labelledby={`${idCampo}-et3`}>
+      <div className="rsch-grupo-botones" role="group" aria-labelledby={`${idCampo}-et3`}>
         {['soft', 'hard'].map(typeOption => (
           <Pulsable type="button" className={`rsch-btn-xs${bookingType === typeOption ? ' is-active' : ''}`} key={typeOption}
             aria-pressed={bookingType === typeOption} onClick={() => setType(typeOption)}>
@@ -513,12 +513,12 @@ export default function ResourceSchedulerPage() {
         />
         <div className="ds-toolbar__spacer" />
         {departments.length > 0 && (
-          <Select suelto placeholder={false} className="rsch-input-3" aria-label={t('agenda_recursos_ui.departamento')} value={department} onChange={e => setDepartment(e.target.value)}>
+          <Select suelto placeholder={false} className="rsch-selector-ajustable" aria-label={t('agenda_recursos_ui.departamento')} value={department} onChange={e => setDepartment(e.target.value)}>
             <option value="">{t('resource_scheduler.all_departments')}</option>
             {departments.map(d => <option key={d} value={d}>{d}</option>)}
           </Select>
         )}
-        <Select suelto placeholder={false} className="rsch-input-3" aria-label={t('agenda_recursos_ui.horizonte')} value={weeks} onChange={e => setWeeks(Number(e.target.value))}>
+        <Select suelto placeholder={false} className="rsch-selector-ajustable" aria-label={t('agenda_recursos_ui.horizonte')} value={weeks} onChange={e => setWeeks(Number(e.target.value))}>
           {[8, 12, 16, 24].map(w => (
             <option key={w} value={w}>{t('agenda_recursos_ui.n_semanas', { n: w })}</option>
           ))}
@@ -526,17 +526,17 @@ export default function ResourceSchedulerPage() {
       </div>
 
       {/* Legend */}
-      <div className="rsch-row-3">
+      <div className="rsch-cabecera-leyenda">
         {[[t('resource_scheduler.legend_available'),'var(--surface-4)'],[t('resource_scheduler.legend_lt_50'),UTIL_BAJO],[t('resource_scheduler.legend_50_80'),UTIL_MEDIO],[t('resource_scheduler.legend_80_100'),UTIL_ALTO],[t('resource_scheduler.legend_overloaded'),'var(--orange)']].map(([l,c]) => (
           <span className="rsch-row-muted" key={l}>
-            <div className="rsch-box-3 rsch-box-15" style={{ '--rsch-box-15-background': c } as CSSProperties} />{l}
+            <div className="rsch-muestra-color rsch-fondo-muestra" style={{ '--rsch-fondo-muestra-background': c } as CSSProperties} />{l}
           </span>
         ))}
         <span className="rsch-text-2xs">{t('resource_scheduler.legend_shortcuts')}</span>
       </div>
 
       {loadError && (
-        <div role="alert" className="u-danger rsch-box-4">
+        <div role="alert" className="u-danger rsch-cabecera-error">
           {extractErr(loadError, t('toast.load_error'))}
         </div>
       )}
@@ -544,7 +544,7 @@ export default function ResourceSchedulerPage() {
       {isLoading ? (
         <Cargando />
       ) : forecastFailed ? null : users.length === 0 ? (
-        <div className="rsch-row-4">
+        <div className="rsch-titulo-centrado">
           <EmptyState icon={<Users />} title={t('resource_scheduler.no_active_users')} description={t('resource_scheduler.no_active_users_desc')} />
         </div>
       ) : viewMode === 'assign' ? (
@@ -556,7 +556,7 @@ export default function ResourceSchedulerPage() {
               {t('resource_scheduler.people')}
             </div>
             {users.map(u => (
-              <div className="ds-card ds-card--compacto rsch-row-6"
+              <div className="ds-card ds-card--compacto rsch-tarjeta-fila"
                 key={u.user_id}
                 onMouseDown={e => handlePersonDragStart(e, u)}
                 title={t('resource_scheduler.person_tooltip', { nombre: u.user_name, pct: u.avg_load_pct })}
@@ -566,8 +566,8 @@ export default function ResourceSchedulerPage() {
                 <div className="rsch-row-accent">
                   {u.user_name.slice(0, 1).toUpperCase()}
                 </div>
-                <div className="rsch-box-5">
-                  <div className="rsch-box-6">
+                <div className="rsch-contenedor-recortado">
+                  <div className="rsch-texto-fila">
                     {u.user_name.split(' ')[0]}
                   </div>
                   <div className={`rsch-carga${(u.avg_load_pct ?? 0) >= 100 ? ' rsch-carga--sobrecarga' : ''}`}>
@@ -579,20 +579,20 @@ export default function ResourceSchedulerPage() {
           </div>
 
           {/* Project rows grid */}
-          <div className="rsch-box-7" ref={gridRef}>
+          <div className="rsch-cuadricula-horizontal" ref={gridRef}>
             <div className="ds-card ds-card--plano rsch-grid resource-scheduler-page-columna-ancho-minimo" style={{ '--rsch-grid-grid-template-columns': `${LABEL_W}px 1fr`, '--resource-scheduler-page-min-width': px(LABEL_W + weekDates.length * CELL_W) } as CSSProperties}>
               {/* Corner */}
-              <div className="rsch-row-7 resource-scheduler-page-fila-alto" style={{ '--resource-scheduler-page-height': px(HDR_H) } as CSSProperties}>
-                <span className="rsch-text-muted-2xs-strong-2">{t('resource_scheduler.project')}</span>
+              <div className="rsch-cabecera-recurso resource-scheduler-page-fila-alto" style={{ '--resource-scheduler-page-height': px(HDR_H) } as CSSProperties}>
+                <span className="rsch-text-muted-2xs-rotulo-seccion">{t('resource_scheduler.project')}</span>
               </div>
               {/* Week headers */}
-              <div className="rsch-row-8 resource-scheduler-page-fila-alto" style={{ '--resource-scheduler-page-height': px(HDR_H) } as CSSProperties}>
+              <div className="rsch-cabecera-columna resource-scheduler-page-fila-alto" style={{ '--resource-scheduler-page-height': px(HDR_H) } as CSSProperties}>
                 {weekDates.map((w, i) => {
                   const isToday = fmtISO(w) === fmtISO(today)
                   return (
-                    <div className="rsch-stack-2 resource-scheduler-page-barra-ancho" key={i} style={{ '--rsch-stack-2-background': isToday ? 'color-mix(in srgb, var(--accent) 8%, transparent)' : 'transparent', '--resource-scheduler-page-width': px(CELL_W) } as CSSProperties}>
+                    <div className="rsch-columna-barra resource-scheduler-page-barra-ancho" key={i} style={{ '--rsch-columna-barra-background': isToday ? 'color-mix(in srgb, var(--accent) 8%, transparent)' : 'transparent', '--resource-scheduler-page-width': px(CELL_W) } as CSSProperties}>
                       {i === 0 || w.getDate() <= 7 ? (
-                        <div className="rsch-text-3xs-2">
+                        <div className="rsch-text-3xs-rotulo-proyecto">
                           {w.toLocaleString(localeActivo(), { month: 'short' }).toUpperCase()}
                         </div>
                       ) : null}
@@ -609,21 +609,21 @@ export default function ResourceSchedulerPage() {
                 const projBookings = bookings.filter(b => b.project_id === proj.id)
                 const color = projectColorMap[proj.id] || 'var(--accent)'
                 return (
-                  <div className="rsch-box-8" key={proj.id}>
-                    <div className="rsch-row-9 resource-scheduler-page-fila-alto" style={{ '--resource-scheduler-page-height': px(ROW_H) } as CSSProperties}>
-                      <div className="rsch-box-9 rsch-box-16" style={{ '--rsch-box-16-background': color } as CSSProperties} />
-                      <div className="rsch-box-5">
-                        <div className="rsch-box-6">{proj.name}</div>
-                        <div className="rsch-text-3xs-3">{proj.code}</div>
+                  <div className="rsch-grupo-transparente" key={proj.id}>
+                    <div className="rsch-celda-recurso resource-scheduler-page-fila-alto" style={{ '--resource-scheduler-page-height': px(ROW_H) } as CSSProperties}>
+                      <div className="rsch-punto-proyecto rsch-fondo-punto" style={{ '--rsch-fondo-punto-background': color } as CSSProperties} />
+                      <div className="rsch-contenedor-recortado">
+                        <div className="rsch-texto-fila">{proj.name}</div>
+                        <div className="rsch-text-3xs-codigo-proyecto">{proj.code}</div>
                       </div>
                     </div>
-                    <div className="rsch-row-10 resource-scheduler-page-fila-alto"
+                    <div className="rsch-celda-fila-superior resource-scheduler-page-fila-alto"
                       onPointerEnter={() => { assignDropProject.current = proj.id }}
                       onPointerLeave={() => { assignDropProject.current = null }}
                       style={{ '--resource-scheduler-page-height': px(ROW_H) } as CSSProperties}
                     >
                       {weekDates.map((_, colIdx) => (
-                        <div className="rsch-box-10 resource-scheduler-page-barra-ancho" key={colIdx} style={{ '--resource-scheduler-page-width': px(CELL_W) } as CSSProperties} />
+                        <div className="rsch-columna-barra-final resource-scheduler-page-barra-ancho" key={colIdx} style={{ '--resource-scheduler-page-width': px(CELL_W) } as CSSProperties} />
                       ))}
                       {projBookings.map(b => (
                         <BookingBar
@@ -649,22 +649,22 @@ export default function ResourceSchedulerPage() {
           </div>
         </div>
       ) : (
-        <div className="rsch-box-11" ref={gridRef}>
-          <div className="ds-card ds-card--plano rsch-grid-2 resource-scheduler-page-columna-ancho-minimo" style={{ '--rsch-grid-2-grid-template-columns': `${LABEL_W}px 1fr`, '--resource-scheduler-page-min-width': px(LABEL_W + weekDates.length * CELL_W) } as CSSProperties}>
+        <div className="rsch-cuadricula-desplazable" ref={gridRef}>
+          <div className="ds-card ds-card--plano rsch-cuadricula resource-scheduler-page-columna-ancho-minimo" style={{ '--rsch-cuadricula-grid-template-columns': `${LABEL_W}px 1fr`, '--resource-scheduler-page-min-width': px(LABEL_W + weekDates.length * CELL_W) } as CSSProperties}>
 
             {/* Label column header */}
-            <div className="rsch-row-7 resource-scheduler-page-fila-alto" style={{ '--resource-scheduler-page-height': px(HDR_H) } as CSSProperties}>
-              <span className="rsch-text-muted-2xs-strong-2">{t('resource_scheduler.people')}</span>
+            <div className="rsch-cabecera-recurso resource-scheduler-page-fila-alto" style={{ '--resource-scheduler-page-height': px(HDR_H) } as CSSProperties}>
+              <span className="rsch-text-muted-2xs-rotulo-seccion">{t('resource_scheduler.people')}</span>
             </div>
 
             {/* Week headers */}
-            <div className="rsch-row-8 resource-scheduler-page-fila-alto" style={{ '--resource-scheduler-page-height': px(HDR_H) } as CSSProperties}>
+            <div className="rsch-cabecera-columna resource-scheduler-page-fila-alto" style={{ '--resource-scheduler-page-height': px(HDR_H) } as CSSProperties}>
               {weekDates.map((w, i) => {
                 const isToday = fmtISO(w) === fmtISO(today)
                 return (
-                  <div className="rsch-stack-3 resource-scheduler-page-barra-ancho" key={i} style={{ '--rsch-stack-3-background': isToday ? 'color-mix(in srgb, var(--accent) 8%, transparent)' : 'transparent', '--resource-scheduler-page-width': px(CELL_W) } as CSSProperties}>
+                  <div className="rsch-columna-barra-alt resource-scheduler-page-barra-ancho" key={i} style={{ '--rsch-columna-barra-alt-background': isToday ? 'color-mix(in srgb, var(--accent) 8%, transparent)' : 'transparent', '--resource-scheduler-page-width': px(CELL_W) } as CSSProperties}>
                     {i === 0 || w.getDate() <= 7 ? (
-                      <div className="rsch-text-3xs-2">
+                      <div className="rsch-text-3xs-rotulo-proyecto">
                         {w.toLocaleString(localeActivo(), { month: 'short' }).toUpperCase()}
                       </div>
                     ) : null}
@@ -681,20 +681,20 @@ export default function ResourceSchedulerPage() {
               const userBookings = bookings.filter(b => b.user_id === user.user_id)
 
               return (
-                <div className="rsch-box-8" key={user.user_id}>
+                <div className="rsch-grupo-transparente" key={user.user_id}>
                   {/* Label */}
-                  <div className="rsch-row-11 resource-scheduler-page-fila-alto" style={{ '--resource-scheduler-page-height': px(ROW_H) } as CSSProperties}>
-                    <div className="rsch-row-accent-2">
+                  <div className="rsch-celda-fila-derecha resource-scheduler-page-fila-alto" style={{ '--resource-scheduler-page-height': px(ROW_H) } as CSSProperties}>
+                    <div className="rsch-avatar-acento">
                       {user.user_name.slice(0, 1).toUpperCase()}
                     </div>
-                    <div className="rsch-box-5">
-                      <div className="rsch-box-12">{user.user_name}</div>
-                      <div className="rsch-text-3xs-3">{t('agenda_recursos_ui.capacidad', { horas: user.capacity_hours, pct: user.avg_load_pct })}</div>
+                    <div className="rsch-contenedor-recortado">
+                      <div className="rsch-nombre-usuario">{user.user_name}</div>
+                      <div className="rsch-text-3xs-codigo-proyecto">{t('agenda_recursos_ui.capacidad', { horas: user.capacity_hours, pct: user.avg_load_pct })}</div>
                     </div>
                   </div>
 
                   {/* Grid row */}
-                  <div className="rsch-row-12 resource-scheduler-page-fila-alto" style={{ '--resource-scheduler-page-height': px(ROW_H) } as CSSProperties}>
+                  <div className="rsch-celda-fila resource-scheduler-page-fila-alto" style={{ '--resource-scheduler-page-height': px(ROW_H) } as CSSProperties}>
                     {/* Utilization cells */}
                     {weekDates.map((w, colIdx) => {
                       const weekData   = user.weeks?.[colIdx]
@@ -703,7 +703,7 @@ export default function ResourceSchedulerPage() {
                         colIdx >= Math.min(dragState!.startCol, dragState!.endCol) &&
                         colIdx <= Math.max(dragState!.startCol, dragState!.endCol)
                       return (
-                        <div className="rsch-box-13 resource-scheduler-page-barra-ancho"
+                        <div className="rsch-columna-barra-final-alt resource-scheduler-page-barra-ancho"
                           key={colIdx}
                           onMouseDown={e => handleCellMouseDown(e, user.user_id, colIdx)}
                           role="button"
@@ -711,7 +711,7 @@ export default function ResourceSchedulerPage() {
                           onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleCellMouseDown(e, user.user_id, colIdx) } }}
                           title={weekData ? t('resource_scheduler.cell_tooltip', { semana: weekData.week, pct: loadPct, horas: weekData.available_hours }) : ''}
                           aria-label={weekData ? t('resource_scheduler.cell_tooltip', { semana: weekData.week, pct: loadPct, horas: weekData.available_hours }) : undefined}
-                          style={{ '--rsch-box-13-transition': isDrag ? 'none' : 'background 0.15s', '--resource-scheduler-page-width': px(CELL_W), '--rsch-box-13-background': isDrag ? 'color-mix(in srgb, var(--accent) 25%, transparent)' : utilColor(loadPct) } as CSSProperties}
+                          style={{ '--rsch-columna-barra-final-alt-transition': isDrag ? 'none' : 'background 0.15s', '--resource-scheduler-page-width': px(CELL_W), '--rsch-columna-barra-final-alt-background': isDrag ? 'color-mix(in srgb, var(--accent) 25%, transparent)' : utilColor(loadPct) } as CSSProperties}
                         />
                       )
                     })}
@@ -778,7 +778,7 @@ export default function ResourceSchedulerPage() {
 
       {/* Click-away to close panel */}
       {panel && (
-        <div className="rsch-box-14"
+        <div className="rsch-capa-cierre"
           role="presentation"
           onMouseDown={() => { setPanel(null); setSelected(null) }}
         />

@@ -178,7 +178,7 @@ function FormularioDePropuesta({ propuesta, onClose }: { propuesta: Propuesta | 
   return (
     <Modal open onClose={onClose} title={propuesta ? t('cartera.editar_propuesta') : t('cartera.nueva_propuesta')}>
       <form className="plan-stack" onSubmit={e => { e.preventDefault(); if (f.title.trim()) guardar.mutate() }}>
-        <div className="plan-form">
+        <div className="ui-rejilla-campos plan-form">
           {campo('title', t('cartera.campo_titulo'))}
           {campo('estimated_budget', t('cartera.campo_presupuesto'), 'number')}
           {campo('estimated_hours', t('cartera.campo_horas'), 'number')}

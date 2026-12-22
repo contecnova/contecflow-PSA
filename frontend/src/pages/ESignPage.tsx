@@ -12,7 +12,7 @@ import { documentsApi, solicitudesDeFirmaApi } from '../services/api'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { AlertTriangle, CheckCircle2, Clock, ExternalLink, FileSignature, PenLine, Plus, X, XCircle } from 'lucide-react'
-import { AvisoDeConfiguracion, Button, Spinner, EmptyState, Modal, PieDeModal, KpiCard, IconButton, Pulsable, Select, TablaSimple, Input, Textarea, EstadoDeError } from '../components/ui'
+import { AvisoDeConfiguracion, Button, Spinner, EmptyState, Modal, PieDeModal, KpiCard, IconButton, Select, TablaSimple, Input, Textarea, EstadoDeError } from '../components/ui'
 import { useAppT } from '../i18n/AppLangContext'
 import { extractErr, fmtDate } from '../utils/helpers'
 import { sanitizeUrl } from '../utils/security'
@@ -167,7 +167,7 @@ function CreateEnvelopeModal({ onClose, onCreated }: { onClose: () => void; onCr
               <option value="adobe_sign">Adobe Sign</option>
             </Select>
           </div>
-          <div className="esign-box-2">
+          <div className="esign-imagen-firma">
             <Input label={t('esign.valid_days')} id={`${idCampo}-5`} type="number" value={form.expires_days} onChange={setField('expires_days')} min={1} max={30} />
           </div>
         </div>
@@ -178,7 +178,7 @@ function CreateEnvelopeModal({ onClose, onCreated }: { onClose: () => void; onCr
             <Button size="sm" variant="ghost" icon={<Plus />} onClick={addSigner}>{t('esign.add_signer')}</Button>
           </div>
           {signers.map((s, i: number) => (
-            <div key={i} className="esign-row-2">
+            <div key={i} className="esign-fila-firmante">
               <Input aria-label={t('esign.signer_name_ph')} value={s.name} onChange={e => setSigner(i, 'name', e.target.value)}
                 placeholder={t('esign.signer_name_ph')} className="esign-page-campo-firmante" />
               <Input aria-label={t('esign.signer_email_ph')} value={s.email} onChange={e => setSigner(i, 'email', e.target.value)}
@@ -192,7 +192,7 @@ function CreateEnvelopeModal({ onClose, onCreated }: { onClose: () => void; onCr
           ))}
         </div>
 
-        {error && <div className="esign-box-3 esign-aviso"><AlertTriangle size={14} aria-hidden /> {error}</div>}
+        {error && <div className="esign-aviso-error esign-aviso"><AlertTriangle size={14} aria-hidden /> {error}</div>}
 
         <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('esign.cancel')}</Button>
@@ -257,7 +257,7 @@ export default function ESignPage(): JSX.Element {
       />
 
       {/* Provider status */}
-      <div className="esign-row-3">
+      <div className="esign-fila-etiquetas">
         <ProviderBadge label="DocuSign" ok={!!docusignOk} />
         <ProviderBadge label="Adobe Sign" ok={!!adobeOk} />
       </div>
@@ -284,7 +284,7 @@ export default function ESignPage(): JSX.Element {
           description={t('esign.empty_desc')}
           action={administra ? <Button icon={<Plus />} onClick={() => setCreating(true)}>{t('esign.nueva_solicitud')}</Button> : undefined} />
       ) : (
-        <div className="ds-card ds-card--plano esign-card-2">
+        <div className="ds-card ds-card--plano esign-tarjeta-desplazable">
           <TablaSimple claseTabla="u-table">
             <thead>
               <tr>
@@ -297,10 +297,9 @@ export default function ESignPage(): JSX.Element {
               {envelopes.map(env => (
                 <tr key={env.id} className="esign-fila">
                   <td className="esign-page-celda-texto">
-                    <Pulsable onClick={() => setDetail(env)}
-                      className="esign-btn-3">
+                    <Button variant="link" onClick={() => setDetail(env)}>
                       {env.subject || t('pagina_esign.sin_asunto')}
-                    </Pulsable>
+                    </Button>
                     {env.document_title && <div className="u-text2-sm"><EnlaceAFicha tipo="documento" id={env.document_id} nombre={env.document_title} /></div>}
                   </td>
                   <td className="esign-page-celda-texto">
@@ -363,16 +362,16 @@ export default function ESignPage(): JSX.Element {
             {detail.message && <p className="esign-text">{detail.message}</p>}
 
             <div>
-              <div className="esign-box-5">{t('pagina_esign.firmantes_2')}</div>
+              <div className="esign-titulo-firmantes">{t('pagina_esign.firmantes_2')}</div>
               {(detail.signers || []).map(s => (
-                <div key={s.id} className="esign-row-4">
-                  <span className={`esign-label-2 ${s.signed ? 'esign-page-punto-firmado' : 'esign-page-punto-pendiente'}`} />
+                <div key={s.id} className="esign-fila-sobre">
+                  <span className={`esign-punto-estado ${s.signed ? 'esign-page-punto-firmado' : 'esign-page-punto-pendiente'}`} />
                   <div className="u-flex1">
-                    <div className="esign-box-6">{s.name}</div>
+                    <div className="esign-nombre-firmante">{s.name}</div>
                     <div className="u-text2-xs">{s.email}{' '}{t('pagina_esign.orden')}{' '}{s.routing_order}</div>
                   </div>
                   {s.signed ? (
-                    <span className="esign-label-3">{t('pagina_esign.firmado')}{' '}{fmtDate(s.signed_at)}</span>
+                    <span className="esign-texto-firmado">{t('pagina_esign.firmado')}{' '}{fmtDate(s.signed_at)}</span>
                   ) : administra && detail.provider === 'manual' ? (
                     <Button size="sm" variant="secondary" icon={<CheckCircle2 />}
                       onClick={() => markSigned({ envelopeId: detail.id, signerId: s.id })}>
@@ -387,7 +386,7 @@ export default function ESignPage(): JSX.Element {
 
             {detail.signing_url && (
               <a href={sanitizeUrl(detail.signing_url)} target="_blank" rel="noreferrer"
-                className="esign-link-2">
+                className="esign-enlace-acento">
                 <ExternalLink size={14} aria-hidden /> {t('esign.abrir_portal_de_firma')}
               </a>
             )}

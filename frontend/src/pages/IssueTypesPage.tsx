@@ -8,7 +8,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { issueTypesApi, customFieldsApi } from '../services/api'
 import { useListaDeProyectos } from '../hooks/useListas'
 import type { CampoPersonalizado, TipoDeIncidencia } from '../services/api/tipos-rendimiento'
-import { Button, Spinner, EmptyState, Modal, Pulsable, Select, TablaSimple, Checkbox, useErroresDeCampo, Avanzado, Input, EstadoDeError, SelectorDeContexto } from '../components/ui'
+import { Button, Spinner, EmptyState, Modal, Pulsable, Select, TablaSimple, Checkbox, useErroresDeCampo, Avanzado, Input, EstadoDeError, SelectorDeContexto, PieDeModal } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { Pencil, Plus, Tag, Trash2, Wand2 } from 'lucide-react'
@@ -106,7 +106,7 @@ function IssueTypeForm({ projectId, type, customFields, onClose }: { projectId: 
               {customFields.map(f => (
                 <label key={f.field_key} className={`ityp-label issue-types-page-etiqueta-redondeada issue-types-page-campo${form.field_keys.includes(f.field_key) ? ' issue-types-page-campo--elegido' : ''}`}>
                   <Checkbox aria-label={f.name} checked={form.field_keys.includes(f.field_key)}
-                    onChange={() => toggleField(f.field_key)} className="ityp-input-2" />
+                    onChange={() => toggleField(f.field_key)} className="ityp-campo-sin-margen" />
                   {f.name}
                 </label>
               ))}
@@ -116,12 +116,12 @@ function IssueTypeForm({ projectId, type, customFields, onClose }: { projectId: 
         <Avanzado abierto={!!campos.de('value') || (!!form.name && !form.value)}>
           <Input error={campos.de('value')} label={t('issue_types.value_internal')} id={`${idCampo}-2`} value={form.value} hint={t('uikit.valor_interno_ayuda')} onChange={e => set('value')(e.target.value)} disabled={isEdit} inputClassName="ds-codigo" />
         </Avanzado>
-        <div className="ityp-row-2">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('issue_types.cancel')}</Button>
           <Button onClick={() => mutate(form)} disabled={isPending || !form.name || (!isEdit && !form.value)} loading={isPending}>
             {isPending ? t('issue_types.saving') : isEdit ? t('issue_types.save_changes') : t('issue_types.create_type')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -189,7 +189,7 @@ export default function IssueTypesPage(): JSX.Element {
       {project && !isLoading && !errorTipos && types.length === 0 && (
         <EmptyState icon={<Tag />} title={t('issue_types.no_types')} description={t('issue_types.no_types_desc')}
           action={
-            <div className="ityp-row-3">
+            <div className="ityp-fila-centrada">
               <Button icon={<Wand2 />} onClick={() => initTypes()} loading={initing}>
                 {initing ? t('issue_types.initializing') : t('issue_types.init_standard')}
               </Button>
@@ -203,12 +203,12 @@ export default function IssueTypesPage(): JSX.Element {
       {project && types.length > 0 && (
         <div>
           {/* Resumen visual */}
-          <div className="ityp-row-4">
+          <div className="ityp-fila-tipos">
             {types.map(typeItem => (
-              <div key={typeItem.id} className="ityp-box-3 issue-types-page-bloque-redondeado issue-types-page-borde-dinamico" style={{ '--issue-types-page-border': `1px solid ${alpha(typeItem.color, '40')}` } as CSSProperties}>
-                <div className="ityp-box-4">{typeItem.icon || <Tag size={18} aria-hidden />}</div>
+              <div key={typeItem.id} className="ityp-tarjeta-tipo issue-types-page-bloque-redondeado issue-types-page-borde-dinamico" style={{ '--issue-types-page-border': `1px solid ${alpha(typeItem.color, '40')}` } as CSSProperties}>
+                <div className="ityp-icono-tipo">{typeItem.icon || <Tag size={18} aria-hidden />}</div>
                 <div className="u-base-600 issue-types-page-valor-coloreado" style={{ '--issue-types-page-color': typeItem.color } as CSSProperties}>{typeItem.name}</div>
-                {typeItem.is_subtask && <div className="ityp-box-5">{t('issue_types.subtask')}</div>}
+                {typeItem.is_subtask && <div className="ityp-etiqueta-subtarea">{t('issue_types.subtask')}</div>}
               </div>
             ))}
           </div>
@@ -227,29 +227,29 @@ export default function IssueTypesPage(): JSX.Element {
               </thead>
               <tbody>
                 {types.map((typeItem, i) => (
-                  <tr key={typeItem.id} className={`ityp-row-5 ${i%2===0 ? 'issue-types-page-fila-normal' : 'issue-types-page-fila-alterna'}`}>
-                    <td className="u-pad-10-12" aria-labelledby={`${idCampo}-${typeItem.id}-n`}>
+                  <tr key={typeItem.id} className={`ityp-fila-tabla ${i%2===0 ? 'issue-types-page-fila-normal' : 'issue-types-page-fila-alterna'}`}>
+                    <td aria-labelledby={`${idCampo}-${typeItem.id}-n`}>
                       <div className="u-row-center-10">
-                        <div className="ityp-row-6 issue-types-page-muestra-dinamica" style={{ '--issue-types-page-background': alpha(typeItem.color, '20') } as CSSProperties}>
+                        <div className="ityp-muestra-color issue-types-page-muestra-dinamica" style={{ '--issue-types-page-background': alpha(typeItem.color, '20') } as CSSProperties}>
                           {typeItem.icon || <Tag size={14} aria-hidden />}
                         </div>
                         <span id={`${idCampo}-${typeItem.id}-n`} className="u-600 issue-types-page-valor-coloreado" style={{ '--issue-types-page-color': typeItem.color } as CSSProperties}>{typeItem.name}</span>
                       </div>
                     </td>
-                    <td className="ityp-td-2">
+                    <td className="ityp-celda-secundaria">
                       {typeItem.description || '—'}
                     </td>
-                    <td className="u-pad-10-12">
-                      <span className={`ityp-label-2 ${typeItem.is_subtask ? 'issue-types-page-estado-activo' : 'issue-types-page-estado-inactivo'}`}>
+                    <td>
+                      <span className={`ityp-nombre-tipo ${typeItem.is_subtask ? 'issue-types-page-estado-activo' : 'issue-types-page-estado-inactivo'}`}>
                         {typeItem.is_subtask ? '✓' : '—'}
                       </span>
                     </td>
-                    <td className="ityp-td-3">
+                    <td className="ityp-celda-principal">
                       {typeItem.field_keys && typeItem.field_keys.length > 0
                         ? typeItem.field_keys.map(k => customFields.find(f => f.field_key === k)?.name || k).join(', ')
                         : '—'}
                     </td>
-                    <td className="u-pad-10-12" aria-label={t('issue_types.actions')}>
+                    <td aria-label={t('issue_types.actions')}>
                       <div className="u-row-8">
                         <Button size="sm" variant="secondary" icon={<Pencil />} onClick={() => { setEditing(typeItem); setShowForm(true) }}>
                           {t('issue_types.edit')}

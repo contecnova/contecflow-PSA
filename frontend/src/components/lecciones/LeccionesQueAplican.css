@@ -1,47 +1,33 @@
 /* LeccionesQueAplican.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
-.lequap-txt-1 {
+.lequap-titulo {
   font-size: var(--text-sm);
   color: var(--text-1);
 }
-.lequap-txt-2 {
+.lequap-mensaje-error {
   font-size: var(--text-sm);
   color: var(--danger);
 }
-.lequap-box-1 {
-  background: none;
-  border: none;
-  padding: 0;
-  cursor: pointer;
+.lequap-boton-leccion {
   text-align: left;
   color: var(--text-1);
   font-size: var(--text-sm);
   line-height: 1.5;
 }
-.lequap-row-1 {
+.lequap-fila-etiquetas {
   display: flex;
   gap: var(--space-1-5);
   flex-wrap: wrap;
   align-items: center;
   margin-top: var(--space-1-5);
 }
-.lequap-row-2 {
+.lequap-votos {
   margin-left: auto;
   display: flex;
   gap: var(--space-1);
 }
 
-.lequap-sp-1 {
+.lequap-leccion {
   padding: var(--space-1) 0 var(--space-1) var(--space-3);
-}
-.lequap-row-3 {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-sm);
-  padding: var(--space-0-5) var(--space-2);
-  cursor: pointer;
-  font-size: var(--text-xs);
 }
 
 .lequap-chip {

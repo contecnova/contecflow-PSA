@@ -6,7 +6,7 @@
 import { useId, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeftRight, History } from 'lucide-react'
-import { Button, DataTable, EmptyState, Spinner, Pulsable, Select, Checkbox } from '../../components/ui'
+import { Button, DataTable, EmptyState, Spinner, Select, Checkbox } from '../../components/ui'
 import type { ColumnaDeTabla } from '../../components/ui'
 import Pagination from '../../components/ui/Pagination'
 import { useAppT } from '../../i18n/AppLangContext'
@@ -40,7 +40,7 @@ export default function AsignacionesTab({ soloPrestamos = false, onAbrir }: {
   const filas = data?.items ?? []
   const columnas: ColumnaDeTabla<Asignacion>[] = [
     { key: 'resource_name', label: t('alm.resource'), render: (_v, a) => (
-      <Pulsable type="button" className="alm-link-btn" onClick={() => onAbrir(a)}>{a.resource_name ?? '—'}</Pulsable>) },
+      <Button variant="link" onClick={() => onAbrir(a)}>{a.resource_name ?? '—'}</Button>) },
     { key: 'holder_name', label: t('alm.holder'), render: (_v, a) => (
       <span className="almf-fila__nombre">{ICONO_TITULAR[a.holder_type]}<TitularAlm tipo={a.holder_type} id={a.holder_id} nombre={a.holder_name ?? textoDeTitular(t, a.holder_type)} /></span>) },
     { key: 'mode', label: t('alm.assign_mode'), render: (_v, a) => <>{t(`alm.mode_${a.mode}`)}{a.quantity > 1 ? ` · ${a.quantity}` : ''}</> },

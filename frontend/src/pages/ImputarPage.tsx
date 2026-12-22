@@ -8,7 +8,7 @@ import { useListaDeProyectos } from '../hooks/useListas'
 import type { AnomaliasDeImputacion } from '../services/api/tipos-analitica'
 import type { Imputacion, ResumenSemanal, SesionDeCronometro } from '../services/api/tipos-personas'
 import { queueImputation } from '../services/offlineQueue'
-import { Button, Card, Drawer, EmptyState, IconButton, Page, Select, Checkbox, useErroresDeCampo, Textarea, Input } from '../components/ui'
+import { Button, Card, Drawer, EmptyState, IconButton, Page, Select, Checkbox, Switch, useErroresDeCampo, Textarea, Input, StatusBadge } from '../components/ui'
 import { AlertTriangle, CalendarClock, Check, CheckCircle2, Clock, FolderX, Lightbulb, Timer, TrendingDown, X } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { fmtDate, fmtNumber, extractErr, localeActivo } from '../utils/helpers'
@@ -92,7 +92,7 @@ function WeekGrid({ weekData, anomaliesByDate, hasAnyAnomaly, onOpenDrawer, eleg
           const dayAnomaly = dayIso ? anomaliesByDate?.[dayIso] : null
           return (
             <div key={d} className="imput-box">
-              <div className="imput-box-2">{d}</div>
+              <div className="imput-dia-semana">{d}</div>
               {/* Auditoría 2026-08 (P1-6): <button> de verdad cuando hace algo y <div> cuando no.
                   PENDIENTE 88: cada día (hasta hoy) abre sus imputaciones; la anomalía se lee en el propio día. */}
               {(() => {
@@ -115,7 +115,7 @@ function WeekGrid({ weekData, anomaliesByDate, hasAnyAnomaly, onOpenDrawer, eleg
                 {hasHours ? `${fmtNumber(entry?.hours ?? 0, 2)}h` : '—'}
                 {dayAnomaly && (
                   <span
-                    className="imput-row-2"
+                    className="imput-insignia-esquina"
                   >!</span>
                 )}
               </Cell>
@@ -125,10 +125,10 @@ function WeekGrid({ weekData, anomaliesByDate, hasAnyAnomaly, onOpenDrawer, eleg
           )
         })}
       </div>
-      <div className="imput-row-3">
+      <div className="imput-fila-extremos">
         <span>{t('imputa_page.total')}: <span className="imput-label">{fmtNumber(weekData.total_hours, 2)}h</span></span>
         <span>{t('imputa_page.capacity')}: <span className="u-text1">{weekData.capacity_hours}h</span></span>
-        <span className="imput-label-2 imputar-page-carga-coloreada" style={{ '--imputar-page-color': `var(--${tono('carga', weekData.load_pct ?? 0)})` } as CSSProperties}>
+        <span className="imput-carga-coloreada imputar-page-carga-coloreada" style={{ '--imputar-page-color': `var(--${tono('carga', weekData.load_pct ?? 0)})` } as CSSProperties}>
           {weekData.load_pct?.toFixed(0)}{t('imputa_page.load_pct')}
         </span>
       </div>
@@ -162,7 +162,7 @@ function AnomaliesDrawer({ open, onClose, anomaliesData, onDia }: AnomaliesDrawe
       className="imputar-page-cajon"
     >
         <div className="u-row-between">
-          <h3 className="imput-title-2">
+          <h3 className="imput-titulo-sin-margen">
             {traducir('imputar.anomalias_en_imputaciones_2')}
           </h3>
           <IconButton onClick={onClose} ariaLabel={t('pagina_imput.cerrar')} data-cierra-dialogo="">
@@ -176,7 +176,7 @@ function AnomaliesDrawer({ open, onClose, anomaliesData, onDia }: AnomaliesDrawe
           <EmptyState icon={<CheckCircle2 />} title={traducir('imputar.sin_anomalias_detectadas')} />
         ) : items.map((a: Anomaly, idx: number) => (
           <div key={idx} className="ds-card ds-card--compacto">
-            <div className="imput-box-4">
+            <div className="imput-fila-resumen">
               {a.type === 'high_hours' ? <CalendarClock size={14} aria-hidden /> : a.type === 'gap' ? <TrendingDown size={14} aria-hidden /> : <FolderX size={14} aria-hidden />}
               {a.type === 'high_hours'
                 ? t('pagina_imput.dia_con_muchas_horas', { date: a.date ? fmtDate(a.date) : '' })
@@ -184,7 +184,7 @@ function AnomaliesDrawer({ open, onClose, anomaliesData, onDia }: AnomaliesDrawe
                   ? t('pagina_imput.periodo_sin_imputaciones')
                   : t('pagina_imput.proyectos_cerrados')}
             </div>
-            <div className="imput-box-5">
+            <div className="imput-texto-entrada">
               {a.message}
             </div>
             {a.suggestion && (
@@ -359,11 +359,11 @@ export default function ImputarPage(): JSX.Element {
     >
 
       {activeTimer && (
-        <div className="imput-row-4">
-          <Timer size={16} className="imput-label-3" aria-hidden />
+        <div className="imput-caja-resumen">
+          <Timer size={16} className="imput-icono-acento" aria-hidden />
           {t('imputa_page.timer_running')}
           {activeTimer.total_elapsed_seconds != null && (
-            <span className="imput-label-4">
+            <span className="imput-numero-tabular">
               · {Math.floor(activeTimer.total_elapsed_seconds / 3600)}h {Math.floor((activeTimer.total_elapsed_seconds % 3600) / 60)}m
             </span>
           )}
@@ -420,12 +420,12 @@ export default function ImputarPage(): JSX.Element {
 
         {/* Hours */}
         <div className="u-mb-20">
-          <label className="imput-label-5">
+          <label className="imput-etiqueta-campo">
             {t('imputa_page.hours_label')} <span className="u-danger">*</span>
           </label>
           {/* 16-11-2026: los botones son atajos; la cantidad también se escribe
               a mano (coma o punto, en cuartos de hora como mínimo). */}
-          <div className="imput-row-5">
+          <div className="imput-fila-botones">
             {HOUR_OPTIONS.map(h => (
               <Button key={h} size="sm" variant={form.hours === h ? 'primary' : 'secondary'}
                 onClick={() => { set('hours')(h); setHorasEscritas('') }}>
@@ -452,8 +452,8 @@ export default function ImputarPage(): JSX.Element {
           )}
           {msg('hours')}
           {form.hours > 0 && (
-            <div className="imput-box-6">
-              {dia === today ? t('imputa_page.total_today') : t('imputa_page.total_del_dia', { fecha: fmtDate(dia) })}: <span className={`imput-label-2 ${horasDelDia + form.hours > jornada ? 'imputar-page-texto-aviso' : 'imputar-page-texto-principal'}`}>
+            <div className="imput-pie-vacio">
+              {dia === today ? t('imputa_page.total_today') : t('imputa_page.total_del_dia', { fecha: fmtDate(dia) })}: <span className={`imput-carga-coloreada ${horasDelDia + form.hours > jornada ? 'imputar-page-texto-aviso' : 'imputar-page-texto-principal'}`}>
                 {fmtNumber(horasDelDia + form.hours, 2)}h
               </span> / {fmtNumber(jornada, 2)}h
             </div>
@@ -469,32 +469,24 @@ export default function ImputarPage(): JSX.Element {
         </div>
 
         {/* Billable toggle */}
-        <div className="imput-box-7">
-          <label className="imput-label-7">
-            <Checkbox
-              checked={form.is_billable}
-              aria-label={t('imputa_page.billable_label')}
-              onChange={(_, e) => set('is_billable')(e.target.checked)}
-              className="imput-input-4"
-            />
-            <div aria-hidden="true" className={`imput-box-8 ${form.is_billable ? 'imputar-page-interruptor-activo' : 'imputar-page-interruptor-inactivo'}`}>
-              <div className={`imput-card-2 ${form.is_billable ? 'imputar-page-interruptor-pomo-derecha' : 'imputar-page-interruptor-pomo-izquierda'}`} />
-            </div>
-            <span className={`imput-label-8 ${form.is_billable ? 'imputar-page-facturable-si' : 'imputar-page-facturable-no'}`}>
-              {t('imputa_page.billable_label')}
-            </span>
-            {form.is_billable && (
-              <span className="imput-card-3">
-                {t('imputa_page.billable_badge')}
-              </span>
-            )}
-          </label>
+        {/* 22-12-2026: el interruptor del kit (antes uno dibujado a mano sobre una casilla oculta). */}
+        <div className="imput-bloque-dia u-row-center-10">
+          <Switch
+            checked={form.is_billable}
+            label={t('imputa_page.billable_label')}
+            onChange={marcado => set('is_billable')(marcado)}
+          />
+          {form.is_billable && (
+            <StatusBadge kind="accent" caps={false}>
+              {t('imputa_page.billable_badge')}
+            </StatusBadge>
+          )}
         </div>
 
         {/* Duplicate error panel */}
         {duplicateError && (
-          <div className="imput-card-4">
-            <div className="imput-box-9">
+          <div className="imput-aviso-advertencia">
+            <div className="imput-fila-aviso">
               <AlertTriangle size={14} aria-hidden /><span>{duplicateError}</span>
             </div>
             <Checkbox
@@ -520,30 +512,30 @@ export default function ImputarPage(): JSX.Element {
       {/* Imputaciones del día elegido */}
       {(imputaciones.length > 0 || dia !== today) && (
         <Card className="imputar-page-tarjeta-separada">
-          <h3 className="imput-title-3">{dia === today ? t('imputa_page.today_entries') : t('imputa_page.entradas_del_dia', { fecha: fmtDate(dia) })}</h3>
+          <h3 className="imput-titulo-dia">{dia === today ? t('imputa_page.today_entries') : t('imputa_page.entradas_del_dia', { fecha: fmtDate(dia) })}</h3>
           {imputaciones.length === 0 && <EmptyState compacto title={t('imputa_page.dia_sin_entradas')} />}
           {imputaciones.map(imp => (
-            <div key={imp.id} className="imput-card-5">
-                <div className="imput-row-7">
+            <div key={imp.id} className="imput-tarjeta-imputacion">
+                <div className="imput-cabecera-formulario">
                   <div>
                     <span className="u-600"><EnlaceAFicha tipo="proyecto" id={imp.project?.id} codigo={imp.project?.code} nombre={imp.project?.name} /></span>
-                    {imp.task && <span className="imput-label-12">· <EnlaceAFicha tipo="tarea" id={imp.task.id} codigo={imp.task.code} nombre={imp.task.title} /></span>}
-                    {imp.description && <span className="imput-label-13">· {imp.description}</span>}
+                    {imp.task && <span className="imput-enlace-tarea">· <EnlaceAFicha tipo="tarea" id={imp.task.id} codigo={imp.task.code} nombre={imp.task.title} /></span>}
+                    {imp.description && <span className="imput-descripcion-imputacion">· {imp.description}</span>}
                     {imp.is_billable && (
-                      <span className="imput-card-6">
+                      <StatusBadge className="imput-etiqueta-estado" kind="accent" caps={false}>
                         {t('imputa_page.billable_badge')}
-                      </span>
+                      </StatusBadge>
                     )}
                   </div>
                   <div className="u-row-center-8">
-                    <span className="imput-label-14">{imp.hours}h</span>
+                    <span className="imput-horas-imputacion">{imp.hours}h</span>
                     <AccionesDeImputacion imputacion={imp} />
                   </div>
                 </div>
             </div>
           ))}
-          <div className="imput-row-8">
-            {t('imputa_page.total')}: <span className="imput-label-15">{fmtNumber(horasDelDia, 2)}h</span>
+          <div className="imput-pie-formulario">
+            {t('imputa_page.total')}: <span className="imput-horas-del-dia">{fmtNumber(horasDelDia, 2)}h</span>
           </div>
         </Card>
       )}

@@ -33,7 +33,7 @@ function EditarEvidencia({ evidencia: e, onHecho, onCancelar }: { evidencia: Evi
     <div className="u-stack-12">
       <Input label={t('cert.titulo')} value={d.titulo} maxLength={300} required onChange={x => set('titulo', x.target.value)} />
       <Input label={t('cert.enlace')} value={d.uri} maxLength={1000} onChange={x => set('uri', x.target.value)} />
-      <div className="cert-rejilla">
+      <div className="ui-rejilla-campos">
         <DateInput label={t('cert.valida_desde')} value={d.valida_desde} onChange={x => set('valida_desde', x.target.value)} />
         <DateInput label={t('cert.caduca')} value={d.caduca_el} onChange={x => set('caduca_el', x.target.value)} />
       </div>

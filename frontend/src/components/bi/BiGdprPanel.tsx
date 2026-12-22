@@ -21,7 +21,7 @@ import {
   Clock, Users, ToggleLeft, ToggleRight, ChevronDown, ChevronUp, X, Plus, FileText, UserCheck, EyeOff, BarChart3,
 } from 'lucide-react'
 import { downloadBlob, fmtDate } from '../../utils/helpers'
-import { Button, EmptyState, IconButton, KpiCard, Spinner, Tabs, Select, Segmentado, Pulsable, UserSelect } from '../ui'
+import { Button, EmptyState, IconButton, KpiCard, Spinner, Tabs, Select, Segmentado, Pulsable, UserSelect, BarraDeProgreso } from '../ui'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
 import useMediaQuery from '../../hooks/useMediaQuery'
 import { POLL_DEFAULT_MS } from '../../constants/timings'
@@ -107,7 +107,7 @@ function DsrTab({ filtro: statusFilter, onFiltro: setFilter }: { filtro: string;
   return (
     <div>
       {/* Create form */}
-      <div className="bigdpa-grid-1 ui-rejilla-campos">
+      <div className="bigdpa-rejilla-campos-separada ui-rejilla-campos">
         <UserSelect value={form.persona} placeholder={t('bigdpr.persona_interesada')} onChange={id => setForm(f => ({ ...f, persona: id, correo: id ? '' : f.correo }))} />
         {!form.persona && (
           <Input type="email" aria-label={t('bigdpr.correo_sin_cuenta')} placeholder={t('bigdpr.correo_sin_cuenta')} value={form.correo} onChange={e => setForm(f => ({ ...f, correo: e.target.value }))} />
@@ -123,7 +123,7 @@ function DsrTab({ filtro: statusFilter, onFiltro: setFilter }: { filtro: string;
       </div>
 
       {/* Status filter */}
-      <div className="bigdpa-row-1">
+      <div className="bigdpa-fila-etiquetas">
         <Segmentado aria-label={t('bigdpr.filtrar_estado')} valor={statusFilter} onChange={setFilter}
           opciones={['', 'pending', 'completed'].map(s => ({ valor: s, etiqueta: s ? etiquetaCodigo(t, 'bigdpr.estado', s) : t('bigdpr.todos') }))} />
       </div>
@@ -138,7 +138,7 @@ function DsrTab({ filtro: statusFilter, onFiltro: setFilter }: { filtro: string;
             const informe  = dsr.erasure_report ?? informes[dsr.id]
             return (
               <div key={dsr.id} className="ds-card ds-card--compacto">
-                <div className={`bigdpa-row-12 ${isNarrow ? 'bi-gdpr-panel-fila-envolvente' : ''}`}>
+                <div className={`bigdpa-fila-consentimiento ${isNarrow ? 'bi-gdpr-panel-fila-envolvente' : ''}`}>
                   <div className="u-flex1-min0">
                     <div className="u-wrap-center-8">
                       <span className="u-text1-base-600">{dsr.subject_label || t('legible.persona_no_disponible')}</span>
@@ -146,7 +146,7 @@ function DsrTab({ filtro: statusFilter, onFiltro: setFilter }: { filtro: string;
                       <span className="bi-gdpr-panel-badge" style={varsBadge(STATUS_COLOR[dsr.status] ?? 'var(--text-3)')}>{etiquetaCodigo(t, 'bigdpr.estado', dsr.status)}</span>
                       {overdue && <span className="bi-gdpr-panel-badge" style={varsBadge('var(--danger)')}><AlertTriangle size={12} className="bi-gdpr-panel-icono-vencido" />{t('governedconversations.sla_vencido')}</span>}
                     </div>
-                    <div className="bigdpa-row-2">
+                    <div className="bigdpa-pie-fila">
                       <span>{t('portalsupportdesk.creado')} {fmt(dsr.created_at)}</span>
                       {dsr.deadline && <span>{t('bigdpr.limite')} {fmt(dsr.deadline)}</span>}
                       {dsr.resolved_at && <span>{t('bigdpr.resuelto')} {fmt(dsr.resolved_at)}</span>}
@@ -154,7 +154,7 @@ function DsrTab({ filtro: statusFilter, onFiltro: setFilter }: { filtro: string;
                     {dsr.notes && <div className="u-text3-xs-mt2">{dsr.notes}</div>}
                     {dsr.resolution_notes && <div className="u-text2-sm u-prewrap">{t('bigdpr.como_se_resolvio')}: {dsr.resolution_notes}</div>}
                   </div>
-                  <div className="bigdpa-row-3">
+                  <div className="bigdpa-grupo-fijo">
                     {dsr.status === 'pending' && (
                       <>
                         {dsr.request_type === 'erasure' && (
@@ -191,8 +191,8 @@ function DsrTab({ filtro: statusFilter, onFiltro: setFilter }: { filtro: string;
                   </div>
                 </div>
                 {expanded && informe ? (
-                  <div className="bigdpa-box-2">
-                    <pre className="ds-codigo ds-codigo--bloque bigdpa-sp-1">{JSON.stringify(informe, null, 2)}</pre>
+                  <div className="bigdpa-pista-barra-resumen">
+                    <pre className="ds-codigo ds-codigo--bloque bigdpa-bloque-codigo">{JSON.stringify(informe, null, 2)}</pre>
                   </div>
                 ) : null}
               </div>
@@ -246,7 +246,7 @@ function ConsentTab() {
       {/* Add form */}
       <div className="ds-card ds-card--compacto bi-gdpr-panel-bloque-consentimiento">
         <div className="bi-gdpr-panel-titulo-bloque">{t('bigdpr.registrar_consentimiento')}</div>
-        <div className="bigdpa-grid-2 ui-rejilla-campos">
+        <div className="bigdpa-rejilla-campos ui-rejilla-campos">
           <UserSelect value={form.persona} placeholder={t('bigdpr.persona_interesada')} onChange={id => setForm(f => ({ ...f, persona: id, correo: id ? '' : f.correo }))} />
           {!form.persona && (
             <Input type="email" aria-label={t('bigdpr.correo_sin_cuenta')} placeholder={t('bigdpr.correo_sin_cuenta')} value={form.correo} onChange={e => setForm(f => ({ ...f, correo: e.target.value }))} />
@@ -272,13 +272,13 @@ function ConsentTab() {
               <div className="u-flex1-min0">
                 <div className="u-text1-base-600">{c.user_name || t('legible.persona_no_disponible')}</div>
                 <div className="u-text3-xs-mt2">
-                  {c.purpose && <span className="bigdpa-sp-2">{etiquetaCodigo(t, 'bigdpr.finalidad', c.purpose)}</span>}
-                  {c.channel && <span className="bigdpa-sp-2">{etiquetaCodigo(t, 'bigdpr.canal', c.channel)}</span>}
+                  {c.purpose && <span className="bigdpa-etiqueta-codigo">{etiquetaCodigo(t, 'bigdpr.finalidad', c.purpose)}</span>}
+                  {c.channel && <span className="bigdpa-etiqueta-codigo">{etiquetaCodigo(t, 'bigdpr.canal', c.channel)}</span>}
                   {c.updated_at && <span>{t('bigdpr.actualizado')} {fmt(c.updated_at)}</span>}
                 </div>
               </div>
               <span className="bi-gdpr-panel-badge" style={varsBadge(c.consented ? 'var(--success)' : 'var(--danger)')}>{c.consented ? t('bigdpr.concedido') : t('bigdpr.revocado')}</span>
-              <Pulsable /* eslint-disable-line contec/sin-boton-de-icono-propio -- excepción: interruptor conceder/revocar (icono de palanca), no es una acción de fila */ className={`bigdpa-row-13 ${c.consented ? 'bi-gdpr-panel-accion-revocar' : 'bi-gdpr-panel-accion-conceder'}`} onClick={() => toggleMut.mutate({ c, consented: !c.consented })} disabled={toggleMut.isPending}
+              <Pulsable /* eslint-disable-line contec/sin-boton-de-icono-propio -- excepción: interruptor conceder/revocar (icono de palanca), no es una acción de fila */ className={`bigdpa-boton-consentimiento ${c.consented ? 'bi-gdpr-panel-accion-revocar' : 'bi-gdpr-panel-accion-conceder'}`} onClick={() => toggleMut.mutate({ c, consented: !c.consented })} disabled={toggleMut.isPending}
                 title={c.consented ? t('bigdpr.revocar') : t('bigdpr.conceder')} aria-label={c.consented ? t('bigdpr.revocar') : t('bigdpr.conceder')}>
                 {c.consented ? <ToggleRight size={18} /> : <ToggleLeft size={18} />}
               </Pulsable>
@@ -297,20 +297,20 @@ function ConsentTab() {
       {/* History panel */}
       {histUserId && historyData && (
         <div className="ds-card ds-card--compacto bi-gdpr-panel-bloque-separado">
-          <div className="bigdpa-row-5">
-            <span className="bigdpa-txt-2">
+          <div className="bigdpa-cabecera-fila">
+            <span className="bigdpa-titulo-fila">
               {t('bigdpr.historial')} {consents.find(c => c.user_id === histUserId)?.user_name || t('legible.persona_no_disponible')}
             </span>
             <IconButton onClick={() => setHistUser(null)} ariaLabel={t('bigdpr.cerrar_historial')}><X size={14} /></IconButton>
           </div>
           {!historyData.history.length ? <EmptyState compacto title={t('bigdpr.sin_historial')} /> : (
-            <div className="bigdpa-stack-1">
+            <div className="bigdpa-pila-compacta">
               {historyData.history.map((h, idx) => (
-                <div key={idx} className="bigdpa-row-6">
-                  <span className={`bigdpa-box-10 ${h.action === 'granted' ? 'bi-gdpr-panel-accion-conceder' : 'bi-gdpr-panel-accion-revocar'}`}>{etiquetaCodigo(t, 'bigdpr.accion', h.action)}</span>
+                <div key={idx} className="bigdpa-fila-historial">
+                  <span className={`bigdpa-etiqueta-accion ${h.action === 'granted' ? 'bi-gdpr-panel-accion-conceder' : 'bi-gdpr-panel-accion-revocar'}`}>{etiquetaCodigo(t, 'bigdpr.accion', h.action)}</span>
                   <span>{etiquetaCodigo(t, 'bigdpr.finalidad', h.purpose)}</span>
                   <span>{etiquetaCodigo(t, 'bigdpr.canal', h.channel)}</span>
-                  <span className="bigdpa-box-4">{fmt(h.timestamp)}</span>
+                  <span className="bigdpa-fecha-historial">{fmt(h.timestamp)}</span>
                 </div>
               ))}
             </div>
@@ -341,7 +341,7 @@ function MasksTab() {
 
   return (
     <div>
-      <div className="bigdpa-grid-1 ui-rejilla-campos">
+      <div className="bigdpa-rejilla-campos-separada ui-rejilla-campos">
         <Input aria-label={t('bigdpr.entidad_ej_user')} placeholder={t('bigdpr.entidad_ej_user')} value={form.entity} onChange={e => setForm(f => ({ ...f, entity: e.target.value }))} />
         <Input aria-label={t('bigdpr.campo_ej_email')} placeholder={t('bigdpr.campo_ej_email')} value={form.field} onChange={e => setForm(f => ({ ...f, field: e.target.value }))} />
         <Select suelto value={form.mask_type} onChange={e => setForm(f => ({ ...f, mask_type: e.target.value }))} className="bi-gdpr-panel-selector-tipo" placeholder={false}>
@@ -354,9 +354,9 @@ function MasksTab() {
       <div className="u-stack-6">
         {masks.map((m, i) => (
           <div key={i} className="ds-card ds-card--inset bi-gdpr-panel-cabecera-fila">
-            <span className="ds-codigo bigdpa-txt-3">{m.dataset}.{m.field}</span>
+            <span className="ds-codigo bigdpa-campo-dataset">{m.dataset}.{m.field}</span>
             <span className="bi-gdpr-panel-badge" style={varsBadge(MASK_COLOR[m.mask_type] ?? 'var(--text-3)')}>{etiquetaCodigo(t, 'bigdpr.mascara', m.mask_type)}</span>
-            <span className="bigdpa-box-5">{fmt(m.updated_at)}</span>
+            <span className="bigdpa-fecha-actualizacion">{fmt(m.updated_at)}</span>
           </div>
         ))}
         {!masks.length && (
@@ -400,10 +400,8 @@ function StatsTab({ onVer }: { onVer: (pestana: 'dsr' | 'consent', filtro?: stri
             {byType.map(({ type, count }) => (
               <div key={type} className="u-row-center-12">
                 <span className="bi-gdpr-panel-badge bi-gdpr-panel-badge--tipo" style={varsBadge(TYPE_COLOR[type] ?? 'var(--text-3)')}>{etiquetaCodigo(t, 'bigdpr.tipo', type)}</span>
-                <div className="bigdpa-box-6">
-                  <div className="bigdpa-box-11 bi-gdpr-panel-barra-dinamica" style={{ '--bi-gdpr-panel-width': `${Math.min(100, (count / (data?.total_dsrs || 1)) * 100)}%`, '--bi-gdpr-panel-background': TYPE_COLOR[type] ?? 'var(--accent)' } as CSSProperties} />
-                </div>
-                <span className="bigdpa-box-7">{count}</span>
+                <BarraDeProgreso className="bigdpa-pista-barra" alto="grueso" valor={count} max={data?.total_dsrs || 1} color={TYPE_COLOR[type] ?? 'var(--accent)'} etiqueta={etiquetaCodigo(t, 'bigdpr.tipo', type)} />
+                <span className="bigdpa-contador">{count}</span>
               </div>
             ))}
           </div>
@@ -412,7 +410,7 @@ function StatsTab({ onVer }: { onVer: (pestana: 'dsr' | 'consent', filtro?: stri
 
       {(data?.overdue ?? 0) > 0 && (
         <div className="ds-card ds-card--compacto bi-gdpr-panel-fila-borde-peligro">
-          <div className="bigdpa-box-8">
+          <div className="bigdpa-titulo-riesgo">
             <AlertTriangle size={14} className="bi-gdpr-panel-icono-sin-persona" />
             {t(data?.overdue === 1 ? 'bigdpr.dsr_vencida_uno' : 'bigdpr.dsr_vencidas_otros', { n: data?.overdue ?? 0 })}
           </div>
@@ -440,11 +438,11 @@ export default function BiGdprPanel() {
 
   return (
     <div className="ds-card bi-gdpr-panel-grupo-en-bloque">
-      <div className="bigdpa-row-8">
-        <div className="bigdpa-row-9">
+      <div className="bigdpa-fila-resumen">
+        <div className="bigdpa-icono-resumen">
           <Shield size={16} />
         </div>
-        <h3 className="bigdpa-box-9">
+        <h3 className="bigdpa-titulo-seccion">
           {t('bigdpr.titulo')}
         </h3>
       </div>

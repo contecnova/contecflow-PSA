@@ -184,7 +184,7 @@ export default function SmartScheduleModal({ open, onClose, projectId, projectNa
       </>}
     >
         {/* Controls */}
-        <div className="smscmo-row-3">
+        <div className="smscmo-envoltorio">
           <Input label={traducir('smartschedulemodal.max_tareas_a_planificar')} id={`${idCampo}-1`} type="number" min={1} max={100} value={maxTasks} onChange={e => setMaxTasks(parseInt(e.target.value, 10) || 20)} disabled={isLoading || isApplying} />
           <Button size="sm" variant="secondary" icon={<RefreshCw />}
             onClick={() => requestSuggestions()}
@@ -195,23 +195,23 @@ export default function SmartScheduleModal({ open, onClose, projectId, projectNa
         </div>
 
         {/* Body */}
-        <div className="smscmo-box-4">
+        <div className="smscmo-lista-desplazable">
           {error && (
             <div className="smart-schedule-modal-aviso-error"><AlertTriangle size={14} aria-hidden /> {error}</div>
           )}
           {isLoading ? (
-            <div className="smscmo-box-5">
+            <div className="smscmo-estado-vacio">
               {traducir('smartschedulemodal.calculando_plan')}
             </div>
           ) : suggestions.length === 0 ? (
-            <div className="smscmo-box-5">
+            <div className="smscmo-estado-vacio">
               {error ? traducir('smartschedulemodal.reintenta')
                     : <><CheckCircle2 size={16} aria-hidden /> {traducir('smartschedulemodal.todo_al_dia')}</>}
             </div>
           ) : (
             <>
               {/* Header row */}
-              <div className="smscmo-grid-1">
+              <div className="smscmo-fila-cabecera">
                 <Checkbox checked={allSelected}
                   aria-label={traducir('smartschedulemodal.seleccionar_deseleccionar_todas')}
                   onChange={() => _toggleAll()}
@@ -222,7 +222,7 @@ export default function SmartScheduleModal({ open, onClose, projectId, projectNa
               </div>
 
               {suggestions.map((s, idx) => (
-                <div key={s.task_id || idx} className="smscmo-grid-2">
+                <div key={s.task_id || idx} className="smscmo-fila-sugerencia">
                   <Checkbox checked={!!s._selected}
                     aria-label={s._title}
                     onChange={() => _toggle(idx)}
@@ -233,7 +233,7 @@ export default function SmartScheduleModal({ open, onClose, projectId, projectNa
                       {s._title}
                     </div>
                     {(s.motivo || s.rationale) && (
-                      <div className="smscmo-box-6">
+                      <div className="smscmo-nota">
                         <Lightbulb size={12} aria-hidden /> {s.motivo ? textoDelMotivo(s.motivo, traducir) : s.rationale}
                       </div>
                     )}

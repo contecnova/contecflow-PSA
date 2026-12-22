@@ -5,7 +5,7 @@ import type { ConfirmacionOk, Entregable, EntregablesDelProyecto } from './tipos
 import type { CampoPersonalizado, CamposPersonalizadosGuardados, CargaDeAprobadores, ConfirmacionDeAprobaciones, CuellosDeBotella, EstadisticasDeAprobacion, EstadoDelFlujoDeProyecto, FlujoDeAprobacion, FlujoDelProyecto, FueraDeLaOficina, GrupoDeAprobadores, PasoDeAprobacion, PlantillaDeFlujo, SimulacionDeFlujo, SolicitudDeAprobacion, FichaDeSolicitud, SolicitudPendienteDeMi, TipoDeIncidencia, ValidacionDeFlujo, ValorDeCampoPersonalizado } from './tipos-rendimiento'
 import type { BloqueoLegal, EstadoDeControlesDelMarco, EvidenciaDeCumplimiento, MarcosDeCumplimiento, PoliticaDeRetencion, PoliticasDeRetencion, ResultadoDeRetencion, VistaPreviaDeRetencion } from './tipos-grc'
 import type { Oportunidad, OportunidadConvertida, ActividadDeOportunidad, PlantillaDePropuesta, Propuesta, PropuestaEnviada, PropuestaGenerada } from './tipos-personas'
-import type { LlamadaDeModuloDeIa, ModuloDeIaActualizado, ModuloDeIaGobernado, PaqueteDePolitica, PlantillaDeImportacion, ResultadoDeImportacion, TrabajoDeImportacion, UsoDeModulosDeIa, ValidacionDeImportacion, VersionDeInstrucciones, VersionDeInstruccionesCompleta } from './tipos-plataforma'
+import type { LlamadaDeModuloDeIa, ModuloDeIaActualizado, ModuloDeIaGobernado, PaqueteDePolitica, UsoDeModulosDeIa, VersionDeInstrucciones, VersionDeInstruccionesCompleta } from './tipos-plataforma'
 import type { Borrado, Burndown, Burnup, BusquedaNql, CambioDeFechas, CambioImplementado, CambiosDelProyecto, FichaDeSolicitudDeCambio, CasoUat, CasosUat, CheckinDeResultadoClave, DependenciaDeEpica, DependenciaDeTarea, Despliegue, EntregableDeLaCartera, EpicaDetalle, EpicaSerializada, FechasMasivas, FlujoAcumulado, FlujoInicializado, FotoDeFlujoAcumulado, InformeUat, Objetivo, ObjetivoBorrado, ObjetivoCreado, PlanDeSprint, PlanDeSprintActualizado, PlanDeSprintGenerado, PlantillaCreada, PlantillaDeProyecto, ProyectoDesdePlantilla, PullRequest, ResultadoClave, Retrospectiva, RetrospectivaGuardada, RiesgoAbiertoDeLaCartera, RiesgoSerializado, RoadmapDeEpicas, SolicitudDeCambio, SprintCerrado, SprintDelProyecto, SprintIniciado, TareaDeSprint, TareaEnlazada, TareasAnadidasAlSprint, TiposDeIncidenciaInicializados, TransicionDeCambio, TransicionDelFlujo, Velocidad, WebhooksGit, ResumenDeGit } from './tipos-proyectos'
 import type { BusquedaGlobal, CargaDeRecurso, Cartera, ConfirmacionAnalitica, KpisDelCuadroDeMando, PanelDeCartera, PlanificacionSugerida, ProductividadDelEquipo, RentabilidadDeProyecto, SaludDeProyecto } from './tipos-analitica'
 import { GOVERNANCE_LOGS_LIMIT } from '../../constants/pagination'
@@ -273,13 +273,8 @@ export const taskDependenciesApi = {
 export const smartScheduleApi = {
   suggest: (data: unknown): Promise<AxiosResponse<PlanificacionSugerida>> => api.post('/smart-schedule', data),
 }
-// ── Import ────────────────────────────────────────────────────────────────────
-export const importApi = {
-  template: (entityType: PathId): Promise<AxiosResponse<PlantillaDeImportacion>> => api.get(`/billing-reports/import/template/${entityType}`),
-  jobs:     (params?: { page?: number; page_size?: number }): Promise<AxiosResponse<TrabajoDeImportacion[]>> => api.get('/billing-reports/import/jobs', { params }),
-  validate: (entityType: PathId, fd: FormData): Promise<AxiosResponse<ValidacionDeImportacion>> => api.post('/billing-reports/import/validate', fd, { params: { entity_type: entityType }, headers: { 'Content-Type': 'multipart/form-data' } }),
-  execute:  (entityType: PathId, fd: FormData): Promise<AxiosResponse<ResultadoDeImportacion>> => api.post('/billing-reports/import/execute', fd, { params: { entity_type: entityType }, headers: { 'Content-Type': 'multipart/form-data' } }),
-}
+// PENDIENTE 99: fuera `importApi` (la importación CSV antigua de /billing-reports/import); la de Excel y su
+// historial están en `services/api/importar.ts`.
 
 // ── Informes ──────────────────────────────────────────────────────────────────
 // 30-11-2026 (D4): `reportBuilderApi` (`/reports/*`), `biReportBuilderV2Api` (`/bi/reports/v2/*`) y los

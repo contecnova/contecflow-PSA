@@ -14,8 +14,6 @@ from decimal import Decimal
 from sqlalchemy import select, update
 
 from app.db.seed_parts.historia._util_b import M, Recuento, usuario_admin, utc
-from app.services.cobros_service import dinero, estado_de_cobro
-from app.services.rectificativas_service import ORIGEN_DE_LINEA
 
 ORDEN = 41
 ENTERAS, PARCIALES = 12, 18
@@ -23,6 +21,9 @@ DIAS_DE_IMPAGO = 240
 
 
 def sembrar(db, ctx) -> dict[str, int]:
+    # app/db no importa servicios al cargarse (test_auditoria_2026_11_arquitectura_c4): solo al sembrar.
+    from app.services.cobros_service import dinero, estado_de_cobro
+    from app.services.rectificativas_service import ORIGEN_DE_LINEA
     F, L = M("invoices"), M("invoice_lines")
     de_aqui = (F.organization_id == ctx.org_id, F.number.like("FV-%"), F.total > 0)
     if db.execute(select(F.id).where(F.organization_id == ctx.org_id, F.rectifica_id.isnot(None)).limit(1)).first():

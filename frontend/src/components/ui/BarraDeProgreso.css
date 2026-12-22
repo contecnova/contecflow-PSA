@@ -1,0 +1,41 @@
+/* BarraDeProgreso (21-12-2026, PENDIENTE 99): la única barra de avance, consumo o carga.
+   Pista de `surface-4`, radio de pastilla, relleno del tono por token. Los tramos de una barra apilada van
+   uno detrás de otro (flex); la marca es una línea vertical encima. */
+.ui-barra {
+  position: relative;
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  height: var(--ui-barra-alto, 6px);
+  background: var(--surface-4);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+}
+.ui-barra--fino { --ui-barra-alto: 4px; }
+.ui-barra--normal { --ui-barra-alto: 6px; }
+.ui-barra--grueso { --ui-barra-alto: 8px; }
+.ui-barra__relleno {
+  flex: none;
+  width: var(--ui-barra-ancho, 0%);
+  height: 100%;
+  background: var(--ui-barra-color, var(--accent));
+  transition: width 0.5s ease;
+}
+.ui-barra__relleno:only-of-type { border-radius: var(--radius-full); }
+.ui-barra__relleno--acento { --ui-barra-color: var(--accent); }
+.ui-barra__relleno--exito { --ui-barra-color: var(--success); }
+.ui-barra__relleno--aviso { --ui-barra-color: var(--warning); }
+.ui-barra__relleno--peligro { --ui-barra-color: var(--danger); }
+.ui-barra__relleno--info { --ui-barra-color: var(--info); }
+.ui-barra__relleno--morado { --ui-barra-color: var(--purple); }
+.ui-barra__relleno--neutro { --ui-barra-color: var(--text-3); }
+.ui-barra__marca {
+  position: absolute;
+  inset-block: 0;
+  left: var(--ui-barra-marca, 0%);
+  width: 2px;
+  background: var(--text-1);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-barra__relleno { transition: none; }
+}

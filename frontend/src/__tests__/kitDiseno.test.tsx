@@ -61,7 +61,7 @@ describe('kit: estándar de diseño', () => {
     )
     expect(container.querySelector('.uitabs--pill')).not.toBeNull()
     expect(container.querySelector('.uitabs--underline')).toBeNull()
-    expect(container.querySelectorAll('.uitabs-row-2--md').length).toBe(2)
+    expect(container.querySelectorAll('.uitabs-pestana--md').length).toBe(2)
     expect(container.textContent).toBe('ListaMapa')
   })
 })

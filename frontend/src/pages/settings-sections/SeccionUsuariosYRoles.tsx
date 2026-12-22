@@ -31,6 +31,7 @@ import { extractErr } from '../../utils/helpers'
 import { useFormValidation } from '../../hooks/useFormValidation'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import SeccionDeAjustes from './SeccionDeAjustes'
+import BotonImportar from '../../components/importar/BotonImportar'
 import ConfirmarBajaModal from '../../components/alm/ConfirmarBajaModal'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
 import { timezoneOptions } from '../../constants/timezones'
@@ -135,6 +136,7 @@ export function UsersSection() {
             {t('settings_sections.limpiar_filtros')}
           </Button>
         )}
+        {puede('personas.administrar') && <BotonImportar tipo="personas" />}
         {esAdmin && <Button icon={<Plus />} onClick={() => setShowCreate(true)}>{t('settings.nuevo_usuario')}</Button>}
       </div>
       {isLoading ? <Spinner /> : (
@@ -392,7 +394,7 @@ function RoleFormModal({ role, modules, onClose, onSave }: { role: CustomRole | 
   return (
     <Modal open title={role ? t('settings_sections.editar_rol', { nombre: role.name }) : t('settings_sections.nuevo_rol')} onClose={onClose}>
       <div className="u-stack-14">
-        <div className="set-grid-2-1">
+        <div className="ui-rejilla-campos">
           <Input label={<>{t('common.name')}*</>} id={`${idCampo}-1`} value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} disabled={role?.is_system} />
           <div><label id={`${idCampo}-etc613`} htmlFor={`${idCampo}-c613`} className="uiinde-estiloetiqueta">{t('settings_sections.color')}</label><div className="u-row-8"><input id={`${idCampo}-c613`} aria-labelledby={`${idCampo}-etc613`} type="color" value={/^#[0-9a-fA-F]{6}$/.test(form.color) ? form.color : COLOR_DATO_POR_DEFECTO} onChange={e => setForm(f => ({ ...f, color: e.target.value }))} className="set-color-input" /><Input aria-labelledby={`${idCampo}-etc613`} value={form.color} onChange={e => setForm(f => ({ ...f, color: e.target.value }))} className="set-input--flex" /></div></div>
         </div>
@@ -400,11 +402,11 @@ function RoleFormModal({ role, modules, onClose, onSave }: { role: CustomRole | 
         <div role="group" aria-labelledby={`${idCampo}-mods`}>
           <div className="set-row-label">
             <span id={`${idCampo}-mods`} className="set-label">{t('settings.modulos_accesibles')}</span>
-            <Pulsable onClick={() => setForm(f => ({ ...f, module_access: modules.reduce<Record<string, unknown>>((a, m) => ({ ...a, [m.id]: !allOn }), {}) }))} className="set-btn-link">
+            <Button variant="link" onClick={() => setForm(f => ({ ...f, module_access: modules.reduce<Record<string, unknown>>((a, m) => ({ ...a, [m.id]: !allOn }), {}) }))}>
               {allOn ? t('settings_sections.desactivar_todos') : t('settings_sections.activar_todos')}
-            </Pulsable>
+            </Button>
           </div>
-          <div className="set-grid-3">
+          <div className="ds-opciones">
             {modules.map(m => (
               <Checkbox key={m.id} className={`set-check-tile${form.module_access[m.id] ? ' set-check-tile--on' : ''}`} label={t(`settings_sections.modulo_${m.id}`, m.label)} checked={!!form.module_access[m.id]} onChange={() => toggleModule(m.id)} />
             ))}

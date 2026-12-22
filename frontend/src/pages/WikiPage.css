@@ -104,8 +104,6 @@
 }
 .wk-template svg { color: var(--accent); flex-shrink: 0; }
 .wk-template:hover, .wk-template:focus-visible { border-color: var(--accent-border); }
-.wk-link-btn { background: none; border: none; color: var(--text-2); cursor: pointer; font-size: var(--text-sm); font-family: inherit; padding: 0; }
-.wk-link-btn:hover, .wk-link-btn:focus-visible { color: var(--accent); }
 .wk-collab {
   display: flex;
   flex-direction: row;

@@ -70,7 +70,7 @@ export function FormularioDePrograma({ programa: p, onHecho, onCancelar }: {
         ))}
       </fieldset>
       {p && <p className="cert-apagado">{t('cert.quitar_norma_ayuda')}</p>}
-      <div className="cert-rejilla">
+      <div className="ui-rejilla-campos">
         <UserSelect label={t('cert.responsable')} value={d.responsable_id} onChange={v => set('responsable_id', v)} />
         <UserSelect label={t('cert.patrocinador')} value={d.patrocinador_id} onChange={v => set('patrocinador_id', v)} />
         <DateInput label={t('cert.fecha_inicio')} value={d.fecha_inicio} onChange={e => set('fecha_inicio', e.target.value)} />
@@ -78,7 +78,7 @@ export function FormularioDePrograma({ programa: p, onHecho, onCancelar }: {
       </div>
       <h4 className="cert-bloque__titulo">{t('cert.alcance')}</h4>
       <p className="cert-apagado">{t('cert.alcance_ayuda')}</p>
-      <div className="cert-rejilla">
+      <div className="ui-rejilla-campos">
         {ALCANCE.map(k => (
           <Textarea key={k} label={t(`cert.alcance_${k}`)} rows={2} value={alcance[k] ?? ''}
             onChange={e => setAlcance(x => ({ ...x, [k]: e.target.value }))} />))}

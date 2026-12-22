@@ -89,7 +89,7 @@ function NuevaEvidencia({ programaId, onClose }: { programaId: string; onClose: 
           { valor: '', etiqueta: t('cert.elige_control') },
           ...filas.map(f => ({ valor: f.id, etiqueta: `${f.control} · ${f.titulo}${f.sede ? ` (${f.sede})` : ''}` }))]} />
         <Input label={t('cert.titulo')} value={e.titulo} onChange={x => set('titulo', x.target.value)} required />
-        <div className="cert-rejilla">
+        <div className="ui-rejilla-campos">
           <SelectRico label={t('cert.tipo')} valor={e.tipo} onChange={v => set('tipo', v)} opciones={
             ['documento', 'registro', 'enlace', 'informe_sistema'].map(x => ({ valor: x, etiqueta: t(`cert.tipo_evidencia_${x}`) }))} />
           <DocumentoSelect label={t('cert.documento_id')} value={e.document_id} onChange={v => set('document_id', v)} hint={t('cert.documento_id_ayuda')} />

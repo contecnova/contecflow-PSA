@@ -100,7 +100,7 @@ export function ReviewForm({ review, soloLectura, onClose }: { review: Review; s
       </span>}
       subtitle={t('pagina_perf.de_puntuaciones_rellenas', { label: t(typeCfg.label), filledRatings, v3: ratingQs.length || '—' })}>
       {loadingQs ? <Spinner /> : (
-        <div className="ds-stack perf-box-2">
+        <div className="ds-stack perf-pila-separada-grande">
           {/* F7 (docs/AUDITORIAS.md §16): el cuestionario con el ejecutor común y la evaluación común. */}
           {soloLectura && (
             <p className="u-text2-sm">
@@ -112,7 +112,7 @@ export function ReviewForm({ review, soloLectura, onClose }: { review: Review; s
               { [clave]: { ...((respuestas[clave] as Respuesta | undefined) ?? {}), ...c } }) as AnswerMap) }))} />
 
           {questions.length === 0 && (
-            <div className="ds-card--inset perf-box-5">
+            <div className="ds-card--inset perf-tarjeta-centrada">
               <div className="ds-muted">{traducir('performancereviews.este_ciclo_aun_no_tiene_preguntas_configuradas')}</div>
             </div>
           )}
@@ -202,7 +202,7 @@ export function AssignReviewModal({ cycle, onClose }: { cycle: Cycle; onClose: (
     <Modal open onClose={onClose}
       title={traducir('performancereviews.asignar_evaluacion')}
       subtitle={t('pagina_perf.ciclo', { name: cycle.name })}>
-      <div className="ds-stack perf-box-2">
+      <div className="ds-stack perf-pila-separada-grande">
         {/* Persona evaluada (primero, para poder calcular elegibilidad) */}
         <div className="ds-field">
           <Select label={t('pagina_perf.persona_evaluada')} placeholder={false} id={`${idCampo}-1`} value={form.reviewee_id}
@@ -222,7 +222,7 @@ export function AssignReviewModal({ cycle, onClose }: { cycle: Cycle; onClose: (
               const disabled = !!form.reviewee_id && !!pool && (pool.users?.length || 0) === 0 && id !== 'self'
               const tip = disabled ? (pool?.reason_blocked ? t(claveDeBloqueo(id)) : t('pagina_perf.no_hay_evaluadores_elegibles')) : undefined
               return (
-                <span key={id} title={tip} className="perf-row-2">
+                <span key={id} title={tip} className="perf-contenedor-inline">
                   <Pulsable
                     onClick={() => !disabled && setForm(f => ({
                       ...f, review_type: id,

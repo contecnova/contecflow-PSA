@@ -2,9 +2,8 @@
    16-11-2026: fuera el ancho máximo centrado, los campos grises y la
    píldora de estado propia. */
 .pubf-check { accent-color: var(--accent); }
-.pubf-row { display: flex; justify-content: flex-end; gap: var(--space-3); margin-top: var(--space-1); }
 .pubf-box { max-height: 420px; overflow-y: auto; }
-.pubf-box-2 { display: block; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pubf-asunto-truncado { display: block; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pubf-text-accent-sm { color: var(--accent); font-size: var(--text-sm); }
 
 .pubf-lista { display: flex; flex-direction: column; gap: var(--space-3); }

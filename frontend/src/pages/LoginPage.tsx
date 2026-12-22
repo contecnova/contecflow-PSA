@@ -16,7 +16,7 @@ import { tomarDestinoTrasLogin } from '../utils/destinoTrasLogin'
 import { tieneCapacidad } from '../permisos/capacidades'
 import { extractErr } from '../utils/helpers'
 import './LoginPage.css'
-import { Pulsable, Input, Checkbox } from '../components/ui'
+import { Pulsable, Input, Checkbox, Button } from '../components/ui'
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -460,10 +460,9 @@ export default function LoginPage(): JSX.Element {
             {error && (
               <div style={st.errorBanner} role="alert"><span>⚠</span><span>{error}</span></div>
             )}
-            <Pulsable type="button" onClick={() => { setEleccion(null); setError('') }}
-              className="login-page-enlace-accion">
+            <Button variant="link" onClick={() => { setEleccion(null); setError('') }}>
               {t('login.mfa_cancel')}
-            </Pulsable>
+            </Button>
           </div>
 
         ) : mfaChallengeToken ? (
@@ -481,7 +480,7 @@ export default function LoginPage(): JSX.Element {
                 value={mfaCode}
                 onChange={e => setMfaCode(e.target.value.replace(/[^0-9a-fA-F]/g, '').toUpperCase().slice(0, 8))}
               />
-              <p className="lgn-text-2">
+              <p className="lgn-nota-pie">
                 {t('login.mfa_backup_hint')}
               </p>
               {/* 23-11-2026: solo surte efecto si la empresa lo permite (MFA_REMEMBER_DEVICE_DAYS). */}
@@ -498,20 +497,14 @@ export default function LoginPage(): JSX.Element {
                 <span>⚠</span><span>{error}</span>
               </div>
             )}
-            <Pulsable
+            <Button size="lg" className="login-page-accion-ancha"
               type="submit"
-              disabled={loading || mfaCode.trim().length < 6}
-              className={`login-page-accion-primario ${loading || mfaCode.trim().length < 6 ? 'login-page-accion-primario-ocupado' : 'login-page-accion-primario-libre'}`}
-            >
+              disabled={loading || mfaCode.trim().length < 6}>
               {loading ? t('login.mfa_verifying') : t('login.mfa_verify_button')}
-            </Pulsable>
-            <Pulsable
-              type="button"
-              onClick={cancelMfa}
-              className="login-page-enlace-accion"
-            >
+            </Button>
+            <Button variant="link" onClick={cancelMfa}>
               {t('login.mfa_cancel')}
-            </Pulsable>
+            </Button>
           </form>
 
         ) : forgotMode ? (
@@ -533,20 +526,14 @@ export default function LoginPage(): JSX.Element {
             {message && (
               <div style={st.successBanner} role="status"><span>✓</span><span>{message}</span></div>
             )}
-            <Pulsable
+            <Button size="lg" className="login-page-accion-ancha"
               type="submit"
-              disabled={forgotLoading}
-              className={`login-page-accion-primario ${forgotLoading ? 'login-page-accion-primario-ocupado' : 'login-page-accion-primario-libre'}`}
-            >
+              disabled={forgotLoading}>
               {forgotLoading ? t('login.forgot_sending') : t('login.forgot_send_button')}
-            </Pulsable>
-            <Pulsable
-              type="button"
-              onClick={() => { setForgotMode(false); setError(''); setMessage('') }}
-              className="login-page-enlace-accion"
-            >
+            </Button>
+            <Button variant="link" onClick={() => { setForgotMode(false); setError(''); setMessage('') }}>
               {t('login.forgot_back')}
-            </Pulsable>
+            </Button>
           </form>
 
         ) : (
@@ -557,20 +544,17 @@ export default function LoginPage(): JSX.Element {
               <>
                 <div className="lgn-stack">
                   {ssoProviders.map(p => (
-                    <Pulsable
+                    <Button variant="secondary" size="lg" className="login-page-accion-ancha" icon={<IconShield />}
                       key={p.id}
                       type="button"
                       onClick={() => { void handleSso(p) }}
-                      disabled={ssoLoading}
-                      className={`login-page-accion-sso ${ssoLoading ? 'login-page-accion-primario-ocupado' : 'login-page-accion-primario-libre'}`}
-                    >
-                      <IconShield />
+                      disabled={ssoLoading}>
                       <span>
                         {ssoLoading
                           ? t('login.sso_redirecting')
                           : t('login.sso_continue_with', { name: p.name })}
                       </span>
-                    </Pulsable>
+                    </Button>
                   ))}
                 </div>
                 <div style={st.divider}>
@@ -583,7 +567,7 @@ export default function LoginPage(): JSX.Element {
 
             <form onSubmit={handleSubmit} style={st.form} noValidate>
               {/* Honeypot — hidden from humans, catches bots */}
-              <div aria-hidden="true" className="lgn-box-2">
+              <div aria-hidden="true" className="u-sr-only">
                 <Input aria-label={t('pagina_lgn.no_rellenar')} tabIndex={-1} autoComplete="off" data-1p-ignore="true" data-lpignore="true" data-bwignore="true" value={trap} onChange={e => setTrap(e.target.value)} />
               </div>
 
@@ -612,7 +596,7 @@ export default function LoginPage(): JSX.Element {
 
               {/* Password */}
               <div>
-                <div className="lgn-row-2">
+                <div className="lgn-fila-extremos">
                   <label id="login_password-et" className="uiinde-estiloetiqueta" htmlFor="login_password">
                     {t('login.password_label')}
                   </label>
@@ -624,7 +608,7 @@ export default function LoginPage(): JSX.Element {
                     {t('login.forgot_password')}
                   </Pulsable>
                 </div>
-                <div className="lgn-box-3">
+                <div className="lgn-contenedor-relativo">
                   <Input
                     id="login_password" aria-labelledby="login_password-et"
                     type={showPassword ? 'text' : 'password'}
@@ -653,24 +637,19 @@ export default function LoginPage(): JSX.Element {
               )}
 
               {/* Submit */}
-              <Pulsable
+              <Button size="lg" className="login-page-accion-ancha"
                 type="submit"
-                disabled={loading}
-                className={`login-page-accion-primario ${loading ? 'login-page-accion-primario-ocupado' : 'login-page-accion-primario-libre'}`}
-              >
+                disabled={loading}>
                 {loading ? t('login.loading_button') : t('login.login_button')}
-              </Pulsable>
+              </Button>
 
               {/* Passkey */}
-              <Pulsable
+              <Button variant="secondary" size="lg" className="login-page-accion-ancha" icon={<IconPasskey />}
                 type="button"
                 onClick={() => { void handlePasskeyLogin() }}
-                disabled={passkeyLoading}
-                className={`login-page-accion-sso ${passkeyLoading ? 'login-page-accion-primario-ocupado' : 'login-page-accion-primario-libre'}`}
-              >
-                <IconPasskey />
+                disabled={passkeyLoading}>
                 <span>{passkeyLoading ? t('login.passkey_busy') : t('login.passkey_button')}</span>
-              </Pulsable>
+              </Button>
             </form>
           </>
         )}

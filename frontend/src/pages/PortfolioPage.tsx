@@ -9,10 +9,9 @@
  * formateador de la app y estados de proyecto traducidos (antes, código crudo).
  */
 import React, { useState } from 'react';
-import type { CSSProperties } from 'react';
 import PageShell from '../components/layout/PageShell'
 import PageHeader from '../components/layout/PageHeader'
-import { Buscador, Button, Card, EmptyState, Input, KpiCard, Modal, PieDeModal, Select, Pulsable, TablaSimple, Textarea, IconButton, Cargando } from '../components/ui'
+import { Buscador, Button, Card, EmptyState, Input, KpiCard, Modal, PieDeModal, Select, Pulsable, TablaSimple, Textarea, IconButton, Cargando, BarraDeProgreso } from '../components/ui'
 import StatusBadge from '../components/ui/StatusBadge'
 import type { StatusBadgeKind } from '../components/ui/StatusBadge'
 import { openConfirmGlobal } from '../context/ConfirmContext'
@@ -295,9 +294,7 @@ function PortfolioDashboard({ portfolioId, onClose }: { portfolioId: string | nu
                         </td>
                         <td className="pf-td" aria-label={`${p.pct_complete}%`}>
                           <div className="u-row-center-8">
-                            <div className="pf-barra">
-                              <div className="pf-barra__relleno" style={{ '--pf-ancho': `${p.pct_complete}%`, '--pf-color': RAG[p.rag]?.color || 'var(--text-3)' } as CSSProperties} />
-                            </div>
+                            <BarraDeProgreso className="pf-barra" valor={p.pct_complete ?? 0} color={RAG[p.rag]?.color || 'var(--text-3)'} />
                             <span className="u-xs">{p.pct_complete}%</span>
                           </div>
                         </td>

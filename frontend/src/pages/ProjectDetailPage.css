@@ -61,7 +61,7 @@
   margin-bottom: var(--space-3);
 }
 
-.pd-text-base-2 {
+.pd-descripcion-proyecto {
   font-size: var(--text-base);
   color: var(--text-1);
   line-height: 1.7;
@@ -88,13 +88,6 @@
   padding-bottom: var(--space-1);
 }
 
-.pd-row-3 {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: var(--space-3);
-}
-
 .pd-box {
   width: 8px;
   height: 8px;
@@ -102,28 +95,10 @@
   flex-shrink: 0;
 }
 
-.pd-box-2 {
-  font-size: var(--text-base);
-  font-weight: 600;
-  color: var(--text-1);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .pd-box-muted {
   font-size: var(--text-xs);
   color: var(--text-3);
   flex-shrink: 0;
-}
-
-.pd-box-3 {
-  font-size: var(--text-2xs);
-  padding: var(--space-0-5) var(--space-2);
-  border-radius: var(--radius-xs);
-  flex-shrink: 0;
-  font-weight: 700;
-  letter-spacing: 0.05em;
 }
 
 .pd-row-accent {
@@ -141,12 +116,6 @@
   color: var(--accent);
 }
 
-.pd-text-muted-xs-2 {
-  font-size: var(--text-xs);
-  color: var(--text-3);
-  margin-top: 1px;
-}
-
 .pd-text-accent-sm-strong-mono {
   font-size: var(--text-sm);
   font-weight: 700;
@@ -154,22 +123,22 @@
   font-variant-numeric: tabular-nums;
 }
 
-.pd-card-2 {
+.pd-tarjeta-riesgo {
   background: var(--surface-2);
-  border: var(--pd-card-2-border);
-  border-left: var(--pd-card-2-border-left);
+  border: var(--pd-tarjeta-riesgo-border);
+  border-left: var(--pd-tarjeta-riesgo-border-left);
   border-radius: var(--radius-md);
   padding: var(--space-3) var(--space-4);
 }
 
-.pd-row-4 {
+.pd-cabecera-riesgo {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
   gap: var(--space-2);
 }
 
-.pd-text-base-3 {
+.pd-titulo-riesgo {
   font-size: var(--text-base);
   font-weight: 600;
   color: var(--text-1);
@@ -182,13 +151,13 @@
   line-height: 1.5;
 }
 
-.pd-row-5 {
+.pd-acciones-riesgo {
   display: flex;
   gap: var(--space-1-5);
   flex-shrink: 0;
 }
 
-.pd-box-4 {
+.pd-etiqueta-riesgo {
   font-size: var(--text-2xs);
   padding: var(--space-0-5) var(--space-2);
   border-radius: var(--radius-xs);
@@ -216,35 +185,13 @@
   margin-bottom: var(--space-3);
 }
 
-.pd-box-5 {
-  font-size: var(--text-xs);
-  font-weight: 700;
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-xl);
-  border: var(--pd-box-5-border);
-  letter-spacing: 0.06em;
-  background: var(--pd-box-5-background);
-  color: var(--pd-box-5-color);
+.pd-valor-coloreado {
+  color: var(--pd-valor-coloreado-color);
 }
 
-.pd-box-6 {
-  font-size: var(--text-xs);
-  font-weight: 700;
-  padding: var(--space-1) var(--space-3);
-  border-radius: var(--radius-xl);
-  border: var(--pd-box-6-border);
-  letter-spacing: 0.06em;
-  background: var(--pd-box-6-background);
-  color: var(--pd-box-6-color);
-}
-
-.pd-text-3 {
-  color: var(--pd-text-3-color);
-}
-
-.pd-box-10 {
-  background: var(--pd-box-10-background);
-  color: var(--pd-box-10-color);
+.pd-color-etiqueta {
+  background: var(--pd-color-etiqueta-background);
+  color: var(--pd-color-etiqueta-color);
 }
 
 /* Añadidos a mano: enlaces que antes llevaban estilo en línea y hover por JS. */
@@ -256,13 +203,12 @@
   text-decoration: none;
 }
 
-
-.pd-card-2--pulsable {
+.pd-tarjeta-riesgo--pulsable {
   width: 100%;
   text-align: left;
 }
 
-.pd-card-2--pulsable:hover {
+.pd-tarjeta-riesgo--pulsable:hover {
   background: var(--surface-3);
 }
 

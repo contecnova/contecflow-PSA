@@ -11,7 +11,7 @@ import { useAppLang } from '../../i18n/AppLangContext'
 import { extractErr } from '../../utils/helpers'
 import { BookOpen, Plus, Trash2, X } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
-import { Cargando, Checkbox, Chip, Pulsable, Switch, Textarea, IconButton } from '../ui'
+import { Cargando, Checkbox, Chip, Pulsable, Switch, Textarea, IconButton, Button, PieDeModal } from '../ui'
 import MarkdownText from '../ui/MarkdownText'
 import { EditorDeChat, FilaDeMensaje } from '../chat'
 import { CitaConEnlace } from '../documentos/comun'
@@ -222,15 +222,15 @@ export default function ContecflowAssistPanel({ open, onClose, context }: Props)
       {/* Revisión 2026-11: título, ruta y tres acciones no cabían en 420 px y la
           ✕ quedaba fuera del panel. La ruta va bajo el nombre y las acciones son
           iconos con su descripción. */}
-      <div className="neaspa-row-1">
-        <span aria-hidden className="neaspa-box-1">🤖</span>
+      <div className="neaspa-envoltorio">
+        <span aria-hidden className="neaspa-icono-asistente">🤖</span>
         <div className="u-flex1-min0">
           <div className="u-md-600">NexusAssist</div>
-          <div title={pageLabel || undefined} className="neaspa-box-2">
+          <div title={pageLabel || undefined} className="neaspa-texto-contexto">
             {t('nexusassist.asistente_ia')}{pageLabel ? <span className="u-accent"> · {pageLabel}</span> : null}
           </div>
         </div>
-        <div className="neaspa-row-2">
+        <div className="neaspa-acciones-fijas">
           <IconButton variante="caja" title={t('nexusassist.nueva')} ariaLabel={t('nexusassist.nueva')} onClick={nuevaConversacion}>
             <Plus />
           </IconButton>
@@ -248,7 +248,7 @@ export default function ContecflowAssistPanel({ open, onClose, context }: Props)
         </div>
       </div>
       {puedePreguntarDatos && (
-        <div className="neaspa-box-3">
+        <div className="neaspa-cabecera-bloque">
           {/* Cambiar de modo abre una conversación nueva: no se mezclan respuestas del motor y del asistente. */}
           <Switch checked={preguntarDatos} label={t('nexusassist.preguntar_datos')} ayuda={t('nexusassist.preguntar_datos_ayuda')}
             data-testid="nexus-preguntar-datos"
@@ -256,21 +256,21 @@ export default function ContecflowAssistPanel({ open, onClose, context }: Props)
         </div>
       )}
       {!convId && messages.length === 0 && conversations.length > 0 && (
-        <div className="neaspa-box-3">
-          <div className="neaspa-box-4">{t('layoutshell.recientes')}</div>
+        <div className="neaspa-cabecera-bloque">
+          <div className="neaspa-titulo-recientes">{t('layoutshell.recientes')}</div>
           {conversations.slice(0,5).map(c => (
-            <Pulsable key={c.id} onClick={() => loadConv(c.id)} className="neaspa-box-5">
+            <Pulsable key={c.id} onClick={() => loadConv(c.id)} className="neaspa-conversacion-reciente">
               {c.title}
             </Pulsable>
           ))}
         </div>
       )}
-      <div className="neaspa-stack-1">
+      <div className="neaspa-zona-mensajes">
         {messages.length === 0 && (
           <div>
-            <div className="neaspa-box-6">{t('nexusassist.en_que_puedo_ayudarte_hoy')}</div>
+            <div className="neaspa-saludo">{t('nexusassist.en_que_puedo_ayudarte_hoy')}</div>
             {SUGGESTIONS.map((s, i) => (
-              <Pulsable key={i} onClick={() => sendMessage(s)} className="ds-card ds-card--compacto neaspa-box-7">
+              <Pulsable key={i} onClick={() => sendMessage(s)} className="ds-card ds-card--compacto neaspa-sugerencia">
                 {s}
               </Pulsable>
             ))}
@@ -378,8 +378,8 @@ function PieDeRespuesta({ mensaje, pregunta, prefijo }: { mensaje: ChatMessage; 
     onError: (e: unknown) => setEstado((e as { response?: { status?: number } })?.response?.status === 403 ? 'denegado' : 'error'),
   })
     return (
-    <div className="neaspa-stack-2">
-      <div className="neaspa-row-5">
+    <div className="neaspa-burbuja-mensaje">
+      <div className="neaspa-fila-sugerencias">
         {mensaje.correction && <span className="neaspa-chip2">✓ {t('nexusassist.respuesta_validada')}</span>}
         {(mensaje.sources || []).map(s => (
           <span key={s.id} id={`${prefijo}-kb-${s.number}`}>
@@ -407,16 +407,16 @@ function PieDeRespuesta({ mensaje, pregunta, prefijo }: { mensaje: ChatMessage; 
       {abierto && (
         <div className="ds-card ds-card--compacto">
           <div className="u-text3-xs">{t('nexusassist.corregir_ayuda')}</div>
-          <Textarea aria-label={t('nexusassist.corregir')} value={respuesta} onChange={e => setRespuesta(e.target.value)} rows={4} inputClassName="neaspa-box-11" />
-          <Checkbox className="neaspa-row-6" label={t('nexusassist.tambien_clientes')} checked={publica} onChange={m => setPublica(m)} />
-          {estado === 'denegado' && <div role="alert" className="neaspa-txt-1">{t('nexusassist.correccion_sin_permiso')}</div>}
-          {estado === 'error' && <div role="alert" className="neaspa-txt-1">{t('nexusassist.correccion_error')}</div>}
-          <div className="neaspa-row-7">
-            <Pulsable onClick={() => setAbierto(false)} className="neaspa-chip4">{t('nexusassist.cancelar')}</Pulsable>
-            <Pulsable disabled={isPending || !respuesta.trim()} onClick={() => guardar()} className="neaspa-chip6">
+          <Textarea aria-label={t('nexusassist.corregir')} value={respuesta} onChange={e => setRespuesta(e.target.value)} rows={4} inputClassName="neaspa-campo-mensaje" />
+          <Checkbox className="neaspa-casilla-opcion" label={t('nexusassist.tambien_clientes')} checked={publica} onChange={m => setPublica(m)} />
+          {estado === 'denegado' && <div role="alert" className="neaspa-aviso-error">{t('nexusassist.correccion_sin_permiso')}</div>}
+          {estado === 'error' && <div role="alert" className="neaspa-aviso-error">{t('nexusassist.correccion_error')}</div>}
+          <PieDeModal enLinea>
+            <Button variant="secondary" onClick={() => setAbierto(false)}>{t('nexusassist.cancelar')}</Button>
+            <Button disabled={!respuesta.trim()} loading={isPending} onClick={() => guardar()}>
               {t('nexusassist.guardar_correccion')}
-            </Pulsable>
-          </div>
+            </Button>
+          </PieDeModal>
         </div>
       )}
     </div>

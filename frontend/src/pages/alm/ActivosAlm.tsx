@@ -14,7 +14,6 @@ import { AccionesDeFila, Buscador,
   EmptyState,
   Modal, PieDeModal,
   SelectorDePeriodo,
-  Pulsable,
   Select,
   Checkbox,
   useErroresDeCampo,
@@ -354,7 +353,7 @@ export function AssetsTab() {
                   <div className="u-row-center-10">
                     <span className="alm-asset__icon" aria-hidden="true">{at.icon}</span>
                     <div>
-                      <Pulsable type="button" className="alm-link-btn u-md-700" onClick={() => setFicha(a.id)}>{a.name}</Pulsable>
+                      <Button variant="link" className="u-md-700" onClick={() => setFicha(a.id)}>{a.name}</Button>
                       <div className="u-text2-xs">{a.brand} {a.model}</div>
                     </div>
                   </div>

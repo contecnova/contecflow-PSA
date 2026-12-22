@@ -24,6 +24,7 @@ from app.db.session import is_postgres
 from app.models.billing_reports import MOTIVOS_DE_RECTIFICACION, Invoice, InvoiceLine
 from app.models.cobros import Cobro
 from app.services.audit import audit_log
+from app.services import cobros_service
 from app.services.cobros_service import dinero, recalcular_factura
 
 ORIGEN_DE_LINEA = "rectificacion"
@@ -89,8 +90,15 @@ def _lineas_por_rectificar(original: Invoice, previas: list[Invoice]) -> list[di
              "unit_price": round(float(original.subtotal or 0) * proporcion, 2), "origen": []}]
 
 
+def _hoy(factura: Invoice) -> date:
+    """El día de hoy para la factura: el de quien pide o, fuera de una petición (bandeja de aprobación, tareas), el de
+    la empresa, nunca el UTC del servidor. Entre la medianoche local y la UTC, una rectificativa de hoy salía
+    «futura» al aprobarla desde la bandeja (PENDIENTE 99)."""
+    return max(timeutil.today(), timeutil.today_for_organization(factura.__dict__.get("organization")))
+
+
 def _fecha_valida(original: Invoice, fecha: date) -> date:
-    if fecha > timeutil.today() or (original.issue_date and fecha < original.issue_date):
+    if fecha > _hoy(original) or (original.issue_date and fecha < original.issue_date):
         raise error(422, "rectificativa_fecha_no_valida")
     return fecha
 
@@ -121,7 +129,7 @@ def crear(db: Session, user, invoice_id: str, datos: dict) -> dict:
         client_name=original.client_name, client_address=original.client_address, client_vat=original.client_vat,
         client_email=original.client_email, currency=original.currency, tax_rate=original.tax_rate,
         po_reference=original.po_reference, period_from=original.period_from, period_to=original.period_to,
-        issue_date=_fecha_valida(original, datos.get("issue_date") or timeutil.today()), due_date=None,
+        issue_date=_fecha_valida(original, datos.get("issue_date") or _hoy(original)), due_date=None,
         notes=datos.get("notes") or None, created_by=getattr(user, "id", None))
     if previas:
         inv.subtotal = round(sum(float(linea["amount"]) for linea in lineas), 2)
@@ -180,7 +188,7 @@ def al_emitir(db: Session, inv: Invoice, user) -> None:
 def compensar(db: Session, original: Invoice, user=None) -> None:
     """Cruza lo que la original tenga por cobrar con lo que sus rectificativas emitidas tengan por devolver."""
     recalcular_factura(db, original)
-    hoy = timeutil.today()
+    hoy = _hoy(original)
     for r in de_la_factura(db, original):
         if _estado(r) not in EMITIDAS:
             continue
@@ -198,3 +206,14 @@ def compensar(db: Session, original: Invoice, user=None) -> None:
         audit_log(db, user, "CREATE", "cobros", original.id, original.number,
                   new_values={"factura": original.number, "compensada_con": r.number, "importe": float(importe)},
                   organization_id=original.organization_id)
+
+
+def _compensar_lo_que_vuelve(db: Session, inv: Invoice, user=None) -> None:
+    """Lo que vuelve a quedar por cobrar al quitar un cobro se cruza con su rectificativa."""
+    if dinero(inv.importe_rectificado) > 0:
+        compensar(db, inv, user)
+
+
+def quitar_cobro(db: Session, user, invoice_id: str, cobro_id: str) -> dict:
+    """Quitar un cobro (`cobros_service.quitar_cobro`) y compensar con la rectificativa lo que vuelva a deberse."""
+    return cobros_service.quitar_cobro(db, user, invoice_id, cobro_id, al_recalcular=_compensar_lo_que_vuelve)

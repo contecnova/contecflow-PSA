@@ -21,7 +21,7 @@ function Opciones({ campo, onChange }: { campo: CampoDeFlujo; onChange: (c: Camp
     <div className="ds-card ds-card--compacto">
       <div className="dem-bloque__titulo">{t('demanda.cfg_opciones')}</div>
       {ops.map((o, i) => (
-        <div key={i} className="dem-rejilla">
+        <div key={i} className="ui-rejilla-campos dem-rejilla">
           <Input label={t('demanda.cfg_valor')} inputClassName="u-mono dem-mono" value={o.value} onChange={e => poner(i, { ...o, value: e.target.value })} />
           <div className="dem-rejilla__doble"><CamposI18n etiqueta={t('demanda.cfg_etiqueta')} valor={o.label} onChange={l => poner(i, { ...o, label: l })} /></div>
           <div><Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => onChange({ ...campo, options: ops.filter((_, j) => j !== i) })}>{t('demanda.cfg_quitar')}</Button></div>
@@ -58,7 +58,7 @@ export default function EditorDeCampos({ def, catalogo, onChange }: { def: Defin
               <Button size="sm" variant="ghost" icon={<Trash2 />} onClick={() => quitar(i)}>{t('demanda.cfg_quitar_campo')}</Button>
             </span>
           </div>
-          <div className="dem-rejilla">
+          <div className="ui-rejilla-campos dem-rejilla">
             <Input label={t('demanda.cfg_clave')} required inputClassName="u-mono dem-mono" value={c.key} onChange={e => poner(i, { ...c, key: e.target.value })} />
             <Select label={t('demanda.cfg_tipo_campo')} placeholder={false} value={c.type} onChange={e => poner(i, { ...c, type: e.target.value })} options={opcionesDe(t, 'campo_tipo', tipos)} />
             <Select label={t('demanda.cfg_propietario')} placeholder={false} value={c.owner} onChange={e => poner(i, { ...c, owner: e.target.value })} options={opcionesDe(t, 'propietario', ['client', 'internal'])} />
@@ -66,7 +66,7 @@ export default function EditorDeCampos({ def, catalogo, onChange }: { def: Defin
           </div>
           <CamposI18n etiqueta={t('demanda.cfg_etiqueta')} valor={c.label} requeridoEs onChange={l => poner(i, { ...c, label: l })} />
           {c.type === 'select' && <Opciones campo={c} onChange={n => poner(i, n)} />}
-          <div className="dem-rejilla">
+          <div className="ui-rejilla-campos dem-rejilla">
             <Checkbox label={t('demanda.cfg_critico')} ayuda={t('demanda.cfg_critico_ayuda')} checked={!!c.critical} onChange={ok => poner(i, { ...c, critical: ok })} />
             <Checkbox label={t('demanda.cfg_visible_cliente')} checked={c.client_visible !== false} onChange={ok => poner(i, { ...c, client_visible: ok })} />
           </div>

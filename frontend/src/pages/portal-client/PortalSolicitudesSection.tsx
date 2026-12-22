@@ -137,33 +137,33 @@ function PortalPeticionesClasicas() {
         <div className="u-stack-12">
           {frs.map(fr => (
             <PortalCard key={fr.id}>
-              <div className="poadse-row-8">
+              <div className="poadse-cabecera-solicitud">
                 <div className="u-flex1-min0">
-                  <div className="poadse-row-9">
+                  <div className="poadse-fila-solicitud">
                     <span className="u-text3-mono-xs">{fr.code}</span>
-                    <span className="poadse-txt-2">{fr.title}</span>
+                    <span className="poadse-nombre-cliente-factura">{fr.title}</span>
                   </div>
-                  <div className="poadse-row-10">
+                  <div className="poadse-fila-metadatos-solicitud">
                     {fr.project_name && <span className="poadse-con-icono"><FolderOpen size={12} aria-hidden="true" />{fr.project_name}</span>}
                     {fr.submitted_at && <span>{traducir('portaladvanced.creada')} {fmtDate(fr.submitted_at)}</span>}
                     {fr.affected_area && <span>{traducir('portaladvanced.area')} {fr.affected_area}</span>}
                   </div>
-                  <p className="poadse-box-7">{fr.description}</p>
+                  <p className="poadse-descripcion-solicitud">{fr.description}</p>
                   {fr.pm_response && (
-                    <div className="ds-card ds-card--inset poadse-box-8">
-                      <div className="poadse-box-9">
+                    <div className="ds-card ds-card--inset poadse-bloque-respuesta">
+                      <div className="poadse-rotulo-respuesta">
                         {traducir('portaladvanced.respuesta_del_pm')}
                       </div>
-                      <p className="poadse-box-10">{fr.pm_response}</p>
-                      <div className="poadse-row-11">
-                        {fr.estimated_cost && <span className="poadse-txt-3 poadse-con-icono"><Wallet size={14} aria-hidden="true" />{formatMoney(fr.estimated_cost)}</span>}
+                      <p className="poadse-respuesta-gestor">{fr.pm_response}</p>
+                      <div className="poadse-fila-datos-solicitud">
+                        {fr.estimated_cost && <span className="poadse-aviso-saldo poadse-con-icono"><Wallet size={14} aria-hidden="true" />{formatMoney(fr.estimated_cost)}</span>}
                         {fr.estimated_hours && <span className="u-accent poadse-con-icono"><Clock size={14} aria-hidden="true" />{fr.estimated_hours} h</span>}
                         {fr.estimated_delivery_weeks && <span className="u-text2 poadse-con-icono"><CalendarDays size={14} aria-hidden="true" />~{fr.estimated_delivery_weeks} {traducir('bi.weeks')}</span>}
                       </div>
                     </div>
                   )}
                   {fr.status === 'estimated' && fr.client_approved == null && (
-                    <div className="poadse-row-12">
+                    <div className="poadse-acciones-solicitud">
                       <PortalButton variant="danger" size="sm" icon={<XCircle />}
                         onClick={() => decide({ id: fr.id, approved: false })}>{traducir('aus.rechazar')}</PortalButton>
                       <PortalButton size="sm" icon={<CheckCircle2 />}
@@ -171,14 +171,14 @@ function PortalPeticionesClasicas() {
                     </div>
                   )}
                   {fr.client_approved === true && (
-                    <div className="poadse-box-11">
+                    <div className="poadse-nota-aprobada">
                       {traducir('portaladvanced.aprobado_por_ti_el')} {fmtDate(fr.client_approved_at)}
                     </div>
                   )}
                   {fr.client_approved === false && (
-                    <div className="poadse-box-12">{traducir('portaladvanced.rechazado_por_ti')}</div>
+                    <div className="poadse-nota-rechazada">{traducir('portaladvanced.rechazado_por_ti')}</div>
                   )}
-                  <div className="poadse-row-13">
+                  <div className="poadse-acciones-solicitud-fija">
                     <PortalButton variant="secondary" size="sm" icon={<FileText />} onClick={() => setFicha(fr)}>{traducir('pv.ver_ficha')}</PortalButton>
                     {fr.can_edit_by_client && (<>
                       <PortalButton variant="secondary" size="sm" onClick={() => openEdit(fr)}>{traducir('common.edit')}</PortalButton>
@@ -187,7 +187,7 @@ function PortalPeticionesClasicas() {
                     </>)}
                   </div>
                 </div>
-                <div className="poadse-stack-1">
+                <div className="poadse-columna-derecha">
                   <StatusBadge status={fr.status} />
                   {fr.cr_status ? (
                     <BadgeWithTooltip

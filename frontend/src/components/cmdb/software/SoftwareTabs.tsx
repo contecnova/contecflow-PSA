@@ -8,7 +8,7 @@
  * excepciones y líneas base, `software.aprobar` (el servidor lo vuelve a mirar).
  */
 import { lazy, Suspense, useState } from 'react'
-import type { CSSProperties, FormEvent } from 'react'
+import type { FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -26,7 +26,7 @@ import { cmdbSoftwareApi } from '../../../services/api/cmdbSoftware'
 import type { SdCi } from '../../../services/api/tipos-sd'
 import type { InstanciaSw, Severidad } from '../../../services/api/cmdbSoftware'
 import type { RawEdge, RawNode } from '../CMDBTopologyGraph'
-import { AvisoDeConfiguracion, Buscador, Button, Checkbox, EmptyState, KpiCard, Modal, Section, Select, Spinner, StatusBadge, TablaSimple, Input, BotonFichero } from '../../ui'
+import { AvisoDeConfiguracion, Buscador, Button, Checkbox, EmptyState, KpiCard, Modal, Section, Select, Spinner, StatusBadge, TablaSimple, Input, BotonFichero, BarraDeProgreso } from '../../ui'
 import { CicloBadge, EXCEPCION_KIND, ListaKv, ORDEN_SEV, Opciones, PosibleBadge, SeveridadBadge, VersionTexto, descargar, useAvisoDeImportacion, useErr, useEtiquetaSw, useMetaSw, valorLegible } from './comun'
 import FichaDeSoftware, { EditarProductoModal, InstanciaModal } from './FichaDeSoftware'
 import { PanelDeEscaneos } from './Escaneos'
@@ -254,7 +254,7 @@ export function DondeSeUsaTab() {
                 <ul className="sw-barras">
                   {Object.entries(data.versions).map(([v, n]) => (
                     <li key={v}><span className="u-mono">{v}</span>
-                      <span className="sdm-bar"><span className="sdm-bar__fill" style={{ '--sdm-w': `${Math.round((n / total) * 100)}%` } as CSSProperties} /></span>
+                      <BarraDeProgreso valor={n} max={total || 1} etiqueta={v} />
                       <span className="sw-num">{n}</span></li>
                   ))}
                 </ul>

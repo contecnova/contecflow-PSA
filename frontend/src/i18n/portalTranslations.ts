@@ -53,6 +53,16 @@ interface FichaDeIdiomas {
   language?: string | null
   idioma_de_la_empresa?: string | null
   idioma_de_la_instalacion?: string | null
+  /** PENDIENTE 97: los idiomas que ofrece el portal de su empresa (sin dato: los 8) y el de por defecto. */
+  idiomas_activos?: string[] | null
+  idioma_por_defecto?: string | null
+}
+
+/** PENDIENTE 97 (DECISIONES §14): los idiomas que la empresa ofrece en su portal; sin dato (antes de entrar), los 8. */
+export function idiomasActivosDelPortal(ficha?: FichaDeIdiomas | null): PortalLanguage[] {
+  const activos = ficha?.idiomas_activos
+  const lista = Array.isArray(activos) && activos.length ? PORTAL_LANGUAGES.filter(l => activos.includes(l.code)) : []
+  return lista.length ? lista : PORTAL_LANGUAGES
 }
 
 /**
@@ -73,8 +83,14 @@ export function idiomaInicialDelPortal(ficha?: FichaDeIdiomas | null): PortalLan
     const guardado = globalThis.localStorage?.getItem('portal_lang')
     if (!elegido && esIdiomaDelPortal(guardado)) elegido = guardado
   } catch { /* accesorio: almacenamiento bloqueado o dato corrupto */ }
-  return resolverIdioma({ elegido, empresa: datos?.idioma_de_la_empresa, instalacion: datos?.idioma_de_la_instalacion },
-    PORTAL_LANGUAGES.map(l => l.code)) as PortalLangCode
+  // PENDIENTE 97: solo los idiomas que ofrece el portal de su empresa. Un idioma elegido que se desactivó cae al
+  // de por defecto (no al del navegador); sin ninguno, el de por defecto va antes que el de la instalación.
+  const admitidos = idiomasActivosDelPortal(datos).map(l => l.code)
+  const pedidoPorDefecto = datos?.idioma_por_defecto
+  const porDefecto = esIdiomaDelPortal(pedidoPorDefecto) && admitidos.includes(pedidoPorDefecto) ? pedidoPorDefecto : null
+  if (elegido && !admitidos.includes(elegido as PortalLangCode)) elegido = porDefecto
+  return resolverIdioma({ elegido, empresa: datos?.idioma_de_la_empresa, instalacion: porDefecto ?? datos?.idioma_de_la_instalacion },
+    admitidos) as PortalLangCode
 }
 
 export const PORTAL_TRANSLATIONS: PortalTranslationsMap = { es, en, fr, de, pt, it, pl, zh }

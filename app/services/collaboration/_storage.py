@@ -120,12 +120,18 @@ class FileStorage:
     def exists(self, key: str) -> bool:
         return self._abs(key).exists()
 
-    def delete(self, key: str) -> None:
+    def delete(self, key: str, estricto: bool = False) -> None:
+        """`estricto` (PENDIENTE 99): mismo contrato que el de S3; en disco solo se calla «no estaba»."""
         try:
             self._abs(key).unlink()
         # intentional: cleanup path, logging would cascade
         except FileNotFoundError:
             pass
+
+    def delete_prefix(self, prefijo: str) -> int:
+        """Borra la carpeta `prefijo` entera (`<empresa>/`, `portal-chat/<empresa>/`...). PENDIENTE 99: la baja."""
+        from app.services.s3_service import borrar_carpeta_local
+        return borrar_carpeta_local(COLLAB_ROOT, prefijo)
 
     def size(self, key: str) -> int:
         try:

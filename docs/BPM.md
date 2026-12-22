@@ -1053,3 +1053,26 @@ Ningún proceso cambia de responsables. Cambia lo que se puede corregir y hasta 
 | Tiempo en tickets | Lo corrige su autor o la administración hasta que pasa a los partes |
 | Duplicados de la CMDB | Administración los fusiona; el duplicado queda retirado. No se deshace |
 | Formación de clientes | El plazo de una asignación obligatoria se cambia, también para quien no la ha terminado |
+
+## 33. Importación desde Excel (21-12-2026, PENDIENTE 98 y 99)
+
+Proceso nuevo para dar de alta en bloque clientes y contactos, personas, proyectos y tareas, activos de la CMDB y, desde el
+99, las imputaciones de horas y los gastos propios
+(docs/IMPORTAR_DESDE_EXCEL.md). No es un flujo del motor BPMN: es un asistente de tres pasos sobre las altas de
+siempre, que siguen siendo las que disparan sus procesos (alta de persona con su kit de ALM, proyecto con su equipo y
+canal, tarea con el planificador).
+
+| Paso | Quién | Qué pasa |
+|---|---|---|
+| 1. Plantilla | Quien puede dar de alta esa ficha (`clientes.dirigir`, `personas.administrar`, `proyectos.dirigir`, `cmdb.gestionar`; imputaciones con sesión y gastos con `gastos.trabajar`, solo propias) | Descarga el .xlsx en su idioma, con una fila de ejemplo y la hoja de valores admitidos |
+| 2. Vista previa | El mismo | Sube el Excel; cada fila sale nueva, repetida (ya existe: no se duplica) o con errores (columna y motivo). No se guarda nada |
+| 3. Confirmar | El mismo | Sin errores, se dan de alta las filas nuevas en una transacción: todas o ninguna. Si una falla, se dice su fila y no queda nada |
+
+- Sin aprobaciones propias: lo que exigiría aprobación al darlo de alta a mano la exige igual (no hay atajos).
+- Rastro: un `CREATE` por alta (origen «importacion», con su fila) y un `IMPORT` con el resumen, en la cadena de auditoría.
+- El fichero no se guarda (RGPD); los límites de filas y tamaño son `IMPORTAR_MAX_FILAS` e `IMPORTAR_MAX_MB`.
+- Los gastos importados entran en **borrador**: el proceso de gasto (políticas, envío, aprobación) empieza cuando la
+  persona los envía, igual que uno hecho a mano. Las imputaciones siguen el de siempre (hoja semanal y aprobación).
+- Cada confirmación (y cada rechazo por errores) queda en el historial de importaciones (`import_jobs`), visible en
+  Configuración › Importar datos, que es además el lanzador de los seis tipos. La importación CSV antigua se retiró
+  (PENDIENTE 99).

@@ -17,7 +17,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bot, Copy, Download, FileLock2, Languages, PlugZap, ShieldCheck, Timer, Trash2, Video } from 'lucide-react'
 import {
   Button, FormField, Input, Section, Segmentado, Select, Spinner, StatusBadge, Switch, UserSelect, Textarea,
-  EstadoDeError,
+  EstadoDeError, PieDeModal,
 } from '../ui'
 import { useAppT } from '../../i18n/AppLangContext'
 import { useToast } from '../../context/ToastContext'
@@ -287,10 +287,10 @@ export default function ConfigReuniones() {
         </div>
       </Bloque>
 
-      <div className="reu-config__pie">
+      <PieDeModal enLinea>
         <Button variant="secondary" onClick={() => { setB(config ? structuredClone(config) : null); setS(SIN_SECRETOS) }}>{t('reuniones.config.descartar')}</Button>
         <Button loading={guardar.isPending} disabled={sttSinContrato} onClick={() => guardar.mutate(cuerpoDeGuardado(b, s))}>{t('common.save')}</Button>
-      </div>
+      </PieDeModal>
 
       <RgpdPorPersona />
     </div>
@@ -332,7 +332,7 @@ function RgpdPorPersona() {
         {por === 'email'
           ? <Input type="email" label={t('reuniones.campo.correo')} value={correo} onChange={e => setCorreo(e.target.value)} />
           : <FormField label={t('reuniones.rgpd.persona')}><UserSelect value={usuario} onChange={id => setUsuario(id)} /></FormField>}
-        <div className="ui-rejilla-campos__ancho reu-botonera">
+        <PieDeModal enLinea className="ui-rejilla-campos__ancho">
           <Button variant="secondary" icon={<Download />} disabled={!hayQuien} loading={copia.isPending} onClick={() => copia.mutate()}>
             {t('reuniones.rgpd.descargar_copia')}
           </Button>
@@ -340,7 +340,7 @@ function RgpdPorPersona() {
             onClick={async () => { if (await confirmar({ title: t('reuniones.rgpd.suprimir_titulo'), message: t('reuniones.rgpd.suprimir_desc'), danger: true })) suprimir.mutate() }}>
             {t('reuniones.rgpd.suprimir')}
           </Button>
-        </div>
+        </PieDeModal>
         {informe != null && (
           <div className="ui-rejilla-campos__ancho">
             <StatusBadge kind="success" caps={false}>{t('reuniones.rgpd.informe')}</StatusBadge>

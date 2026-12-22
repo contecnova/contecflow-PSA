@@ -38,7 +38,7 @@ export default function SimuladorDeFlujo({ def }: { def: DefinicionDeFlujo }) {
       {def.fields.length > 0 && (
         <div className="ds-card ds-card--compacto">
           <div className="dem-bloque__titulo">{t('demanda.cfg_datos_prueba')}</div>
-          <div className="dem-rejilla">
+          <div className="ui-rejilla-campos dem-rejilla">
             {def.fields.map(c => c.type === 'select' ? (
               <Select key={c.key} label={c.label.es || c.key} value={datos[c.key] ?? ''} onChange={e => setDatos(d => ({ ...d, [c.key]: e.target.value }))}
                 options={(c.options || []).map(o => ({ value: o.value, label: o.label.es || o.value }))} />
@@ -55,7 +55,7 @@ export default function SimuladorDeFlujo({ def }: { def: DefinicionDeFlujo }) {
       {def.phases.length > 0 && (
         <div className="ds-card ds-card--compacto">
           <div className="dem-bloque__titulo">{t('demanda.cfg_decision_por_fase')}</div>
-          <div className="dem-rejilla">
+          <div className="ui-rejilla-campos dem-rejilla">
             {def.phases.filter(f => f.kind !== 'gate').map(f => (
               <Select key={f.key} label={f.name.es || f.key} placeholder={t('demanda.cfg_aprobar_por_defecto')} value={decisiones[f.key] ?? ''}
                 onChange={e => setDecisiones(d => ({ ...d, [f.key]: e.target.value }))} options={opcionesDe(t, 'dec', f.decisions)} />

@@ -16,7 +16,7 @@ import type { ChangeEvent } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { formsApi, projectsApi } from '../services/api'
 import type { EnvioDeFormulario, FormularioPublico } from '../services/api/tipos-documentos'
-import { Button, Card, Input, Modal, EmptyState, Spinner, Table, Checkbox, Select, useErroresDeCampo, Textarea } from '../components/ui'
+import { Button, Card, Input, Modal, EmptyState, Spinner, Table, Checkbox, Select, useErroresDeCampo, Textarea, PieDeModal } from '../components/ui'
 import StatusBadge from '../components/ui/StatusBadge'
 import Pagination from '../components/ui/Pagination'
 import { SMALL_PAGE_SIZE } from '../constants/pagination'
@@ -160,12 +160,12 @@ function FormModal({ form, onClose }: { form?: PublicForm | null; onClose: () =>
                 idiomas: o.idiomas, usar_servicio: o.usar_servicio }).then(r => r.data)} />)}
         </div>
         <Checkbox className="u-row-center-8-pointer" checked={!!f.is_active} onChange={setCheck('is_active')} label={t('public_forms.active_form_label')} />
-        <div className="pubf-row">
+        <PieDeModal>
           <Button variant="secondary" onClick={onClose}>{t('public_forms.cancel')}</Button>
           <Button icon={isEdit ? <Check /> : <Plus />} onClick={() => mutate(conCampos(f))} disabled={!f.name || (f.form_type === 'task' && !f.target_project_id)} loading={isPending}>
             {isEdit ? t('public_forms.save_changes') : t('public_forms.create_form')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
     </Modal>
   )
@@ -204,7 +204,7 @@ function SubmissionsModal({ form, onClose }: { form: PublicForm; onClose: () => 
                 </span>
               ) },
               { key: 'submitter_name', label: t('public_forms.col_sender'), render: (_v, s) => s.submitter_name || s.submitter_email || '—' },
-              { key: 'subject', label: t('public_forms.col_subject'), render: (_v, s) => <span className="pubf-box-2">{s.subject}</span> },
+              { key: 'subject', label: t('public_forms.col_subject'), render: (_v, s) => <span className="pubf-asunto-truncado">{s.subject}</span> },
               { key: 'priority', label: t('public_forms.col_priority'), render: (_v, s) => <span className="u-text2">{s.priority ? (['low', 'medium', 'high', 'critical'].includes(s.priority) ? t(`public_forms.priority_${s.priority}`) : s.priority) : '—'}</span> },
               { key: 'created_entity_label', label: t('public_forms.col_ticket'), render: (_v, s) => (s.created_entity_id
                 ? <EnlaceAFicha tipo={(s.created_entity_type ?? form.form_type) === 'task' ? 'tarea' : 'ticket'} id={s.created_entity_id} nombre={s.created_entity_label || t('legible.elemento_no_disponible')} /> : '—') },

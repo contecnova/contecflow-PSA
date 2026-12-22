@@ -106,7 +106,7 @@ describe('SelectorDeEmpresaDePlataforma', () => {
     const boton = await screen.findByRole('button', { name: /empresa_elegida\.viendo/ })
     expect(boton.textContent).toContain('empresa_elegida.boton_empresa')
     expect(boton.textContent).toContain('Empresa A')
-    expect(document.querySelector('.layo-row-13')).toBeNull()       // ya no hay franja fija
+    expect(document.querySelector('.layo-banner-fijo')).toBeNull()       // ya no hay franja fija
     await act(async () => { disparar409() })
     await new Promise(r => setTimeout(r, 50))
     expect(screen.queryByRole('combobox')).toBeNull()                // la ventana no se ha abierto sola

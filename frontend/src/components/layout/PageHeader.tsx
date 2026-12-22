@@ -232,8 +232,8 @@ export default function PageHeader({
   const incrustada = incrustacion !== null
   const exportar = showListExport && <AutoListExportButton exportTargetSelector={exportTargetSelector} exportFilePrefix={exportFilePrefix} />
   const metas = meta && meta.length > 0 && meta.map((m, i) => (
-    <div key={i} className="pagehead-row-5">
-      {m.icon && <span className="pagehead-box-3">{m.icon}</span>}
+    <div key={i} className="pagehead-fila-migas">
+      {m.icon && <span className="pagehead-icono-miga">{m.icon}</span>}
       <span className="page-header-icono-coloreado" style={{ '--page-header-color': m.color || 'var(--text-2)' } as CSSProperties}>{m.value}</span>
       {m.label && <span className="u-text3">{m.label}</span>}
     </div>
@@ -242,8 +242,8 @@ export default function PageHeader({
     if (!actions && !exportar && !metas) return null
     return (
       <div className="pagehead-barra">
-        {metas && <div className="pagehead-row-7 page-header-descripcion-sin-sangria pagehead-barra__meta">{metas}</div>}
-        <div className="pagehead-row-6 pagehead-barra__acciones">
+        {metas && <div className="pagehead-fila-metadatos page-header-descripcion-sin-sangria pagehead-barra__meta">{metas}</div>}
+        <div className="pagehead-acciones pagehead-barra__acciones">
           {actions}
           {exportar}
         </div>
@@ -259,14 +259,14 @@ export default function PageHeader({
     <div className={`${sticky && !incrustada ? 'sticky-top sticky-top--shadow' : ''} pagehead-cabecera ${sticky && !incrustada ? 'page-header-con-aire-superior' : 'page-header-sin-aire-superior'}${incrustada ? ' pagehead--incrustada' : ''}`}>
       {/* Breadcrumb */}
       {migas && (
-        <div className="pagehead-row-2">
+        <div className="pagehead-envoltorio">
           {migas.map((crumb, i) => (
             <span key={i} className="u-row-center-6">
-              {i > 0 && <span className="pagehead-txt-1">›</span>}
+              {i > 0 && <span className="pagehead-separador-miga">›</span>}
               {crumb.onClick ? (
-                <Pulsable className={`pagehead-box-4 ${i === migas.length - 1 ? 'page-header-miga-inactiva' : 'page-header-miga-activa'}`} onClick={crumb.onClick}>{crumb.label}</Pulsable>
+                <Pulsable className={`pagehead-miga ${i === migas.length - 1 ? 'page-header-miga-inactiva' : 'page-header-miga-activa'}`} onClick={crumb.onClick}>{crumb.label}</Pulsable>
               ) : (
-                <span className={`pagehead-txt-2 ${i === migas.length - 1 ? 'page-header-miga-inactiva' : 'page-header-miga-activa'}`}>{crumb.label}</span>
+                <span className={`pagehead-texto-miga ${i === migas.length - 1 ? 'page-header-miga-inactiva' : 'page-header-miga-activa'}`}>{crumb.label}</span>
               )}
             </span>
           ))}
@@ -276,33 +276,33 @@ export default function PageHeader({
       {/* Título + acciones */}
       {/* Revisión 2026-11: en pantallas estrechas las acciones bajan de línea
           en vez de salirse (medido en /cmdb a 390 px: +346 px de desborde). */}
-      <div className="pagehead-row-3">
-        <div className="pagehead-box-1">
+      <div className="pagehead-fila-principal">
+        <div className="pagehead-bloque-titulo">
           <div className="u-row-center-10">
             {icon && (
-              <div className="pagehead-row-4">
+              <div className="pagehead-icono-cabecera">
                 {icon}
               </div>
             )}
-            <Titulo className="pagehead-box-2">
+            <Titulo className="pagehead-titulo">
               {titulo}
             </Titulo>
           </div>
           {subtitulo && (
-            <p className={`pagehead-box-5 ${icon ? 'page-header-descripcion-con-sangria' : 'page-header-descripcion-sin-sangria'}`}>
+            <p className={`pagehead-descripcion ${icon ? 'page-header-descripcion-con-sangria' : 'page-header-descripcion-sin-sangria'}`}>
               {subtitulo}
             </p>
           )}
           {/* Meta tags */}
           {metas && (
-            <div className={`pagehead-row-7 ${icon ? 'page-header-descripcion-con-sangria' : 'page-header-descripcion-sin-sangria'}`}>
+            <div className={`pagehead-fila-metadatos ${icon ? 'page-header-descripcion-con-sangria' : 'page-header-descripcion-sin-sangria'}`}>
               {metas}
             </div>
           )}
         </div>
         {/* Actions slot */}
         {(actions || exportar) && (
-          <div className="pagehead-row-6">
+          <div className="pagehead-acciones">
             {actions}
             {exportar}
           </div>

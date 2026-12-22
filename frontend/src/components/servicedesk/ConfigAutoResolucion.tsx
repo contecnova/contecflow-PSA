@@ -59,7 +59,7 @@ export default function ConfigAutoResolucion() {
   if (isLoading || !cfgDraft) return <Spinner />
   return (
     <div className="u-stack-16">
-      <div className="arp-config">
+      <div className="ui-rejilla-campos">
         <div className="ui-field">
           <label className="uiinde-estiloetiqueta" htmlFor="arp-umbral-auto">{t('autoresolution.umbral_auto_resolver')}</label>
           <div className="arp-rango">

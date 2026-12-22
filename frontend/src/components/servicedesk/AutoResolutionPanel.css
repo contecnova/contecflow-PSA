@@ -10,11 +10,6 @@
 .arp-grupo { display: flex; flex-direction: column; gap: var(--space-1-5); }
 .arp-grupo__fila { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
 .arp-grupo__nombre { flex: 1; min-width: 0; font-size: var(--text-sm); font-weight: 600; color: var(--text-1); overflow-wrap: anywhere; }
-.arp-barra { height: 6px; background: var(--surface-3); border-radius: var(--radius-full); overflow: hidden; }
-.arp-barra__relleno { display: block; height: 100%; width: var(--arp-w); border-radius: var(--radius-full); background: var(--text-3); transition: width .3s; }
-.arp-barra__relleno--success { background: var(--success); }
-.arp-barra__relleno--warning { background: var(--warning); }
-.arp-barra__relleno--danger { background: var(--danger); }
 
 /* Estado del proceso */
 .arp-datos { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--space-3); margin: 0; }
@@ -35,7 +30,6 @@
 .arp-fila__campo { flex: 1 1 260px; min-width: 0; }
 
 /* Configuración */
-.arp-config { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-4); }
 .arp-rango { display: flex; align-items: center; gap: var(--space-3); min-height: var(--alto-control); }
 .arp-rango__input { flex: 1; min-width: 0; accent-color: var(--accent); }
 .arp-rango__valor { font-size: var(--text-sm); font-weight: 600; color: var(--text-1); min-width: 44px; text-align: right; }

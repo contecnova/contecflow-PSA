@@ -452,10 +452,10 @@ function Acciones({ pir, puede, opcionesUsuario, onHecho }: {
                   <SelectRico label={t('pir.responsable')} valor={enEdicion.responsable_id} onChange={v => setEnEdicion(x => x && { ...x, responsable_id: v })}
                     opciones={[{ valor: '', etiqueta: t('pir.sin_responsable') }, ...opcionesUsuario]} />
                   <DateInput label={t('pir.fecha_limite')} value={enEdicion.fecha_limite} onChange={e => setEnEdicion(x => x && { ...x, fecha_limite: e.target.value })} />
-                  <div className="pir-acciones-pie">
+                  <PieDeModal enLinea>
                     <Button variant="secondary" onClick={() => setEnEdicion(null)}>{t('pir.cancelar')}</Button>
                     <Button loading={editar.isPending} onClick={() => editar.mutate({ aid: a.id, cambios: { responsable_id: enEdicion.responsable_id || null, fecha_limite: enEdicion.fecha_limite || null } })}>{t('common.save')}</Button>
-                  </div>
+                  </PieDeModal>
                 </div>
               )}
             </li>
@@ -469,10 +469,10 @@ function Acciones({ pir, puede, opcionesUsuario, onHecho }: {
             opciones={[{ valor: '', etiqueta: t('pir.sin_responsable') }, ...opcionesUsuario]} />
           <DateInput label={t('pir.fecha_limite')} value={nueva.fecha_limite} onChange={e => setNueva(n => ({ ...n, fecha_limite: e.target.value }))} />
         </div>
-        <div className="pir-acciones-pie">
+        <PieDeModal enLinea>
           <Button icon={<Plus />} disabled={nueva.descripcion.trim().length < 3} loading={crear.isPending}
             onClick={() => crear.mutate()}>{t('pir.anadir_accion')}</Button>
-        </div>
+        </PieDeModal>
       </>)}
     </section>
   )
@@ -511,12 +511,12 @@ function Lecciones({ pir, onHecho }: { pir: PirDetalle; onHecho: () => void }) {
           </div>
           <Textarea label={t('pir.leccion_que_paso')} value={f.que_paso} rows={2} onChange={e => setF(x => ({ ...x, que_paso: e.target.value }))} />
           <Textarea label={t('pir.leccion_recomendacion')} value={f.recomendacion} rows={2} onChange={e => setF(x => ({ ...x, recomendacion: e.target.value }))} />
-          <div className="pir-acciones-pie">
+          <PieDeModal enLinea>
             <Button variant="secondary" onClick={() => setAbierta(false)}>{t('pir.cancelar')}</Button>
             <Button icon={<Lightbulb />} loading={crear.isPending}
               disabled={!f.titulo.trim() || !f.que_paso.trim() || !f.recomendacion.trim() || !(f.categoria || categorias[0])}
               onClick={() => crear.mutate()}>{t('pir.crear_leccion')}</Button>
-          </div>
+          </PieDeModal>
         </div>
       )}
     </section>

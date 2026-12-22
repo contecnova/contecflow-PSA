@@ -48,6 +48,13 @@ def marca(db: Session = Depends(get_db), cliente: ClientUser = Depends(get_curre
     return APIResponse.ok(data=apariencia.marca(db, cliente))
 
 
+@router.get("/marca/logotipo", summary="Logotipo de la empresa proveedora (imagen; la de la sesión del cliente)")
+def marca_logotipo(db: Session = Depends(get_db), cliente: ClientUser = Depends(get_current_client)):
+    # PENDIENTE 96: la empresa sale de la sesión del portal, nunca de la URL (un cliente solo ve el de su proveedor).
+    from app.services import logotipo_de_empresa
+    return logotipo_de_empresa.respuesta(logotipo_de_empresa.del_portal(db, cliente))
+
+
 @router.get("/comparativa", summary="Comparativa anónima con empresas del mismo sector (con mínimo)")
 def comparativa(db: Session = Depends(get_db), cliente: ClientUser = Depends(get_current_client)):
     return APIResponse.ok(data=apariencia.comparativa(db, cliente))

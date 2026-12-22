@@ -1,6 +1,6 @@
 // Ficha de un subcontratista (pestañas, asignaciones, horas y facturas). 23-11-2026: troceado de SubcontractorsPage sin cambio de comportamiento.
 import { useState, useId, useEffect } from 'react'
-import type { CSSProperties, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { extractErr, fmtDate, fmtHours, fmtNumber } from '../utils/helpers'
 import { GENERIC_ERROR_FALLBACK } from '../constants/errors'
 import { useToast } from '../context/ToastContext'
@@ -11,7 +11,7 @@ import type { SubAsignacion, SubConciliacion } from '../services/api/tipos-alm'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { AlertTriangle, ArrowLeft, Briefcase, Building2, Clock, Coins, FileText, Gauge, HardHat, Layers, LayoutDashboard, Pencil, Plus, Receipt, Scale, ShieldCheck, Square, Trash2, Users } from 'lucide-react'
-import { Button, Card, EmptyState, IconButton, KpiCard, Modal, PieDeModal, Pulsable, Spinner, Tabs, Table, TablaSimple, Input } from '../components/ui'
+import { Button, Card, EmptyState, IconButton, KpiCard, Modal, PieDeModal, Pulsable, Spinner, Tabs, Table, TablaSimple, Input, BarraDeProgreso } from '../components/ui'
 import StatusBadge from '../components/ui/StatusBadge'
 import { useAppT } from '../i18n/AppLangContext'
 import { useOrgSettings } from '../hooks/useOrgSettings'
@@ -232,11 +232,7 @@ export function SubDetail({ sub, onBack, onCambio }: { sub: Sub; onBack: () => v
                   </div>
                   {!!a.hours_contracted && (
                     <div className="sub-progress-wrap">
-                      <div className="sub-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.min(consumo, 100)}
-                        aria-label={t('subcontractors.consumo_de_horas')}>
-                        <div className={`sub-progress-bar${a.alert || consumo > 90 ? ' sub-progress-bar--over' : ''}`}
-                          style={{ '--pct': `${Math.min(consumo, 100)}%` } as CSSProperties} />
-                      </div>
+                      <BarraDeProgreso className="sub-progress" valor={Math.min(consumo, 100)} tono={a.alert || consumo > 90 ? 'peligro' : 'exito'} etiqueta={t('subcontractors.consumo_de_horas')} />
                       <div className="sub-progress-text">{fmtHours(a.hours_logged)} / {fmtHours(a.hours_contracted)} ({fmtNumber(consumo, 1)}%)</div>
                     </div>
                   )}

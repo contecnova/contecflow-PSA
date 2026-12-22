@@ -1,48 +1,37 @@
 /* GovernedConversations.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
-.goveconv-row-1 {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin-bottom: var(--space-1-5);
-}
 
-.goveconv-txt-4 {
+.goveconv-cuerpo-mensaje {
   font-size: var(--text-base);
   color: var(--text-1);
   white-space: pre-wrap;
   line-height: 1.5;
 }
 
-.goveconv-row-3 {
+.goveconv-fila-acciones {
   display: flex;
   gap: var(--space-2);
   margin-top: var(--space-3);
 }
 
-.goveconv-row-8 {
+.goveconv-cabecera-conversacion {
   display: flex;
   justify-content: space-between;
   gap: var(--space-3);
   margin-bottom: var(--space-4);
   flex-wrap: wrap;
 }
-.goveconv-txt-6 {
+.goveconv-titulo-politica {
   font-size: var(--text-md-em);
   font-weight: 800;
 
 }
-.goveconv-row-9 {
+.goveconv-fila-opcion {
   display: flex;
   gap: var(--space-2);
   align-items: center;
   font-size: var(--text-sm);
   color: var(--text-2);
   cursor: pointer;
-}
-.goveconv-row-10 {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: var(--space-4);
 }
 
 /* Invitados (equipo / usuarios del portal): lista de casillas del kit con scroll. */

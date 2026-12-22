@@ -203,7 +203,8 @@ def _documento(db: Session, fila: PortalCallServerRecording, *, rol: str, titulo
                                     **(extra or {})})
     doc.clasificacion = aj.clasificacion_grabaciones
     clave, tamano = file_storage.upload_file(file_content=contenido, file_name=nombre, document_id=doc.id,
-                                             version_num=1, content_type=mime)
+                                             version_num=1, content_type=mime,
+                                             organization_id=fila.organization_id)   # PENDIENTE 52/99
     adjuntos.anadir_version(db, doc, clave=clave, nombre=nombre, tamano=tamano, mime=mime, huella=huella,
                             almacen=adjuntos.ALMACEN_DOCUMENTOS, creado_por=fila.requested_by_user_id)
     db.flush()

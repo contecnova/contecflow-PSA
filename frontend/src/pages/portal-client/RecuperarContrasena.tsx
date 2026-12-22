@@ -17,6 +17,7 @@ import { KeyRound, Mail } from 'lucide-react'
 import { CLIENT_API, LangContext, TextosDeInterfazDelPortal, codigoDeAccesoDelPortal, useErrorDelPortal, useLang } from './portalClientContext'
 import { PortalBanner, PortalButton, PortalCard, PortalField, PortalInput, PortalSection } from './PortalUI'
 import { idiomaInicialDelPortal } from '../../i18n/portalTranslations'
+import { PieDeModal } from '../../components/ui'
 import './CambioDeContrasenaObligatorio.css'
 
 /** Reglas de la política que enseña la pantalla (mismas claves que el servidor). */
@@ -63,8 +64,8 @@ export function OlvideMiContrasena({ onVolver }: { onVolver: () => void }) {
 
   return (
     <form onSubmit={enviar} className="u-stack-14" noValidate>
-      <h2 className="poclco-box-10">{traducir('portal_recuperar.titulo')}</h2>
-      <p className="poclco-box-11">{traducir('portal_recuperar.explicacion')}</p>
+      <h2 className="poclco-titulo-seleccion">{traducir('portal_recuperar.titulo')}</h2>
+      <p className="poclco-descripcion-seleccion">{traducir('portal_recuperar.explicacion')}</p>
       {enviado ? (
         <>
           <PortalBanner tone="success" icon={<Mail size={16} />} title={traducir('portal_recuperar.enviado')} />
@@ -144,9 +145,9 @@ function NuevaContrasena() {
       <PortalCard>
         <PortalSection title={traducir('portal_restablecer.titulo')}>
           <PortalBanner tone="success" title={traducir('portal_restablecer.hecho')} />
-          <div className="pcl-row-5">
+          <PieDeModal enLinea>
             <PortalButton onClick={irAlAcceso}>{traducir('portal_restablecer.ir_al_acceso')}</PortalButton>
-          </div>
+          </PieDeModal>
         </PortalSection>
       </PortalCard>
     )
@@ -156,9 +157,9 @@ function NuevaContrasena() {
       <PortalCard>
         <PortalSection title={traducir('portal_restablecer.titulo')}>
           <PortalBanner tone="danger" title={traducir('portal_restablecer.sin_token')} />
-          <div className="pcl-row-5">
+          <PieDeModal enLinea>
             <PortalButton onClick={irAlAcceso}>{traducir('portal_restablecer.pedir_otro')}</PortalButton>
-          </div>
+          </PieDeModal>
         </PortalSection>
       </PortalCard>
     )
@@ -191,12 +192,12 @@ function NuevaContrasena() {
             <PortalInput type="password" autoComplete="new-password" value={form.repetida} onChange={campo('repetida')} />
           </PortalField>
           {aviso && <PortalBanner tone="danger" title={aviso} />}
-          <div className="pcl-row-5">
+          <PieDeModal enLinea>
             <PortalButton type="submit" icon={<KeyRound />} loading={enviando} disabled={!form.nueva || !form.repetida}>
               {traducir('portal_restablecer.guardar')}
             </PortalButton>
             <PortalButton variant="ghost" onClick={irAlAcceso}>{traducir('portal_restablecer.ir_al_acceso')}</PortalButton>
-          </div>
+          </PieDeModal>
         </form>
       </PortalSection>
     </PortalCard>

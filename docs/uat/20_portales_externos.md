@@ -131,7 +131,7 @@ Alcance: todo lo que usan personas que no son operadores internos: portal de cli
 
 ### UAT-POR-011 · Los 8 idiomas del portal
 - **Ruta:** /portal > Mi perfil > Idioma · **Rol:** contacto de cliente · **Tipo:** i18n
-- **Precondición:** sesión iniciada.
+- **Precondición:** sesión iniciada; la empresa ofrece los 8 idiomas (de fábrica; Configuración › Idiomas › Portal).
 - **Pasos:**
   1. Elegir sucesivamente español, inglés, francés, alemán, portugués, italiano, polaco y chino.
   2. En cada uno revisar menú, Inicio y Solicitudes.
@@ -146,6 +146,31 @@ Alcance: todo lo que usan personas que no son operadores internos: portal de cli
   1. Abrir el enlace recibido en un correo del portal.
 - **Esperado:**
   - La pantalla «Elige una contraseña nueva» aparece en el idioma del enlace.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-092 · Solo los idiomas que ofrece la empresa (PENDIENTE 97)
+- **Ruta:** /portal > Mi perfil > Idioma · **Rol:** admin, contacto de cliente · **Tipo:** i18n · funcional
+- **Precondición:** con `admin`, en Configuración › Idiomas › Portal, activos solo español y francés, por defecto francés (UAT-CFG-294).
+- **Pasos:**
+  1. Entrar en el portal con `pedro.garcia@acme.example.com` y abrir «Mi perfil» > «Idioma».
+  2. Mirar el selector de idioma.
+- **Esperado:**
+  - El selector solo ofrece español y francés.
+  - Sin idioma elegido, el portal sale en el del navegador si es español o francés y, si no, en francés.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-POR-093 · Idioma guardado que se desactiva
+- **Ruta:** /portal · **Rol:** admin, contacto de cliente · **Tipo:** i18n · funcional
+- **Precondición:** el contacto tiene elegido alemán en «Mi perfil» (con los 8 activos).
+- **Pasos:**
+  1. Con `admin`, dejar activos solo español y francés, por defecto francés.
+  2. El contacto cierra sesión y vuelve a entrar.
+  3. Con el portal en francés, pedir «¿Olvidaste tu contraseña?» y mirar el correo y su enlace.
+  4. Con `admin`, volver a activar alemán; el contacto vuelve a entrar.
+- **Esperado:**
+  - Paso 2: el portal sale en francés (el de por defecto), no en alemán ni en el del navegador.
+  - Paso 3: el correo y la pantalla del enlace salen en francés.
+  - Paso 4: vuelve a salir en alemán (su elección se conservaba).
 - **Resultado:** ☐ OK ☐ KO — notas:
 
 ## Navegación y secciones del portal

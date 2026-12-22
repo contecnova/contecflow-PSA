@@ -92,6 +92,13 @@ comprueba el tamaño (`copiado` o `fallido`, que no toca el origen) → se borra
 - **RGPD:** los ficheros pueden llevar datos personales; el borrado alcanza a los dos destinos y la migración borra el
   origen tras copiar (ninguna copia olvidada). El destino propio lo elige y responde de él la empresa (encargo de
   tratamiento con su proveedor de S3).
+- **Baja de la empresa (PENDIENTE 99, 21-12-2026):** la purga tras la cuarentena borra también sus ficheros
+  (`app/services/ficheros_de_empresa.py`). Antes de borrar las filas fija sus destinos con su sesión
+  (`file_storage.destinos_de_empresa(org, db=db)` → `almacen_por_empresa.destinos_con_sesion`, sin caché: después su
+  configuración ya no existe) y recoge las claves de `COLUMNAS_CON_FICHERO`; tras el `commit` borra cada clave en los
+  dos destinos (`delete_file(..., estricto=True)`: en S3 el fallo sube y se cuenta) y barre `documents/<empresa>/` y
+  `portal_valor/<empresa>/` con `delete_prefix` (disco: la carpeta; S3: `list_objects_v2` paginado y `delete_objects`).
+  Detalle en docs/INVENTARIO_GRC_BPM.md §7.52.
 
 ## 5 bis. Respaldo local: límites, cuota y migración a S3 (PENDIENTE 76, 13-12-2026)
 

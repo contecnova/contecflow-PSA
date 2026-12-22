@@ -118,7 +118,6 @@
   font-size: var(--text-sm);
 }
 .pf-th {
-  padding: var(--space-3) var(--space-4);
   text-align: left;
   font-size: var(--text-2xs);
   color: var(--text-3);
@@ -133,25 +132,14 @@
 .pf-fila:hover,
 .pf-fila:focus-visible { background: var(--surface-3); }
 .pf-fila:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-.pf-td { padding: var(--space-3) var(--space-4); color: var(--text-1); }
+.pf-td { color: var(--text-1); }
 .pf-td--nombre { font-weight: 600; }
 .pf-td--muted { color: var(--text-2); font-variant-numeric: tabular-nums; }
 .pf-td--indice { font-weight: 600; font-variant-numeric: tabular-nums; }
 .pf-td--indice-sin-dato { color: var(--text-3); }
 .pf-td--indice-bien { color: var(--success); }
 .pf-td--indice-mal { color: var(--danger); }
-.pf-barra {
-  width: 56px;
-  height: 5px;
-  border-radius: var(--radius-xs);
-  background: var(--surface-4);
-  overflow: hidden;
-}
-.pf-barra__relleno {
-  width: var(--pf-ancho);
-  height: 100%;
-  background: var(--pf-color);
-}
+.pf-barra { width: 56px; }
 .pf-hito {
   display: inline-flex;
   align-items: center;
@@ -160,7 +148,6 @@
   color: var(--text-2);
 }
 .pf-fila-detalle { background: var(--surface-2); }
-.pf-td-detalle { padding: var(--space-2) var(--space-8) var(--space-4); }
 .pf-detalle-titulo { margin-bottom: var(--space-2); }
 .pf-hito-fila {
   display: flex;

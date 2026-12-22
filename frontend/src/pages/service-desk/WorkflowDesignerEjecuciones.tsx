@@ -136,7 +136,7 @@ export function RunsTab({ blueprintId }: { blueprintId: string }) {
               />
             )}
 
-            <div className="wfd-mt-6">
+            <div className="wfd-bloque-margen-superior">
               <div className="wfd-heading">
                 {traducir('workflowdesigner.historial', { n: runDetail.steps.length })}
               </div>

@@ -9,7 +9,7 @@ import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { enterpriseApi, apiKeysApi } from '../services/api'
 import type { ClaveDeApi, ClaveDeApiCreada, VerificacionDeCadena } from '../services/api/tipos'
-import { BotonFichero, Button, Checkbox, Modal, PieDeModal, EmptyState, KpiCard, Input } from '../components/ui'
+import { BotonFichero, Button, Checkbox, Modal, PieDeModal, EmptyState, KpiCard, Input, Aviso } from '../components/ui'
 import DateInput from '../components/ui/DateInput'
 import RegistroDeAuditoria from '../components/auditoria/RegistroDeAuditoria'
 import { CheckCircle2, FileUp, Key, KeyRound, Plus, ScrollText, ShieldCheck } from 'lucide-react'
@@ -46,8 +46,8 @@ function CadenaDeAuditoria() {
   const color = resultado ? (resultado.ok ? 'var(--success)' : 'var(--danger)') : 'var(--text-3)'
   return (
     <div className="ds-card ds-card--compacto">
-      <div className="ent-row-9">
-        <div className="ent-box-12">
+      <div className="ent-fila-acciones">
+        <div className="ent-columna-flexible">
           <div className="u-md-700">{t('enterprise.cadena_titulo')}</div>
           <div className="u-text2-sm-mt2">{t('enterprise.cadena_ayuda')}</div>
         </div>
@@ -56,21 +56,21 @@ function CadenaDeAuditoria() {
         <BotonFichero variant="ghost" accept="application/json,.json" icon={<FileUp />} disabled={!!ocupado} onFichero={comparar}>{t('enterprise.cadena_comparar')}</BotonFichero>
       </div>
       {resultado && (
-        <div role="status" className="ent-box-13 enterprise-page-tarjeta-redondeada enterprise-page-borde-dinamico" style={{ '--enterprise-page-border': `1px solid ${color}` } as CSSProperties}>
-          <div className="ent-box-14 enterprise-page-valor-coloreado" style={{ '--enterprise-page-color': color } as CSSProperties}>
+        <div role="status" className="ent-tarjeta-resultado enterprise-page-tarjeta-redondeada enterprise-page-borde-dinamico" style={{ '--enterprise-page-border': `1px solid ${color}` } as CSSProperties}>
+          <div className="ent-valor-negrita enterprise-page-valor-coloreado" style={{ '--enterprise-page-color': color } as CSSProperties}>
             {resultado.ok ? t('enterprise.cadena_ok') : resultado.breaks_total > 0 ? t('enterprise.cadena_rota', { n: resultado.breaks_total }) : t('enterprise.cadena_no_casa')}
           </div>
-          <div className="ent-box-15">
+          <div className="ent-texto-secundario">
             {t('enterprise.cadena_recorridas', { n: resultado.rows_checked })}
             {resultado.head.entry_hash && <> · {t('enterprise.cadena_cabeza')} #{resultado.head.seq} <code className="ds-codigo u-mono">{resultado.head.entry_hash.slice(0, 16)}…</code></>}
           </div>
           {resultado.expected_head && (
-            <div className={`ent-box-16 ${resultado.expected_head.found ? 'enterprise-page-texto-exito' : 'enterprise-page-texto-peligro'}`}>
+            <div className={`ent-mensaje-resultado ${resultado.expected_head.found ? 'enterprise-page-texto-exito' : 'enterprise-page-texto-peligro'}`}>
               {t(resultado.expected_head.found ? 'enterprise.cadena_cabeza_sigue' : 'enterprise.cadena_cabeza_falta', { seq: resultado.expected_head.seq })}
             </div>
           )}
           {resultado.breaks.length > 0 && (
-            <ul className="ent-box-17">
+            <ul className="ent-lista-detalle">
               {resultado.breaks.slice(0, 20).map((b, i) => (
                 <li key={i}>#{b.seq ?? '—'} · {t(`enterprise.cadena_razon_${b.reason}`)}</li>
               ))}
@@ -95,7 +95,7 @@ export function AuditTab() {
   )
 
   return (
-    <div className="ent-grid-6">
+    <div className="ent-rejilla-secciones">
       <CadenaDeAuditoria />
       <div className="ds-grid-stats">
         {kpi(<ScrollText />, t('pagina_ent.total_eventos'), total, '')}
@@ -131,19 +131,18 @@ export function APIKeysTab({ showCreate, setShowCreate }: AltaProps) {
   return (
     <div>
       {newKey && (
-        <div className="ent-card-9">
-          <div className="ent-box-22">{traducir('enterprise.copiala_ahora_no_se_mostrara_de_nuevo')}</div>
-          <code className="ds-codigo ent-card-10">{newKey.key}</code>
-          <div className="ent-cerrar-clave"><Button size="sm" variant="secondary" onClick={() => setNewKey(null)}>{t('pagina_ent.cerrar')}</Button></div>
-        </div>
+        <Aviso tono="exito" titulo={traducir('enterprise.copiala_ahora_no_se_mostrara_de_nuevo')}
+          accion={<Button size="sm" variant="secondary" onClick={() => setNewKey(null)}>{t('pagina_ent.cerrar')}</Button>}>
+          <code className="ds-codigo ent-codigo-clave-nueva">{newKey.key}</code>
+        </Aviso>
       )}
       {keys.length === 0 ? <EmptyState icon={<Key />} title={traducir('enterprise.sin_api_keys')} description={t('pagina_ent.genera_una_clave_para_integraciones_externas')}
         action={<Button icon={<Plus />} onClick={() => setShowCreate(true)}>{traducir('enterprise.nueva_api_key')}</Button>} /> : (
         <div className="ds-card ds-card--plano enterprise-page-tabla-desplazable">
           {keys.map(k => (
-            <div key={k.id} className="ent-grid-9">
+            <div key={k.id} className="ent-rejilla-claves">
               <div>
-                <div className="ent-label-4">{k.name}</div>
+                <div className="ent-nombre-clave">{k.name}</div>
                 <code className="ds-codigo u-text2-xs">{k.key_prefix}...</code>
                 {k.expires_at && <div className="u-text2-xs">{t('pagina_ent.caduca_el')}: {fmtDate(k.expires_at)}</div>}
               </div>

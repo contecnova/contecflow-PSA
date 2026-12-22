@@ -63,7 +63,7 @@ export function MatrixTab({ roles }: { roles: Role[] }) {
   return (
     <div>
       <div className="grc-row">
-        <div className="grc-row-2">
+        <div className="grc-barra-acciones">
           <span className="grc-label">{t('grc.role')}:</span>
           <Button size="sm" variant={selRole === 'all' ? 'primary' : 'secondary'} onClick={() => setSelRole('all')}>
             {t('grc.all')}
@@ -88,19 +88,19 @@ export function MatrixTab({ roles }: { roles: Role[] }) {
       <div className="u-scroll-x">
         <TablaSimple claseTabla="grc-table">
           <thead>
-            <tr className="grc-row-3">
+            <tr className="grc-fila-cabecera-matriz">
               <th className="grc-th">{t('grc.module')}</th>
               {displayRoles.map(r => (
                 <th key={r.id} colSpan={acciones.length}
-                  className="grc-th-2 grc-page-valor-coloreado" style={{ '--grc-page-color': r.color } as CSSProperties}>
+                  className="grc-cabecera-columna-permiso grc-page-valor-coloreado" style={{ '--grc-page-color': r.color } as CSSProperties}>
                   {r.label}
                 </th>
               ))}
             </tr>
             <tr className="u-border-b">
-              <th aria-hidden="true" className="grc-th-3" />
+              <th aria-hidden="true" className="grc-cabecera-fija" />
               {displayRoles.map(r => acciones.map(a => (
-                <th key={r.id + a} className="grc-th-4">
+                <th key={r.id + a} className="grc-cabecera-accion">
                   {t(`grc.action_${a}`)}
                 </th>
               )))}
@@ -118,16 +118,16 @@ export function MatrixTab({ roles }: { roles: Role[] }) {
                     const key = `${role.id}/${mod.id}/${action}`;
                     const isSaving = saving === key;
                     // Sin casilla: el módulo no tiene esa operación (nada que gobernar).
-                    if (celda === undefined) return <td key={key} className="grc-td-2">—</td>;
+                    if (celda === undefined) return <td key={key} className="grc-celda-sin-permiso">—</td>;
                     const allowed = celda;
                     return (
                       <td
                         key={key}
-                        className="grc-td-3"
+                        className="grc-celda-permiso"
                         onClick={() => togglePerm(role.id, mod.id, action, allowed)}
                         title={`${role.label} · ${mod.label} · ${t(`grc.action_${action}`)}: ${allowed ? t('grc.allowed') : t('grc.denied')} — ${t('grc.click_to_change')}`}
                       >
-                        <span className={`grc-label-2 ${isSaving ? 'grc-page-permiso-denegado' : 'grc-page-fila-opaca'}`}>
+                        <span className={`grc-icono-permiso ${isSaving ? 'grc-page-permiso-denegado' : 'grc-page-fila-opaca'}`}>
                           {isSaving ? <Loader2 size={14} className="grc-girando" aria-hidden />
                             : allowed ? <Check size={16} className="grc-permitido" aria-label={t('grc.allowed')} />
                             : <X size={16} className="grc-denegado" aria-label={t('grc.denied')} />}
@@ -142,10 +142,10 @@ export function MatrixTab({ roles }: { roles: Role[] }) {
         </TablaSimple>
       </div>
 
-      <div className="grc-row-4">
-        <div className="grc-row-5"><Check size={14} className="grc-permitido" aria-hidden /><span>{t('grc.allowed')}</span></div>
-        <div className="grc-row-5"><X size={14} className="grc-denegado" aria-hidden /><span>{t('grc.denied')}</span></div>
-        <span className="grc-label-4">{t('grc.changes_auto_saved')}</span>
+      <div className="grc-leyenda">
+        <div className="grc-elemento-leyenda"><Check size={14} className="grc-permitido" aria-hidden /><span>{t('grc.allowed')}</span></div>
+        <div className="grc-elemento-leyenda"><X size={14} className="grc-denegado" aria-hidden /><span>{t('grc.denied')}</span></div>
+        <span className="grc-aviso-autoguardado">{t('grc.changes_auto_saved')}</span>
       </div>
     </div>
   )

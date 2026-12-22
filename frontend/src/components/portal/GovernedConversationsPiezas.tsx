@@ -103,7 +103,7 @@ export function MessageBubble({ message, mode, compact, onReview, conversationId
         )}
         {message.moderation_notes && mode === 'team' && <div className="u-text3-xs">{t('governedconversations.moderacion')} {message.moderation_notes}</div>}
         {mode === 'team' && message.grc_status === 'pending_review' && (
-          <div className="goveconv-row-3">
+          <div className="goveconv-fila-acciones">
             <Button size="sm" icon={<Check />} onClick={() => onReview(message, 'approved')}>
               {t('aus.aprobar')}
             </Button>

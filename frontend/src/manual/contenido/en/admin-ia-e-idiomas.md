@@ -59,6 +59,16 @@ People work in Spanish, English or Chinese; the client portal has more languages
 - {{settingsadvanced.tab_backoffice}}: changes a word throughout the application. If in your company projects are called "jobs", choose the language, find the text, type it and press {{settingsadvanced.guardar_traduccion}}.
 - {{settingsadvanced.tab_portal}}: the same with what clients read.
 
+### Which languages the portal offers
+
+At the top of {{settingsadvanced.tab_portal}}, in {{idiomas_del_portal.titulo}}:
+
+1. Leave ticked only your clients' languages; for example, Spanish and French.
+2. In {{idiomas_del_portal.por_defecto}}, choose one of them.
+3. Press {{idiomas_del_portal.guardar}}.
+
+Clients only see those languages when they choose theirs. Whoever has not chosen, or had one you have removed, sees the default one, and so do their notices and e-mails. If you tick their language again, they get it back. At least one must remain. The languages of the company's people do not change.
+
 ## {{ajustes.s_traduccion}}: talking to a client in another language
 
 The client writes in French, Luis reads in Spanish and replies in Spanish.

@@ -15,14 +15,14 @@
  * lucide en lugar de «💡 ✅ 🤖 ▶ →»; la pista del paso sin --info; campo con
  * `ds-input`; «Paso N» y «Sin sugerencia» traducidos.
  */
-import React, { type CSSProperties, useState } from 'react'
+import React, { useState } from 'react'
 import { CheckCircle2, ChevronRight, Lightbulb, Sparkles } from 'lucide-react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { problemsApi } from '../../services/api'
 import { problemasApi } from '../../services/api/serviceDeskMercado'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
 import type { SdAsistenteRca, SdRcaCompletado } from '../../services/api/tipos-sd'
-import { Button, Radio, Spinner, Modal, Textarea, Cargando } from '../ui'
+import { Button, Radio, Spinner, Modal, Textarea, Cargando, BarraDeProgreso } from '../ui'
 import { useToast } from '../../context/ToastContext'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { STALE_ALWAYS } from '../../constants/timings'
@@ -52,11 +52,11 @@ function TemplateSelector({ onStart, isPending }: { onStart: (template: string) 
         {activas.map(p => {
           const nombre = p.is_system ? etiquetaCodigo(t, 'sd_mercado.rca_tipo', p.template_type, p.name) : p.name
           return (
-            <label htmlFor={`tpl-${p.id}`} className={`rcwimo-row-4 rca-wizard-modal-etiqueta-redondeada rca-wizard-modal-plantilla${elegida === p.id ? ' rca-wizard-modal-plantilla--elegida' : ''}`} key={p.id}>
-              <Radio id={`tpl-${p.id}`} name="tpl" value={p.id} aria-label={nombre} checked={elegida === p.id} onChange={() => setTpl(p.id)} className="rcwimo-box-1" />
+            <label htmlFor={`tpl-${p.id}`} className={`rcwimo-fila-plantilla rca-wizard-modal-etiqueta-redondeada rca-wizard-modal-plantilla${elegida === p.id ? ' rca-wizard-modal-plantilla--elegida' : ''}`} key={p.id}>
+              <Radio id={`tpl-${p.id}`} name="tpl" value={p.id} aria-label={nombre} checked={elegida === p.id} onChange={() => setTpl(p.id)} className="rcwimo-casilla-plantilla" />
               <div>
-                <div className={`rcwimo-txt-2 ${elegida === p.id ? 'rca-wizard-modal-paso-activo' : 'rca-wizard-modal-paso-inactivo'}`}>{nombre}</div>
-                <div className="rcwimo-box-2">{p.is_system ? t(`sd_mercado.rca_tipo_desc.${p.template_type}`, p.description || '') : (p.description || '')} · {t('sd_mercado.n_pasos', { n: p.total_steps })}</div>
+                <div className={`rcwimo-nombre-plantilla ${elegida === p.id ? 'rca-wizard-modal-paso-activo' : 'rca-wizard-modal-paso-inactivo'}`}>{nombre}</div>
+                <div className="rcwimo-descripcion-plantilla">{p.is_system ? t(`sd_mercado.rca_tipo_desc.${p.template_type}`, p.description || '') : (p.description || '')} · {t('sd_mercado.n_pasos', { n: p.total_steps })}</div>
               </div>
             </label>
           )
@@ -132,24 +132,22 @@ function WizardStep({ problemId, state, onRefresh, onComplete }: WizardStepProps
   const progress = totalSteps > 0 ? Math.round(((currentStep - 1) / totalSteps) * 100) : 0
 
   return (
-    <div className="rcwimo-stack-1">
+    <div className="rcwimo-pila-contenido">
       {/* Progress */}
       <div>
-        <div className="rcwimo-row-1">
+        <div className="rcwimo-fila-progreso">
           <span>{traducir('rcawizardmodal.paso_x_de_y', { actual: currentStep, total: totalSteps })}</span>
           <span>{progress}{traducir('pagina_perf.completado')}</span>
         </div>
-        <div className="rcwimo-box-3">
-          <div className="rcwimo-box-11 rca-wizard-modal-barra-dinamica" style={{ '--rca-wizard-modal-width': `${progress}%` } as CSSProperties} />
-        </div>
+        <BarraDeProgreso alto="fino" valor={progress} />
       </div>
 
       {/* Previous steps summary */}
       {anteriores.length > 0 && (
-        <div className="ds-card ds-card--inset rcwimo-box-4">
-          <div className="rcwimo-box-5">{traducir('rcawizard.respuestas_anteriores')}</div>
+        <div className="ds-card ds-card--inset rcwimo-respuestas-desplazables">
+          <div className="rcwimo-rotulo-respuestas">{traducir('rcawizard.respuestas_anteriores')}</div>
           {anteriores.map(s => (
-            <div key={s.step} className="rcwimo-box-6">
+            <div key={s.step} className="rcwimo-respuesta-paso">
               <span className="u-600">P{s.step} · {s.label}:</span> {s.answer}
             </div>
           ))}
@@ -158,7 +156,7 @@ function WizardStep({ problemId, state, onRefresh, onComplete }: WizardStepProps
 
       {/* Current step */}
       <div>
-        <div className="rcwimo-box-7">
+        <div className="rcwimo-titulo-paso">
           {stepDef?.label || traducir('rcawizard.paso_n', { n: currentStep })}
         </div>
         {stepDef?.prompt && (
@@ -173,14 +171,14 @@ function WizardStep({ problemId, state, onRefresh, onComplete }: WizardStepProps
         {/* AI hint */}
         {(aiHint ?? stepDef?.ai_hint) && (
           <div className="rcwimo-sugerencia">
-            <div className="rcwimo-box-13"><Sparkles size={12} aria-hidden /> {traducir('rcawizard.sugerencia_ia')}</div>
-            <div className="rcwimo-txt-1">{aiHint ?? stepDef?.ai_hint}</div>
+            <div className="rcwimo-etiqueta-ia"><Sparkles size={12} aria-hidden /> {traducir('rcawizard.sugerencia_ia')}</div>
+            <div className="rcwimo-texto-pregunta">{aiHint ?? stepDef?.ai_hint}</div>
           </div>
         )}
       </div>
 
       {/* Actions */}
-      <div className="rcwimo-row-2">
+      <div className="rcwimo-pie-modal">
         <Button variant="secondary" onClick={getAiHint} loading={aiLoading} disabled={aiLoading} icon={<Sparkles />}>
           {traducir('rcawizard.sugerencia_ia')}
         </Button>
@@ -248,13 +246,13 @@ export default function RcaWizardModal({ problem, onClose, onCompleted }: RcaWiz
           onComplete={handleComplete}
         />
       ) : wizardState?.completed ? (
-        <div className="rcwimo-box-9">
-          <div className="rcwimo-box-10"><CheckCircle2 size={40} aria-hidden /></div>
-          <div className="rcwimo-box-14">{traducir('rcawizard.rca_completado')}</div>
+        <div className="rcwimo-bloque-centrado">
+          <div className="rcwimo-icono-exito"><CheckCircle2 size={40} aria-hidden /></div>
+          <div className="rcwimo-titulo-resultado">{traducir('rcawizard.rca_completado')}</div>
           <div className="u-text2-base-mb20">
             {traducir('rcawizardmodal.los_campos_del_problema_han_sido_actualizados')}
           </div>
-          <div className="rcwimo-row-3">
+          <div className="rcwimo-pie-centrado">
             <Button variant="secondary" onClick={() => startWizard(wizardState.template || 'five_whys')} loading={starting}>
               {traducir('rcawizard.reiniciar_wizard')}
             </Button>

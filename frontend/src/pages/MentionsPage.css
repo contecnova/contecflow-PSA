@@ -10,13 +10,13 @@
   gap: var(--space-3);
 }
 
-.ment-box-2 {
+.ment-icono-mencion {
   font-size: var(--text-xl);
   flex-shrink: 0;
   margin-top: var(--space-0-5);
 }
 
-.ment-row-2 {
+.ment-fila-cabecera {
   display: flex;
   gap: var(--space-2);
   align-items: center;
@@ -38,7 +38,7 @@
   font-weight: 600;
 }
 
-.ment-card-2 {
+.ment-contexto-comentario {
   font-size: var(--text-base);
   color: var(--text-2);
   line-height: 1.5;
@@ -49,81 +49,38 @@
   border-left: 2px solid var(--surface-4);
 }
 
-.ment-box-3 {
+.ment-mencion-sangrada {
   margin-bottom: var(--space-2);
 }
 
-.ment-box-4 {
+.ment-tarjeta-mencion {
   padding: var(--space-3) var(--space-4);
 }
 
-.ment-row-3 {
+.ment-cabecera-pagina {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
   margin-bottom: var(--space-1-5);
 }
 
-.ment-card-3 {
-  font-size: var(--text-2xs);
-  padding: 1px var(--space-1-5);
-  border-radius: var(--radius-xs);
-  background: var(--success-bg);
-  color: var(--success);
-}
-
-.ment-btn-2 {
-  background: none;
-  border: none;
-  color: var(--text-2);
-  cursor: pointer;
-  font-size: var(--text-xs);
-}
-
-.ment-btn-3 {
-  background: none;
-  border: none;
-  color: var(--success);
-  cursor: pointer;
-  font-size: var(--text-xs);
-}
-
-.ment-box-5 {
+.ment-contenido-comentario {
   font-size: var(--text-base);
   color: var(--text-1);
   line-height: 1.5;
 }
 
-.ment-box-6 {
+.ment-acciones-mencion {
   margin-top: var(--space-3);
 }
 
-.ment-box-7 {
+.ment-titulo-seccion {
   font-size: var(--text-base);
   font-weight: 600;
   margin-bottom: var(--space-3);
 }
 
-.ment-box-9 {
-  margin-top: var(--space-3);
-}
-
-.ment-row-4 {
-  display: flex;
-  gap: var(--space-1-5);
-  margin-bottom: var(--space-5);
-}
-
-.ment-btn-5 {
-  padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius-md);
-  border: 1px solid var(--surface-4);
-  cursor: pointer;
-  font-family: inherit;
-  font-size: var(--text-base);
-}
-
-.ment-label-2 {
+.ment-casilla-sin-leer {
   display: flex;
   align-items: center;
   gap: var(--space-1-5);
@@ -131,7 +88,7 @@
   font-size: var(--text-base);
 }
 
-.ment-card-4 {
+.ment-contador-sin-leer {
   font-size: var(--text-sm);
   padding: var(--space-0-5) var(--space-2);
   border-radius: var(--radius-xl);
@@ -140,7 +97,7 @@
   font-weight: 600;
 }
 
-.ment-box-10 {
+.ment-descripcion-pagina {
   font-size: var(--text-base);
   color: var(--text-2);
   margin-bottom: var(--space-4);
@@ -154,7 +111,7 @@
   align-items: flex-end;
 }
 
-.ment-box-12 {
+.ment-titulo-ayuda {
   font-size: var(--text-sm);
   font-weight: 600;
   color: var(--text-3);
@@ -162,7 +119,7 @@
   margin-bottom: var(--space-2);
 }
 
-.ment-box-13 {
+.ment-texto-ayuda {
   font-size: var(--text-sm);
   color: var(--text-2);
   line-height: 1.8;
@@ -171,14 +128,6 @@
 /* ── Estilos en linea extraidos de MentionsPage.tsx (#17): estaticos, alternancias por className y valores por variable CSS ── */
 .mentions-page-tarjeta-redondeada.mentions-page-tarjeta-redondeada {
   border-radius: var(--radius-md);
-}
-.mentions-page-pestana-activa.mentions-page-pestana-activa {
-  background: var(--accent-muted);
-  color: var(--accent);
-}
-.mentions-page-pestana-inactiva.mentions-page-pestana-inactiva {
-  background: transparent;
-  color: var(--text-2);
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */

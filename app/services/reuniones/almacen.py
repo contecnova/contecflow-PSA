@@ -45,3 +45,9 @@ def borrar(clave: str) -> bool:
         ruta.unlink()
         return True
     return False
+
+
+def borrar_prefijo(prefijo: str) -> int:
+    """Borra la carpeta `prefijo` entera (`<empresa>/`). PENDIENTE 99: la baja de una empresa."""
+    from app.services.s3_service import borrar_carpeta_local
+    return borrar_carpeta_local(RAIZ, prefijo)

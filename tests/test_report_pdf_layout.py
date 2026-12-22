@@ -221,6 +221,8 @@ def test_todos_los_colores_de_la_paleta_son_hexadecimales_validos():
 
     for paleta in (PALETA_POR_DEFECTO, PALETA_DE_FACTURA):
         for campo in paleta.__slots__:
+            if campo == "logotipo":
+                continue  # PENDIENTE 96: los bytes del logotipo subido, no un color (None en las paletas de serie)
             valor = getattr(paleta, campo)
             assert valor.startswith("#") and len(valor) == 7, f"{campo}: {valor}"
             assert isinstance(paleta.color(campo), colors.Color)

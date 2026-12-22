@@ -7,14 +7,13 @@
 /* Tabla de personas */
 .uc-table-wrap { background: var(--surface-2); border: 1px solid var(--surface-4); border-radius: var(--radius-md); overflow-x: auto; }
 .uc-thead-row { background: var(--surface-1); text-align: left; }
-.uc-th {
-  padding: var(--space-3) var(--space-4); font-size: var(--text-xs);
+.uc-th { font-size: var(--text-xs);
   color: var(--text-3); font-weight: 600; letter-spacing: 0.06em; text-align: left;
 }
 .uc-th--right { text-align: right; }
 .uc-th--actions { text-align: right; }
 .uc-row { border-top: 1px solid var(--surface-4); }
-.uc-td { padding: var(--space-3) var(--space-4); font-size: var(--text-sm); color: var(--text-1); }
+.uc-td { font-size: var(--text-sm); color: var(--text-1); }
 .uc-td--muted { color: var(--text-3); }
 .uc-td--right { text-align: right; }
 .uc-td--money { text-align: right; font-variant-numeric: tabular-nums; }
@@ -27,8 +26,7 @@
 
 /* Asistente de perfil */
 .uc-intro { font-size: var(--text-sm); color: var(--text-2); margin: 0; }
-.uc-grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-3); }
-.uc-grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--space-3); }
+.uc-rejilla-detalle { --ancho-min-campo: 140px; }
 .uc-preview { background: var(--accent-muted); border: 1px solid var(--accent-glow); border-radius: var(--radius-md); padding: var(--space-4); }
 .uc-preview-title {
   font-size: var(--text-xs); color: var(--accent); letter-spacing: 0.07em; margin-bottom: var(--space-2);

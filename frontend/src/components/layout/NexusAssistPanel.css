@@ -1,5 +1,5 @@
 /* NexusAssistPanel.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
-.neaspa-row-1 {
+.neaspa-envoltorio {
   padding: var(--space-4) var(--space-4);
   border-bottom: .5px solid var(--surface-4);
   background: var(--surface-2);
@@ -7,35 +7,35 @@
   align-items: center;
   gap: var(--space-3);
 }
-.neaspa-box-1 {
+.neaspa-icono-asistente {
   font-size: var(--text-xl-em);
   flex-shrink: 0;
 }
-.neaspa-box-2 {
+.neaspa-texto-contexto {
   font-size: var(--text-xs);
   color: var(--text-2);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.neaspa-row-2 {
+.neaspa-acciones-fijas {
   display: flex;
   gap: var(--space-1);
   flex-shrink: 0;
 }
-.neaspa-box-3 {
+.neaspa-cabecera-bloque {
   padding: var(--space-3) var(--space-4);
   border-bottom: .5px solid var(--surface-4);
   max-height: 180px;
   overflow-y: auto;
 }
-.neaspa-box-4 {
+.neaspa-titulo-recientes {
   font-size: var(--text-xs);
   font-weight: 500;
   color: var(--text-2);
   margin-bottom: var(--space-2);
 }
-.neaspa-box-5 {
+.neaspa-conversacion-reciente {
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-sm);
   cursor: pointer;
@@ -51,7 +51,7 @@
   color: var(--text-2);
   font-family: inherit;
 }
-.neaspa-stack-1 {
+.neaspa-zona-mensajes {
   flex: 1;
   overflow-y: auto;
   padding: var(--space-4) var(--space-5);
@@ -59,14 +59,14 @@
   flex-direction: column;
   background: var(--surface-0);
 }
-.neaspa-box-6 {
+.neaspa-saludo {
   font-size: var(--text-base);
   color: var(--text-2);
   margin-bottom: var(--space-4);
   text-align: center;
   padding-top: var(--space-5);
 }
-.neaspa-box-7 {
+.neaspa-sugerencia {
   cursor: pointer;
   margin-bottom: var(--space-2);
   font-size: var(--text-sm);
@@ -75,20 +75,20 @@
   text-align: left;
   font-family: inherit;
 }
-.neaspa-stack-2 {
+.neaspa-burbuja-mensaje {
   max-width: 85%;
   margin-top: var(--space-1);
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
 }
-.neaspa-row-5 {
+.neaspa-fila-sugerencias {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1);
   align-items: center;
 }
-.neaspa-box-11 {
+.neaspa-campo-mensaje {
   background: var(--surface-1);
   border: .5px solid var(--surface-4);
   border-radius: var(--radius-md);
@@ -97,21 +97,16 @@
   font-family: inherit;
   resize: vertical;
 }
-.neaspa-row-6 {
+.neaspa-casilla-opcion {
   display: flex;
   gap: var(--space-1-5);
   align-items: center;
   font-size: var(--text-xs);
   color: var(--text-2);
 }
-.neaspa-txt-1 {
+.neaspa-aviso-error {
   font-size: var(--text-xs);
   color: var(--danger);
-}
-.neaspa-row-7 {
-  display: flex;
-  gap: var(--space-1-5);
-  justify-content: flex-end;
 }
 
 .neaspa-chip {
@@ -162,18 +157,6 @@
   background: var(--surface-2);
   text-decoration: none;
   color: var(--success);
-}
-.neaspa-chip6 {
-  font-size: var(--text-2xs);
-  padding: var(--space-0-5) var(--space-2);
-  border-radius: var(--radius-md);
-  border: .5px solid var(--surface-4);
-  text-decoration: none;
-  cursor: pointer;
-  font-family: inherit;
-  background: var(--accent);
-  color: var(--on-accent);
-  border-color: var(--accent);
 }
 
 /* ── Estilos estaticos extraidos de NexusAssistPanel.tsx (#17) ── */

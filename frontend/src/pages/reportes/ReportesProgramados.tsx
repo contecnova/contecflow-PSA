@@ -153,7 +153,7 @@ export function ScheduledReportsTab() {
 
       {/* Formulario nuevo */}
       {showCreate && (
-        <div className="ds-card rep-ps rep-box-7">
+        <div className="ds-card rep-ps rep-tarjeta-resaltada">
           <div className="rep-text-accent-md-strong">
             {editando ? traducir('settings_sections.editar_x', { nombre: editando.name }) : traducir('reports.nuevo_informe_programado')}
           </div>
@@ -202,9 +202,9 @@ export function ScheduledReportsTab() {
           const IconoFrecuencia = FREQ_ICONS[rep.frequency] || CalendarDays
           return (
           <div className={`ds-card rep-ps${rep.is_active ? '' : ' rep-ps--pausado'}`} key={rep.id}>
-            <div className="rep-row-14">
+            <div className="rep-cabecera-reporte">
               <div className="u-flex1-min0">
-                <div className="rep-row-15">
+                <div className="rep-fila-titulo">
                   <IconoFrecuencia size={16} className="rep-icono-frecuencia" aria-hidden />
                   <span className="u-md-700">{rep.name}</span>
                   {!rep.is_active && (
@@ -214,7 +214,7 @@ export function ScheduledReportsTab() {
                     <StatusBadge kind="neutral" caps={false}><Paperclip size={12} aria-hidden />PDF</StatusBadge>
                   )}
                 </div>
-                <div className="rep-text-muted-sm-2">
+                <div className="rep-descripcion-reporte">
                   {FREQ_LABELS[rep.frequency]}
                   {rep.frequency === 'weekly' && rep.day_of_week != null && ` · ${DIAS[rep.day_of_week]}`}
                   {rep.frequency === 'monthly' && rep.day_of_month != null && ` · ${traducir('reportes_ui.dia_n', { n: rep.day_of_month })}`}
@@ -228,14 +228,14 @@ export function ScheduledReportsTab() {
                   <Aviso tono="peligro" titulo={traducir('reportes_ui.ultimo_envio_fallo')}>{rep.last_error}</Aviso>
                 )}
                 {(rep.last_run_at || rep.next_run_at) && (
-                  <div className="rep-text-muted-2xs-2">
+                  <div className="rep-text-muted-2xs-nota-reporte">
                     {rep.last_run_at && traducir('reportes_ui.ultimo_envio', { fecha: fmtDateTime(rep.last_run_at) })}
                     {rep.last_run_at && rep.next_run_at && ' · '}
                     {rep.next_run_at && traducir('reportes_ui.proximo', { fecha: fmtDateTime(rep.next_run_at) })}
                   </div>
                 )}
               </div>
-              <div className="rep-row-16">
+              <div className="rep-acciones-reporte">
                 <Button size="sm" variant="secondary" icon={rep.is_active ? <Pause /> : <PlayCircle />} onClick={() => toggle({ id: rep.id, val: !rep.is_active })}>
                   {rep.is_active ? traducir('reportes_ui.pausar') : traducir('reportes_ui.activar')}
                 </Button>

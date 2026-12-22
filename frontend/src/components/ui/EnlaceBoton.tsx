@@ -35,7 +35,7 @@ export default function EnlaceBoton({ children, to, href, externo = false, varia
   const zona = useTamanoDeBoton()
   const sz = size ?? zona ?? 'md'
   const clases = `ui-btn ui-btn--${variant} ui-btn--${sz} ui-enlace-boton${className ? ` ${className}` : ''}`
-  const contenido = <>{icon && <span className="uiinde-txt-3" aria-hidden>{icon}</span>}{children}</>
+  const contenido = <>{icon && <span className="uiinde-icono-boton" aria-hidden>{icon}</span>}{children}</>
   if (to) return <Link to={to} className={clases} title={title} aria-label={ariaLabel} onClick={onClick}>{contenido}</Link>
   return (
     <a href={href} className={clases} title={title} aria-label={ariaLabel} onClick={onClick}

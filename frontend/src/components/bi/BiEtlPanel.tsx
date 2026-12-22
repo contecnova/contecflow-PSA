@@ -30,7 +30,7 @@ const legible = (clave: string) => { const s = clave.replace(/_/g, ' '); return 
 function Campos({ ficha, valores, puestos, onChange }: { ficha: Ficha; valores: Record<string, string>; puestos: string[]; onChange: (k: string, v: string) => void }) {
   const t = useAppT()
   return (
-    <div className="bietpa-grid-1">
+    <div className="ui-rejilla-campos">
       {ficha.campos.map(c => (
         <Input key={c.clave} label={etiquetaCodigo(t, 'etl.campo', c.clave, legible(c.clave))} type={c.secreto ? 'password' : 'text'} aria-label={etiquetaCodigo(t, 'etl.campo', c.clave, legible(c.clave))} autoComplete="off" value={valores[c.clave] ?? ''} placeholder={c.secreto && puestos.includes(c.clave) ? t('etl.secreto_puesto') : ''} onChange={e => onChange(c.clave, e.target.value)} />
       ))}
@@ -56,7 +56,7 @@ function Configurar({ conector, onClose }: { conector: Conector; onClose: () => 
   }
   return (
     <Modal open onClose={onClose} size="lg" title={t('etl.configurar_x', { x: conector.nombre })} subtitle={t('etl.secretos_ayuda')}>
-      <div className="bietpa-grid-3">
+      <div className="bietpa-pila-secciones">
         {conector.entidades.length > 1 && (
           <Select label={t('etl.entidad')} value={entidad} onChange={e => setEntidad(e.target.value)} placeholder={false}>
               {conector.entidades.map(e => <option key={e} value={e}>{etiquetaCodigo(t, 'etl.entidad_tipo', e, legible(e))}</option>)}
@@ -90,7 +90,7 @@ function NuevaFuente({ ficha, onClose }: { ficha: Ficha; onClose: () => void }) 
   }
   return (
     <Modal open onClose={onClose} size="lg" title={t('etl.nueva_fuente')} subtitle={t('etl.nueva_fuente_ayuda')}>
-      <div className="bietpa-grid-3">
+      <div className="bietpa-pila-secciones">
         <Input label={t('etl.nombre')} aria-label={t('etl.nombre')} value={nombre} onChange={e => setNombre(e.target.value)} />
         <Campos ficha={ficha} valores={valores} puestos={[]} onChange={(k, v) => setValores(x => ({ ...x, [k]: v }))} />
         <PieDeModal>
@@ -139,8 +139,8 @@ function Tarjeta({ c, onConfigurar }: { c: Conector; onConfigurar: () => void })
   }
   const Icono = c.status === 'error' ? AlertCircle : CheckCircle
   return (
-    <div className="ds-card ds-card--inset bietpa-grid-4">
-      <div className="bietpa-row-1">
+    <div className="ds-card ds-card--inset bietpa-pila-datos">
+      <div className="bietpa-fila-cabecera">
         <Icono size={16} className="u-dato-color u-shrink0" style={{ '--dato-color': COLOR[c.status] } as React.CSSProperties} />
         <div className="u-flex1-min0">
           <div className="u-text1-sm-600">{c.nombre}</div>
@@ -148,11 +148,11 @@ function Tarjeta({ c, onConfigurar }: { c: Conector; onConfigurar: () => void })
         </div>
         <span className="chip-dato" style={chipColor(COLOR[c.status])}>{t(`etl.estado_${c.status}`)}</span>
       </div>
-      {c.falta && <div className="bietpa-txt-1">{t('etl.falta_paquete')} <code className="u-mono">{c.falta}</code></div>}
-      {c.last_error && <div role="alert" className="bietpa-txt-2">{c.last_error}</div>}
-      <div className="bietpa-row-2">
+      {c.falta && <div className="bietpa-aviso-paquete">{t('etl.falta_paquete')} <code className="u-mono">{c.falta}</code></div>}
+      {c.last_error && <div role="alert" className="bietpa-error-conector">{c.last_error}</div>}
+      <div className="bietpa-fila-resumen">
         <span>{t('etl.ultimo_sync')}: <span className="u-text2">{c.last_sync_at ? fmtDateTime(c.last_sync_at) : t('etl.nunca')}</span></span>
-        <span>{t('etl.registros')}: <span className="bietpa-txt-3">{fmtNumber(c.last_records ?? 0, 0)}</span></span>
+        <span>{t('etl.registros')}: <span className="bietpa-registros">{fmtNumber(c.last_records ?? 0, 0)}</span></span>
       </div>
       <div className="u-wrap-6">
         <Button size="sm" variant={c.enabled ? 'secondary' : 'primary'} loading={ocupado === 'toggle'} disabled={!c.enabled && !!c.falta} onClick={() => accion('toggle')}>{t(c.enabled ? 'etl.desactivar' : 'etl.activar')}</Button>
@@ -168,13 +168,13 @@ function Tarjeta({ c, onConfigurar }: { c: Conector; onConfigurar: () => void })
         </Button>
       </div>
       {verLog && (
-        <div className="ds-card ds-card--compacto bietpa-grid-5">
+        <div className="ds-card ds-card--compacto bietpa-lista-ejecuciones">
           {log.isLoading ? <Spinner size={16} /> : (log.data?.entries ?? []).length === 0
             ? <EmptyState compacto title={t('etl.registro_vacio')} /> : log.data!.entries.map((e, i) => (
-              <div key={i} className="bietpa-row-4">
+              <div key={i} className="bietpa-fila-ejecucion">
                 <span className="chip-dato" style={chipColor(e.ok ? 'var(--success)' : 'var(--danger)')}>{t(e.ok ? 'etl.ok' : 'etl.error')}</span>
-                <span className="bietpa-box-1">{e.finished_at ? fmtDateTime(e.finished_at) : ''}</span>
-                <span className="bietpa-box-2">{e.ok ? t('etl.n_registros', { n: fmtNumber(e.records_ingested ?? 0, 0) }) : e.error}</span>
+                <span className="bietpa-fecha-ejecucion">{e.finished_at ? fmtDateTime(e.finished_at) : ''}</span>
+                <span className="bietpa-resultado-ejecucion">{e.ok ? t('etl.n_registros', { n: fmtNumber(e.records_ingested ?? 0, 0) }) : e.error}</span>
               </div>
             ))}
         </div>
@@ -200,12 +200,12 @@ export default function BiEtlPanel() {
 
   return (
     <Card className="bi-etl-panel-tarjeta">
-      <div className="bietpa-row-5">
+      <div className="bietpa-fila-conector">
         <div className="u-row-center-8">
           <Database size={18} className="bi-etl-panel-icono-titulo" />
-          <h2 className="bietpa-box-3">{t('etl.titulo')}</h2>
+          <h2 className="bietpa-titulo-panel">{t('etl.titulo')}</h2>
         </div>
-        <div className="bietpa-row-6">
+        <div className="bietpa-fila-acciones">
           <span className="chip-dato" style={chipColor('var(--success)')}>{t('etl.n_activos', { n: activos })}</span>
           {conError > 0 && <span className="chip-dato" style={chipColor('var(--danger)')}>{t('etl.n_con_error', { n: conError })}</span>}
           <Button size="sm" variant="ghost" icon={<RefreshCw />} onClick={() => qc.invalidateQueries({ queryKey: ['bi-etl-connectors'] })}>{t('etl.refrescar')}</Button>
@@ -215,7 +215,7 @@ export default function BiEtlPanel() {
       {isLoading ? <Cargando />
         : conectores.length === 0 ? <EmptyState icon={<Plug />} title={t('etl.sin_conectores')} />
         : (
-          <div className="bietpa-grid-6">
+          <div className="bietpa-rejilla-conectores">
             {orden.map(c => <Tarjeta key={c.connector_id} c={c} onConfigurar={() => setConfigurando(c)} />)}
           </div>
         )}

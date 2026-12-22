@@ -187,7 +187,9 @@ def _variables_css_seguras(valores: dict) -> dict:
 
 #: M70: lo que se puede cambiar de la marca (antes `setattr` de cualquier clave,
 #: también `organization_id` o `created_by`).
-_NO_EDITABLES = {"id", "organization_id", "created_by", "created_at", "updated_at"}
+_NO_EDITABLES = {"id", "organization_id", "created_by", "created_at", "updated_at",
+                 # PENDIENTE 96: el logotipo subido solo cambia por su ruta (tipo validado, almacén y auditoría).
+                 "logo_clave"}
 
 
 def guardar_marca(db: Session, user, org_id: str, cambios: dict):
@@ -239,6 +241,10 @@ def restablecer_marca(db: Session, user, org_id: str) -> None:
     assert_org_id_is_own(user, org_id, detail="Organization not found")
     fila = _marca(db, org_id)
     if fila:
+        logotipo = getattr(fila, "logo_clave", None)
         db.delete(fila)
         db.commit()
+        # PENDIENTE 96: con la fila se va el logotipo subido; su fichero no se queda huérfano en el almacén.
+        from app.services.logotipo_de_empresa import al_restablecer_la_marca
+        al_restablecer_la_marca(org_id, logotipo)
 

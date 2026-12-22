@@ -264,3 +264,11 @@ Decisiones tomadas al aplicarla:
 - Los **estados de proyecto y tarea** cambian de nombre, color y orden, pero no se crean: tableros y transiciones solo
   aceptan los del sistema. Las **etapas del embudo** siguen fijas.
 - Vincular un análisis de contrato de la IA con un contrato real necesita una migración: no se ha hecho.
+
+## 14. Logotipo, idiomas del portal e importación desde Excel — **DECIDIDO por el usuario el 21-12-2026** (del PENDIENTE 84)
+
+- **Logotipo:** cada empresa sube el suyo (Ajustes > Marca) y sale en la cabecera de la aplicación, en los PDF y en el
+  portal de clientes (PENDIENTE 96).
+- **Idiomas:** solo los del portal de clientes se activan o desactivan por empresa (de sus 8); los de operador
+  (es/en/zh) siguen siempre activos (PENDIENTE 97).
+- **Importar desde Excel:** clientes y contactos, personas, proyectos y tareas, y activos de la CMDB (PENDIENTE 98).

@@ -11,7 +11,7 @@
   min-width: 160px;
 }
 
-.esign-box-2 {
+.esign-imagen-firma {
   width: 120px;
   max-width: 100%;
 }
@@ -31,27 +31,19 @@
   font-size: var(--text-sm);
 }
 
-.esign-row-2 {
+.esign-fila-firmante {
   display: flex;
   gap: var(--space-2);
   margin-bottom: var(--space-2);
   align-items: center;
 }
 
-.esign-btn-2 {
-  background: none;
-  border: none;
-  color: var(--danger);
-  cursor: pointer;
-  font-size: var(--text-lg);
-}
-
-.esign-box-3 {
+.esign-aviso-error {
   color: var(--danger);
   font-size: var(--text-sm);
 }
 
-.esign-row-3 {
+.esign-fila-etiquetas {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
@@ -65,34 +57,8 @@
   margin-bottom: var(--space-6);
 }
 
-
-
-.esign-box-4 {
-  font-size: var(--text-xl-em);
-  font-weight: 800;
-}
-
-.esign-card-2 {
+.esign-tarjeta-desplazable {
   overflow-x: auto;
-}
-
-.esign-btn-3 {
-  background: none;
-  border: none;
-  color: var(--accent);
-  cursor: pointer;
-  font-family: inherit;
-  font-size: var(--text-base);
-  text-align: left;
-  padding: 0;
-}
-
-.esign-btn-4 {
-  background: none;
-  border: none;
-  color: var(--text-2);
-  cursor: pointer;
-  font-size: var(--text-sm);
 }
 
 .esign-text {
@@ -101,14 +67,14 @@
   margin: 0;
 }
 
-.esign-box-5 {
+.esign-titulo-firmantes {
   font-size: var(--text-xs);
   font-weight: 700;
   color: var(--text-2);
   margin-bottom: var(--space-2);
 }
 
-.esign-row-4 {
+.esign-fila-sobre {
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -116,34 +82,24 @@
   border-bottom: 1px solid var(--surface-4);
 }
 
-.esign-label-2 {
+.esign-punto-estado {
   width: 8px;
   height: 8px;
   border-radius: 50%;
   flex-shrink: 0;
 }
 
-.esign-box-6 {
+.esign-nombre-firmante {
   font-size: var(--text-base);
   color: var(--text-1);
 }
 
-.esign-label-3 {
+.esign-texto-firmado {
   font-size: var(--text-xs);
   color: var(--success);
 }
 
-.esign-btn-5 {
-  background: var(--success-bg);
-  border: none;
-  border-radius: var(--radius-sm);
-  color: var(--success);
-  padding: var(--space-1) var(--space-3);
-  cursor: pointer;
-  font-size: var(--text-sm);
-}
-
-.esign-link-2 {
+.esign-enlace-acento {
   display: flex;
   background: var(--accent-muted);
   color: var(--accent);
@@ -198,13 +154,11 @@
   width: 56px;
 }
 .esign-page-celda-secundaria {
-  padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--surface-4);
   font-size: var(--text-xs);
   color: var(--text-2);
 }
 .esign-page-celda-asunto {
-  padding: var(--space-3) var(--space-4);
   color: var(--text-1);
   border-bottom: 1px solid var(--surface-4);
   font-size: var(--text-xs);
@@ -218,7 +172,6 @@
   margin-bottom: var(--space-1);
 }
 .esign-page-cabecera-columna {
-  padding: var(--space-3) var(--space-4);
   border-bottom: 1px solid var(--surface-4);
   font-weight: 700;
   font-size: var(--text-xs);
@@ -226,7 +179,6 @@
   background: var(--surface-2);
 }
 .esign-page-celda-texto {
-  padding: var(--space-3) var(--space-4);
   font-size: var(--text-base);
   color: var(--text-1);
   border-bottom: 1px solid var(--surface-4);

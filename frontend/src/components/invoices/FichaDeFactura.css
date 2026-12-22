@@ -1,104 +1,64 @@
 /* FichaDeFactura.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
-.fidefa-grid-1 {
+.fidefa-envoltorio {
   display: grid;
   gap: var(--space-4);
 }
-.fidefa-grid-2 {
+.fidefa-rejilla-datos {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: var(--space-3);
 }
-.fidefa-txt-1 {
+.fidefa-direccion-cliente {
   font-size: var(--text-sm);
   white-space: pre-wrap;
 }
-.fidefa-txt-2 {
+.fidefa-fila-cabecera {
   text-align: left;
   color: var(--text-3);
   font-size: var(--text-xs);
 }
-.fidefa-sp-1 {
-  padding: var(--space-1-5);
-}
-.fidefa-box-1 {
-  padding: var(--space-1-5);
+.fidefa-columna-cantidad {
   width: 80px;
 }
-.fidefa-box-2 {
-  padding: var(--space-1-5);
+.fidefa-columna-unidad {
   width: 70px;
 }
-.fidefa-box-3 {
-  padding: var(--space-1-5);
+.fidefa-columna-precio {
   width: 110px;
 }
-.fidefa-box-4 {
-  padding: var(--space-1-5);
+.fidefa-columna-importe {
   width: 110px;
   text-align: right;
 }
-.fidefa-box-5 {
+.fidefa-columna-acciones {
   width: 30px;
 }
-.fidefa-box-6 {
+.fidefa-fila-linea {
   border-top: 1px solid var(--surface-4);
 }
-.fidefa-sp-2 {
-  padding: var(--space-1);
-}
-.fidefa-box-7 {
-  padding: var(--space-1-5);
+.fidefa-celda-importe {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-.fidefa-box-9 {
-  padding: var(--space-1-5);
+.fidefa-celda-precio {
   font-variant-numeric: tabular-nums;
 }
-.fidefa-row-1 {
-  justify-self: start;
-  display: flex;
-  align-items: center;
-  gap: var(--space-1-5);
-  background: none;
-  border: 1px dashed var(--surface-5);
-  border-radius: var(--radius-sm);
-  padding: var(--space-1-5) var(--space-3);
-  color: var(--accent);
-  cursor: pointer;
-  font-family: inherit;
-  font-size: var(--text-sm);
-}
-.fidefa-grid-3 {
+.fidefa-rejilla-totales {
   justify-self: end;
   display: grid;
   grid-template-columns: auto auto;
   gap: var(--space-1) var(--space-5);
   font-size: var(--text-sm);
 }
-.fidefa-txt-3 {
+.fidefa-importe-total {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-.fidefa-txt-4 {
+.fidefa-notas {
   font-size: var(--text-sm);
   white-space: pre-wrap;
   color: var(--text-2);
 }
-.fidefa-row-2 {
-  display: flex;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-  border-top: 1px solid var(--surface-4);
-  padding-top: var(--space-3);
-}
-
-.fidefa-box-10 {
-  font-size: var(--text-xs);
-  font-weight: 700;
-  padding: var(--space-0-5) var(--space-2);
-}
-
 .fidefa-etiqueta {
   font-size: var(--text-xs);
   color: var(--text-3);

@@ -1,15 +1,11 @@
 /* PortalDashboard.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
-.portdash-grid-1 {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: var(--space-4);
-}
-.portdash-grid-2 {
+
+.portdash-rejilla-proyectos {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: var(--space-4);
 }
-.portdash-box-1 {
+.portdash-codigo-proyecto {
   font-size: var(--text-xs);
   color: var(--accent);
   font-weight: 700;
@@ -18,12 +14,12 @@
   letter-spacing: 0.07em;
   font-variant-numeric: tabular-nums;
 }
-.portdash-box-2 {
+.portdash-nombre-proyecto {
   font-size: var(--text-md-em);
   font-weight: 700;
   margin-bottom: var(--space-2);
 }
-.portdash-row-1 {
+.portdash-cabecera-proyecto {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -31,7 +27,7 @@
   margin-bottom: var(--space-4);
   flex-wrap: wrap;
 }
-.portdash-row-2 {
+.portdash-icono-destacado {
   width: 38px;
   height: 38px;
   border-radius: var(--radius-md);
@@ -41,17 +37,17 @@
   align-items: center;
   justify-content: center;
 }
-.portdash-txt-1 {
+.portdash-cifra-grande {
   font-size: var(--text-md-em);
   font-weight: 800;
   color: var(--text-1);
 }
-.portdash-grid-3 {
+.portdash-rejilla-indicadores {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: var(--space-3);
 }
-.portdash-row-3 {
+.portdash-tarjeta-fila {
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -61,81 +57,71 @@
   text-align: left;
   color: var(--text-1);
 }
-.portdash-row-4 {
+.portdash-fila-resumen {
   display: flex;
   gap: var(--space-4);
   align-items: center;
   flex-wrap: wrap;
 }
-.portdash-box-3 {
+.portdash-columna-proyecto {
   flex: 1;
   min-width: 200px;
 }
-.portdash-box-4 {
-  font-size: var(--text-sm);
-  color: var(--text-3);
-  padding: var(--space-2) 0;
-}
-.portdash-box-5 {
+.portdash-nombre-hito {
   font-size: var(--text-sm);
   font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.portdash-row-5 {
+.portdash-fila-resumen-ancha {
   display: flex;
   align-items: center;
   gap: var(--space-5);
   flex-wrap: wrap;
 }
-.portdash-box-6 {
+.portdash-columna-hito {
   flex: 1;
   min-width: 180px;
 }
-.portdash-box-7 {
-  font-size: var(--text-sm);
-  color: var(--text-3);
-  margin-top: var(--space-2);
-}
-.portdash-grid-4 {
+.portdash-rejilla-paneles {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-4);
 }
-.portdash-grid-5 {
+.portdash-rejilla-paneles-inferior {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--space-4);
   margin-bottom: var(--space-4);
 }
-.portdash-row-6 {
+.portdash-fila-cifras {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
   gap: var(--space-4);
   margin-top: var(--space-1-5);
 }
-.portdash-row-7 {
+.portdash-fila-extremos {
   display: flex;
   justify-content: space-between;
   font-size: var(--text-xs);
   color: var(--text-3);
   margin-top: var(--space-1);
 }
-.portdash-box-8 {
+.portdash-columna-estrecha {
   min-width: 120px;
 }
-.portdash-grid-6 {
+.portdash-rejilla-kpis {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
   gap: var(--space-4);
 }
-.portdash-stack-1 {
+.portdash-columna {
   display: flex;
   flex-direction: column;
 }
-.portdash-row-8 {
+.portdash-icono-pequeno {
   width: 28px;
   height: 28px;
   border-radius: var(--radius-md);
@@ -146,18 +132,18 @@
   align-items: center;
   justify-content: center;
 }
-.portdash-txt-2 {
+.portdash-descripcion-aviso {
   font-size: var(--text-sm);
   color: var(--text-1);
 }
-.portdash-row-9 {
+.portdash-cabecera-hito {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
   padding: var(--space-1-5) 0;
   border-bottom: 1px dashed var(--surface-4);
 }
-.portdash-row-10 {
+.portdash-fila-metadatos {
   display: flex;
   align-items: center;
   gap: var(--space-1-5);
@@ -167,17 +153,7 @@
   letter-spacing: 0.06em;
   margin-bottom: var(--space-1-5);
 }
-.portdash-row-11 {
-  display: flex;
-  flex-direction: row;
-  align-items: center;
-  gap: var(--space-3);
-  cursor: pointer;
-  font-family: inherit;
-  text-align: left;
-  color: var(--text-1);
-}
-.portdash-row-12 {
+.portdash-icono-indicador {
   width: 32px;
   height: 32px;
   border-radius: var(--radius-md);
@@ -189,7 +165,7 @@
   justify-content: center;
 }
 
-.portdash-row-13 {
+.portdash-icono-aviso {
   width: 30px;
   height: 30px;
   border-radius: var(--radius-md);
@@ -198,20 +174,10 @@
   align-items: center;
   justify-content: center;
 }
-.portdash-txt-3 {
+.portdash-numero-tabular {
   font-variant-numeric: tabular-nums;
 }
-.portdash-grid-7 {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: var(--space-3);
-}
-.portdash-grid-8 {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-  gap: var(--space-4);
-}
-.portdash-row-14 {
+.portdash-icono-dias {
   width: 32px;
   height: 32px;
   border-radius: var(--radius-md);
@@ -223,7 +189,7 @@
   font-weight: 800;
   font-size: var(--text-sm);
 }
-.portdash-row-15 {
+.portdash-marcador-hito {
   width: 26px;
   height: 26px;
   border-radius: var(--radius-full);
@@ -232,17 +198,17 @@
   align-items: center;
   justify-content: center;
 }
-.portdash-row-16 {
+.portdash-fila-actividad {
   display: flex;
   gap: var(--space-3);
   padding: var(--space-3) 0;
 }
-.portdash-txt-4 {
+.portdash-valor-coloreado {
   font-size: var(--text-sm);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-.portdash-txt-5 {
+.portdash-cifra-coloreada {
   font-variant-numeric: tabular-nums;
   font-size: var(--text-lg-em);
   font-weight: 800;
@@ -295,8 +261,8 @@
 /* <<< estilos-en-linea */
 
 /* 16-11-2026 (pasada de diseño): hover por CSS (antes en JS). */
-.portdash-row-3:hover,
-.portdash-row-11:hover {
+.portdash-tarjeta-fila:hover,
+.portdash-tarjeta-fila:hover {
   border-color: var(--accent);
 }
 /* PENDIENTE 94 (21-12-2026): el estado (activo, error…) va en una clase modificadora; antes era una variable CSS con valor fijo puesta en línea. */

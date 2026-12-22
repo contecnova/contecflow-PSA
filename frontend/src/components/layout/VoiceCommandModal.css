@@ -1,128 +1,61 @@
 /* VoiceCommandModal.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
-.vocomo-box-3 {
+.vocomo-envoltorio {
   text-align: center;
   padding: var(--space-5) 0;
 }
-.vocomo-box-4 {
+.vocomo-descripcion {
   font-size: var(--text-sm);
   color: var(--text-2);
   margin-bottom: var(--space-4);
 }
-.vocomo-row-1 {
-  background: var(--accent);
-  color: var(--on-accent);
-  border: none;
-  padding: var(--space-3) var(--space-6);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  font-weight: 600;
-  font-size: var(--text-base);
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.vocomo-row-2 {
-  background: var(--danger);
-  color: var(--on-accent-light);
-  border: none;
-  padding: var(--space-3) var(--space-6);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  font-weight: 600;
-  font-size: var(--text-base);
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-.vocomo-box-5 {
+.vocomo-zona-estado {
   text-align: center;
   padding: var(--space-3) 0;
 }
-.vocomo-box-6 {
+.vocomo-mensaje-exito {
   margin-bottom: var(--space-3);
   color: var(--success);
   font-weight: 600;
 }
-.vocomo-box-7 {
+.vocomo-campo-ancho {
   width: 100%;
   margin-bottom: var(--space-4);
 }
-.vocomo-row-3 {
+.vocomo-fila-botones {
   display: flex;
   gap: var(--space-2);
   justify-content: center;
 }
-.vocomo-box-8 {
-  color: var(--text-2);
-  cursor: pointer;
-  font-size: var(--text-sm);
-}
-.vocomo-box-9 {
+.vocomo-rotulo-pequeno {
   font-size: var(--text-xs);
   color: var(--text-3);
 
   letter-spacing: 0.07em;
   margin-bottom: var(--space-1);
 }
-.vocomo-box-10 {
+.vocomo-caja-transcripcion {
   display: block;
   font-size: var(--text-base);
   color: var(--text-1);
   font-style: italic;
 }
-.vocomo-box-11 {
+.vocomo-texto-resultado {
   font-size: var(--text-sm);
 }
-.vocomo-sp-1 {
+.vocomo-detalle-accion {
   margin-top: var(--space-1);
 }
-.vocomo-box-12 {
-  background: var(--accent);
-  color: var(--on-accent);
-  border: none;
-  padding: var(--space-2) var(--space-5);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  font-weight: 600;
-  font-size: var(--text-sm);
-}
 
-.vocomo-row-4 {
+/* 22-12-2026: indicador del micrófono (círculo de 96 px que cambia con la grabación). No es un botón: se pulsa el
+   Button de debajo; antes se llamaba «boton-circular» y el vigilante lo tomaba por un control de alto fijo. */
+.vocomo-indicador-microfono {
   width: 96px;
   height: 96px;
   margin: 0 auto var(--space-5);
   display: flex;
   align-items: center;
   justify-content: center;
-}
-.vocomo-box-13 {
-  background: var(--accent);
-  color: var(--on-accent);
-  border: none;
-  padding: var(--space-2) var(--space-5);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  font-weight: 600;
-  font-size: var(--text-sm);
-}
-.vocomo-box-14 {
-  background: var(--success);
-  color: var(--on-accent-light);
-  border: none;
-  padding: var(--space-2) var(--space-5);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  font-weight: 600;
-  font-size: var(--text-sm);
-}
-
-.vocomo-box-15 {
-  background: color-mix(in srgb, var(--warning) 10%, transparent);
-  border: 1px solid var(--warning);
-  padding: var(--space-3) var(--space-4);
-  border-radius: var(--radius-md);
-  margin-bottom: var(--space-4);
-  font-size: var(--text-sm);
+  border-radius: 50%;
 }
 
 /* ── Estilos estaticos extraidos de VoiceCommandModal.tsx (#17) ── */
@@ -135,17 +68,8 @@
   font-size: var(--text-sm);
   margin-bottom: var(--space-4);
 }
-.voice-command-modal-boton-circular.voice-command-modal-boton-circular {
-  border-radius: 50%;
-}
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.voice-command-modal-boton-atenuado {
-  opacity: 0.6;
-}
-.voice-command-modal-boton-opaco {
-  opacity: 1;
-}
 /* <<< estilos-en-linea */
 /* PENDIENTE 94 (21-12-2026): el estado (activo, error…) va en una clase modificadora; antes era una variable CSS con valor fijo puesta en línea. */
 .voice-command-modal-microfono { border: 2px solid var(--accent); background: var(--accent-muted); animation: none; }

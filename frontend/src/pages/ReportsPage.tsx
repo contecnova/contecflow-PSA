@@ -51,10 +51,10 @@ function ReportsDashboard({ saved, onRemove, onOpen }: { saved: SavedReport[]; o
   const _d90 = new Date(Date.now() - 90 * 86400000).toISOString().split('T')[0]
 
   return (
-    <div className="rep-grid-3">
+    <div className="rep-rejilla-plantillas">
       {saved.map(r => (
         <Card key={r.id} className="reports-page-tarjeta-resumen">
-          <div className="rep-row-12">
+          <div className="rep-cabecera-pagina">
             <div className="u-md-700">{r.name}</div>
             <div className="u-row-6">
               <Button size="sm" variant="ghost" icon={<Pencil />} onClick={() => onOpen?.(r)}>{traducir('reportes_ui.editar')}</Button>
@@ -87,7 +87,7 @@ function MiniPanel({ config }: { config: SavedReport }) {
   return (
     <div>
       {totalDelResumen > 0 && (
-        <div className="rep-mini-total rep-text-7" style={{ '--rep-text-7-color': config.color || 'var(--accent)' } as CSSProperties}>
+        <div className="rep-mini-total rep-total-coloreado" style={{ '--rep-total-coloreado-color': config.color || 'var(--accent)' } as CSSProperties}>
           {esEjeDeMoneda(result.meta?.y_label, fmtMoneda) ? fmtMoneda(totalDelResumen, { decimales: 0 }) : totalDelResumen.toLocaleString(localeActivo(), { maximumFractionDigits: 1 })}
           <span className="rep-text-muted-sm">{traducir('reportes_ui.total')}</span>
         </div>
@@ -121,7 +121,7 @@ function PresetsTab({ presets, supportedMetrics, onOpen }: { presets: readonly P
       <div className="u-mb-12">
         <Buscador aria-label={traducir('reportes_ui.buscar_plantilla')} value={searchQ} onChange={setSearchQ} placeholder={traducir('reportes_ui.buscar_plantilla')} />
       </div>
-      <div className="rep-row-17">
+      <div className="rep-barra-pestanas">
         {cats.map(c => (
           <Chip key={c} activo={filterCat === c} onClick={() => setFilterCat(c)} icon={c !== 'all' ? <IconoCategoria cat={c} size={12} /> : undefined}>
             {c === 'all' ? traducir('reportes_ui.todas_n', { n: enabledPresets.length }) : etiquetaCategoria(c, traducir)}
@@ -129,15 +129,15 @@ function PresetsTab({ presets, supportedMetrics, onOpen }: { presets: readonly P
         ))}
       </div>
       {searchQ.trim().length >= 2 && (
-        <div className="rep-text-muted-sm-3">
+        <div className="rep-descripcion-categoria">
           {filtered.length === 0 ? traducir('reportes_ui.sin_resultados') : filtered.length === 1 ? traducir('reportes_ui.una_plantilla') : traducir('reportes_ui.n_plantillas', { n: filtered.length })}
         </div>
       )}
-      <div className="rep-grid-5">
+      <div className="rep-rejilla-resumen">
         {filtered.map(p => (
-          <Pulsable className="rep-btn-3" key={p.id} type="button" onClick={() => onOpen?.(p)} data-plantilla={p.id}
-            style={{ '--rep-btn-3-border': `1px solid ${alpha(p.color, '25')}`, '--rep-btn-3-tono': p.color } as CSSProperties}>
-            <div className="rep-icono-metrica rep-text-8" style={{ '--rep-text-8-color': p.color } as CSSProperties}><IconoCategoria cat={p.cat} size={18} /></div>
+          <Pulsable className="rep-boton-plantilla" key={p.id} type="button" onClick={() => onOpen?.(p)} data-plantilla={p.id}
+            style={{ '--rep-boton-plantilla-border': `1px solid ${alpha(p.color, '25')}`, '--rep-boton-plantilla-tono': p.color } as CSSProperties}>
+            <div className="rep-icono-metrica rep-icono-coloreado" style={{ '--rep-icono-coloreado-color': p.color } as CSSProperties}><IconoCategoria cat={p.cat} size={18} /></div>
             <div className="rep-text-base-strong">{traducir(p.label)}</div>
             <div className="rep-preset-pie">
               {etiquetaCategoria(p.cat, traducir)} · {chartLabels[p.chart] || p.chart}
@@ -226,14 +226,14 @@ export default function ReportsPage() {
       {/* Overview — todas las métricas organizadas por categoría */}
       {mode === 'overview' && (
         <div>
-          <p className="rep-text-muted-base-2">
+          <p className="rep-introduccion">
             {traducir('reports.metricas_en_categorias', { n: totalMetrics, categorias: Object.keys(catalogue || {}).length })}
           </p>
           {catalogue && Object.entries(catalogue).map(([cat, items]) => (
-            <div className="rep-text-3" key={cat}>
-              <div className="rep-row-muted-2">
+            <div className="rep-bloque-categoria" key={cat}>
+              <div className="rep-titulo-categoria">
                 <IconoCategoria cat={cat} size={15} /> {etiquetaCategoria(cat, traducir)}
-                <span className="rep-text-muted-2xs-3">({items.length})</span>
+                <span className="rep-text-muted-2xs-contador-reportes">({items.length})</span>
               </div>
               <div className="u-wrap-8">
                 {items.map(item => (

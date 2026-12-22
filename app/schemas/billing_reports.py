@@ -100,36 +100,6 @@ class InvoiceSummaryOut(BaseModel):
 
 # ── Report / Import / ITSM output schemas ─────────────────────────────────────
 
-class ImportTemplateOut(BaseModel):
-    entity_type: str
-    columns: List[str]
-    example: List[List[str]] = []
-    instructions: str
-
-
-class ImportValidationErrorOut(BaseModel):
-    row: int
-    field: str
-    error: str
-
-
-class ImportValidateOut(BaseModel):
-    valid: bool
-    total_rows: int
-    errors: List[ImportValidationErrorOut] = []
-    warnings: List[str] = []
-    preview: List[Dict[str, Any]] = []
-
-
-class ImportExecuteOut(BaseModel):
-    job_id: str
-    status: str
-    total: int
-    succeeded: int
-    failed: int
-    errors: List[Dict[str, Any]] = []
-
-
 class SlaTicketMiniOut(BaseModel):
     id: str
     number: Optional[str] = None
@@ -194,6 +164,8 @@ class SlaPauseResumeOut(BaseModel):
 
 
 class ImportJobHistoryOut(BaseModel):
+    """Un trabajo del historial de importaciones (PENDIENTE 99: los de la importación desde Excel; los antiguos de
+    la CSV retirada siguen con su tipo en inglés: projects, tasks, users, imputations, expenses)."""
     id: str
     entity_type: str
     filename: Optional[str] = None
@@ -203,7 +175,13 @@ class ImportJobHistoryOut(BaseModel):
     failed_rows: int
     started_at: Optional[str] = None
     completed_at: Optional[str] = None
-    #: Filas que no entraron: `{row, field, error}` (las primeras 50).
+    #: Quién importó (su nombre; nunca su identificador).
+    created_by_name: Optional[str] = None
+    #: Cuántos de cada cosa se dieron de alta (clientes, contactos, personas, proyectos, tareas, activos,
+    #: imputaciones, gastos) y cuántas filas ya existían.
+    creados: Dict[str, int] = {}
+    repetidas: int = 0
+    #: Filas que no entraron: `{row, field, code, params, error}` (como mucho `IMPORTAR_ERRORES_EN_HISTORIAL`).
     errors: List[dict] = []
 
 

@@ -1,5 +1,5 @@
 /* BiDashboardCollabPanel.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
-.bidacopa-row-1 {
+.bidacopa-envoltorio {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -7,36 +7,36 @@
   gap: var(--space-3);
   flex-wrap: wrap;
 }
-.bidacopa-box-1 {
+.bidacopa-titulo-panel {
   font-size: var(--text-md);
   font-weight: 700;
   color: var(--text-1);
   margin: 0;
 }
-.bidacopa-row-2 {
+.bidacopa-fila-formulario {
   display: flex;
   gap: var(--space-2);
   margin-bottom: var(--space-3);
 }
-.bidacopa-stack-1 {
+.bidacopa-pila-compacta {
   display: flex;
   flex-direction: column;
   gap: var(--space-1-5);
   max-height: 360px;
   overflow-y: auto;
 }
-.bidacopa-row-4 {
+.bidacopa-fila-elemento {
   display: flex;
   align-items: flex-start;
   gap: var(--space-2);
 }
-.bidacopa-txt-1 {
+.bidacopa-texto-comentario {
   font-size: var(--text-sm);
   color: var(--text-1);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.bidacopa-row-5 {
+.bidacopa-nota-elemento {
   font-size: var(--text-xs);
   color: var(--text-3);
   margin-top: var(--space-1);
@@ -44,45 +44,37 @@
   gap: var(--space-2);
   flex-wrap: wrap;
 }
-.bidacopa-row-6 {
+.bidacopa-tarjeta-fila-ajustable {
   display: flex;
   flex-flow: row wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
 }
-.bidacopa-row-7 {
+.bidacopa-fila-formulario-comentario {
   display: flex;
   gap: var(--space-2);
   margin-bottom: var(--space-3);
   flex-wrap: wrap;
 }
-.bidacopa-row-8 {
-  background: transparent;
-  border: none;
-  cursor: pointer;
-  color: var(--text-3);
-  padding: var(--space-1);
-  display: inline-flex;
-}
-.bidacopa-row-9 {
+.bidacopa-tarjeta-extremos {
   display: flex;
   flex-direction: row;
   justify-content: space-between;
   align-items: flex-start;
   gap: var(--space-3);
 }
-.bidacopa-txt-2 {
+.bidacopa-titulo-comentario {
   font-size: var(--text-sm);
   font-weight: 700;
   color: var(--text-1);
 }
-.bidacopa-box-2 {
+.bidacopa-descripcion-panel {
   font-size: var(--text-xs);
   color: var(--text-2);
   margin-top: var(--space-1);
 }
-.bidacopa-row-10 {
+.bidacopa-nota-comentario {
   font-size: var(--text-xs);
   color: var(--text-3);
   margin-top: var(--space-1);
@@ -90,7 +82,7 @@
   align-items: center;
   gap: var(--space-1);
 }
-.bidacopa-row-11 {
+.bidacopa-cabecera-comentario {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -98,7 +90,7 @@
   gap: var(--space-2);
   flex-wrap: wrap;
 }
-.bidacopa-row-12 {
+.bidacopa-tarjeta-comentario {
   display: flex;
   flex-direction: row;
   justify-content: space-between;

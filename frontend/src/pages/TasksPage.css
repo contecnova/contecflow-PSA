@@ -58,7 +58,6 @@
   border-radius: var(--radius-md); padding: 1px var(--space-2); font-weight: 400;
 }
 .tsk-col-count--over { background: var(--danger-bg); color: var(--danger); font-weight: 700; }
-.tsk-wip-btn { background: none; border: none; color: var(--text-2); cursor: pointer; font-size: var(--text-2xs); padding: 0; font-family: inherit; }
 .tsk-quick-add {
   display: flex; align-items: center; gap: var(--space-1-5);
   width: 100%; margin-top: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--surface-4); border-radius: var(--radius-md);
@@ -66,7 +65,9 @@
 }
 .tsk-quick-add:hover { background: var(--surface-3); color: var(--text-1); }
 input.tsk-quick-add-input { margin-top: var(--space-2); width: 100%; box-sizing: border-box; }
-.tsk-wip-btn:focus-visible, .tsk-quick-add:focus-visible, .tsk-list-row:focus-visible, .tsk-mcard:focus-visible {
+.tsk-quick-add:focus-visible,
+.tsk-list-row:focus-visible,
+.tsk-mcard:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 2px;
 }
 
@@ -115,7 +116,6 @@ input.tsk-quick-add-input { margin-top: var(--space-2); width: 100%; box-sizing:
 .tsk-cf-name { font-size: var(--text-xs); color: var(--text-2); font-weight: 600; margin-bottom: var(--space-1); }
 .tsk-cf-value { font-size: var(--text-base); color: var(--text-1); }
 
-
 /* ── Formularios (panel y alta) ── */
 .tsk-input {
   width: 100%; background: var(--surface-3); border: 1px solid var(--surface-4); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3);
@@ -152,7 +152,6 @@ input.tsk-quick-add-input { margin-top: var(--space-2); width: 100%; box-sizing:
   border-radius: var(--radius-md); font-size: var(--text-sm); color: var(--text-2);
 }
 .tsk-readonly > span { display: inline-flex; align-items: center; gap: var(--space-1-5); }
-
 
 /* ── Comentarios ── */
 .tsk-comments { margin-bottom: var(--space-4); display: flex; flex-direction: column; gap: var(--space-3); }

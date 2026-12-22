@@ -5,7 +5,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { openConfirmGlobal } from '../../context/ConfirmContext'
 import { useToast } from '../../context/ToastContext'
 import { clientExtApi, clientsApi, contractsApi, type ClientContact, type Contract, licensesApi } from '../../services/api'
-import { Button, Spinner, EmptyState, Modal, PieDeModal, Pulsable, IconButton, Select, Checkbox, useErroresDeCampo, Input } from '../../components/ui'
+import { Button, Spinner, EmptyState, Modal, PieDeModal, Pulsable, IconButton, Select, Checkbox, useErroresDeCampo, Input, StatusBadge } from '../../components/ui'
 import { fmtCurrency, fmtDate, extractErr } from '../../utils/helpers'
 import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
@@ -63,7 +63,7 @@ export function ProjectsTab({ cid }: { cid: string }) {
 
   return (
     <div>
-      <div className="clpata-box-1">
+      <div className="clpata-envoltorio">
         {traducir('clients.un_proyecto_solo_puede_estar_vinculado_a')}
       </div>
 
@@ -76,14 +76,14 @@ export function ProjectsTab({ cid }: { cid: string }) {
 
       {showLink && (
         <div className="ds-card clpata-panel">
-          <div className="clpata-box-2">{traducir('clients.proyectos_disponibles_para_vincular')}</div>
+          <div className="clpata-titulo-proyectos">{traducir('clients.proyectos_disponibles_para_vincular')}</div>
           {loadingAvail ? <Spinner /> : unlinked.length === 0 ? <EmptyState compacto title={traducir('clients.no_hay_proyectos_disponibles_sin_cliente_asignado')} /> : (
             unlinked.map(p => (
-              <div key={p.id} className="ds-card ds-card--compacto clpata-row-1">
+              <div key={p.id} className="ds-card ds-card--compacto clpata-tarjeta-fila">
                 <div>
-                  <span className="clpata-box-4">{p.code}</span>
+                  <span className="clpata-codigo-proyecto">{p.code}</span>
                   <span className="u-base-600">{p.name}</span>
-                  <span className="clpata-box-28 clients-page-tabs-etiqueta-dinamica" style={{ '--clients-page-tabs-background': alpha((statusColor[p.status] || 'var(--text-2)'), '20'), '--clients-page-tabs-color': statusColor[p.status] || 'var(--text-2)' } as CSSProperties}>
+                  <span className="clpata-etiqueta-contacto clients-page-tabs-etiqueta-dinamica" style={{ '--clients-page-tabs-background': alpha((statusColor[p.status] || 'var(--text-2)'), '20'), '--clients-page-tabs-color': statusColor[p.status] || 'var(--text-2)' } as CSSProperties}>
                     {statusLabel[p.status] || p.status}
                   </span>
                 </div>
@@ -101,11 +101,11 @@ export function ProjectsTab({ cid }: { cid: string }) {
       ) : (
         linked.map(p => (
           <div key={p.id} className="ds-card ds-card--compacto clpata-panel2">
-            <div className="clpata-row-2">
+            <div className="clpata-cabecera-fila">
               <div>
-                <div className="clpata-row-3">
+                <div className="clpata-fila-cabecera">
                   <span className="u-md-700"><EnlaceAFicha tipo="proyecto" id={p.id} codigo={p.code} nombre={p.name} /></span>
-                  <span className="clpata-box-29 clients-page-tabs-etiqueta-dinamica" style={{ '--clients-page-tabs-background': alpha((statusColor[p.status] || 'var(--text-2)'), '20'), '--clients-page-tabs-color': statusColor[p.status] || 'var(--text-2)' } as CSSProperties}>
+                  <span className="clpata-etiqueta-estado clients-page-tabs-etiqueta-dinamica" style={{ '--clients-page-tabs-background': alpha((statusColor[p.status] || 'var(--text-2)'), '20'), '--clients-page-tabs-color': statusColor[p.status] || 'var(--text-2)' } as CSSProperties}>
                     {statusLabel[p.status] || p.status}
                   </span>
                 </div>
@@ -191,12 +191,12 @@ export function ContactsTab({ cid }: { cid: string }) {
       ) : ordenados.map(ct => (
         <div key={ct.id} className="ds-card ds-card--compacto clpata-panel3">
           <div className="u-row-center-12">
-            <div className="clpata-row-14 clients-page-tabs-etiqueta-dinamica" style={{ '--clients-page-tabs-background': alpha((roleColor[ct.role] || 'var(--text-2)'), '20'), '--clients-page-tabs-color': roleColor[ct.role] || 'var(--text-2)' } as CSSProperties}>
+            <div className="clpata-icono-modulo clients-page-tabs-etiqueta-dinamica" style={{ '--clients-page-tabs-background': alpha((roleColor[ct.role] || 'var(--text-2)'), '20'), '--clients-page-tabs-color': roleColor[ct.role] || 'var(--text-2)' } as CSSProperties}>
               {ct.full_name?.charAt(0) || '?'}
             </div>
             <div>
               <div className="u-md-700">{ct.full_name}
-                {ct.is_primary && <span className="clpata-box-7">{traducir('clicontactos.principal')}</span>}
+                {ct.is_primary && <StatusBadge className="clpata-etiqueta-principal" kind="accent" caps={false}>{traducir('clicontactos.principal')}</StatusBadge>}
                 {ct.portal_active === true && <span className="clpata-portal">{traducir('clicontactos.portal')}</span>}
                 {ct.portal_active === false && <span className="clpata-portal clpata-portal--off">{ct.portal_archived ? traducir('portalacc.portal_archivado') : traducir('clicontactos.portal_desactivado')}</span>}
               </div>
@@ -204,7 +204,7 @@ export function ContactsTab({ cid }: { cid: string }) {
             </div>
           </div>
           <div className="u-row-center-8">
-            <span className="clpata-box-30 clients-page-tabs-etiqueta-dinamica" style={{ '--clients-page-tabs-background': alpha((roleColor[ct.role] || 'var(--text-2)'), '15'), '--clients-page-tabs-color': roleColor[ct.role] || 'var(--text-2)' } as CSSProperties}>
+            <span className="clpata-etiqueta-estado-mediana clients-page-tabs-etiqueta-dinamica" style={{ '--clients-page-tabs-background': alpha((roleColor[ct.role] || 'var(--text-2)'), '15'), '--clients-page-tabs-color': roleColor[ct.role] || 'var(--text-2)' } as CSSProperties}>
               {roles.find(r => r.id === ct.role)?.label || ct.role}
             </span>
             {ct.phone && <span className="u-text2-sm clpata-ico"><Phone size={14} aria-hidden="true" />{ct.phone}</span>}
@@ -306,7 +306,7 @@ export function LicensesTab({ cid }: { cid: string }) {
 
   return (
     <div>
-      <div className="clpata-row-5">
+      <div className="clpata-fila-entre-extremos">
         <div className="u-text2-base">{traducir('clientstabs.n_licencias_vinculadas', { n: linked.length })}</div>
         <Button onClick={() => setShowLink(true)} size="sm" icon={<Link2 />}>{traducir('clientstabs.mas_vincular_licencia')}</Button>
       </div>
@@ -324,10 +324,10 @@ export function LicensesTab({ cid }: { cid: string }) {
               {l.expiry_date && ` · ${traducir('clientstabs.vence', { fecha: fmtDate(l.expiry_date) })}`}
               {l.annual_cost && ` · ${traducir('clientstabs.importe_anual', { importe: fmtCurrency(l.annual_cost, l.currency || monedaEmpresa) })}`}
             </div>
-            {l.notes && <div className="clpata-box-9">{l.notes}</div>}
+            {l.notes && <div className="clpata-nota-cursiva">{l.notes}</div>}
           </div>
           <div className="u-row-center-8">
-            <span className="clpata-box-29 clients-page-tabs-etiqueta-dinamica" style={{ '--clients-page-tabs-background': alpha((statusCol[l.status] || 'var(--text-2)'), '15'), '--clients-page-tabs-color': statusCol[l.status] || 'var(--text-2)' } as CSSProperties}>{etiquetaCodigo(traducir, 'estado', l.status)}</span>
+            <span className="clpata-etiqueta-estado clients-page-tabs-etiqueta-dinamica" style={{ '--clients-page-tabs-background': alpha((statusCol[l.status] || 'var(--text-2)'), '15'), '--clients-page-tabs-color': statusCol[l.status] || 'var(--text-2)' } as CSSProperties}>{etiquetaCodigo(traducir, 'estado', l.status)}</span>
             <IconButton onClick={() => openConfirmGlobal({ message: traducir('clientstabs.confirmar_desvincular', { nombre: l.name || '' }), onConfirm: () => unlink(l.link_id), danger: true })} className="clpata-del" ariaLabel={traducir('clientstabs.desvincular_elemento', { nombre: l.name || '' })}><Unlink size={14} /></IconButton>
           </div>
         </div>
@@ -383,7 +383,7 @@ export function ContractsTab({ cid }: { cid: string }) {
 
   return (
     <div>
-      <div className="clpata-row-5">
+      <div className="clpata-fila-entre-extremos">
         <div className="u-text2-base">{traducir('clientstabs.n_contratos_vinculados', { n: linked.length })}</div>
         <Button onClick={() => setShowLink(true)} size="sm" icon={<Link2 />}>{traducir('clientstabs.mas_vincular_contrato')}</Button>
       </div>
@@ -401,7 +401,7 @@ export function ContractsTab({ cid }: { cid: string }) {
             </div>
           </div>
           <div className="u-row-center-8">
-            <span className="clpata-box-29 clients-page-tabs-etiqueta-dinamica" style={{ '--clients-page-tabs-background': alpha((statusCol[c.status] || 'var(--text-2)'), '15'), '--clients-page-tabs-color': statusCol[c.status] || 'var(--text-2)' } as CSSProperties}>{etiquetaCodigo(traducir, 'estado', c.status)}</span>
+            <span className="clpata-etiqueta-estado clients-page-tabs-etiqueta-dinamica" style={{ '--clients-page-tabs-background': alpha((statusCol[c.status] || 'var(--text-2)'), '15'), '--clients-page-tabs-color': statusCol[c.status] || 'var(--text-2)' } as CSSProperties}>{etiquetaCodigo(traducir, 'estado', c.status)}</span>
             {c.link_id && <IconButton onClick={() => openConfirmGlobal({ message: traducir('clientstabs.confirmar_desvincular', { nombre: c.title || '' }), onConfirm: () => unlink(c.link_id ?? ''), danger: true })} className="clpata-del" ariaLabel={traducir('clientstabs.desvincular_elemento', { nombre: c.title || '' })}><Unlink size={14} /></IconButton>}
           </div>
         </div>

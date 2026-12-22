@@ -16,7 +16,7 @@ import { extractErr, fmtDateTime } from '../../utils/helpers'
 import { useListaDeUsuarios } from '../../hooks/useListas'
 import { GENERIC_ERROR_FALLBACK } from '../../constants/errors'
 import { Sparkles } from 'lucide-react'
-import { Button, Modal, Select, useErroresDeCampo, Input, Textarea } from '../../components/ui'
+import { Button, Modal, Select, useErroresDeCampo, Input, Textarea, PieDeModal, Aviso } from '../../components/ui'
 import AIInlineEditor from '../../components/AIInlineEditor'
 import DateInput from '../../components/ui/DateInput'
 import { useFormValidation } from '../../hooks/useFormValidation'
@@ -356,7 +356,7 @@ export default function CreateTicketModal({ onClose, onCreated }: ModalProps) {
           ].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </Select>
 
-        <div className="crtimo-row-1">
+        <div className="crtimo-envoltorio">
           <div className="crtimo-sugerida">
             <span className="u-text2-sm">{traducir('createticket.prioridad_sugerida')}</span>
             <PBadge v={suggestedPrio} />
@@ -376,9 +376,9 @@ export default function CreateTicketModal({ onClose, onCreated }: ModalProps) {
         </div>
 
         {routingHint && (
-          <div className="crtimo-box-2">
+          <Aviso tono="info" className="ui-rejilla-campos__ancho">
             {traducir('createticketmodal.hint_de_routing_aplicado')} {Object.entries(routingHint).map(([k, v]) => `${etiquetaDeCampo(k)}: ${valorDePista(k, v)}`).join(' · ')}
-          </div>
+          </Aviso>
         )}
 
         {visibleDynamicFields.map((f) => (
@@ -441,33 +441,33 @@ export default function CreateTicketModal({ onClose, onCreated }: ModalProps) {
         <Input error={campos.de('requester_name')} label={traducir('sd_cfg.req_name')} id={`${idPrefix}-req-name`} aria-label={traducir('sd_cfg.req_name')} value={solicitante.nombre} onChange={e => { campos.limpiar('requester_name'); setSolicitante(s => ({ ...s, nombre: e.target.value })) }} />
         <Input error={campos.de('requester_email')} label={traducir('sd_cfg.req_email')} id={`${idPrefix}-req-email`} aria-label={traducir('sd_cfg.req_email')} type="email" value={solicitante.correo} onChange={e => { campos.limpiar('requester_email'); setSolicitante(s => ({ ...s, correo: e.target.value })) }} />
         {!solicitante.correo.trim() && (
-          <div className="crtimo-box-3">{traducir('sd_cfg.req_hint')}</div>
+          <div className="crtimo-ayuda-requisitos">{traducir('sd_cfg.req_hint')}</div>
         )}
 
-        <div className="crtimo-row-2">
+        <PieDeModal className="ui-rejilla-campos__ancho">
           {administraSd && <Button variant="secondary" onClick={() => setWizardOpen(true)}>{t('createticket.wizard_campos')}</Button>}
           <Button variant="secondary" onClick={onClose}>{t('common.cancel')}</Button>
           <Button onClick={submit} disabled={isPending} loading={isPending}>
             {t('service_desk.ticket_create_btn')}
           </Button>
-        </div>
+        </PieDeModal>
       </div>
 
       <Modal open={administraSd && wizardOpen} onClose={() => setWizardOpen(false)} title={traducir('createticketmodal.wizard_de_campos_dinamicos')} size="lg">
         {wizardStep === 1 && (
-          <div className="crtimo-grid-2">
+          <div className="crtimo-rejilla-simple">
             {dynamicFormRules && <EditorDeCamposDinamicos reglas={dynamicFormRules} />}
             <div className="u-text2-sm">
               {traducir('createticketmodal.pega_csv_con_cabeceras_para_generar_campos')}
             </div>
             <Textarea aria-label={traducir('createticketmodal.pega_csv_con_cabeceras_para_generar_campos')} value={csvText} onChange={(e) => setCsvText(e.target.value)} placeholder={'campo_a,campo_b\nvalor1,valor2'} inputClassName="campo-form create-ticket-modal-extenso" />
-            <div className="crtimo-row-3">
+            <div className="crtimo-fila-extremos">
               <div className="u-text3-xs">{traducir('createticketmodal.tambien_puedes_restaurar_snapshots_previos')}</div>
               <Button onClick={() => previewImport.mutate()} disabled={!csvText.trim()} loading={previewImport.isPending}>{traducir('dataplatform.previsualizar')}</Button>
             </div>
-            <div className="crtimo-grid-3">
+            <div className="crtimo-rejilla-separada">
               {dynamicHistory.slice(0, 5).map((h) => (
-                <div key={h.snapshot_id} className="crtimo-row-4">
+                <div key={h.snapshot_id} className="crtimo-fila-instantanea">
                   <div className="u-text2-xs">
                     {fmtDateTime(h.created_at)}{h.reason ? ` · ${h.reason}` : ''}
                   </div>
@@ -479,11 +479,11 @@ export default function CreateTicketModal({ onClose, onCreated }: ModalProps) {
         )}
 
         {wizardStep === 2 && (
-          <div className="crtimo-grid-4">
+          <div className="crtimo-rejilla-simple">
             <div className="u-text2-sm">{traducir('createticketmodal.previsualizacion_de_campos_detectados')}</div>
-            <div className="crtimo-box-4">
+            <div className="crtimo-lista-desplazable">
               {generatedFields.map((f, idx) => (
-                <div key={`${f.id}-${idx}`} className="crtimo-grid-5">
+                <div key={`${f.id}-${idx}`} className="crtimo-rejilla-linea">
                   <Input aria-label={traducir('createticket.etiqueta_campo_n', { n: idx + 1 })} value={f.label || ''} onChange={(e) => {
                     const v = [...generatedFields]
                     v[idx] = { ...v[idx], label: e.target.value }
@@ -507,10 +507,10 @@ export default function CreateTicketModal({ onClose, onCreated }: ModalProps) {
                 </div>
               ))}
             </div>
-            <div className="crtimo-row-5">
+            <PieDeModal>
               <Button variant="secondary" onClick={() => setWizardStep(1)}>{traducir('createticketmodal.atras')}</Button>
               <Button onClick={() => applyImport.mutate()} loading={applyImport.isPending}>{traducir('createticketmodal.aplicar_importacion')}</Button>
-            </div>
+            </PieDeModal>
           </div>
         )}
       </Modal>

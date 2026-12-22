@@ -1,46 +1,39 @@
 /* SeguirPresupuesto.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
-.segupres-stack-1 {
+.segupres-envoltorio {
   display: inline-flex;
   flex-direction: column;
   min-width: 0;
 }
-.segupres-stack-2 {
+.segupres-pila-secciones {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
   min-width: 0;
 }
-.segupres-grid-1 {
+.segupres-rejilla-indicadores {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr));
   gap: var(--space-3);
 }
-.segupres-row-1 {
+.segupres-fila-ajustable {
   display: flex;
   gap: var(--space-2);
   align-items: center;
   flex-wrap: wrap;
   justify-content: space-between;
 }
-.segupres-row-3 {
-  display: flex;
-  margin: var(--space-2) 0;
-  height: 8px;
-  border-radius: var(--radius-full);
-  background: var(--surface-3);
-  overflow: hidden;
-}
-.segupres-row-4 {
+.segupres-barra-apilada { margin: var(--space-2) 0; }
+.segupres-fila-leyenda {
   display: flex;
   gap: var(--space-4);
   flex-wrap: wrap;
 }
-.segupres-box-1 {
+.segupres-titulo-cierre-mensual {
   font-size: var(--text-sm);
   font-weight: 700;
   margin-bottom: var(--space-2);
 }
-.segupres-row-5 {
+.segupres-elemento-leyenda {
   display: inline-flex;
   gap: var(--space-1-5);
   align-items: center;
@@ -50,64 +43,62 @@
   border-radius: var(--radius-full);
   padding: var(--space-0-5) var(--space-1) var(--space-0-5) var(--space-3);
 }
-.segupres-box-2 {
+.segupres-titulo-desviaciones {
   font-size: var(--text-sm);
   font-weight: 700;
   margin-bottom: var(--space-1);
 }
-.segupres-box-3 {
+.segupres-ayuda-desviaciones {
   font-size: var(--text-xs);
   color: var(--text-3);
   margin-bottom: var(--space-2);
 }
-.segupres-row-6 {
+.segupres-fila-pedido {
   display: flex;
   gap: var(--space-2);
   flex-wrap: wrap;
   align-items: end;
 }
-.segupres-box-4 {
+.segupres-columna-concepto {
   flex: 1 1 200px;
   min-width: 0;
   font-size: var(--text-sm);
 }
-.segupres-row-7 {
+.segupres-fila-pedidos {
   display: flex;
   gap: var(--space-2);
   flex-wrap: wrap;
   align-items: end;
   margin-bottom: var(--space-2);
 }
-.segupres-box-5 {
+.segupres-titulo-detalle-real {
   font-size: var(--text-sm);
   font-weight: 700;
   flex: 1 1 160px;
 }
-.segupres-box-6 {
+.segupres-tabla-fija {
   width: 100%;
   border-collapse: collapse;
   table-layout: fixed;
 }
-.segupres-box-7 {
+.segupres-columna-importe {
   width: 110px;
 }
-.segupres-box-8 {
-  padding: var(--space-1-5) var(--space-1);
+.segupres-celda {
   border-bottom: 1px solid var(--surface-2);
   overflow-wrap: anywhere;
   font-size: var(--text-sm);
 }
-.segupres-box-9 {
-  padding: var(--space-1-5) var(--space-1);
+.segupres-celda-total {
   font-weight: 700;
   font-size: var(--text-sm);
 }
-.segupres-box-10 {
+.segupres-ayuda-pedidos {
   font-size: var(--text-xs);
   color: var(--text-3);
   margin: var(--space-0-5) 0 var(--space-3);
 }
-.segupres-row-8 {
+.segupres-fila-fase {
   display: flex;
   gap: var(--space-2);
   flex-wrap: wrap;
@@ -115,75 +106,61 @@
   border-top: 1px solid var(--surface-3);
   padding-top: var(--space-2);
 }
-.segupres-box-11 {
+.segupres-columna-detalle {
   flex: 1 1 200px;
   min-width: 0;
   font-size: var(--text-sm);
   overflow-wrap: anywhere;
 }
-.segupres-row-9 {
+.segupres-grupo-iconos {
   display: flex;
   gap: var(--space-1);
 }
-.segupres-row-10 {
+.segupres-grupo-compacto {
   display: flex;
   gap: var(--space-1);
   flex-wrap: wrap;
   align-items: center;
 }
-.segupres-stack-3 {
+.segupres-pila-bloques {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
   min-width: 0;
 }
-.segupres-row-11 {
+.segupres-fila-resumen {
   display: flex;
   gap: var(--space-4);
   flex-wrap: wrap;
   font-size: var(--text-sm);
 }
-.segupres-row-12 {
+.segupres-elemento-estado {
   display: inline-flex;
   gap: var(--space-1-5);
   align-items: center;
 }
-.segupres-row-13 {
+.segupres-fila-base {
   display: flex;
   gap: var(--space-2);
   align-items: baseline;
   flex-wrap: wrap;
 }
-.segupres-box-12 {
+.segupres-nombre-fila {
   flex: 1 1 180px;
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.segupres-row-14 {
-  display: flex;
-  height: 6px;
-  border-radius: var(--radius-full);
-  background: var(--surface-3);
-  overflow: hidden;
-}
-.segupres-txt-1 {
+.segupres-aviso-advertencia {
   font-size: var(--text-xs);
   color: var(--warning);
 }
-
-.segupres-box-13 {
-  background: var(--warning);
-}
-.segupres-txt-2 {
+.segupres-texto-desviacion {
   font-size: var(--text-xs);
 }
-.segupres-box-14 {
+.segupres-punto-leyenda {
   width: 10px;
   height: 10px;
   border-radius: var(--radius-full);
-}
-.segupres-box-15 {
-  background: var(--surface-4);
 }
 
 .segupres-caja {
@@ -247,11 +224,7 @@
 .seguir-presupuesto-valor-coloreado {
   color: var(--seguir-presupuesto-color);
 }
-.seguir-presupuesto-barra-ancho-dinamico {
-  width: var(--seguir-presupuesto-width);
-}
 .seguir-presupuesto-celda-cifra {
-  padding: var(--space-1-5) var(--space-1);
   border-bottom: 1px solid var(--surface-2);
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -260,7 +233,6 @@
   font-size: var(--text-sm);
 }
 .seguir-presupuesto-celda-cifra-fuerte {
-  padding: var(--space-1-5) var(--space-1);
   text-align: right;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
@@ -273,18 +245,8 @@
 .seguir-presupuesto-fila-borde-dinamico {
   border-left: var(--seguir-presupuesto-border-left);
 }
-.seguir-presupuesto-barra-relleno {
-  width: var(--seguir-presupuesto-width);
-  background: var(--seguir-presupuesto-background);
-}
 .seguir-presupuesto-plan-excedido {
   color: var(--danger);
-}
-.seguir-presupuesto-barra-peligro {
-  background: var(--danger);
-}
-.seguir-presupuesto-barra-acento {
-  background: var(--accent);
 }
 .seguir-presupuesto-plan-dentro {
   color: var(--success);

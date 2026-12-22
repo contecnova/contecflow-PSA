@@ -10,15 +10,15 @@
 
 /* Matriz */
 .skl-matrix { border-collapse: separate; border-spacing: 2px; font-size: var(--text-xs); }
-.skl-matrix__corner { padding: var(--space-2) var(--space-3); text-align: left; color: var(--text-2); min-width: 150px; position: sticky; left: 0; background: var(--surface-2); z-index: calc(var(--z-content) + 1); }
-.skl-matrix__corner--blank { padding: 0; min-width: 0; }
-.skl-matrix__skill { padding: var(--space-1) var(--space-1-5); color: var(--text-2); text-align: center; min-width: 70px; max-width: 80px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.skl-matrix__corner { text-align: left; color: var(--text-2); min-width: 150px; position: sticky; left: 0; background: var(--surface-2); z-index: calc(var(--z-content) + 1); }
+.skl-matrix__corner--blank { min-width: 0; }
+.skl-matrix__skill { color: var(--text-2); text-align: center; min-width: 70px; max-width: 80px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .skl-matrix__rot { transform: rotate(-35deg); transform-origin: bottom left; height: 60px; display: flex; align-items: flex-end; }
-.skl-matrix__catcell { padding: var(--space-0-5) var(--space-1); text-align: center; }
+.skl-matrix__catcell { text-align: center; }
 .skl-matrix__cat { display: flex; justify-content: center; color: var(--text-2); }
-.skl-matrix__user { padding: var(--space-1) var(--space-3); position: sticky; left: 0; background: var(--surface-2); z-index: var(--z-content); border-bottom: 1px solid var(--surface-4); text-align: left; font-weight: inherit; }
+.skl-matrix__user { position: sticky; left: 0; background: var(--surface-2); z-index: var(--z-content); border-bottom: 1px solid var(--surface-4); text-align: left; font-weight: inherit; }
 .skl-matrix__name { font-size: var(--text-sm); font-weight: 600; }
-.skl-matrix__cell { padding: var(--space-0-5); text-align: center; border-bottom: 1px solid color-mix(in srgb, var(--surface-4) 13%, transparent); }
+.skl-matrix__cell { text-align: center; border-bottom: 1px solid color-mix(in srgb, var(--surface-4) 13%, transparent); }
 .skl-level {
   width: 28px; height: 28px; border-radius: var(--radius-sm); margin: auto;
   display: flex; align-items: center; justify-content: center;

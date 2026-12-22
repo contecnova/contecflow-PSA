@@ -361,6 +361,29 @@ def _exigir_cupo_de_usuarios(user_data: dict, pertenencias, current_user, db: Se
         exigir_cupo(db, org_id, "users")
 
 
+def guardar_usuario(db: Session, user: Optional[User] = None) -> None:
+    """Escribe el alta o el cambio de un usuario; correo o nombre de usuario ya usados → 409.
+
+    Las comprobaciones previas solo ven a las personas de la empresa de la sesión (RLS):
+    si el correo es de alguien de **otra** empresa, lo frena el índice único al escribir.
+    Antes eso salía como `IntegrityError` (500); ahora es el mismo 409 sin decir de quién
+    es (PENDIENTE 99). Se escribe en un punto de guardado para no perder la transacción.
+    """
+    from sqlalchemy.exc import IntegrityError
+    try:
+        with db.begin_nested():
+            if user is not None:
+                db.add(user)
+            db.flush()
+    except IntegrityError as exc:
+        texto = str(getattr(exc, "orig", exc)).lower()
+        if "email" in texto:
+            raise error(409, "email_ya_registrado", detail="Email ya registrado") from None
+        if "username" in texto:
+            raise error(409, "usuario_ya_existe", detail="Username ya existe") from None
+        raise
+
+
 def create_user_record(payload, current_user, db: Session):
     """Da de alta un usuario, con sus pertenencias a organizaciones."""
     _exigir_usuario_y_correo_libres(payload, db)
@@ -380,8 +403,7 @@ def create_user_record(payload, current_user, db: Session):
     if payload.password:
         user.hashed_password = get_password_hash(payload.password)
 
-    db.add(user)
-    db.flush()
+    guardar_usuario(db, user)
     if pertenencias:
         _sync_user_memberships(user, pertenencias, db)
     # Fase 4 de licencias y hardware: el kit de alta que le corresponde, para que
@@ -633,6 +655,7 @@ def update_user_record(user_id: str, payload, current_user, db: Session):
     if cambia_de_organizacion:
         _sincronizar_organizaciones(user, payload_org_id, payload_org_ids, db)
 
+    guardar_usuario(db)
     _auditar_campos_sensibles(db, current_user, user, antes)
     db.commit()
     # Auditoria 2026-08. Si el `PATCH` ha movido al usuario a otra organizacion,

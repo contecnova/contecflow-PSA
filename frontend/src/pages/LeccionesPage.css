@@ -22,7 +22,7 @@
   color: var(--accent);
 }
 
-.lecc-label-2 {
+.lecc-titulo-leccion {
   display: block;
   font-weight: 600;
   overflow: hidden;
@@ -30,18 +30,18 @@
   white-space: nowrap;
 }
 
-.lecc-label-3 {
+.lecc-contador-usos {
   font-variant-numeric: tabular-nums;
   color: var(--text-2);
 }
 
-.lecc-box-2 {
+.lecc-aviso-pendientes {
   padding: var(--space-3) var(--space-3);
   font-size: var(--text-xs);
   color: var(--text-3);
 }
 
-.lecc-row-2 {
+.lecc-fila-origen {
   display: flex;
   align-items: center;
   gap: var(--space-3);
@@ -50,16 +50,7 @@
   font-size: var(--text-sm);
 }
 
-.lecc-card-2 {
-  font-size: var(--text-xs);
-  color: var(--text-2);
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-full);
-  padding: 1px var(--space-2);
-  white-space: nowrap;
-}
-
-.lecc-label-4 {
+.lecc-titulo-pendiente {
   flex: 1;
   min-width: 0;
   overflow: hidden;
@@ -67,7 +58,7 @@
   white-space: nowrap;
 }
 
-.lecc-label-5 {
+.lecc-etiqueta-casilla {
   display: inline-flex;
   gap: var(--space-1-5);
   align-items: center;
@@ -92,7 +83,7 @@
   font-family: inherit;
 }
 
-.lecc-label-6 {
+.lecc-plazo {
   font-size: var(--text-xs);
   min-width: 80px;
   text-align: right;
@@ -104,13 +95,13 @@
   gap: var(--space-3);
 }
 
-.lecc-grid-2 {
+.lecc-rejilla-secciones {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
   gap: var(--space-3);
 }
 
-.lecc-card-3 {
+.lecc-seccion-borde {
   border: 1px solid var(--surface-4);
   border-radius: var(--radius-md);
   padding: var(--space-4);
@@ -121,7 +112,7 @@
   font-size: var(--text-sm);
 }
 
-.lecc-grid-3 {
+.lecc-fila-categoria {
   display: grid;
   grid-template-columns: 130px 1fr 40px;
   gap: var(--space-2);
@@ -130,25 +121,12 @@
   margin-bottom: var(--space-1-5);
 }
 
-.lecc-card-4 {
-  height: 8px;
-  border-radius: var(--radius-xs);
-  background: var(--surface-3);
-}
-
-.lecc-card-5 {
-  display: block;
-  height: 8px;
-  border-radius: var(--radius-xs);
-  background: var(--accent);
-}
-
-.lecc-label-7 {
+.lecc-numero-derecha {
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 
-.lecc-btn-2 {
+.lecc-boton-leccion {
   display: flex;
   gap: var(--space-2);
   width: 100%;
@@ -210,9 +188,6 @@
 }
 .lecciones-page-valor-coloreado {
   color: var(--lecciones-page-color);
-}
-.lecciones-page-barra-dinamica {
-  width: var(--lecciones-page-width);
 }
 .lecciones-page-selector-filtro {
   background: var(--surface-1);

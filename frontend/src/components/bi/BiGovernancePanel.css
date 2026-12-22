@@ -1,22 +1,22 @@
 /* BiGovernancePanel.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
-.bigopa-box-1 {
+.bigopa-tarjeta-resumen {
   display: block;
 }
-.bigopa-row-1 {
+.bigopa-cabecera-panel {
   display: flex;
   align-items: center;
   justify-content: space-between;
   margin-bottom: var(--space-3);
   gap: var(--space-2);
 }
-.bigopa-txt-1 {
+.bigopa-rotulo-tarjeta {
   font-size: var(--text-2xs);
   font-weight: 700;
   color: var(--text-3);
 
   letter-spacing: 0.06em;
 }
-.bigopa-row-2 {
+.bigopa-fila-extremos {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -25,19 +25,19 @@
   border-top: 1px solid var(--surface-4);
   font-size: var(--text-sm);
 }
-.bigopa-row-3 {
+.bigopa-fila-metadatos {
   font-size: var(--text-xs);
   color: var(--text-3);
   display: flex;
   align-items: center;
   gap: var(--space-1-5);
 }
-.bigopa-grid-1 {
+.bigopa-rejilla-resumen {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
   gap: var(--space-3);
 }
-.bigopa-row-4 {
+.bigopa-fila-entre-extremos {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -45,59 +45,54 @@
   gap: var(--space-3);
   flex-wrap: wrap;
 }
-.bigopa-box-2 {
+.bigopa-titulo-panel {
   font-size: var(--text-md);
   font-weight: 700;
   color: var(--text-1);
   margin: 0;
 }
-.bigopa-grid-2 {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
-  gap: var(--space-3);
-}
-.bigopa-row-6 {
+.bigopa-casilla-fila {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   font-size: var(--text-sm);
 }
-.bigopa-row-7 {
+.bigopa-fila-acciones {
   display: flex;
   gap: var(--space-2);
   margin-top: var(--space-3);
 }
-.bigopa-box-3 {
+.bigopa-nota-panel {
   font-size: var(--text-xs);
   color: var(--text-3);
   margin-top: var(--space-3);
 }
-.bigopa-row-8 {
+.bigopa-fila-filtros {
   display: flex;
   align-items: flex-end;
   gap: var(--space-3);
   flex-wrap: wrap;
   margin-bottom: var(--space-3);
 }
-.bigopa-box-4 {
+.bigopa-columna-estrecha {
   min-width: 100px;
 }
-.bigopa-box-5 {
+.bigopa-columna-flexible {
   flex: 1 1 200px;
 }
-.bigopa-stack-2 {
+.bigopa-lista-desplazable {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
   max-height: 480px;
   overflow-y: auto;
 }
-.bigopa-box-6 {
+.bigopa-rotulo-columna {
   font-size: var(--text-xs);
   color: var(--text-3);
   margin-bottom: var(--space-1);
 }
-.bigopa-row-9 {
+.bigopa-tarjeta-fila {
   display: flex;
   flex-direction: row;
   align-items: center;
@@ -105,30 +100,30 @@
   font-size: var(--text-xs);
   color: var(--text-2);
 }
-.bigopa-box-7 {
+.bigopa-texto-truncado {
   flex: 1;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.bigopa-box-8 {
+.bigopa-valor-tabular {
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
   flex-shrink: 0;
 }
-.bigopa-box-9 {
+.bigopa-valor-fijo {
   color: var(--text-3);
   flex-shrink: 0;
 }
 
-.bigopa-box-10 {
+.bigopa-texto-derecha-destacado {
   color: var(--text-1);
   font-weight: 600;
   text-align: right;
   max-width: 60%;
 }
-.bigopa-txt-2 {
+.bigopa-valor-negrita {
   font-weight: 700;
 }
 

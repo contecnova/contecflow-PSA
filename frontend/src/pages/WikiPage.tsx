@@ -287,7 +287,7 @@ function PageModal({ spaceId, parentId, editPage, onClose }: { spaceId?: string;
                 </Pulsable>
               ))}
             </div>
-            <Pulsable type="button" onClick={()=>setTplStep(false)} className="wk-link-btn">{traducir('wiki.continuar_sin_plantilla')}</Pulsable>
+            <Button variant="link" onClick={()=>setTplStep(false)}>{traducir('wiki.continuar_sin_plantilla')}</Button>
           </div>
         )}
         {!tplStep && <>

@@ -31,6 +31,8 @@ import { useCatalogo } from '../hooks/useCatalogo'
 import { CamposInternos } from './clients/CamposInternos'
 import { DocumentosDeFicha } from '../components/documentos/ExploradorDeDocumentos'
 import { FORM_INTERNO_VACIO, datosInternos, formInternoDe, sinCamposInternos } from './internos/logica'
+import BotonImportar from '../components/importar/BotonImportar'
+import { useAuth } from '../context/AuthContext'
 import './ClientsPage.css'
 import type { Client as ClienteDeLaApi } from '../services/api/tipos'
 
@@ -155,6 +157,7 @@ function CamposEmpresa({ idBase, t, form, onCampo, errorDe, opcionesSector, opci
 
 // ── Página principal ──────────────────────────────────────────────────────────
 export default function ClientsPage(): JSX.Element {
+  const { puede } = useAuth()
   const idCampo = useId()
   const t = useAppT()
   const toast = useToast()
@@ -316,6 +319,8 @@ export default function ClientsPage(): JSX.Element {
                 </Pulsable>
               ))}
             </div>
+            {/* PENDIENTE 99: la regla del alta de clientes (admin y PM), no `clientes.gestionar` */}
+            {puede('clientes.dirigir') && <BotonImportar tipo="clientes" />}
             {newClientButton}
           </div>
         }

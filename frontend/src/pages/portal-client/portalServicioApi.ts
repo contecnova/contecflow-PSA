@@ -7,6 +7,7 @@
 import { registrarServiceWorker } from '../../pwa/serviceWorker'
 import { CLIENT_API } from './portalClientContext'
 import type { PortalBranding } from './PortalShell'
+import { srcDeLaApi } from '../../services/api/urls'
 
 const B = '/portal/servicio'
 const D = <T,>(p: Promise<{ data: unknown }>) => p.then(r => r.data as T)
@@ -201,7 +202,8 @@ export function conMarca<T extends PortalBranding>(branding: T | null | undefine
   return {
     ...(branding ?? {}),
     brand_name: marca.app_name || branding?.brand_name,
-    logo_url: marca.logo_url || branding?.logo_url,
+    // PENDIENTE 96: el logotipo subido llega como ruta de la API del portal (`/api/v1/portal/servicio/marca/logotipo`).
+    logo_url: srcDeLaApi(marca.logo_url) || branding?.logo_url,
     primary_color: marca.primary_color || branding?.primary_color,
   } as T
 }

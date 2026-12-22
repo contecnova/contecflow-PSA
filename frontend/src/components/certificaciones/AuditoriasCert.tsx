@@ -170,7 +170,7 @@ function NuevoHallazgo({ auditoria, onClose }: { auditoria: Auditoria; onClose: 
   return (
     <Modal open title={t('cert.hallazgo_nuevo')} subtitle={auditoria.codigo} onClose={onClose} size="lg" cambiosSinGuardar={!!h.titulo}>
       <div className="u-stack-12">
-        <div className="cert-rejilla">
+        <div className="ui-rejilla-campos">
           <SelectRico label={t('cert.tipo')} valor={h.tipo} onChange={v => set('tipo', v)}
             opciones={TIPOS_HALLAZGO.map(x => ({ valor: x, etiqueta: t(`cert.estado_${x}`) }))} />
           <SelectRico label={t('cert.control')} valor={h.control_id} onChange={v => set('control_id', v)} opciones={[

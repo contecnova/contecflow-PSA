@@ -1,5 +1,5 @@
 /* LangSelector.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
-.langsele-box-1 {
+.langsele-boton-selector {
   position: relative;
   padding: var(--space-1-5) var(--space-2);
   cursor: pointer;

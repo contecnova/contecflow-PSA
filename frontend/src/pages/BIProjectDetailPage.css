@@ -47,9 +47,7 @@
 .bipd-members td.bipd-num { color: var(--text-2); font-variant-numeric: tabular-nums; }
 .bipd-members tr.is-clickable { cursor: pointer; }
 .bipd-members tr.is-selected { background: var(--accent-muted); }
-.bipd-member-btn {
-  background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit;
-  cursor: pointer; text-align: left; border-radius: var(--radius-xs);
+.bipd-member-btn { text-align: left; border-radius: var(--radius-xs);
 }
 
 /* 16-11-2026 (pasada de diseño): periodo en barra de filtros (select), KPIs del kit. */

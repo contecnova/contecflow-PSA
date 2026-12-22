@@ -1,12 +1,12 @@
 /* PortalUI.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
-.portui-row-1 {
+.portui-envoltorio {
   display: flex;
   min-height: 100vh;
   background: var(--surface-0);
   color: var(--text-1);
   font-family: var(--font-sans, "Inter", system-ui, sans-serif);
 }
-.portui-box-1 {
+.portui-logo-cabecera {
   width: 32px;
   height: 32px;
   border-radius: var(--radius-md);
@@ -14,7 +14,7 @@
   border: 1px solid var(--surface-4);
   flex-shrink: 0;
 }
-.portui-box-2 {
+.portui-nombre-marca {
   font-size: var(--text-md);
   font-weight: 800;
   color: var(--text-1);
@@ -23,25 +23,25 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.portui-box-3 {
+.portui-lema-marca {
   font-size: var(--text-xs);
   color: var(--text-3);
 
   letter-spacing: 0.07em;
   margin-top: var(--space-0-5);
 }
-.portui-sp-1 {
+.portui-cabecera-menu-espaciada {
   padding: var(--space-3) var(--space-4) var(--space-1-5);
 }
-.portui-box-4 {
+.portui-buscador-menu {
   position: relative;
 }
-.portui-box-6 {
+.portui-navegacion {
   flex: 1;
   padding: var(--space-2) var(--space-3) var(--space-3);
   overflow-y: auto;
 }
-.portui-box-7 {
+.portui-titulo-grupo-menu {
   font-size: var(--text-2xs, 10px);
   font-weight: 700;
   color: var(--text-3);
@@ -49,28 +49,28 @@
   letter-spacing: 0.09em;
   padding: var(--space-1-5) var(--space-3);
 }
-.portui-box-8 {
+.portui-etiqueta-elemento-menu {
   flex: 1;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.portui-box-9 {
+.portui-pie-menu {
   padding: var(--space-3);
   border-top: 1px solid var(--surface-4);
 }
-.portui-row-2 {
+.portui-fila-marca {
   display: flex;
   gap: var(--space-3);
   align-items: center;
   padding: var(--space-1-5) var(--space-2);
   margin-bottom: var(--space-1);
 }
-.portui-box-10 {
+.portui-bloque-nombre-cliente {
   overflow: hidden;
   flex: 1;
 }
-.portui-box-11 {
+.portui-nombre-cliente {
   font-size: var(--text-sm);
   font-weight: 700;
   color: var(--text-1);
@@ -78,47 +78,22 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.portui-box-12 {
+.portui-resumen-proyectos {
   font-size: var(--text-xs);
   color: var(--text-3);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.portui-row-3 {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  background: transparent;
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  color: var(--text-2);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  cursor: pointer;
-  font-family: inherit;
-}
-.portui-row-4 {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  border: 1px solid var(--surface-4);
-  border-radius: var(--radius-md);
-  padding: var(--space-2);
-  color: var(--text-2);
-  cursor: pointer;
-}
-.portui-stack-1 {
+.ui-btn.portui-salir { width: 100%; justify-content: flex-start; }
+.icon-button.portui-desplegar-menu { display: flex; margin-inline: auto; }
+.portui-columna-principal {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
 }
-.portui-row-5 {
+.portui-barra-superior {
   height: 56px;
   display: flex;
   align-items: center;
@@ -130,7 +105,7 @@
   top: 0;
   z-index: calc(var(--z-content) + 3);
 }
-.portui-box-13 {
+.portui-boton-menu-movil {
   display: none;
   background: transparent;
   border: none;
@@ -138,13 +113,13 @@
   color: var(--text-2);
   padding: var(--space-1);
 }
-.portui-txt-1 {
+.portui-lema-menu {
   font-size: var(--text-xs);
   color: var(--text-3);
 
   letter-spacing: 0.07em;
 }
-.portui-box-14 {
+.portui-titulo-marca {
   font-size: var(--text-md-em);
   font-weight: 700;
   color: var(--text-1);
@@ -153,21 +128,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.portui-row-6 {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  background: var(--accent);
-  border: none;
-  border-radius: var(--radius-md);
-  color: var(--on-accent-light);
-  cursor: pointer;
-  font-weight: 700;
-  line-height: 1;
-}
-.portui-box-15 {
+.icon-button.portui-crear { background: var(--accent); border-color: var(--accent); color: var(--on-accent-light); }
+.portui-contenido-principal {
   flex: 1;
   /* PENDIENTE 91: sin la burbuja flotante del asistente (ahora es un icono de la barra superior), el mismo
      margen abajo que a los lados. */
@@ -177,30 +139,30 @@
 /* 24-11-2026 (paso 1): cabecera estándar del portal (PortalPageHeader) con las mismas medidas que
    la del operador (PageHeader): separación por token, caja de icono de 36 px y acciones que bajan
    de línea en pantalla estrecha. */
-.portui-box-16 {
+.portui-cabecera-pagina {
   margin-bottom: var(--space-6);
   padding-bottom: var(--space-5);
   border-bottom: 1px solid var(--surface-4);
 }
-.portui-row-8 {
+.portui-fila-titulo {
   display: flex;
   gap: var(--space-1-5);
   align-items: center;
   margin-bottom: var(--space-2);
   flex-wrap: wrap;
 }
-.portui-txt-2 {
+.portui-separador-miga {
   color: var(--text-4);
   font-size: var(--text-xs);
 }
-.portui-row-9 {
+.portui-cabecera-pagina-fila {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-4);
   flex-wrap: wrap;
 }
-.portui-row-10 {
+.portui-icono-tarjeta {
   width: 36px;
   height: 36px;
   border-radius: var(--radius-md);
@@ -212,7 +174,7 @@
   color: var(--accent);
   flex-shrink: 0;
 }
-.portui-box-17 {
+.portui-titulo-pagina {
   font-size: var(--text-xl-em);
   font-weight: 700;
   color: var(--text-1);
@@ -220,129 +182,65 @@
   line-height: 1.2;
   margin: 0;
 }
-.portui-row-11 {
+.portui-fila-miga {
   display: flex;
   align-items: center;
   gap: var(--space-1-5);
   font-size: var(--text-sm);
   color: var(--text-2);
 }
-.portui-row-12 {
+.portui-icono-miga {
   opacity: 0.7;
   display: inline-flex;
 }
-.portui-row-13 {
+.portui-acciones-cabecera {
   display: flex;
   gap: var(--space-2);
   align-items: center;
   flex-shrink: 0;
   flex-wrap: wrap;
 }
-.portui-row-14 {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: var(--space-3);
-}
-.portui-txt-3 {
-  font-size: var(--text-sm);
-  color: var(--text-2);
-  font-weight: 500;
-}
-.portui-sp-2 {
+.portui-pie-pagina {
   margin-top: auto;
   padding-top: var(--space-3);
 }
-.portui-row-15 {
+.portui-cabecera-seccion {
   display: flex;
   align-items: center;
   justify-content: space-between;
   margin-bottom: var(--space-3);
   gap: var(--space-3);
 }
-.portui-txt-4 {
+.portui-titulo-tarjeta {
   font-size: var(--text-md-em);
   font-weight: 700;
   color: var(--text-1);
 }
-.portui-row-16 {
-  display: flex;
-  gap: var(--space-1);
-  border-bottom: 1px solid var(--surface-4);
-  margin-bottom: var(--space-5);
-  flex-wrap: wrap;
-}
-.portui-stack-2 {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: var(--space-12) var(--space-6);
-  text-align: center;
-  background: var(--surface-2);
-  border: 1px dashed var(--surface-4);
-  border-radius: var(--radius-lg);
-}
-.portui-row-17 {
-  width: 48px;
-  height: 48px;
-  border-radius: var(--radius-lg);
-  background: var(--accent-muted);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--accent);
-  margin-bottom: var(--space-4);
-}
-.portui-box-18 {
-  font-size: var(--text-md-em);
-  font-weight: 700;
-  color: var(--text-1);
-  margin-bottom: var(--space-1-5);
-}
-.portui-box-19 {
-  font-size: var(--text-sm);
-  color: var(--text-2);
-  max-width: 460px;
-  line-height: 1.5;
-}
-.portui-sp-3 {
-  margin-top: var(--space-4);
-}
-.portui-box-20 {
+.portui-pie-grafico {
   font-size: var(--text-xs);
   color: var(--text-3);
   margin-top: var(--space-1);
   text-align: right;
 }
-.portui-box-21 {
-  display: inline-block;
-  width: 12px;
-  height: 12px;
-  border: 2px solid currentcolor;
-  border-top-color: transparent;
-  border-radius: 50%;
-  animation: portalspin 0.7s linear infinite;
-}
-.portui-row-18 {
+.portui-cabecera-tarjeta {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
   margin-bottom: var(--space-5);
   gap: var(--space-4);
 }
-.portui-box-22 {
+.portui-titulo-seccion {
   font-size: var(--text-lg);
   font-weight: 700;
   color: var(--text-1);
   margin: 0;
 }
-.portui-box-23 {
+.portui-subtitulo-seccion {
   font-size: var(--text-sm);
   color: var(--text-2);
   margin: var(--space-1) 0 0;
 }
-.portui-stack-4 {
+.portui-capa-centrada {
   position: absolute;
   inset: 0;
   display: flex;
@@ -350,36 +248,30 @@
   align-items: center;
   justify-content: center;
 }
-.portui-txt-6 {
+.portui-cifra-centro {
   font-size: var(--text-xl-em);
   font-weight: 800;
   color: var(--text-1);
   font-variant-numeric: tabular-nums;
 }
-.portui-row-21 {
+.portui-fila-leyenda {
   display: flex;
   justify-content: space-between;
   font-size: var(--text-xs);
   margin-bottom: var(--space-1);
 }
-.portui-txt-7 {
+.portui-etiqueta-leyenda {
   color: var(--text-2);
   font-weight: 600;
 }
-.portui-box-24 {
-  height: 5px;
-  border-radius: var(--radius-full);
-  background: var(--surface-4);
-  overflow: hidden;
-}
 
-.portui-row-22 {
+.portui-cabecera-menu {
   border-bottom: 1px solid var(--surface-4);
   display: flex;
   align-items: center;
   gap: var(--space-3);
 }
-.portui-row-23 {
+.portui-icono-elemento-menu {
   width: 32px;
   height: 32px;
   border-radius: var(--radius-md);
@@ -391,7 +283,7 @@
   font-weight: 800;
   color: var(--on-accent-light);
 }
-.portui-box-25 {
+.portui-boton-colapsar {
   background: transparent;
   border: none;
   cursor: pointer;
@@ -399,7 +291,7 @@
   padding: var(--space-1);
   flex-shrink: 0;
 }
-.portui-row-24 {
+.portui-elemento-menu {
   width: 100%;
   display: flex;
   align-items: center;
@@ -414,7 +306,7 @@
   position: relative;
   transition: background 0.12s, color 0.12s;
 }
-.portui-box-26 {
+.portui-migas-etiqueta {
   font-size: var(--text-xs);
   font-weight: 600;
 
@@ -425,109 +317,66 @@
   cursor: pointer;
   font-family: inherit;
 }
-.portui-txt-8 {
+.portui-miga-texto {
   font-size: var(--text-xs);
   font-weight: 600;
 
   letter-spacing: 0.06em;
 }
-.portui-box-27 {
+.portui-descripcion-pagina {
   font-size: var(--text-base);
   color: var(--text-2);
   margin: var(--space-2) 0 0;
   font-weight: 400;
 }
-.portui-row-25 {
+.portui-meta-pagina {
   display: flex;
   gap: var(--space-4);
   margin-top: var(--space-3);
   flex-wrap: wrap;
 }
-.portui-row-26 {
-  width: 30px;
-  height: 30px;
-  border-radius: var(--radius-md);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.portui-txt-9 {
+.portui-valor-tendencia-pequeno {
   font-size: var(--text-xs);
   font-weight: 700;
 }
-.portui-box-28 {
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1;
-  margin-bottom: var(--space-1-5);
-}
-.portui-row-27 {
-  background: transparent;
-  border: none;
-  padding: var(--space-2) var(--space-4);
-  cursor: pointer;
-  font-family: inherit;
-  font-size: var(--text-sm);
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  transition: color 0.15s, border-color 0.15s;
-}
-.portui-box-29 {
-  font-size: var(--text-2xs, 10px);
-  font-weight: 700;
-  padding: 1px var(--space-2);
-  border-radius: var(--radius-full);
-}
-.portui-box-30 {
-  background: var(--surface-4);
-  border-radius: var(--radius-full);
-  overflow: hidden;
-}
-.portui-box-31 {
-  height: 100%;
-  border-radius: var(--radius-full);
-  transition: width 0.6s;
-}
-.portui-box-32 {
+.portui-dialogo {
   background: var(--surface-2);
   border: 1px solid var(--surface-4);
   border-radius: var(--radius-xl);
   padding: var(--space-6);
   width: 100%;
 }
-.portui-row-28 {
+.portui-tarjeta-kpi {
   padding: var(--space-3) var(--space-4);
   display: flex;
   align-items: center;
   gap: var(--space-3);
   margin-bottom: var(--space-4);
 }
-.portui-row-29 {
+.portui-tendencia {
   flex-shrink: 0;
   display: inline-flex;
 }
-.portui-txt-10 {
+.portui-valor-tendencia {
   font-size: var(--text-sm);
   font-weight: 700;
 }
-.portui-box-33 {
+.portui-imagen-posicionada {
   position: relative;
   flex-shrink: 0;
 }
-.portui-txt-11 {
+.portui-valor-numerico {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
-.portui-box-35 {
+.portui-marca-punto {
   /* 24-11-2026: solo coloca la marca (tamaño y color: `Contador punto` del kit). */
   position: absolute;
   top: 4px;
   right: 4px;
 }
-.portui-row-30 {
+.portui-avatar-cliente {
   width: 32px;
   height: 32px;
   border-radius: 50%;
@@ -540,7 +389,7 @@
   font-weight: 800;
   color: var(--on-accent-light);
 }
-.portui-row-32 {
+.portui-avatar-cliente-degradado {
   width: 32px;
   height: 32px;
   border-radius: 50%;
@@ -604,11 +453,11 @@
   flex-shrink: 0;
 }
 /* 16-11-2026 (pasada de diseño): hover por CSS (antes se tocaba el estilo en JS). */
-.portui-row-24.portal-ui-enlace-inactivo:hover {
+.portui-elemento-menu.portal-ui-enlace-inactivo:hover {
   background: var(--surface-2);
   color: var(--text-1);
 }
-.portui-row-6:hover { opacity: 0.85; }
+.icon-button.portui-crear:hover:not(:disabled) { background: var(--accent); color: var(--on-accent-light); opacity: 0.85; }
 /* 24-11-2026: margen de las pestañas retirado; usan el estándar del kit (Tabs.css, GUIA §7.1). */
 .ds-card.portal-ui-kpi { display: flex; flex-direction: column; }
 /* PortalInput / PortalSelect / PortalTextarea */
@@ -635,13 +484,6 @@
 }
 .portal-ui-tendencia-coloreada {
   color: var(--portal-ui-color);
-}
-.portal-ui-alto-dinamico {
-  height: var(--portal-ui-height);
-}
-.portal-ui-barra-dinamica {
-  width: var(--portal-ui-width);
-  background: var(--portal-ui-background);
 }
 .portal-ui-ancho-maximo-dinamico {
   max-width: var(--portal-ui-max-width);
@@ -708,4 +550,4 @@
 /* <<< estilos-en-linea */
 /* PENDIENTE 94 (E, 21-12-2026): foco del campo del portal en la hoja (antes, onFocus/onBlur desde JS): el anillo es
    el del kit y el borde, `--accent-border-strong`. */
-.uiinde-box-18.ui-campo-borde.portal-input:focus { border-color: var(--accent-border-strong); }
+.uiinde-campo-texto.ui-campo-borde.portal-input:focus { border-color: var(--accent-border-strong); }

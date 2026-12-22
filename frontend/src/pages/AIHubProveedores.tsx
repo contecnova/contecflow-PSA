@@ -5,7 +5,7 @@ import { useToast } from '../context/ToastContext'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { aiProvidersApi } from '../services/api'
 import type { ProveedorIa as AiProvider, ModeloDelCatalogoIa as CatalogModel, EntradaCatalogoIa as CatalogEntry, CatalogoIa as ProviderCatalog } from '../services/api/tipos-grc'
-import { Button, Modal, Drawer, Pulsable, Select, Checkbox, Input, IconButton } from '../components/ui'
+import { Button, Modal, Drawer, Pulsable, Select, Checkbox, Input, IconButton, PieDeModal } from '../components/ui'
 import { sanitizeUrl } from '../utils/security'
 import { useAppT } from '../i18n/AppLangContext'
 import { Cpu, X, Plug, ExternalLink, CheckCircle2, XCircle } from 'lucide-react'
@@ -214,8 +214,8 @@ export function ProviderModal({ provider, catalog, onClose }: { provider: Partia
 
       </form>
         </div>
-        {/* Fixed footer */}
-        <div className="aih-drawer-foot">
+        {/* Pie fijo del panel (fuera de la zona que se desplaza) */}
+        <PieDeModal className="aih-drawer-foot">
           <Button variant="secondary" onClick={onClose} type="button">{t('common.cancel')}</Button>
           <Button variant="secondary" type="button" onClick={() => { void probarSinGuardar() }} disabled={probando || !form.provider} loading={probando}>
             {t('aihub.test_without_saving')}
@@ -223,7 +223,7 @@ export function ProviderModal({ provider, catalog, onClose }: { provider: Partia
           <Button onClick={() => mutate(form)} disabled={isPending || !form.name || !form.provider} loading={isPending}>
             {isPending ? t('common.saving') : isEdit ? t('ai.save_changes') : t('ai.add_provider_action')}
           </Button>
-        </div>
+        </PieDeModal>
     </Drawer>
   )
 }
@@ -271,9 +271,9 @@ export function TestModal({ provider, onClose }: { provider: AiProvider; onClose
           )}
         </div>
       )}
-      <div className="aih-foot">
+      <PieDeModal>
         <Button variant="secondary" onClick={onClose}>{t('common.close')}</Button>
-      </div>
+      </PieDeModal>
     </Modal>
   )
 }

@@ -25,7 +25,7 @@ export type { PathId, QueryParams, ApiError } from './_core'
 export { default } from './_core'
 // Clientes por dominio (PENDIENTE 72, G): nombre a nombre para que Rollup deje fuera lo que el arranque no usa.
 export { alertsApi, wsApi } from './alertasYWs'
-export { approvalsApi, uatApi, dashboardApi, sprintsApi, epicsApi, risksApi, okrsApi, pipelineApi, deliverablesApi, customFieldsApi, projectChangesApi, portfolioApi, projectSprintsApi, projectWorkflowsApi, sprintPlansApi, templatesApi, issueTypesApi, governanceApi, epicDependenciesApi, taskDependenciesApi, smartScheduleApi, importApi, gitApi, searchApi } from './gestionProyectos'
+export { approvalsApi, uatApi, dashboardApi, sprintsApi, epicsApi, risksApi, okrsApi, pipelineApi, deliverablesApi, customFieldsApi, projectChangesApi, portfolioApi, projectSprintsApi, projectWorkflowsApi, sprintPlansApi, templatesApi, issueTypesApi, governanceApi, epicDependenciesApi, taskDependenciesApi, smartScheduleApi, gitApi, searchApi } from './gestionProyectos'
 export { rateCardsApi, milestonesApi, forecastApi, contractsApi, expensesApi, invoicesApi, recurringInvoicesApi, accountingApi, currencyApi, revenueRecognitionApi, profitabilityApi, esignApi, scenariosApi, contractsAIApi, oracleApi, billingSmartMatchApi, userCostsApi } from './finanzasContratos'
 export { imputationsApi, trainingApi, absencesApi, timesheetsApi, skillsApi, npsApi, performanceApi, capacityApi, organizationsApi, mentionsApi, permissionsApi, mfaApi, burnoutRiskApi } from './personasTiempo'
 export type { Absence, FiltroDeTimesheets, FiltroDeTimesheetsDelEquipo } from './personasTiempo'

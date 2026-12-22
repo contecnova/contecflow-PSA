@@ -1,10 +1,10 @@
 /* ResourceHeatmap.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
 /* 16-11-2026: rejilla .ds-grid-stats con KpiCard; aquí solo el margen. */
-.resoheat-grid-1 {
+.resoheat-rejilla-indicadores {
   margin-bottom: var(--space-5);
 }
 
-.resoheat-row-1 {
+.resoheat-barra-herramientas {
   display: flex;
   gap: var(--space-3);
   margin-bottom: var(--space-4);
@@ -12,15 +12,15 @@
   flex-wrap: wrap;
 }
 
-.resoheat-box-4 {
+.resoheat-tarjeta-margen {
   margin-bottom: var(--space-5);
 }
-.resoheat-box-5 {
+.resoheat-titulo-tarjeta {
   font-size: var(--text-base);
   font-weight: 700;
   margin-bottom: var(--space-3);
 }
-.resoheat-grid-2 {
+.resoheat-fila-recurso {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr) 190px 72px 80px auto;
   gap: var(--space-3);
@@ -30,11 +30,11 @@
   align-items: center;
   font-size: var(--text-sm);
 }
-.resoheat-txt-1 {
+.resoheat-horas-totales {
   font-weight: 700;
 }
 
-.resoheat-box-14 {
+.resoheat-etiqueta-carga {
   font-size: var(--text-xs);
   font-weight: 700;
   padding: var(--space-0-5) var(--space-1-5);

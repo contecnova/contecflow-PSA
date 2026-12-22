@@ -1,4 +1,4 @@
-import { useAppName } from '../../hooks/useAppName'
+import { useAppName, useLogotipo } from '../../hooks/useAppName'
 import React, { type CSSProperties, lazy, Suspense, useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { createPortal } from 'react-dom'
@@ -163,13 +163,13 @@ function ShortcutsModal({ onClose, text, puedeIr }: { onClose: () => void; text:
         {SHORTCUTS.filter(s => !s.ruta || puedeIr(s.ruta)).map((s, i) => (
           <div key={i} className="shortcut-row">
             <span className="u-text2-sm">{text[s.labelKey]}</span>
-            <div className="layo-row-1">
+            <div className="layo-envoltorio">
               {s.keys.map((k, j) => <span key={j} className="kbd">{k === '⌘' && !ES_MAC ? 'Ctrl' : k}</span>)}
             </div>
           </div>
         ))}
       </div>
-      <div className="layo-box-2">
+      <div className="layo-pie-menu">
         {text.shortcuts_hint} <span className="kbd">?</span> {text.shortcuts_hint_suffix}
       </div>
     </Modal>
@@ -200,7 +200,7 @@ function NavItem({ item, collapsed, alertCount, approvalCount, t }: NavItemProps
                    : 'peligro'
   const displayLabel = getNavLabel(item.to || '', item.label, t)
   return (
-    <div className="layo-box-3">
+    <div className="layo-contenedor-relativo">
       {/* Verificación 16-11-2026: el nombre se cortaba («Flujos de estado de
           proyecto») y /settings seguía marcado en /settings/*. Ahora el nombre
           pasa a dos líneas si no cabe (nunca se corta, en ningún idioma) y una
@@ -213,11 +213,11 @@ function NavItem({ item, collapsed, alertCount, approvalCount, t }: NavItemProps
           isActive ? 'nav-enlace--activo' : '',
         ].filter(Boolean).join(' ')}
       >
-        <span className="layo-row-2">
+        <span className="layo-icono-fijo">
           {item.icon}
-          {collapsed && <Contador n={badge} tono={tonoBadge} punto className="layo-box-20" />}
+          {collapsed && <Contador n={badge} tono={tonoBadge} punto className="layo-marca-punto" />}
         </span>
-        {!collapsed && <span className="layo-box-4">{displayLabel}</span>}
+        {!collapsed && <span className="layo-etiqueta-elemento">{displayLabel}</span>}
         {!collapsed && <Contador n={badge} tono={tonoBadge} />}
       </NavLink>
     </div>
@@ -304,13 +304,13 @@ function NavGroup({ group, collapsed, alertCount, approvalCount, t, panel, open,
     const claseIcono = ['nav-enlace', 'nav-enlace--plegado', 'nav-cat-plegada__icono',
       (isAnyChildActive || enPanel) ? 'nav-enlace--activo' : ''].filter(Boolean).join(' ')
     const icono = (
-      <span className="layo-row-2">
+      <span className="layo-icono-fijo">
         {group.icon}
-        <Contador n={conAviso ? 1 : 0} tono="peligro" punto className="layo-box-20" />
+        <Contador n={conAviso ? 1 : 0} tono="peligro" punto className="layo-marca-punto" />
       </span>
     )
     return (
-      <div ref={groupRef} className="layo-sp-1 nav-cat-plegada"
+      <div ref={groupRef} className="layo-grupo-plegado nav-cat-plegada"
         onPointerEnter={abrir} onPointerLeave={cerrarLuego}>
         {panel ? (
           <NavLink to={panel} data-disparador="" className={claseIcono} title={groupLabel}
@@ -330,7 +330,7 @@ function NavGroup({ group, collapsed, alertCount, approvalCount, t, panel, open,
             capa y lo tapaban columnas de las páginas (p. ej. la del chat). */}
         {hoverOpen && createPortal(
           <div ref={flyoutRef} id={idDesplegable} role="group" aria-label={groupLabel}
-            className="nav-hover-preview layo-box-23 layout-posicion-superior" style={{ '--layout-top': px(hoverTop - 4) } as CSSProperties}
+            className="nav-hover-preview layo-vista-previa-menu layout-posicion-superior" style={{ '--layout-top': px(hoverTop - 4) } as CSSProperties}
             onPointerEnter={abrir} onPointerLeave={cerrarLuego}
           >
             <div className="nav-hover-title">{groupLabel}</div>
@@ -340,7 +340,7 @@ function NavGroup({ group, collapsed, alertCount, approvalCount, t, panel, open,
               <NavLink key={item.to} to={item.to || '#'} onClick={() => setHoverOpen(false)} onKeyDown={alTeclado} onBlur={alSalirElFoco}
                 className={({ isActive }) => `nav-hover-item${isActive ? ' nav-hover-item--activo' : ''}`}
               >
-                <span className="layo-row-3">{item.icon}</span>
+                <span className="layo-icono-elemento">{item.icon}</span>
                 <span>{itemLabel}</span>
               </NavLink>
               )
@@ -353,12 +353,12 @@ function NavGroup({ group, collapsed, alertCount, approvalCount, t, panel, open,
   }
 
   const lista = (
-    <div className={`layo-grid-1 ${open ? 'layout-grupo-desplegado' : 'layout-grupo-plegado'}`} id={`nav-group-${group.id}`}>
-      <div className="layo-box-7">
-        <div className="layo-stack-2">
+    <div className={`layo-grupo-desplegable ${open ? 'layout-grupo-desplegado' : 'layout-grupo-plegado'}`} id={`nav-group-${group.id}`}>
+      <div className="layo-contenido-plegable">
+        <div className="layo-lista-elementos">
           {visibleItems.map((item, idx) =>
             item.divider
-              ? <div key={'div-' + idx} className="layo-box-8" />
+              ? <div key={'div-' + idx} className="layo-separador-menu" />
               : <NavItem key={item.to} item={item} collapsed={false} alertCount={alertCount} approvalCount={approvalCount} t={t} />
           )}
         </div>
@@ -368,13 +368,13 @@ function NavGroup({ group, collapsed, alertCount, approvalCount, t, panel, open,
 
   if (!panel) {
     return (
-      <div className="layo-sp-2">
-        <IconButton ariaLabel={String(groupLabel)} title={String(groupLabel)} className={`layo-row-17 ${isAnyChildActive ? 'layout-icono-activo' : 'layout-icono-apagado'}`} onClick={onToggle} aria-expanded={open} aria-controls={`nav-group-${group.id}`}
+      <div className="layo-elemento-con-margen">
+        <IconButton ariaLabel={String(groupLabel)} title={String(groupLabel)} className={`layo-boton-grupo ${isAnyChildActive ? 'layout-icono-activo' : 'layout-icono-apagado'}`} onClick={onToggle} aria-expanded={open} aria-controls={`nav-group-${group.id}`}
         >
-          <span className="layo-row-4">{group.icon}</span>
+          <span className="layo-icono-grupo">{group.icon}</span>
           <span className="u-flex1">{groupLabel}</span>
           {!open && realVisible.length > 0 && (
-            <span className="layo-box-6">{realVisible.length}</span>
+            <span className="layo-contador">{realVisible.length}</span>
           )}
           <ChevronRight size={12} className={`layout-chevron-grupo ${open ? 'layout-chevron-abierto' : 'layout-chevron-cerrado'}`} />
         </IconButton>
@@ -384,7 +384,7 @@ function NavGroup({ group, collapsed, alertCount, approvalCount, t, panel, open,
   }
 
   return (
-    <div className="layo-sp-2">
+    <div className="layo-elemento-con-margen">
       <div className={`nav-cat ${isAnyChildActive || enPanel ? 'nav-cat--activa' : ''}`}>
         {/* 24-11-2026: el nombre del grupo pliega y despliega igual que la flecha.
             Desplegado: pliega sin navegar. Plegado: despliega y abre su panel
@@ -392,10 +392,10 @@ function NavGroup({ group, collapsed, alertCount, approvalCount, t, panel, open,
         <NavLink to={panel} end className="nav-cat__enlace" title={traducir('menu_personal.ir_al_panel', { nombre: groupLabel })}
           aria-expanded={open} aria-controls={`nav-group-${group.id}`}
           onClick={e => { if (open) e.preventDefault(); onToggle() }}>
-          <span className="layo-row-4">{group.icon}</span>
+          <span className="layo-icono-grupo">{group.icon}</span>
           <span className="u-flex1">{groupLabel}</span>
         </NavLink>
-        {!open && <span className="layo-box-6">{realVisible.length}</span>}
+        {!open && <span className="layo-contador">{realVisible.length}</span>}
         <IconButton ariaLabel={traducir(open ? 'menu_personal.plegar' : 'menu_personal.desplegar', { nombre: groupLabel })}
           aria-expanded={open} aria-controls={`nav-group-${group.id}`} className="nav-cat__flecha" onClick={onToggle}>
           <ChevronRight size={12} className={`layout-chevron-grupo ${open ? 'layout-chevron-abierto' : 'layout-chevron-cerrado'}`} />
@@ -560,21 +560,21 @@ function TopAppBar({ onSearchOpen, onAiToggle, aiOpen, onChatToggle, chatOpen, c
       {botonMenu}
       <Breadcrumbs items={breadcrumbs.map(({ label, to }) => ({ label, to: to ?? undefined }))} />
       <div className="app-topbar-center">
-        <Pulsable onClick={onSearchOpen} title={text.global_search_title} aria-label={text.open_global_search} className="layo-row-6">
+        <Pulsable onClick={onSearchOpen} title={text.global_search_title} aria-label={text.open_global_search} className="layo-buscador-barra">
           <Search size={12} />
           <span className="app-topbar-texto u-flex1">{text.search_placeholder}</span>
-          <span className="app-topbar-texto layo-box-9">⌘K</span>
+          <span className="app-topbar-texto layo-atajo-teclado">⌘K</span>
         </Pulsable>
       </div>
       <div className="app-topbar-right">
-        <IconButton onClick={onQuickCreate}
+        <IconButton onClick={onQuickCreate} variante="caja"
           title={traducir('layout.crear_nuevo')}
           ariaLabel={traducir('layout.crear_nuevo_2')}
-          className="layo-row-7"
+          className="layo-boton-crear"
         >
-          <Plus size={16} />
+          <Plus />
         </IconButton>
-        <Pulsable className={`layo-row-18 layout-boton-redondeado layout-boton-ia${aiOpen ? ' layout-boton-ia--activo' : ''}`} onClick={onAiToggle} title={text.ai_title} aria-label={text.open_ai} aria-pressed={aiOpen}>
+        <Pulsable className={`layo-boton-accion-menu layout-boton-redondeado layout-boton-ia${aiOpen ? ' layout-boton-ia--activo' : ''}`} onClick={onAiToggle} title={text.ai_title} aria-label={text.open_ai} aria-pressed={aiOpen}>
           <Brain size={14} />
           <span className="app-topbar-texto">{text.ai_short}</span>
         </Pulsable>
@@ -583,9 +583,10 @@ function TopAppBar({ onSearchOpen, onAiToggle, aiOpen, onChatToggle, chatOpen, c
           onClick={onVoiceOpen}
           title={traducir('layout.comando_de_voz_imputar_crear_ticket_tarea')}
           ariaLabel={traducir('layout.abrir_comando_de_voz')}
-          className="layo-row-8"
+          variante="caja"
+          className="layo-boton-voz"
         >
-          <Mic size={14} />
+          <Mic />
         </IconButton>
         {/* 24-11-2026: contadores de la barra con el componente del kit (color del tono y número al lado). */}
         <BotonConContador icono={<MessageSquare aria-hidden />} contador={chatUnread} tono="acento" activo={chatOpen}
@@ -594,7 +595,7 @@ function TopAppBar({ onSearchOpen, onAiToggle, aiOpen, onChatToggle, chatOpen, c
         {/* PENDIENTE 82: el manual por la página de la pantalla actual; en otra pestaña, para seguir los pasos al lado. */}
         {user && (
           <NavLink to={`/ayuda/${paginaDeAyuda ?? ''}`} target="_blank" rel="noreferrer" title={traducir('ayuda.abrir_titulo')} aria-label={traducir('ayuda.abrir_titulo')}
-            className="layo-row-19 layout-boton-redondeado layout-borde-dinamico layout-enlace-inactivo">
+            className="layo-elemento-menu layout-boton-redondeado layout-borde-dinamico layout-enlace-inactivo">
             <CircleHelp size={14} aria-hidden />
           </NavLink>
         )}
@@ -604,13 +605,13 @@ function TopAppBar({ onSearchOpen, onAiToggle, aiOpen, onChatToggle, chatOpen, c
             de la barra superior (como la campana), visibles desde cualquier pantalla. */}
         {user && puedeAbrir('/calendar', puede) && (
           <NavLink to="/calendar" title={traducir('layoutshell.abrir_calendario')} aria-label={traducir('layoutshell.abrir_calendario')}
-            className={({ isActive }) => `layo-row-19 layout-boton-redondeado layout-borde-dinamico ${isActive ? 'layout-enlace-activo' : 'layout-enlace-inactivo'}`}>
+            className={({ isActive }) => `layo-elemento-menu layout-boton-redondeado layout-borde-dinamico ${isActive ? 'layout-enlace-activo' : 'layout-enlace-inactivo'}`}>
             <Calendar size={14} aria-hidden />
           </NavLink>
         )}
         {/* «Mi cuaderno» (migración 202): notas rápidas desde cualquier pantalla. */}
         {user && puede('cuaderno.usar') && (
-          <Pulsable /* eslint-disable-line contec/sin-boton-de-icono-propio -- excepción: conmutador del cuaderno en el cromo de la barra superior */ className={`layo-row-19 layout-boton-redondeado layout-borde-dinamico ${notebookOpen ? 'layout-enlace-activo' : 'layout-enlace-inactivo'}`} onClick={onNotebookToggle}
+          <Pulsable /* eslint-disable-line contec/sin-boton-de-icono-propio -- excepción: conmutador del cuaderno en el cromo de la barra superior */ className={`layo-elemento-menu layout-boton-redondeado layout-borde-dinamico ${notebookOpen ? 'layout-enlace-activo' : 'layout-enlace-inactivo'}`} onClick={onNotebookToggle}
             title={traducir('layoutshell.abrir_cuaderno')} aria-label={traducir('layoutshell.abrir_cuaderno')} aria-pressed={notebookOpen}>
             <NotebookPen size={14} aria-hidden />
           </Pulsable>
@@ -619,11 +620,11 @@ function TopAppBar({ onSearchOpen, onAiToggle, aiOpen, onChatToggle, chatOpen, c
           <NavLink to="/timer"
             title={topbarTimerSubtitle ? traducir('layoutshell.cronometro_activo', { detalle: topbarTimerSubtitle }) : traducir('layoutshell.cronometro_activo_gestionar')} className="layout-enlace-menu"
           >
-            <span className="layo-box-10" />
+            <span className="layo-punto-conexion" />
             <Timer size={12} />
             <span className="u-mono">{formatTimerDisplay(timerElapsed)}</span>
             {topbarTimerSubtitle && (
-              <span className="layo-box-11">
+              <span className="layo-nombre-usuario-truncado">
                 {topbarTimerSubtitle}
               </span>
             )}
@@ -642,11 +643,11 @@ function TopAppBar({ onSearchOpen, onAiToggle, aiOpen, onChatToggle, chatOpen, c
         })()}
         {user && <SelectorDeEmpresa />}
         {user && (
-          <div className="layo-row-9 app-topbar-perfil"
+          <div className="layo-perfil-barra app-topbar-perfil"
           >
-            <Pulsable onClick={onProfileOpen} title={user.full_name} className="layo-row-10">
+            <Pulsable onClick={onProfileOpen} title={user.full_name} className="layo-boton-perfil">
               <Avatar name={user.full_name} size={24} url={undefined} />
-              <span className="app-topbar-texto layo-box-12">
+              <span className="app-topbar-texto layo-texto-barra-superior">
                 {user.full_name}
               </span>
             </Pulsable>
@@ -664,6 +665,7 @@ function TopAppBar({ onSearchOpen, onAiToggle, aiOpen, onChatToggle, chatOpen, c
 
 export default function Layout({ children }: { children?: React.ReactNode }) {
   const appName = useAppName()
+  const logotipo = useLogotipo()   // PENDIENTE 96: el subido en Ajustes › Marca (misma consulta que el nombre)
   const { user, logout, puede, canOpen = () => true } = useAuth()
   const navigate = useNavigate()
   const { prefs, save } = useUserPreferences()
@@ -868,12 +870,12 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
   }
 
   return (
-    <div className="layo-row-12">
+    <div className="layo-estructura-pagina">
       <a href="#main-content" className="skip-nav">{text.skip_to_content}</a>
       {suplantadoPor && (
-        <div role="alert" className="layo-row-13">
+        <div role="alert" className="layo-banner-fijo">
           <span>{t('layoutshell.suplantando', { nombre: user?.full_name ?? user?.email ?? '', soporte: suplantadoPor })}</span>
-          <Pulsable onClick={() => { void salirDeSuplantacion() }} className="layo-box-17">
+          <Pulsable onClick={() => { void salirDeSuplantacion() }} className="layo-boton-contraste">
             {t('layoutshell.salir')}
           </Pulsable>
         </div>
@@ -884,8 +886,13 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
         className={`${mobileOpen ? 'mobile-open' : ''} layout-barra-lateral ${collapsed && !isOverlayNav ? 'layout-barra-lateral-estrecha' : 'layout-barra-lateral-ancha'} ${isOverlayNav ? 'layout-nav-superpuesta' : 'layout-nav-fija'}`}
       >
         {/* Logo row */}
-        <div className={`layo-row-21 ${collapsed ? 'layout-cabecera-estrecha' : 'layout-cabecera-ancha'}`}>
-          <div className="layo-row-14">
+        <div className={`layo-cabecera-menu ${collapsed ? 'layout-cabecera-estrecha' : 'layout-cabecera-ancha'}`}>
+          {logotipo ? (
+            <div className="layo-logotipo layout-logotipo-propio">
+              <img src={logotipo} alt={appName} className="layout-logotipo-img" decoding="async" />
+            </div>
+          ) : (
+          <div className="layo-logotipo">
             <svg viewBox="0 0 16 16" width="16" height="16" fill="none">
               <path d="M12 4C10.8 2.9 9.5 2.5 8 2.5C5 2.5 2.5 5 2.5 8C2.5 11 5 13.5 8 13.5C9.5 13.5 10.8 13.1 12 12"
                 stroke="white" strokeWidth="1.6" strokeLinecap="round" />
@@ -893,8 +900,9 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
               <rect x="7" y="9" width="5.5" height="1.2" rx="0.6" fill="white" opacity="0.65" />
             </svg>
           </div>
+          )}
           {!collapsed && (
-            <span className="layo-box-18">{appName}</span>
+            <span className="layo-nombre-aplicacion">{appName}</span>
           )}
           {isOverlayNav && mobileOpen && (
             <IconButton
@@ -908,7 +916,7 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
         </div>
 
         {/* Nav */}
-        <nav className={`layo-stack-4 ${collapsed ? 'layout-nav-estrecha' : 'layout-nav-estrecha'}`} aria-label={text.side_menu}>
+        <nav className={`layo-navegacion ${collapsed ? 'layout-nav-estrecha' : 'layout-nav-estrecha'}`} aria-label={text.side_menu}>
           {personalizando && !collapsed ? (
             <div className="nav-personalizar">
               <div className="nav-personalizar__cabecera">
@@ -927,11 +935,11 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
           ) : (
             <>
             {!collapsed && (
-              <div className="layo-sp-4">
-                <div className="layo-box-19">
+              <div className="layo-cabecera-grupo">
+                <div className="layo-lema-aplicacion">
                   {text.workspace}
                 </div>
-                <div className="layo-row-15">
+                <div className="layo-fila-etiquetas">
                   {[
                     ['all', text.workspace_all],
                     ['work', text.workspace_work],
@@ -943,7 +951,7 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
                     ['ai', text.workspace_ai],
                     ['settings', text.workspace_settings],
                   ].map(([key, label]) => (
-                    <Pulsable className={`layo-box-26 ${workspace === key ? 'layout-boton-pie-activo' : 'layout-boton-pie-inactivo'}`} key={key} onClick={() => setWorkspace(key)}>
+                    <Pulsable className={`layo-boton-espacio-trabajo ${workspace === key ? 'layout-boton-pie-activo' : 'layout-boton-pie-inactivo'}`} key={key} onClick={() => setWorkspace(key)}>
                       {label}
                     </Pulsable>
                   ))}
@@ -968,7 +976,7 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
         </nav>
 
         {/* Footer */}
-        <div className={`layo-stack-5 ${collapsed ? 'layout-pie-estrecho' : 'layout-pie-ancho'}`}>
+        <div className={`layo-pie-navegacion ${collapsed ? 'layout-pie-estrecho' : 'layout-pie-ancho'}`}>
           <IconButton onClick={() => setCollapsed(c => !c)}
             ariaLabel={collapsed ? text.expand_sidebar : text.collapse_sidebar}
             className="layout-accion-cabecera-grupo"
@@ -978,16 +986,16 @@ export default function Layout({ children }: { children?: React.ReactNode }) {
 
           {!collapsed && (
             <IconButton ariaLabel={`${text.keyboard_shortcuts} (?)`} onClick={() => setShortcutsOpen(true)} title={`${text.keyboard_shortcuts} (?)`}
-              className="layo-row-16 layout-boton-atajos"
+              className="layo-boton-atajos layout-boton-atajos"
             >
               <Keyboard size={12} />
               <span>{text.shortcuts}</span>
-              <span className="kbd layo-txt-2">?</span>
+              <span className="kbd layo-tecla-atajo">?</span>
             </IconButton>
           )}
           {/* 23-11-2026: modo «Personalizar menú» (también desde el perfil). */}
           <IconButton ariaLabel={t('menu_personal.personalizar')} title={t('menu_personal.personalizar')}
-            aria-pressed={personalizando && !collapsed} className="layo-row-16 nav-personalizar__abrir"
+            aria-pressed={personalizando && !collapsed} className="layo-boton-atajos nav-personalizar__abrir"
             onClick={() => { if (collapsed) { setCollapsed(false); setPersonalizando(true) } else setPersonalizando(p => !p) }}
           >
             <SlidersHorizontal size={12} />

@@ -45,7 +45,7 @@ export default function ConfigCertificaciones() {
     <div className="u-stack-16">
       <Card>
         <h3 className="cert-bloque__titulo"><Bell size={16} aria-hidden />{t('cert.cfg_avisos')}</h3>
-        <div className="cert-rejilla">
+        <div className="ui-rejilla-campos">
           {num('aviso_certificado_dias', t('cert.cfg_aviso_certificado'))}
           {num('aviso_auditoria_dias', t('cert.cfg_aviso_auditoria'))}
           {num('aviso_evidencia_dias', t('cert.cfg_aviso_evidencia'))}
@@ -53,7 +53,7 @@ export default function ConfigCertificaciones() {
       </Card>
       <Card>
         <h3 className="cert-bloque__titulo"><FileCheck2 size={16} aria-hidden />{t('cert.cfg_evidencias')}</h3>
-        <div className="cert-rejilla">
+        <div className="ui-rejilla-campos">
           {num('caducidad_evidencia_dias', t('cert.cfg_caducidad_evidencia'))}
           <Switch checked={f.exigir_evidencia_aprobada} onChange={v => set('exigir_evidencia_aprobada', v)}
             label={t('cert.cfg_exigir_aprobada')} ayuda={t('cert.cfg_exigir_aprobada_ayuda')} />
@@ -61,7 +61,7 @@ export default function ConfigCertificaciones() {
       </Card>
       <Card>
         <h3 className="cert-bloque__titulo"><KeyRound size={16} aria-hidden />{t('cert.cfg_auditores')}</h3>
-        <div className="cert-rejilla">
+        <div className="ui-rejilla-campos">
           {num('acceso_auditor_max_dias', t('cert.cfg_acceso_max'), 365)}
           <SelectRico label={t('cert.cfg_proyecto_capa')} valor={f.proyecto_capa_id ?? ''} onChange={v => set('proyecto_capa_id', v || null)}
             opciones={[{ valor: '', etiqueta: t('cert.ninguno') }, ...proyectos.map(p => ({ valor: p.id, etiqueta: `${p.code} · ${p.name}` }))]} />
@@ -69,7 +69,7 @@ export default function ConfigCertificaciones() {
       </Card>
       <Card>
         <h3 className="cert-bloque__titulo"><Siren size={16} aria-hidden />{t('cert.cfg_nis2')}</h3>
-        <div className="cert-rejilla">
+        <div className="ui-rejilla-campos">
           <Input label={t('cert.cfg_autoridad')} value={f.autoridad_nis2 ?? ''} onChange={e => set('autoridad_nis2', e.target.value || null)} />
           {num('nis2_alerta_horas', t('cert.cfg_nis2_alerta'), 720)}
           {num('nis2_notificacion_horas', t('cert.cfg_nis2_notificacion'), 720)}

@@ -23,13 +23,13 @@ export default function PaquetesDePolitica() {
   return (
     <div className="u-stack-12">
       <p className="u-text2-sm">{t('governance.paquetes_ayuda')} <AvisoDeConfiguracion seccion="grc" variante="enlace" className="u-accent" texto={t('governance.ver_evidencias')} /></p>
-      <div className="gov-grid-2">
+      <div className="gov-rejilla-paquetes">
         {(data ?? []).map(p => (
           <Card key={p.pack_key}>
-            <div className="gov-row-2">
+            <div className="gov-cabecera-paquete">
               <div className="u-min0">
                 <div className="u-base-700">{t(`governance.paquete_${p.pack_key}`)}</div>
-                <div className="gov-box-3">{t(`governance.paquete_${p.pack_key}_desc`, p.description)}</div>
+                <div className="gov-descripcion-paquete">{t(`governance.paquete_${p.pack_key}_desc`, p.description)}</div>
               </div>
               <Switch aria-label={t(`governance.paquete_${p.pack_key}`)} checked={p.is_enabled} disabled={cambiar.isPending} onChange={() => cambiar.mutate(p)} />
             </div>

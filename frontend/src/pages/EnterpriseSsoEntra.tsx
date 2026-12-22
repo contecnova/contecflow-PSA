@@ -155,7 +155,7 @@ export function CamposEntraId({ valor, cambiar, claveGuardada, huella, entra }: 
         value={valor.oidc_client_private_key} onChange={e => cambiar({ oidc_client_private_key: e.target.value })}
         placeholder={claveGuardada ? tr('enterprise.sso_clave_privada_guardada') : '-----BEGIN PRIVATE KEY-----'} />
     </div>
-    <label className="ent-label-9">
+    <label className="ent-etiqueta-casilla">
       <Checkbox aria-label={tr('enterprise.sso_confiar_mfa')} checked={valor.confiar_mfa_del_idp}
         onChange={(_, e) => cambiar({ confiar_mfa_del_idp: e.target.checked })} />
       {tr('enterprise.sso_confiar_mfa')}

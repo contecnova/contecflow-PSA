@@ -145,7 +145,7 @@ function DesdePlantilla({ onClose, onHecho }: { onClose: () => void; onHecho: (i
         ]} />
         {plantilla && (
           <>
-            <div className="cert-rejilla">
+            <div className="ui-rejilla-campos">
               <Input label={t('cert.nombre')} value={nombre} placeholder={plantilla.nombre} onChange={e => setNombre(e.target.value)} />
               <Input label={t('cert.empresa_en_documentos')} value={empresa} onChange={e => setEmpresa(e.target.value)} />
               <DateInput label={t('cert.fecha_inicio')} value={inicio} onChange={e => setInicio(e.target.value)} />
@@ -153,7 +153,7 @@ function DesdePlantilla({ onClose, onHecho }: { onClose: () => void; onHecho: (i
               <SelectRico label={t('cert.patrocinador')} valor={patrocinador} onChange={setPatrocinador} opciones={personas} />
             </div>
             <h4 className="cert-bloque__titulo">{t('cert.parametros_alcance')}</h4>
-            <div className="cert-rejilla">
+            <div className="ui-rejilla-campos">
               {plantilla.parametros.map(p => {
                 const etiqueta = t(`cert.param_${p.clave}`)
                 if (p.tipo === 'booleano') return (

@@ -1,28 +1,21 @@
 /* NarrativeCard.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
-.narrcard-txt-1 {
+.narrcard-texto-narrativa {
   font-size: var(--text-sm);
   font-weight: 700;
   color: var(--text-1);
 }
-.narrcard-sp-1 {
+.narrcard-contenido {
   padding: var(--space-5) var(--space-6);
 }
-.narrcard-row-1 {
+.narrcard-fila-acciones {
   margin-top: var(--space-4);
   display: flex;
   align-items: center;
   gap: var(--space-4);
   flex-wrap: wrap;
 }
-.narrcard-box-1 {
-  font-size: var(--text-2xs);
-  color: var(--text-3);
-  background: var(--surface-4);
-  border-radius: var(--radius-sm);
-  padding: var(--space-0-5) var(--space-2);
-}
 
-.narrcard-row-2 {
+.narrcard-cabecera {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -31,19 +24,13 @@
   cursor: pointer;
   background: transparent;
 }
-.narrcard-row-3 {
+.narrcard-etiqueta-tono {
   border-radius: var(--radius-md);
   padding: var(--space-1-5) var(--space-2);
   display: flex;
   align-items: center;
 }
-.narrcard-box-2 {
-  height: 12px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-4);
-  animation: pulse 1.5s ease-in-out infinite;
-}
-.narrcard-row-5 {
+.narrcard-aviso-error {
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -53,9 +40,6 @@
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
 .narrative-card-etiqueta-acento {
   background: var(--accent-muted);
-}
-.narrative-card-barra-dinamica {
-  width: var(--narrative-card-width);
 }
 .narrative-card-error-generar {
   color: var(--danger);

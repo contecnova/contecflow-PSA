@@ -107,14 +107,14 @@ export default function GitPage(): JSX.Element {
       {activa.isLoading ? <Spinner /> : activa.isError
         ? <EstadoDeError error={activa.error} titulo={t('git_integration.error_de_lectura')} onReintentar={() => { void activa.refetch() }} />
         : !activa.data?.length ? vacio(tab) : (
-        <div className="ds-card ds-card--plano gitp-card-2">
+        <div className="ds-card ds-card--plano gitp-tarjeta-plana">
           {tab === 'prs' ? (
             <Table data={prs.data} onRowClick={setPrAbierto} columns={[
               { key: 'repo_full_name', label: t('git_integration.col_repo_pr'), render: (_v, pr) => (
-                <><span className="u-text2-xs">{pr.repo_full_name}</span><span className="gitp-label-2">#{pr.pr_number}</span></>
+                <><span className="u-text2-xs">{pr.repo_full_name}</span><span className="gitp-numero-pr">#{pr.pr_number}</span></>
               ) },
-              { key: 'pr_title', label: t('git_integration.col_title'), render: (_v, pr) => <span className="gitp-label-3">{pr.pr_title || t('git_integration.dash')}</span> },
-              { key: 'source_branch', label: t('git_integration.col_branch'), render: (_v, pr) => <span className="ds-codigo gitp-label-4">{pr.source_branch || t('git_integration.dash')}</span> },
+              { key: 'pr_title', label: t('git_integration.col_title'), render: (_v, pr) => <span className="gitp-titulo-pr">{pr.pr_title || t('git_integration.dash')}</span> },
+              { key: 'source_branch', label: t('git_integration.col_branch'), render: (_v, pr) => <span className="ds-codigo gitp-rama-origen">{pr.source_branch || t('git_integration.dash')}</span> },
               { key: 'author_login', label: t('git_integration.col_author'), render: (_v, pr) => pr.author_login || t('git_integration.dash') },
               { key: 'status', label: t('git_integration.col_status'), render: (_v, pr) => <EstadoDePr status={pr.status} /> },
               { key: 'task_id', label: t('git_integration.col_task'), render: tarea },
@@ -123,7 +123,7 @@ export default function GitPage(): JSX.Element {
           ) : (
             <Table data={despliegues.data} onRowClick={setDespliegueAbierto} columns={[
               { key: 'repo_full_name', label: t('git_integration.col_repo'), render: (_v, d) => <span className="u-text2-sm">{d.repo_full_name}</span> },
-              { key: 'sha', label: t('git_integration.version_desplegada'), render: (_v, d) => <span className="ds-codigo gitp-label-4">{d.sha ? d.sha.slice(0, 8) : t('git_integration.dash')}</span> },
+              { key: 'sha', label: t('git_integration.version_desplegada'), render: (_v, d) => <span className="ds-codigo gitp-rama-origen">{d.sha ? d.sha.slice(0, 8) : t('git_integration.dash')}</span> },
               { key: 'environment', label: t('git_integration.col_env'), render: (_v, d) => (
                 <StatusBadge kind="neutral" caps={false}>{d.environment || t('git_integration.env_production')}</StatusBadge>
               ) },

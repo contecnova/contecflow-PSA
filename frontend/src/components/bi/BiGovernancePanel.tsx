@@ -37,11 +37,11 @@ interface OverviewSectionProps {
 
 function OverviewSection({ icon: Icon, iconColor, title, children, badge }: OverviewSectionProps) {
   return (
-    <div className="ds-card ds-card--inset bigopa-box-1">
-      <div className="bigopa-row-1">
+    <div className="ds-card ds-card--inset bigopa-tarjeta-resumen">
+      <div className="bigopa-cabecera-panel">
         <div className="u-row-center-8">
           <Icon size={14} className="u-dato-color" style={{ '--dato-color': iconColor } as CSSProperties} />
-          <span className="bigopa-txt-1">{title}</span>
+          <span className="bigopa-rotulo-tarjeta">{title}</span>
         </div>
         {badge != null && badge}
       </div>
@@ -57,9 +57,9 @@ interface MetricRowProps {
 
 function MetricRow({ label, value }: MetricRowProps) {
   return (
-    <div className="bigopa-row-2">
+    <div className="bigopa-fila-extremos">
       <span className="u-text3">{label}</span>
-      <span className="bigopa-box-10 bi-governance-panel-texto-normal">{value}</span>
+      <span className="bigopa-texto-derecha-destacado bi-governance-panel-texto-normal">{value}</span>
     </div>
   )
 }
@@ -92,13 +92,13 @@ function OverviewView({ data }: { data?: OverviewData | null }) {
     <div className="u-stack-12">
       {/* Snapshot timestamp */}
       {ts && (
-        <div className="bigopa-row-3">
+        <div className="bigopa-fila-metadatos">
           <Clock size={12} />
           {t('bigovernance.snapshot_generado')} <span className="u-text2">{fmtDateTime(ts)}</span>
         </div>
       )}
 
-      <div className="bigopa-grid-1">
+      <div className="bigopa-rejilla-resumen">
         {/* OLAP */}
         <OverviewSection
           icon={Database}
@@ -110,7 +110,7 @@ function OverviewView({ data }: { data?: OverviewData | null }) {
             label={t('bigovernance.antiguedad')}
             value={olapStaleness == null
               ? '—'
-              : <span className="bigopa-txt-2 bi-governance-panel-valor-coloreado" style={{ '--bi-governance-panel-color': stalenessColor } as CSSProperties}>
+              : <span className="bigopa-valor-negrita bi-governance-panel-valor-coloreado" style={{ '--bi-governance-panel-color': stalenessColor } as CSSProperties}>
                   {olapStaleness < 1 ? `${Math.round(olapStaleness * 60)}min` : `${olapStaleness}h`}
                 </span>}
           />
@@ -126,7 +126,7 @@ function OverviewView({ data }: { data?: OverviewData | null }) {
           <MetricRow label={t('bigovernance.activos_titulo')} value={schedActive} />
           <MetricRow
             label={t('bigovernance.con_error')}
-            value={<span className={`bigopa-txt-2 ${schedError > 0 ? 'bi-governance-panel-colaboracion-desactivada' : 'bi-governance-panel-colaboracion-activa'}`}>{schedError}</span>}
+            value={<span className={`bigopa-valor-negrita ${schedError > 0 ? 'bi-governance-panel-colaboracion-desactivada' : 'bi-governance-panel-colaboracion-activa'}`}>{schedError}</span>}
           />
         </OverviewSection>
 
@@ -139,7 +139,7 @@ function OverviewView({ data }: { data?: OverviewData | null }) {
         >
           <MetricRow
             label={t('bigovernance.comentarios_sin_resolver')}
-            value={<span className="bigopa-txt-2 bi-governance-panel-valor-coloreado" style={{ '--bi-governance-panel-color': collabColor } as CSSProperties}>{unresolved}</span>}
+            value={<span className="bigopa-valor-negrita bi-governance-panel-valor-coloreado" style={{ '--bi-governance-panel-color': collabColor } as CSSProperties}>{unresolved}</span>}
           />
         </OverviewSection>
 
@@ -206,10 +206,10 @@ export default function BiGovernancePanel() {
 
   return (
     <Card className="bi-governance-panel-tarjeta">
-      <div className="bigopa-row-4">
+      <div className="bigopa-fila-entre-extremos">
         <div className="u-row-center-8">
           <Shield size={18} className="bi-governance-panel-icono-titulo" />
-          <h2 className="bigopa-box-2">
+          <h2 className="bigopa-titulo-panel">
             {t('bigovernance.titulo')}
           </h2>
         </div>
@@ -235,16 +235,16 @@ export default function BiGovernancePanel() {
           {policiesLoading ? (
             <Cargando compacto />
           ) : (
-            <div className="bigopa-grid-2">
+            <div className="ui-rejilla-campos">
               <Input label={t('bigovernance.horas_max_olap')} type="number" aria-label={t('bigovernance.horas_max_olap')} min={1} max={240} value={reglas.olap_max_staleness_hours ?? ''} onChange={e => setReglas(r => ({ ...r, olap_max_staleness_hours: e.target.value === '' ? undefined : Number(e.target.value) }))} />
               <Input label={t('bigovernance.informes_en_error_max')} type="number" aria-label={t('bigovernance.informes_en_error_max')} min={0} max={100} value={reglas.max_error_reports ?? ''} onChange={e => setReglas(r => ({ ...r, max_error_reports: e.target.value === '' ? undefined : Number(e.target.value) }))} />
-              <Checkbox className="bigopa-row-6" label={t('bigovernance.exigir_informes_activos')} checked={!!reglas.require_active_schedules} onChange={m => setReglas(r => ({ ...r, require_active_schedules: m }))} />
+              <Checkbox className="bigopa-casilla-fila" label={t('bigovernance.exigir_informes_activos')} checked={!!reglas.require_active_schedules} onChange={m => setReglas(r => ({ ...r, require_active_schedules: m }))} />
             </div>
           )}
-          <div className="bigopa-row-7">
+          <div className="bigopa-fila-acciones">
             <Button onClick={() => guardarReglas.mutate(reglas)} loading={guardarReglas.isPending}>{t('common.save')}</Button>
           </div>
-          <p className="bigopa-box-3">
+          <p className="bigopa-nota-panel">
             {t('bigovernance.otras_politicas')}
           </p>
         </div>
@@ -252,12 +252,12 @@ export default function BiGovernancePanel() {
 
       {tab === 'audit' && (
         <div>
-          <div className="bigopa-row-8">
-            <div className="bigopa-box-4">
+          <div className="bigopa-fila-filtros">
+            <div className="bigopa-columna-estrecha">
               <div className="bigopa-fieldlabel">{t('approvals.ventana')}</div>
               <SelectorDePeriodo {...periodo.selector} sinGranularidad />
             </div>
-            <div className="bigopa-box-5">
+            <div className="bigopa-columna-flexible">
               <div className="bigopa-fieldlabel">{t('bigovernance.filtrar_por_user_id')}</div>
               <UserSelect ariaLabel={t('bigovernance.filtrar_por_user_id')} placeholder={t('bigovernance.user_id_opcional')} value={auditUserFilter} onChange={(id, persona) => { setAuditUserFilter(id); setAuditUserName(persona?.full_name ?? '') }} />
             </div>
@@ -273,8 +273,8 @@ export default function BiGovernancePanel() {
           ) : auditItems.length === 0 ? (
             <EmptyState icon={<History />} title={t('bigovernance.sin_eventos_de_auditoria')} description={t('bigovernance.sin_eventos_desc', { n: auditDays })} />
           ) : (
-            <div className="bigopa-stack-2">
-              <div className="bigopa-box-6">
+            <div className="bigopa-lista-desplazable">
+              <div className="bigopa-rotulo-columna">
                 {auditItems.length} {t('bigovernance.evento_s')} {auditUserFilter && t('bigovernance.filtro_usuario', { usuario: auditUserName })}
               </div>
               {auditItems.map((ev: AuditEvent, i: number) => {
@@ -283,15 +283,15 @@ export default function BiGovernancePanel() {
                   : action === 'create' || action === 'update' ? 'var(--warning)'
                   : 'var(--accent)'
                 return (
-                  <div key={i} className="ds-card ds-card--inset bigopa-row-9">
+                  <div key={i} className="ds-card ds-card--inset bigopa-tarjeta-fila">
                     <span className="chip-dato" style={chipColor(actionColor)}>{etiquetaCodigo(t, 'datagovernance.accion', action)}</span>
-                    <span className="bigopa-box-7">
+                    <span className="bigopa-texto-truncado">
                       {ev.entity_label || etiquetaDeTipo(t, ev.entity_type)}
                     </span>
-                    <span className="bigopa-box-8">
+                    <span className="bigopa-valor-tabular">
                       {ev.user_name || (ev.user_id ? t('legible.persona_no_disponible') : '—')}
                     </span>
-                    <span className="bigopa-box-9">
+                    <span className="bigopa-valor-fijo">
                       {ev.timestamp ? fmtDateTime(ev.timestamp) : ''}
                     </span>
                   </div>

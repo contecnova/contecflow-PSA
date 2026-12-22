@@ -11,7 +11,7 @@
 | Pantalla | Casos |
 |---|---|
 | Resumen financiero (/finance-dashboard) | UAT-CLI-001 a UAT-CLI-008 |
-| Clientes (/clients) | UAT-CLI-009 a UAT-CLI-031 |
+| Clientes (/clients) | UAT-CLI-009 a UAT-CLI-031, UAT-CLI-156 a UAT-CLI-157 |
 | Portal de clientes, gestión interna (/client-portal) | UAT-CLI-032 a UAT-CLI-036 |
 | Alertas del portal (/portal-alertas) | UAT-CLI-037 a UAT-CLI-043 |
 | Formación del portal (/formacion-portal) | UAT-CLI-044 a UAT-CLI-049 |
@@ -1800,4 +1800,36 @@ Total de casos: 150.
   1. Escribir `/invoices?tab=recurrentes`. Llamar a `GET /api/v1/bookings/recurring`.
 - **Esperado:**
   - No se ve la pestaña ni ningún botón de alta, edición o borrado; la API responde 403.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CLI-156 · Importar clientes y contactos desde Excel
+- **Ruta:** `/clients` (botón «Importar») · **Rol:** pm (ana.torres) · **Tipo:** funcional
+- **Precondición:** existe el cliente «Acme Industries SA» en la empresa. PENDIENTE 98.
+- **Pasos:**
+  1. Pulsar «Importar» y «Descargar plantilla»; abrir el Excel.
+  2. Rellenar: fila 2 «Nórdica Logística» con contacto «Eva Ruiz» (principal: Sí); fila 3 «Nórdica Logística» con contacto «Pablo Sanz»; fila 4 «Acme Industries SA» con un contacto nuevo; fila 5 «Acme Industries SA» sin contacto.
+  3. Subirlo y pulsar «Revisar».
+  4. Pulsar «Importar 3 filas» y cerrar.
+- **Esperado:**
+  - La plantilla trae las cabeceras en el idioma de la persona (repetir en inglés y chino), una fila de ejemplo y la hoja «Valores admitidos» con los estados del cliente por su nombre, nunca códigos técnicos.
+  - La revisión dice: filas 2 a 4 «Nueva» (alta del cliente y del contacto; alta del contacto; alta del contacto) y la 5 «Ya existe». Los avisos dicen que es todo o nada y que el fichero no se guarda.
+  - El resultado dice «Clientes: 1 · Contactos: 3». La lista muestra «Nórdica Logística» con Eva como contacto principal y Acme no se duplica.
+  - Auditoría: «CREATE» del cliente con origen importación y su fila, los «CREATE» de los contactos y un «IMPORT» con el resumen. Sin identificadores en pantalla.
+- **Resultado:** ☐ OK ☐ KO — notas:
+
+### UAT-CLI-157 · Importar clientes: errores, fichero dañado y permisos
+- **Ruta:** `/clients` (botón «Importar») · **Rol:** pm; luis.vega (employee) · **Tipo:** negativo
+- **Precondición:** la plantilla de clientes descargada. PENDIENTE 98.
+- **Pasos:**
+  1. Subir un Excel con una fila sin nombre, otra con correo «ana@» y otra con estado «Durmiendo».
+  2. Subir un fichero .xlsx dañado (por ejemplo, un .txt renombrado).
+  3. Subir un Excel sin la columna «Nombre».
+  4. Con luis.vega, abrir `/clients`.
+  5. Con un usuario hr o team_lead que vea la lista de clientes, buscar el botón «Importar».
+- **Esperado:**
+  - Paso 1: cada fila sale «Con errores» con la columna y el motivo en el idioma de la persona («Falta este dato, que es obligatorio», «Correo no válido: ana@», «Valor no permitido: Durmiendo. Válidos: …»); el botón de importar está desactivado y no se crea nada.
+  - Paso 2: «No se puede leer el fichero: no es un Excel válido o está dañado» (422), nunca un error interno.
+  - Paso 3: «Faltan columnas obligatorias: Nombre…».
+  - Paso 4: no ve la lista ni el botón (y la API responde 403 a la plantilla, la vista previa y la confirmación).
+  - Paso 5: no ve el botón y la API responde 403: importar clientes exige lo mismo que darlos de alta a mano (dirección o PM, capacidad «Dirigir clientes»; PENDIENTE 99).
 - **Resultado:** ☐ OK ☐ KO — notas:

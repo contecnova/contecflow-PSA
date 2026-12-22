@@ -435,8 +435,12 @@ def idiomas_del_portal(db: Session, client) -> dict:
     `ClientPortalConfig.default_language`, o el de la empresa proveedora) y `idioma_de_la_instalacion`
     (`DEFAULT_LANGUAGE`). El portal se queda con el primero de sus 8 idiomas. Antes (incidencia 5,
     23-11-2026) `language` mezclaba la elección con la empresa y la empresa tapaba al navegador.
+
+    PENDIENTE 97: además `idiomas_activos` e `idioma_por_defecto` del portal de la empresa; los cuatro
+    eslabones salen ya dentro de los activos.
     """
-    from app.services.formato_regional import idioma_de_la_empresa, resolver_idioma
+    from app.services import idiomas_del_portal as _idiomas
+    from app.services.formato_regional import resolver_idioma
     from app.services.traduccion.idiomas import normalizar
     empresa = None
     org_cliente = getattr(client, "client_org_id", None)
@@ -445,10 +449,17 @@ def idiomas_del_portal(db: Session, client) -> dict:
         cfg = db.query(ClientPortalConfig.default_language).filter(
             ClientPortalConfig.client_id == org_cliente).first()
         empresa = normalizar(cfg[0]) if cfg and cfg[0] else None
+    # PENDIENTE 97 (DECISIONES §14): solo los idiomas que la empresa ofrece en su portal (caché de ajustes, sin
+    # consultas). Un idioma elegido que se desactivó cae al de por defecto. El eslabón de la empresa es el del
+    # portal de su empresa cliente si está activo y, si no, el de por defecto del portal (que sin elegir es el
+    # `DEFAULT_LANGUAGE` de la empresa si está activo): antes `idioma_de_la_empresa`, que podía no estar activo.
+    datos = _idiomas.ficha(db, getattr(client, "organization_id", None))
+    elegido = normalizar(getattr(client, "language", None))
     return {
-        "language": normalizar(getattr(client, "language", None)),
-        "idioma_de_la_empresa": empresa or idioma_de_la_empresa(db, getattr(client, "organization_id", None)),
-        "idioma_de_la_instalacion": resolver_idioma(),
+        "language": _idiomas.elegir((elegido,), datos) if elegido else None,
+        "idioma_de_la_empresa": _idiomas.elegir((empresa,), datos),
+        "idioma_de_la_instalacion": _idiomas.elegir((resolver_idioma(),), datos),
+        **datos,
     }
 
 

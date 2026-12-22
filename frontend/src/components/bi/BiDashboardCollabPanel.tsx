@@ -213,10 +213,10 @@ export default function BiDashboardCollabPanel({ dashboardKey = 'main' }: BiDash
 
   return (
     <Card className="bi-dashboard-collab-panel-tarjeta">
-      <div className="bidacopa-row-1">
+      <div className="bidacopa-envoltorio">
         <div className="u-row-center-8">
           <MessageCircle size={18} className="bi-dashboard-collab-panel-icono-titulo" />
-          <h2 className="bidacopa-box-1">
+          <h2 className="bidacopa-titulo-panel">
             {t('bidashboardcollab.titulo')}
           </h2>
         </div>
@@ -239,7 +239,7 @@ export default function BiDashboardCollabPanel({ dashboardKey = 'main' }: BiDash
       {tab === 'comments' && (
         <div>
           <div className="bidacopa-fieldlabel">{t('bidashboardcollab.anadir_comentario')}</div>
-          <div className="bidacopa-row-2">
+          <div className="bidacopa-fila-formulario">
             <Input aria-label={t('bidashboardcollab.escribe_un_comentario_para_este_dashboard')} type="text" placeholder={t('bidashboardcollab.escribe_un_comentario_para_este_dashboard')} value={newComment} onChange={e => setNewComment(e.target.value)} onKeyDown={e => e.key === 'Enter' && submitComment()} />
             <Button
               onClick={submitComment}
@@ -254,15 +254,15 @@ export default function BiDashboardCollabPanel({ dashboardKey = 'main' }: BiDash
           ) : comments.length === 0 ? (
             <EmptyState icon={<MessageCircle />} title={t('bidashboardcollab.sin_comentarios')} />
           ) : (
-            <div className="bidacopa-stack-1">
+            <div className="bidacopa-pila-compacta">
               {comments.map(c => (
                 <div className={`ds-card ds-card--inset ${c.resolved ? 'bi-dashboard-collab-panel-comentario-resuelto' : 'bi-dashboard-collab-panel-comentario-abierto'}`} key={c.id}>
-                  <div className="bidacopa-row-4">
+                  <div className="bidacopa-fila-elemento">
                     <div className="u-flex1-min0">
-                      <div className="bidacopa-txt-1">
+                      <div className="bidacopa-texto-comentario">
                         {c.message}
                       </div>
-                      <div className="bidacopa-row-5">
+                      <div className="bidacopa-nota-elemento">
                         <span>{c.author_name ?? t('bidashboardcollab.usuario')}</span>
                         {BLOQUES_DEL_PANEL[c.widget_id ?? ''] && <span>· {t(BLOQUES_DEL_PANEL[c.widget_id ?? ''])}</span>}
                         {c.created_at && <span>· {fmtDateTime(c.created_at)}</span>}
@@ -305,7 +305,7 @@ export default function BiDashboardCollabPanel({ dashboardKey = 'main' }: BiDash
       {tab === 'views' && (
         <div>
           <div className="bidacopa-fieldlabel">{t('bidashboardcollab.guardar_vista_actual')}</div>
-          <div className="bidacopa-row-2">
+          <div className="bidacopa-fila-formulario">
             <Input aria-label={t('bidashboardcollab.nombre_de_la_vista_compartida')} type="text" placeholder={t('bidashboardcollab.nombre_de_la_vista_compartida')} value={viewName} onChange={e => setViewName(e.target.value)} onKeyDown={e => e.key === 'Enter' && viewName.trim() && saveViewMutation.mutate({ name: viewName.trim(), dashboard_key: dashboardKey, filters: {} })} />
             <Button
               onClick={() => viewName.trim() && saveViewMutation.mutate({ name: viewName.trim(), dashboard_key: dashboardKey, filters: {} })}
@@ -322,7 +322,7 @@ export default function BiDashboardCollabPanel({ dashboardKey = 'main' }: BiDash
           ) : (
             <div className="u-stack-6">
               {views.map(v => (
-                <div key={v.id} className="ds-card ds-card--inset bidacopa-row-6">
+                <div key={v.id} className="ds-card ds-card--inset bidacopa-tarjeta-fila-ajustable">
                   <div className="u-flex1-min0">
                     <div className="u-text1-sm-600">{v.name}</div>
                     <div className="u-text3-xs-mt2">
@@ -353,7 +353,7 @@ export default function BiDashboardCollabPanel({ dashboardKey = 'main' }: BiDash
       {tab === 'shares' && (
         <div>
           <div className="bidacopa-fieldlabel">{t('bidashboardcollab.compartir_con_un_usuario')}</div>
-          <div className="bidacopa-row-7">
+          <div className="bidacopa-fila-formulario-comentario">
             <UserSelect
               value={shareUserId}
               onChange={(id, user) => { setShareUserId(id); setShareUserName(user?.full_name || '') }}
@@ -386,7 +386,7 @@ export default function BiDashboardCollabPanel({ dashboardKey = 'main' }: BiDash
           ) : (
             <div className="u-stack-6">
               {shares.map(s => (
-                <div key={s.id} className="ds-card ds-card--inset bidacopa-row-6">
+                <div key={s.id} className="ds-card ds-card--inset bidacopa-tarjeta-fila-ajustable">
                   <div className="u-flex1-min0">
                     <div className="u-text1-sm-600">
                       {s.user_name || t('legible.persona_no_disponible')}
@@ -423,20 +423,20 @@ export default function BiDashboardCollabPanel({ dashboardKey = 'main' }: BiDash
           ) : versions.length === 0 ? (
             <EmptyState icon={<History />} title={t('bidashboardcollab.sin_versiones_guardadas')} description={t('bidashboardcollab.las_ediciones_del_dashboard_se_guardan_automaticamente')} />
           ) : (
-            <div className="bidacopa-stack-1">
+            <div className="bidacopa-pila-compacta">
               {versions.map(v => (
-                <div key={v.id} className="ds-card ds-card--inset bidacopa-row-9">
+                <div key={v.id} className="ds-card ds-card--inset bidacopa-tarjeta-extremos">
                   <div className="u-flex1-min0">
-                    <div className="bidacopa-txt-2">
+                    <div className="bidacopa-titulo-comentario">
                       <History size={12} className="bi-dashboard-collab-panel-icono-version" />
                       {t('bidashboardcollab.version')} {v.version}
                     </div>
                     {v.change_log && (
-                      <div className="bidacopa-box-2">
+                      <div className="bidacopa-descripcion-panel">
                         {v.change_log}
                       </div>
                     )}
-                    <div className="bidacopa-row-10">
+                    <div className="bidacopa-nota-comentario">
                       <Clock size={12} />
                       {v.created_at ? fmtDateTime(v.created_at) : ''}
                       {v.created_by_name && ` · ${v.created_by_name}`}
@@ -463,7 +463,7 @@ export default function BiDashboardCollabPanel({ dashboardKey = 'main' }: BiDash
       {/* Notifications */}
       {tab === 'notifications' && (
         <div>
-          <div className="bidacopa-row-11">
+          <div className="bidacopa-cabecera-comentario">
             <div className="bidacopa-fieldlabel">{t('bidashboardcollab.notificaciones_de_colaboracion_no_leidas')}</div>
             <span className="chip-dato" style={chipColor('var(--accent)')}>{notifications.length}</span>
           </div>
@@ -472,9 +472,9 @@ export default function BiDashboardCollabPanel({ dashboardKey = 'main' }: BiDash
           ) : notifications.length === 0 ? (
             <EmptyState icon={<Bell />} title={t('bidashboardcollab.sin_notificaciones_pendientes')} />
           ) : (
-            <div className="bidacopa-stack-1">
+            <div className="bidacopa-pila-compacta">
               {notifications.map(n => (
-                <div key={n.id} className="ds-card ds-card--inset bidacopa-row-12">
+                <div key={n.id} className="ds-card ds-card--inset bidacopa-tarjeta-comentario">
                   <div className="u-flex1-min0">
                     <div className="u-row-center-6">
                       <Bell size={12} className="bi-dashboard-collab-panel-icono-aviso" />

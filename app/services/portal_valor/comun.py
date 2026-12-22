@@ -154,8 +154,9 @@ def proyectos_de_la_empresa(db, org: str, client_id: str) -> list:
 
 
 def idioma_del_cliente(db, cliente) -> str:
-    from app.services.formato_regional import idioma_de_salida
-    return idioma_de_salida(db, org_id=cliente.organization_id, preferido=getattr(cliente, "language", None))
+    # PENDIENTE 97: su idioma si su empresa lo ofrece en el portal; si no, el de por defecto del portal.
+    from app.services.idiomas_del_portal import idioma_para_el_cliente
+    return idioma_para_el_cliente(db, cliente)
 
 
 def auditar_cliente(db, cliente, accion: str, recurso: str, ident: Optional[str], nombre: Optional[str],
@@ -224,11 +225,14 @@ def ultima_entrada_por_cliente(db, org: str, client_ids: list[str]) -> dict:
 
 def avisar(db, org: str, client_id: str, clave: str, seccion: str, permiso: Optional[str] = None, **datos) -> int:
     """Aviso en la campana del portal a los usuarios de la empresa cliente, cada uno en su idioma."""
+    from app.services import idiomas_del_portal
     from app.services.avisos_del_portal import avisar_al_cliente
     from app.services.textos_de_salida import texto
     n = 0
+    idiomas = idiomas_del_portal.ficha(db, org)  # PENDIENTE 97: su idioma si está activo; si no, el de por defecto
     for u in usuarios_del_cliente(db, org, client_id, permiso):
-        avisar_al_cliente(db, organization_id=org, client_user_id=u.id, titulo=texto(clave, u.language, **datos)[:200],
+        idioma = idiomas_del_portal.elegir((u.language,), idiomas)
+        avisar_al_cliente(db, organization_id=org, client_user_id=u.id, titulo=texto(clave, idioma, **datos)[:200],
                           tipo="system", seccion=seccion)
         n += 1
     return n

@@ -1,79 +1,61 @@
 /* BiEtlPanel.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
-.bietpa-grid-1 {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: var(--space-3);
-}
-.bietpa-grid-3 {
+.bietpa-pila-secciones {
   display: grid;
   gap: var(--space-4);
 }
-.bietpa-grid-4 {
+.bietpa-pila-datos {
   display: grid;
   gap: var(--space-3);
 }
-.bietpa-row-1 {
+.bietpa-fila-cabecera {
   display: flex;
   align-items: center;
   gap: var(--space-3);
   flex-wrap: wrap;
 }
-.bietpa-txt-1 {
+.bietpa-aviso-paquete {
   font-size: var(--text-xs);
   color: var(--warning);
 }
-.bietpa-txt-2 {
+.bietpa-error-conector {
   font-size: var(--text-xs);
   color: var(--danger);
   overflow-wrap: anywhere;
 }
-.bietpa-row-2 {
+.bietpa-fila-resumen {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-4);
   font-size: var(--text-xs);
   color: var(--text-3);
 }
-.bietpa-txt-3 {
+.bietpa-registros {
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
 }
-.bietpa-row-3 {
-  margin-left: auto;
-  background: none;
-  border: none;
-  cursor: pointer;
-  color: var(--accent);
-  font-size: var(--text-xs);
-  font-family: inherit;
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  padding: 0;
-}
-.bietpa-grid-5 {
+.bietpa-lista-ejecuciones {
   max-height: 220px;
   overflow-y: auto;
   display: grid;
   gap: var(--space-1);
 }
-.bietpa-row-4 {
+.bietpa-fila-ejecucion {
   display: flex;
   gap: var(--space-3);
   font-size: var(--text-xs);
   color: var(--text-2);
   align-items: baseline;
 }
-.bietpa-box-1 {
+.bietpa-fecha-ejecucion {
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
   flex-shrink: 0;
 }
-.bietpa-box-2 {
+.bietpa-resultado-ejecucion {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-.bietpa-row-5 {
+.bietpa-fila-conector {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -81,19 +63,19 @@
   gap: var(--space-3);
   flex-wrap: wrap;
 }
-.bietpa-box-3 {
+.bietpa-titulo-panel {
   font-size: var(--text-md);
   font-weight: 700;
   color: var(--text-1);
   margin: 0;
 }
-.bietpa-row-6 {
+.bietpa-fila-acciones {
   display: flex;
   align-items: center;
   gap: var(--space-1-5);
   flex-wrap: wrap;
 }
-.bietpa-grid-6 {
+.bietpa-rejilla-conectores {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
   gap: var(--space-3);

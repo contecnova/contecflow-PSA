@@ -70,17 +70,17 @@ export function MarketplaceTab() {
   if (isLoading) return <Spinner label={t('pagina_ent.mk_titulo')} />
   return (
     <div>
-      <div className="ent-box-6">{t('pagina_ent.mk_titulo')}</div>
-      <div className="ent-box-7">{t('pagina_ent.mk_intro')}</div>
+      <div className="ent-titulo-integracion">{t('pagina_ent.mk_titulo')}</div>
+      <div className="ent-descripcion-conexion">{t('pagina_ent.mk_intro')}</div>
 
-      <div className="ent-box-8">{t('pagina_ent.mk_instalados')}</div>
+      <div className="ent-rotulo-configurada">{t('pagina_ent.mk_instalados')}</div>
       {misInstalaciones.length === 0 && <EmptyState compacto title={t('pagina_ent.mk_ninguno')} />}
       {misInstalaciones.map(inst => {
         const con = conectorDe(inst)
         return (
-          <div key={inst.id} className="ds-card ds-card--compacto ent-row-6">
-            <div className="ent-row-7">
-              <span className="ent-label-6" aria-hidden><Plug size={20} /></span>
+          <div key={inst.id} className="ds-card ds-card--compacto ent-fila-tarjeta-ajustable">
+            <div className="ent-fila-izquierda">
+              <span className="ent-icono-tipo" aria-hidden><Plug size={20} /></span>
               <div>
                 <div className="u-base-700">{inst.name} · {con?.name}</div>
                 <div className="u-xs">
@@ -109,12 +109,12 @@ export function MarketplaceTab() {
         )
       })}
 
-      <div className="ent-box-8">{t('pagina_ent.mk_disponibles')}</div>
-      <div className="ent-grid-4">
+      <div className="ent-rotulo-configurada">{t('pagina_ent.mk_disponibles')}</div>
+      <div className="ent-rejilla-integraciones">
         {conCodigo.map(c => (
-          <Pulsable key={c.slug} className="ent-btn-8 enterprise-page-boton-redondeado ent-catalogo" onClick={() => setEdicion({ conector: c })}>
-            <div className="ent-box-9" aria-hidden><Plug size={20} /></div>
-            <div className="ent-box-10">{c.name}</div>
+          <Pulsable key={c.slug} className="ent-boton-tarjeta enterprise-page-boton-redondeado ent-catalogo" onClick={() => setEdicion({ conector: c })}>
+            <div className="ent-icono-grande" aria-hidden><Plug size={20} /></div>
+            <div className="ent-titulo-categoria">{c.name}</div>
             <div className="u-text2-xs">{c.description}</div>
             <div className="u-text2-xs">
               {c.is_certified && <StatusBadge kind="success" caps={false}>{t('pagina_ent.mk_certificado')}</StatusBadge>}{' '}
@@ -176,7 +176,7 @@ function FormularioDeConector({ edicion, onClose, onGuardado }: { edicion: Edici
         <Button variant="secondary" onClick={onClose}>{t('pagina_ent.cancelar')}</Button>
         <Button loading={guardar.isPending} onClick={() => guardar.mutate()}>{t('pagina_ent.guardar_integracion')}</Button>
       </>}>
-      <div className="ent-grid-5">
+      <div className="ent-rejilla-una-columna">
         {!instalacion && <>
           <Input label={t('pagina_ent.mk_nombre')} value={nombre} required onChange={e => setNombre(e.target.value)} />
           <Select label={t('pagina_ent.mk_sentido')} value={sentido} onChange={e => setSentido(e.target.value)}

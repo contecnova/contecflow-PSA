@@ -18,7 +18,7 @@
   margin-bottom: var(--space-4);
 }
 
-.intake-title-2 {
+.intake-titulo-secundario {
   font-size: var(--text-xl-em);
   font-weight: 700;
   text-align: center;
@@ -26,24 +26,24 @@
   margin-bottom: var(--space-3);
 }
 
-.intake-text-2 {
+.intake-pie-centrado {
   color: var(--text-3);
   text-align: center;
   line-height: 1.6;
 }
 
-.intake-box-2 {
+.intake-bloque-margen {
   margin-bottom: var(--space-6);
 }
 
-.intake-title-3 {
+.intake-titulo-formulario {
   font-size: var(--text-xl-em);
   font-weight: 700;
   color: var(--text-1);
   margin-bottom: var(--space-1-5);
 }
 
-.intake-text-3 {
+.intake-descripcion-formulario {
   color: var(--text-3);
   font-size: var(--text-md);
   line-height: 1.5;

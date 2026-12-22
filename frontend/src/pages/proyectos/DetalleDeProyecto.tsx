@@ -9,13 +9,12 @@ import { useAuth } from '../../context/AuthContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { portalApi } from '../../services/api'
 import {
-  Badge, Button, EnlaceBoton, Modal, Spinner, EmptyState, Pulsable, Select, Input, Textarea,
+  Badge, Button, EnlaceBoton, Modal, Spinner, EmptyState, Select, Input, Textarea, PieDeModal, Tabs, StatusBadge,
 } from '../../components/ui'
 import { FolderOpen, Pencil, Lightbulb, Coins, Clock, CalendarDays, MessageSquare } from 'lucide-react'
 import { DocumentosDeFicha } from '../../components/documentos/ExploradorDeDocumentos'
 import { fmtDate, fmtCurrency, extractErr } from '../../utils/helpers'
 import { useAppT } from '../../i18n/AppLangContext'
-import { alpha } from '../../constants/theme'
 import { useFormatoMoneda } from '../../hooks/useFormatoMoneda'
 import type { ProjectSummary, ProjectDetail, FeatureRequest, RespondForm, RespondBody } from './compartido'
 import { etiquetaDeCodigo } from '../../lib/legible'
@@ -66,18 +65,12 @@ export function ProjectDetailModal({ project, detail, open, onClose, onEdit }: {
   return (
     <Modal open={open} onClose={onClose} title={detail.name} size="lg">
       {/* Badges */}
-      <div className="prj-row-4">
+      <div className="prj-fila-etiquetas">
         <Badge label={detail.status} display={undefined} _color={undefined} /><Badge label={detail.risk_level} display={undefined} _color={undefined} /><Badge label={detail.project_type}><EtiquetaDeCatalogo catalogo="project-types" clave={detail.project_type} /></Badge>
       </div>
 
       {/* Tab bar */}
-      <div className="prj-row-5">
-        {TABS.map(t => (
-          <Pulsable className={`prj-pestana${tab === t.id ? ' prj-pestana--activa' : ''}`} aria-pressed={tab === t.id} key={t.id} onClick={() => setTab(t.id)}>
-            {t.label}
-          </Pulsable>
-        ))}
-      </div>
+      <Tabs items={TABS} active={tab} onChange={setTab} ariaLabel={detail.name} />
 
       {/* INFO TAB */}
       {tab === 'info' && (
@@ -97,7 +90,7 @@ export function ProjectDetailModal({ project, detail, open, onClose, onEdit }: {
               { label: traducir('proyectos_ui.col_presupuesto'),   value: detail.budget_amount ? fmtCurrency(detail.budget_amount, fmtMoneda.moneda) : '—' },
               { label: traducir('proyectos_ui.gastado'),       value: detail.total_cost_spent ? fmtCurrency(detail.total_cost_spent, fmtMoneda.moneda) : '—' },
             ].map(({ label, value }) => (
-              <div className="prj-card-3" key={label}>
+              <div className="prj-caja-dato" key={label}>
                 <div className="prj-text-muted-xs">{label}</div>
                 <div className="u-md-600">{value}</div>
               </div>
@@ -130,20 +123,20 @@ export function ProjectDetailModal({ project, detail, open, onClose, onEdit }: {
                 const canRespond = ['new', 'reviewing', 'estimated'].includes(fr.status)
                 return (
                   <div className={`ds-card prj-solicitud${isResponding ? ' prj-solicitud--respondiendo' : ''}`} key={fr.id}>
-                    <div className="prj-row-8">
+                    <div className="prj-cabecera-solicitud">
                       <div className="u-flex1-min0">
-                        <div className="prj-row-9">
+                        <div className="prj-fila-titulo">
                           <span className="prj-text-muted-xs-strong-mono">{fr.code}</span>
-                          <span className="prj-box-5" style={{ '--prj-box-5-border': `1px solid ${alpha(statusColors[fr.status] || 'var(--text-2)', '40')}`, '--prj-box-5-color': statusColors[fr.status] || 'var(--text-2)', '--prj-box-5-background': alpha(statusColors[fr.status] || 'var(--text-2)', '18') } as CSSProperties}>{statusLabels[fr.status] || fr.status}</span>
-                          <span className="prj-text-xs prj-text-3" style={{ '--prj-text-3-color': priorityColors[fr.priority ?? ''] || 'var(--text-2)' } as CSSProperties}>● {etiquetaDeCodigo(t, 'estado', fr.priority)}</span>
+                          <StatusBadge color={statusColors[fr.status] || 'var(--text-2)'} caps={false}>{statusLabels[fr.status] || fr.status}</StatusBadge>
+                          <span className="prj-text-xs prj-valor-coloreado" style={{ '--prj-valor-coloreado-color': priorityColors[fr.priority ?? ''] || 'var(--text-2)' } as CSSProperties}>● {etiquetaDeCodigo(t, 'estado', fr.priority)}</span>
                           {fr.client_approved === true && <span className="prj-text-success-xs">{traducir('projects.cliente_aprobo')}</span>}
                           {fr.client_approved === false && <span className="prj-text-danger-xs">{traducir('projects.cliente_rechazo')}</span>}
                         </div>
-                        <div className="prj-text-md-2">{fr.title}</div>
-                        <div className="prj-text-muted-sm-2">{fr.description}</div>
-                        {fr.business_justification && <div className="prj-text-muted-sm-3">{traducir('projects.justificacion')} {fr.business_justification}</div>}
+                        <div className="prj-titulo-solicitud">{fr.title}</div>
+                        <div className="prj-descripcion-solicitud">{fr.description}</div>
+                        {fr.business_justification && <div className="prj-nota-justificacion">{traducir('projects.justificacion')} {fr.business_justification}</div>}
                         {(fr.estimated_cost != null || fr.estimated_hours != null) && (
-                          <div className="prj-row-10">
+                          <div className="prj-fila-datos">
                             {fr.estimated_cost != null && <span className="u-text2-sm prj-dato-icono"><Coins size={12} aria-hidden /> {fmtCurrency(fr.estimated_cost, fmtMoneda.moneda)}</span>}
                             {fr.estimated_hours != null && <span className="u-text2-sm prj-dato-icono"><Clock size={12} aria-hidden /> {fr.estimated_hours}h</span>}
                             {fr.estimated_delivery_weeks != null && <span className="u-text2-sm prj-dato-icono"><CalendarDays size={12} aria-hidden /> {traducir('proyectos_ui.n_semanas_abrev', { n: fr.estimated_delivery_weeks })}</span>}
@@ -151,19 +144,19 @@ export function ProjectDetailModal({ project, detail, open, onClose, onEdit }: {
                         )}
                         {fr.pm_response && <div className="prj-card-muted prj-dato-icono"><MessageSquare size={12} aria-hidden /> {fr.pm_response}</div>}
                       </div>
-                      <div className="prj-stack-2">
+                      <div className="prj-pila-compacta">
                         {canRespond && (
                           <Button size="sm" variant={isResponding ? 'secondary' : 'ghost'} onClick={() => { setRespondingFr(isResponding ? null : fr.id); if (!isResponding) setRespondForm({ pm_response: fr.pm_response || '', estimated_hours: fr.estimated_hours ?? '', estimated_cost: fr.estimated_cost ?? '', estimated_delivery_weeks: fr.estimated_delivery_weeks ?? '', status: fr.status === 'new' ? 'estimated' : fr.status }) }}>
                             {isResponding ? traducir('proyectos_ui.cancelar_x') : traducir('proyectos_ui.responder')}
                           </Button>
                         )}
-                        <div className="prj-text-muted-xs-2">{fmtDate(fr.submitted_at)}</div>
+                        <div className="prj-fecha-solicitud">{fmtDate(fr.submitted_at)}</div>
                       </div>
                     </div>
 
                     {/* Formulario de respuesta PM */}
                     {isResponding && (
-                      <div className="prj-box-6">
+                      <div className="prj-bloque-separado">
                         <div className="prj-text-muted-sm-strong">{traducir('projects.respuesta_del_pm')}</div>
                         <div className="ui-rejilla-campos">
                           <Input label={traducir('proyectos_ui.coste_estimado_moneda', { moneda: fmtMoneda.simbolo })} id={`${idCampo}-${fr.id}-resp828`} type="number" min="0" value={respondForm.estimated_cost} onChange={e => setRespondForm(f => ({ ...f, estimated_cost: e.target.value }))} placeholder="0" />
@@ -195,11 +188,11 @@ export function ProjectDetailModal({ project, detail, open, onClose, onEdit }: {
         </div>
       )}
 
-      <div className="prj-row-11">
+      <PieDeModal>
         <Button variant="secondary" onClick={onClose}>{traducir('common.close')}</Button>
         <EnlaceBoton to={`/projects/${project.id}`} icon={<FolderOpen />} variant="secondary">{traducir('proyectos_ui.abrir_ficha')}</EnlaceBoton>
         {puedeEditar(detail) && <Button onClick={() => { onClose(); onEdit(detail) }} icon={<Pencil />}>{traducir('proyectos_ui.editar_proyecto')}</Button>}
-      </div>
+      </PieDeModal>
     </Modal>
   )
 }

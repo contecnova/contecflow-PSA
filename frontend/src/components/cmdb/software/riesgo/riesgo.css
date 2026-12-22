@@ -12,10 +12,6 @@
 .swr-tono--high { color: var(--orange); }
 .swr-tono--medium { color: var(--warning); }
 .swr-tono--low { color: var(--success); }
-.swr-fill--critical { background: var(--danger) !important; }
-.swr-fill--high { background: var(--orange) !important; }
-.swr-fill--medium { background: var(--warning) !important; }
-.swr-fill--low { background: var(--success) !important; }
 
 .swr-factores { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
 .swr-factor { display: grid; grid-template-columns: minmax(140px, 1.2fr) 2fr auto; gap: var(--space-3); align-items: center; font-size: var(--text-sm); }
@@ -25,7 +21,7 @@
 .swr-grafico { width: 100%; min-height: 220px; }
 
 .swr-barra-celda { display: flex; align-items: center; gap: var(--space-2); min-width: 140px; }
-.swr-barra-celda .sdm-bar { flex: 1; }
+.swr-barra-celda .swr-barra { flex: 1; }
 
 .swr-superficies { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: var(--space-3); }
 .swr-superficie.ui-btn { height: auto; justify-content: flex-start; align-items: flex-start; text-align: left; display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3); border-radius: var(--radius-md); background: var(--surface-1); border: 1px solid var(--surface-4); color: var(--text-1); font: inherit; cursor: pointer; }

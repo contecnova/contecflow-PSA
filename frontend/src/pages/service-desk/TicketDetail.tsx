@@ -353,9 +353,10 @@ export default function TicketDetail({ ticketId, onClose, embedded = false }: { 
           <div className="u-mb-16">
             {/* 13-12-2026: enlace y botón en una fila con su separación (antes el botón quedaba pegado al enlace). */}
             <div className="u-wrap-center-8">
-              <Pulsable aria-expanded={editAssign} onClick={() => setEditAssign(e => !e)} className="tkd-link-btn">
-                {editAssign ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />} {t('ticketdetail.reasignar')}
-              </Pulsable>
+              <Button variant="link" aria-expanded={editAssign} onClick={() => setEditAssign(e => !e)}
+                icon={editAssign ? <ChevronDown aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}>
+                {t('ticketdetail.reasignar')}
+              </Button>
               {/* 23-11-2026: la IA eligió mal → persona correcta (aprende el motor) y se reasigna. */}
               <CorregirAsignacion itemType="ticket" itemId={ticketId} asignadoActual={ticket.assigned_to_id}
                 onCorregida={async uid => { await ticketsApi.update(ticketId, { assigned_to_user_id: uid }); invalidate() }} />

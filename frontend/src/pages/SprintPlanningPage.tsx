@@ -14,7 +14,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { sprintsApi, tasksApi, semanticApi, sprintPlansApi } from '../services/api'
 import type { EstadoDePlanDeSprint, PlanDeSprintGenerado, TareaDelPlanDeSprint } from '../services/api/tipos-proyectos'
 import type { EstimacionDelBacklog } from '../services/api/tipos-analitica'
-import { Button, Card, EmptyState, IconButton, Modal, PieDeModal, Spinner, Select, Input, SelectorDeContexto, Aviso } from '../components/ui'
+import { Button, Card, EmptyState, IconButton, Modal, PieDeModal, Spinner, Select, Input, SelectorDeContexto, Aviso, BarraDeProgreso } from '../components/ui'
 import StatusBadge from '../components/ui/StatusBadge'
 import type { StatusBadgeKind } from '../components/ui/StatusBadge'
 import PageHeader from '../components/layout/PageHeader'
@@ -118,7 +118,7 @@ function GenerateModal({ projectId, onClose }: { projectId: string; onClose: () 
 
   const utilizationPct = result?.utilization_pct || 0
   const utilizationColor = colorDeUso(utilizationPct)
-  const usoVars = { '--spl-c': utilizationColor, '--spl-pct': `${Math.min(100, utilizationPct)}%` } as CSSProperties
+  const usoVars = { '--spl-c': utilizationColor } as CSSProperties
 
   return (
     <Modal open onClose={onClose} title={t('sprint_planning.modal_title')}>
@@ -171,9 +171,7 @@ function GenerateModal({ projectId, onClose }: { projectId: string; onClose: () 
                 <span className="u-text2">{t('sprint_planning.sprint_utilization')}</span>
                 <span className="spl-util-pct">{utilizationPct}%</span>
               </div>
-              <div className="spl-bar" style={usoVars} role="progressbar" aria-valuenow={Math.min(100, utilizationPct)} aria-valuemin={0} aria-valuemax={100} aria-label={t('sprint_planning.sprint_utilization')}>
-                <div className="spl-bar__fill" />
-              </div>
+              <BarraDeProgreso alto="grueso" valor={Math.min(100, utilizationPct)} color={utilizationColor} etiqueta={t('sprint_planning.sprint_utilization')} />
             </div>
             {/* Razonamiento IA */}
             <div>
@@ -257,7 +255,7 @@ export default function SprintPlanningPage() {
           {plans.map(plan => {
             const pct = plan.team_capacity > 0 ? Math.round(plan.total_points/plan.team_capacity*100) : 0
             const isExpanded = expandPlan === plan.id
-            const usoPlan = { '--spl-c': colorDeUso(pct), '--spl-pct': `${Math.min(100, pct)}%` } as CSSProperties
+            const usoPlan = { '--spl-c': colorDeUso(pct) } as CSSProperties
             return (
               <Card key={plan.id} className="spl-plan">
                 <div className={`spl-plan__head${isExpanded ? ' spl-plan__head--open' : ''}`}>
@@ -297,9 +295,7 @@ export default function SprintPlanningPage() {
                       <span>{t('sprint_planning.sprint_utilization')}</span>
                       <span className="spl-util-pct">{pct}%</span>
                     </div>
-                    <div className="spl-bar spl-bar--sm" role="progressbar" aria-valuenow={Math.min(100, pct)} aria-valuemin={0} aria-valuemax={100} aria-label={t('sprint_planning.sprint_utilization')}>
-                      <div className="spl-bar__fill" />
-                    </div>
+                    <BarraDeProgreso alto="grueso" valor={Math.min(100, pct)} color={colorDeUso(pct)} etiqueta={t('sprint_planning.sprint_utilization')} />
                     {plan.ai_reasoning && <>
                       <div className="spl-eyebrow">{t('sprint_planning.ai_reasoning')}</div>
                       <pre className="ds-card ds-card--compacto spl-reasoning" tabIndex={0}>{plan.ai_reasoning}</pre>

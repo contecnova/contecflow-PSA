@@ -8,7 +8,7 @@ import { useToast } from '../context/ToastContext'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { mentionsApi, searchApi } from '../services/api'
 import type { ComentarioEnHilo, Mencion } from '../services/api/tipos-personas'
-import { Button, Checkbox, IconButton, Pulsable, Select, Spinner, EmptyState, Input, Textarea } from '../components/ui'
+import { Button, Checkbox, IconButton, PieDeModal, Pulsable, Select, Spinner, EmptyState, Input, Tabs, Textarea, StatusBadge } from '../components/ui'
 import PageHeader from '../components/layout/PageHeader'
 import PageShell from '../components/layout/PageShell'
 import { AtSign, Bell, Check, FileText, ListChecks, MessageSquare, Ticket, Trash2, type LucideIcon } from 'lucide-react'
@@ -49,15 +49,15 @@ function MentionCard({ mention, onRead, onVerHilo }: { mention: MentionItem; onR
   return (
     <div className={`ment-box mentions-page-tarjeta-redondeada mentions-page-mencion${mention.is_read ? '' : ' mentions-page-mencion--sin-leer'}`}>
       <div className="ment-row">
-        <div className="ment-box-2"><Icono size={18} aria-hidden /></div>
+        <div className="ment-icono-mencion"><Icono size={18} aria-hidden /></div>
         <div className="u-flex1">
-          <div className="ment-row-2">
+          <div className="ment-fila-cabecera">
             <span className="ment-label">{etiquetaDeTipo(t, mention.entity_type)}</span>
             <span className="u-text3-xs">{mention.created_at?timeAgo(mention.created_at):''}</span>
             {!mention.is_read&&<span className="ment-card">{t('mentions.new')}</span>}
           </div>
           {mention.context_text&&(
-            <div className="ment-card-2">
+            <div className="ment-contexto-comentario">
               &quot;{mention.context_text}&quot;
             </div>
           )}
@@ -112,31 +112,31 @@ function ThreadedCommentSection({ entityType, entityId, title }: { entityType: s
   })
 
   const CommentNode = ({ comment, depth=0 }: { comment: CommentItem; depth?: number }) => (
-    <div className="ment-box-3 mentions-page-sangria-dinamica" style={{ '--mentions-page-margin-left': px(depth*20) } as CSSProperties}>
-      <div className={`ment-box-4 mentions-page-tarjeta-redondeada mentions-page-comentario${comment.is_resolved ? ' mentions-page-comentario--resuelto' : ''}`}>
-        <div className="ment-row-3">
+    <div className="ment-mencion-sangrada mentions-page-sangria-dinamica" style={{ '--mentions-page-margin-left': px(depth*20) } as CSSProperties}>
+      <div className={`ment-tarjeta-mencion mentions-page-tarjeta-redondeada mentions-page-comentario${comment.is_resolved ? ' mentions-page-comentario--resuelto' : ''}`}>
+        <div className="ment-cabecera-pagina">
           <div className="u-row-center-8">
             <span className="ment-label">{comment.created_by_email || comment.created_by_name || t('pagina_ment.usuario')}</span>
-            {comment.is_resolved&&<span className="ment-card-3">{t('mentions.resolved')}</span>}
+            {comment.is_resolved&&<StatusBadge kind="success" caps={false}>{t('mentions.resolved')}</StatusBadge>}
           </div>
           <div className="u-row-6">
-            {!comment.is_resolved&&<Pulsable onClick={()=>setReplyTo(comment.id)} className="ment-btn-2">{t('mentions.reply')}</Pulsable>}
-            {!comment.is_resolved&&<Pulsable onClick={()=>resolveComment(comment.id)} className="ment-btn-3"><Check size={12} aria-hidden /> {t('mentions.resolve')}</Pulsable>}
+            {!comment.is_resolved&&<Button variant="link" onClick={()=>setReplyTo(comment.id)}>{t('mentions.reply')}</Button>}
+            {!comment.is_resolved&&<Button variant="link" icon={<Check />} onClick={()=>resolveComment(comment.id)}>{t('mentions.resolve')}</Button>}
             <IconButton variante="caja" tono="peligro" ariaLabel={t('common.delete')} onClick={()=>{ openConfirmGlobal({ message: t('mentions.confirm_delete'), onConfirm: () => deleteComment(comment.id), danger: true }) }}><Trash2 /></IconButton>
           </div>
         </div>
-        <div className="ment-box-5">{comment.content}</div>
+        <div className="ment-contenido-comentario">{comment.content}</div>
         {replyTo===comment.id&&(
-          <div className="ment-box-6">
+          <div className="ment-acciones-mencion">
             <Textarea aria-label={t('mentions.reply_placeholder')} value={replyContent} onChange={e=>setReplyContent(e.target.value)}
               placeholder={t('mentions.reply_placeholder')}
               rows={2} inputClassName="mentions-page-campo-comentario"/>
-            <div className="u-row-6">
+            <PieDeModal enLinea>
+              <Button variant="secondary" onClick={()=>{setReplyTo(null);setReplyContent('')}}>{t('mentions.cancel')}</Button>
               <Button onClick={()=>addComment({content:replyContent,parent_id:comment.id})} disabled={adding||!replyContent.trim()}>
                 {adding?t('mentions.sending') : t('mentions.reply_btn')}
               </Button>
-              <Button variant="secondary" onClick={()=>{setReplyTo(null);setReplyContent('')}}>{t('mentions.cancel')}</Button>
-            </div>
+            </PieDeModal>
           </div>
         )}
       </div>
@@ -148,18 +148,20 @@ function ThreadedCommentSection({ entityType, entityId, title }: { entityType: s
 
   return (
     <div data-export-table="mention-comments-list">
-      <div className="ment-box-7"><MessageSquare size={14} aria-hidden /> {t('mentions.comments_title', { title })}</div>
+      <div className="ment-titulo-seccion"><MessageSquare size={14} aria-hidden /> {t('mentions.comments_title', { title })}</div>
       {isLoading?<Spinner/>:(
         comments.length===0
           ?<EmptyState compacto title={t('mentions.no_comments')} /> :comments.map((c) => <CommentNode key={c.id} comment={c}/>)
       )}
-      <div className="ment-box-9">
+      <div className="ment-acciones-mencion">
         <Textarea aria-label={t('mentions.comment_placeholder')} value={newContent} onChange={e=>setNewContent(e.target.value)}
           placeholder={t('mentions.comment_placeholder')}
           rows={2} inputClassName="mentions-page-campo-comentario"/>
-        <Button onClick={()=>addComment({content:newContent,parent_id:null})} disabled={adding||!newContent.trim()}>
-          {adding?t('mentions.sending'):t('mentions.add_comment_btn')}
-        </Button>
+        <PieDeModal enLinea>
+          <Button onClick={()=>addComment({content:newContent,parent_id:null})} disabled={adding||!newContent.trim()}>
+            {adding?t('mentions.sending'):t('mentions.add_comment_btn')}
+          </Button>
+        </PieDeModal>
       </div>
     </div>
   )
@@ -230,25 +232,18 @@ export default function MentionsPage() {
       />
 
       {/* Tabs */}
-      <div className="ment-row-4">
-        {([
-          ['mentions', t('mentions.tab_mentions')],
-          ['comments', t('mentions.tab_comments')],
-        ] as const).map(([tabKey, label])=>(
-          <Pulsable key={tabKey} onClick={()=>setTab(tabKey)}
-            className={`ment-btn-5 ${tab===tabKey ? 'mentions-page-pestana-activa' : 'mentions-page-pestana-inactiva'}`}>
-            {label}
-          </Pulsable>
-        ))}
-      </div>
+      <Tabs ariaLabel={t('mentions.title')} active={tab} onChange={(id) => setTab(id as typeof tab)} items={[
+        { id: 'mentions', label: t('mentions.tab_mentions') },
+        { id: 'comments', label: t('mentions.tab_comments') },
+      ]} />
 
       {/* TAB: Menciones */}
       {tab==='mentions'&&(
         <div data-export-table="mentions-list">
           <div className="u-row-between-mb16">
             <div className="u-row-center-8">
-              <Checkbox className="ment-label-2" checked={!!onlyUnread} onChange={setOnlyUnread} label={t('mentions.only_unread')} />
-              {unreadCount>0&&<span className="ment-card-4">{unreadCount} {t('mentions.new_plural')}</span>}
+              <Checkbox className="ment-casilla-sin-leer" checked={!!onlyUnread} onChange={setOnlyUnread} label={t('mentions.only_unread')} />
+              {unreadCount>0&&<span className="ment-contador-sin-leer">{unreadCount} {t('mentions.new_plural')}</span>}
             </div>
             {unreadCount>0&&(
               <Button variant="secondary" icon={<Check />} onClick={()=>markAll()}>{t('mentions.mark_all_read')}</Button>
@@ -266,7 +261,7 @@ export default function MentionsPage() {
       {tab==='comments'&&(
         <div>
           <div className="ds-card mentions-page-bloque-info">
-            <div className="ment-box-10">
+            <div className="ment-descripcion-pagina">
               {t('mentions.threaded_comments_info')}
             </div>
             <div className="ment-grid">
@@ -290,8 +285,8 @@ export default function MentionsPage() {
           )}
 
           <div className="ds-card ds-card--compacto mentions-page-bloque-ayuda">
-            <div className="ment-box-12">{t('mentions.how_to_use_title')}</div>
-            <div className="ment-box-13">
+            <div className="ment-titulo-ayuda">{t('mentions.how_to_use_title')}</div>
+            <div className="ment-texto-ayuda">
               {t('mentions.how_to_use_desc')}
             </div>
           </div>

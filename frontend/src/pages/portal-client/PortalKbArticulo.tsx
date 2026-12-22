@@ -38,11 +38,11 @@ export default function PortalKbArticulo({ id, onVolver, migas }: { id: string; 
       <PortalPageHeader title={data.title} icon={BookOpen}
         breadcrumb={[{ label: migas, onClick: onVolver }, { label: data.title }]} actions={volver} />
       <PortalCard>
-        {data.number && <div className="pokbar-box-2">{data.number}</div>}
+        {data.number && <div className="pokbar-numero-articulo">{data.number}</div>}
         <MarkdownText text={data.body || data.summary || ''} className="portal-kb-articulo-texto-markdown" />
-        {data.tags && <div className="pokbar-box-3 pokbar-etiquetas"><Tag size={12} aria-hidden="true" />{data.tags}</div>}
+        {data.tags && <div className="pokbar-etiquetas-articulo pokbar-etiquetas"><Tag size={12} aria-hidden="true" />{data.tags}</div>}
       </PortalCard>
-      <div role="status" className="pokbar-row-1">
+      <div role="status" className="pokbar-fila-estado">
         {votado === null ? (
           <>
             {t('portalkb.util_pregunta')}

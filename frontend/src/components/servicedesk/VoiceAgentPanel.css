@@ -8,7 +8,7 @@
 .vap-fila { display: flex; align-items: flex-end; gap: var(--space-2); flex-wrap: wrap; }
 .vap-fila__campo { flex: 1 1 200px; min-width: 0; }
 .vap-select { min-width: 140px; }
-.vap-dos { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-3); }
+.vap-dos { --ancho-min-campo: 200px; }
 
 /* Sesión activa */
 .ds-card.vap-activa { display: flex; flex-direction: column; gap: var(--space-3); border-color: color-mix(in srgb, var(--accent) 35%, var(--surface-4)); }

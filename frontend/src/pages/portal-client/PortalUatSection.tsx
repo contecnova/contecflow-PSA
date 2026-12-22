@@ -5,7 +5,7 @@ import { FlaskConical, ArrowLeft, Bug, CheckCircle2, XCircle, Clock, ExternalLin
 import { useToast } from '../../context/ToastContext'
 import { fmtDate } from '../../utils/helpers'
 import { CLIENT_API, useErrorDelPortal, useLang } from './portalClientContext'
-import { PortalPageHeader, PortalCard, PortalSection, PortalEmpty, PortalButton, PortalModal, PortalField, PortalInput, PortalSelect, PortalTextarea } from './PortalUI'
+import { PortalPageHeader, PortalCard, PortalSection, PortalEmpty, PortalButton, PortalModal, PortalField, PortalInput, PortalSelect, PortalTextarea, PortalBadge } from './PortalUI'
 import { isSafeUrl, sanitizeUrl } from '../../utils/security'
 import { StatusBadge, type UatSession } from './PortalAdvancedComun'
 import { Cargando } from '../../components/ui'
@@ -81,18 +81,18 @@ export function PortalUAT() {
         {(selected.test_environment || selected.test_credentials) && (
           <PortalCard className="portal-advanced-sections-tarjeta-separada">
             <PortalSection title={traducir('portaladvanced.entorno_de_pruebas')}>
-              <div className="poadse-row-1">
+              <div className="poadse-envoltorio">
                 {/* 23-11-2026 (A3 del 04b): enlace solo si es http(s); si no, texto. */}
-                {selected.test_environment && !/^https?:/i.test(selected.test_environment.trim()) && <span className="poadse-row-2">{selected.test_environment}</span>}
+                {selected.test_environment && !/^https?:/i.test(selected.test_environment.trim()) && <PortalBadge tone="accent">{selected.test_environment}</PortalBadge>}
                 {selected.test_environment && /^https?:/i.test(selected.test_environment.trim()) && isSafeUrl(selected.test_environment) && (
-                  <a href={sanitizeUrl(selected.test_environment)} target="_blank" rel="noopener noreferrer" className="poadse-row-2">
+                  <a href={sanitizeUrl(selected.test_environment)} target="_blank" rel="noopener noreferrer" className="poadse-insignia-entorno">
                     <ExternalLink size={14} /> {traducir('portaladvanced.abrir_entorno')}
                   </a>
                 )}
                 {selected.test_credentials && (
-                  <div className="poadse-row-3">
-                    <Key size={14} /> {selected.test_credentials}
-                  </div>
+                  <span className="u-row-center-8">
+                    <Key size={14} aria-hidden="true" /> <code className="ds-codigo">{selected.test_credentials}</code>
+                  </span>
                 )}
               </div>
             </PortalSection>
@@ -101,14 +101,14 @@ export function PortalUAT() {
 
         {selected.test_cases && selected.test_cases.length > 0 && (
           <div className="u-mb-16">
-            <div className="poadse-box-1">{traducir('portaladvanced.casos_de_prueba')}</div>
+            <div className="poadse-titulo-bloque">{traducir('portaladvanced.casos_de_prueba')}</div>
             <div className="u-stack-10">
               {selected.test_cases.map(tc => (
                 <PortalCard key={tc.id}>
                   <div className="u-mb-10">
-                    <div className="poadse-box-2">{tc.title}</div>
-                    {tc.steps && <div className="poadse-box-3 poadse-con-icono"><ClipboardList size={14} aria-hidden="true" /><span>{tc.steps}</span></div>}
-                    {tc.expected_result && <div className="poadse-txt-1 poadse-con-icono"><CheckCircle2 size={14} aria-hidden="true" /><span>{tc.expected_result}</span></div>}
+                    <div className="poadse-titulo-elemento">{tc.title}</div>
+                    {tc.steps && <div className="poadse-detalle-elemento poadse-con-icono"><ClipboardList size={14} aria-hidden="true" /><span>{tc.steps}</span></div>}
+                    {tc.expected_result && <div className="poadse-texto-exito poadse-con-icono"><CheckCircle2 size={14} aria-hidden="true" /><span>{tc.expected_result}</span></div>}
                   </div>
                   <div className="u-row-8">
                     {[
@@ -128,14 +128,14 @@ export function PortalUAT() {
 
         {selected.issues && selected.issues.length > 0 && (
           <div className="u-mb-16">
-            <div className="poadse-box-1">{traducir('client_portal.uat_issues_title')}</div>
+            <div className="poadse-titulo-bloque">{traducir('client_portal.uat_issues_title')}</div>
             <div className="u-stack-8">
               {selected.issues.map(issue => (
                 <PortalCard key={issue.id} tamano="compacto">
-                  <div className="poadse-row-4">
+                  <div className="poadse-cabecera-incidencia">
                     <div>
                       <div className="u-sm-700">{issue.title}</div>
-                      <p className="poadse-box-4">{issue.description}</p>
+                      <p className="poadse-descripcion-incidencia">{issue.description}</p>
                     </div>
                     <StatusBadge status={issue.status} />
                   </div>
@@ -231,21 +231,21 @@ export function PortalUAT() {
         <div className="u-stack-12">
           {sessions.map(s => (
             <PortalCard key={s.id} onClick={() => { setSelected(s); setTestResults({}); setGlobalNotes('') }}>
-              <div className="poadse-row-5">
+              <div className="poadse-cabecera-prueba">
                 <div className="u-flex1-min0">
-                  <div className="poadse-row-6">
+                  <div className="poadse-fila-prueba">
                     <FlaskConical size={16} className="portal-advanced-sections-icono-experimento" />
-                    <div className="poadse-txt-2">{s.title}</div>
+                    <div className="poadse-nombre-cliente-factura">{s.title}</div>
                   </div>
-                  <div className="poadse-box-6">
+                  <div className="poadse-detalle-secundario">
                     {s.deadline && (
-                      <span className={`poadse-row-30 ${s.overdue ? 'portal-advanced-sections-plazo-vencido' : 'portal-advanced-sections-plazo-vigente'}`}>
+                      <span className={`poadse-plazo ${s.overdue ? 'portal-advanced-sections-plazo-vencido' : 'portal-advanced-sections-plazo-vigente'}`}>
                         <Clock size={12} /> {s.overdue ? t('pas_overdue_label') : t('pas_deadline_label')} {fmtDate(s.deadline)}
                       </span>
                     )}
                   </div>
                   {s.stats && s.stats.total > 0 && (
-                    <div className="poadse-row-7">
+                    <div className="poadse-pie-prueba">
                       <span>{s.stats.total} {traducir('client_portal.uat_cases')}</span>
                       <span className="u-success poadse-con-icono"><CheckCircle2 size={12} aria-label={t('pas_tc_passed')} />{s.stats.passed}</span>
                       <span className="u-danger poadse-con-icono"><XCircle size={12} aria-label={t('pas_tc_failed')} />{s.stats.failed}</span>

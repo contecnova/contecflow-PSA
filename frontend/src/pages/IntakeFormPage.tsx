@@ -103,10 +103,10 @@ export default function IntakeFormPage(): JSX.Element {
     <div style={pageStyle}>
       <div style={cardStyle}>
         <div className="intake-box"><CheckCircle2 size={40} aria-hidden /></div>
-        <h2 className="intake-title-2">
+        <h2 className="intake-titulo-secundario">
           {t('intake_form.success_title')}
         </h2>
-        <p className="intake-text-2">
+        <p className="intake-pie-centrado">
           {form.success_message || t('intake_form.success_default_message')}
         </p>
       </div>
@@ -116,9 +116,9 @@ export default function IntakeFormPage(): JSX.Element {
   return (
     <div style={pageStyle}>
       <div style={cardStyle}>
-        <div className="intake-box-2">
-          <h1 className="intake-title-3">{form.name}</h1>
-          {form.description && <p className="intake-text-3">{form.description}</p>}
+        <div className="intake-bloque-margen">
+          <h1 className="intake-titulo-formulario">{form.name}</h1>
+          {form.description && <p className="intake-descripcion-formulario">{form.description}</p>}
         </div>
 
         <div className="u-stack-16">

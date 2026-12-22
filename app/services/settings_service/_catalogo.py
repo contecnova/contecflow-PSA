@@ -529,6 +529,8 @@ RUNTIME_FLAG_GROUPS: dict[str, list[tuple[str, str, str]]] = {
         ("FRONTEND_EMBED_BASE_URL", "str", "BI embed base URL"),
         ("PROJECT_NAME", "str", "Product display name"),
         ("BI_EMBED_FRAME_ANCESTORS", "str", "BI embed page — who may show it in an iframe (CSP frame-ancestors, space separated)"),
+        # PENDIENTE 96 (21-12-2026): logotipo de la empresa (Ajustes › Marca).
+        ("MARCA_LOGOTIPO_MAX_MB", "int", "Company logo — maximum size of the image (MB; PNG, JPEG or WebP)"),
     ],
     "observability": [
         ("METRICS_AUTH_TOKEN", "str", "/metrics Bearer token (clear to disable auth)"),
@@ -710,5 +712,11 @@ RUNTIME_FLAG_GROUPS: dict[str, list[tuple[str, str, str]]] = {
         ("PORTAL_ADOPCION_DIAS", "int", "Adoption — a portal user is active if they entered in the last so many days"),
         ("PORTAL_COMPARATIVA_MINIMO", "int", "Anonymous benchmark — minimum comparable customers for it to be shown"),
         ("PORTAL_MODO_DEMO", "bool", "Sales demo mode — the team can open the portal as a demo customer (refused in production)"),
+    ],
+    # PENDIENTE 97 (21-12-2026, docs/DECISIONES.md §14): idiomas del portal por empresa. Se editan en
+    # Configuración › Idiomas › Portal (`app/services/idiomas_del_portal.py`), no en «Configuración dinámica».
+    "portal_idiomas": [
+        ("PORTAL_LANGUAGES", "str", "Customer portal — languages offered to the customers (CSV; empty: all 8)"),
+        ("PORTAL_DEFAULT_LANGUAGE", "str", "Customer portal — default language, one of the active ones (empty: the company language if active)"),
     ],
 }

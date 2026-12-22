@@ -55,7 +55,7 @@ export function GeneralSection() {
   if (isLoading) return <Spinner />
   return (
     <SeccionDeAjustes icon={<Settings size={18} />} title={t('settings.configuracion_general')} description={t('ajustes.general_desc')}>
-      <div className="set-grid-fields">
+      <div className="ui-rejilla-campos set-grid-fields">
         <Select label={t('settings.currency')} value={valor('currency')} onChange={poner('currency')}
           options={monedas.map(m => ({ value: m, label: m }))} />
         <Select label={t('settings.timezone')} value={valor('timezone')} onChange={poner('timezone')}

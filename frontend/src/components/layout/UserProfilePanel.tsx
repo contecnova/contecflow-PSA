@@ -18,7 +18,7 @@ import { useToast } from '../../context/ToastContext'
 import useUserPreferences from '../../hooks/useUserPreferences'
 import { useAppLang } from '../../i18n/AppLangContext'
 import { etiquetaCodigo } from '../../i18n/etiquetaCodigo'
-import { Bell, Languages, Palette, ShieldCheck, SlidersHorizontal, UserRound } from 'lucide-react'
+import { Bell, Check, Languages, Palette, ShieldCheck, SlidersHorizontal, UserRound, X } from 'lucide-react'
 import { Avatar, Button, Checkbox, IconButton, Pulsable, useErroresDeCampo, Input, cambiosGuardados, rutaDeConfiguracion } from '../ui'
 import { EVENTO_PERSONALIZAR_MENU } from './menuLateral'
 import { Drawer } from '../ui/Drawer'
@@ -183,39 +183,39 @@ export default function UserProfilePanel({ onClose }: Props) {
         className="user-profile-panel-cajon">
 
         {/* Header del panel */}
-        <div className="usprpa-row-1">
+        <div className="usprpa-envoltorio">
           <Avatar name={user?.full_name ?? undefined} size={44} url={undefined} />
           <div className="u-flex1-min0">
-            <div className="usprpa-box-1">
+            <div className="usprpa-titulo-panel">
               {user?.full_name}
             </div>
-            <div className="usprpa-box-2">
+            <div className="usprpa-rotulo-pequeno">
               {etiquetaCodigo(traducir, 'rol_usuario', user?.role)} · {user?.department || traducir('userprofilepanel.sin_departamento')}
             </div>
           </div>
-          <Pulsable aria-label={traducir('common.close')} onClick={onClose} className="usprpa-box-3" data-cierra-dialogo="">✕</Pulsable>
+          <IconButton ariaLabel={traducir('common.close')} onClick={onClose} data-cierra-dialogo=""><X size={16} aria-hidden="true" /></IconButton>
         </div>
 
         {/* Tabs */}
-        <div className="usprpa-grid-4 user-profile-panel-rejilla-dinamica" role="tablist" ref={teclasTabs.listRef} onKeyDown={teclasTabs.onKeyDown} aria-label={traducir('perfilpanel.tab_perfil')} style={{ '--user-profile-panel-grid-template-columns': `repeat(${TABS.length}, minmax(0, 1fr))` } as CSSProperties}>
+        <div className="usprpa-rejilla-opciones user-profile-panel-rejilla-dinamica" role="tablist" ref={teclasTabs.listRef} onKeyDown={teclasTabs.onKeyDown} aria-label={traducir('perfilpanel.tab_perfil')} style={{ '--user-profile-panel-grid-template-columns': `repeat(${TABS.length}, minmax(0, 1fr))` } as CSSProperties}>
           {TABS.map(({ id, label, Icono }) => (
-            <IconButton ariaLabel={label} className={`usprpa-stack-1 user-profile-panel-redondeado user-profile-panel-pestana${tab === id ? ' user-profile-panel-pestana--activa' : ''}`} key={id} role="tab" data-tab-id={id} aria-selected={tab === id} tabIndex={teclasTabs.focusId === id ? 0 : -1} onClick={() => setTab(id)} title={label}>
+            <IconButton ariaLabel={label} className={`usprpa-opcion-vertical user-profile-panel-redondeado user-profile-panel-pestana${tab === id ? ' user-profile-panel-pestana--activa' : ''}`} key={id} role="tab" data-tab-id={id} aria-selected={tab === id} tabIndex={teclasTabs.focusId === id ? 0 : -1} onClick={() => setTab(id)} title={label}>
               <Icono size={16} aria-hidden />
-              <span className="usprpa-box-4">{label}</span>
+              <span className="usprpa-etiqueta-truncada">{label}</span>
             </IconButton>
           ))}
         </div>
 
         {/* Contenido */}
-        <div className="usprpa-box-5">
+        <div className="usprpa-cuerpo-panel">
 
           {/* ── PERFIL ───────────────────────────────────────────────────────── */}
           {tab === 'profile' && (
             <div className="u-stack-14">
               {/* Info general */}
-              <div className="usprpa-box-6">
+              <div className="usprpa-caja-gris">
                 <div>👤 {traducir('userprofilepanel.usuario')} <strong className="u-text1">{user?.username}</strong></div>
-                <div className="usprpa-sp-1">📧 {traducir('userprofilepanel.email_dos_puntos')} <strong className="u-text1">{profileForm.email || user?.email}</strong></div>
+                <div className="usprpa-margen-superior-pequeno">📧 {traducir('userprofilepanel.email_dos_puntos')} <strong className="u-text1">{profileForm.email || user?.email}</strong></div>
                 <div className="u-text3-xs-mt2">
                   {traducir('userprofile.los_cambios_se_aplican_al_mismo_recurso')}
                 </div>
@@ -244,14 +244,14 @@ export default function UserProfilePanel({ onClose }: Props) {
                 {profileForm.avatar_url && profileForm.avatar_url !== avatarFallido && (
                   <img src={profileForm.avatar_url} alt="preview"
                     loading="lazy" decoding="async"
-                    className="usprpa-box-8"
+                    className="usprpa-avatar"
                     onError={() => setAvatarFallido(profileForm.avatar_url)} />
                 )}
               </div>
 
-              <Pulsable className={`usprpa-box-25 ${savingProfile ? 'user-profile-panel-boton-ocupado' : 'user-profile-panel-boton-libre'}`} onClick={() => saveProfile(profileForm)} disabled={savingProfile}>
-                {savingProfile ? traducir('userprofilepanel.guardando') : `✓ ${traducir('userprofilepanel.guardar_perfil')}`}
-              </Pulsable>
+              <Button icon={<Check />} onClick={() => saveProfile(profileForm)} loading={savingProfile}>
+                {savingProfile ? traducir('userprofilepanel.guardando') : traducir('userprofilepanel.guardar_perfil')}
+              </Button>
             </div>
           )}
 
@@ -263,23 +263,23 @@ export default function UserProfilePanel({ onClose }: Props) {
 
               {/* Tema */}
               <div>
-                <div className="usprpa-box-9">
+                <div className="usprpa-rotulo-grupo">
                   {traducir('userprofile.tema_de_color')}
                 </div>
                 <div className="u-stack-6">
                   {THEMES.map(t => (
-                    <Pulsable aria-pressed={localTheme === t.id} className={`usprpa-row-4 user-profile-panel-redondeado user-profile-panel-opcion${localTheme === t.id ? ' user-profile-panel-opcion--activa' : ''}`} key={t.id} onClick={() => applyTheme(t.id)}>
-                      <span className="usprpa-box-10">{t.icon}</span>
+                    <Pulsable aria-pressed={localTheme === t.id} className={`usprpa-fila-tema user-profile-panel-redondeado user-profile-panel-opcion${localTheme === t.id ? ' user-profile-panel-opcion--activa' : ''}`} key={t.id} onClick={() => applyTheme(t.id)}>
+                      <span className="usprpa-icono-tema">{t.icon}</span>
                       <div className="u-flex1-min0">
-                        <div className={`usprpa-txt-9 ${localTheme === t.id ? 'user-profile-panel-valor-acento' : 'user-profile-panel-valor-normal'}`}>
+                        <div className={`usprpa-nombre-tema ${localTheme === t.id ? 'user-profile-panel-valor-acento' : 'user-profile-panel-valor-normal'}`}>
                           {traducir(`userprofilepanel.tema_${t.clave}`)}
                         </div>
-                        <div className="usprpa-box-11">
+                        <div className="usprpa-descripcion-tema">
                           {traducir(`userprofilepanel.tema_${t.clave}_desc`, { producto: PRODUCT_NAME })}
                         </div>
                       </div>
                       {localTheme === t.id && (
-                        <span className="usprpa-txt-1">✓</span>
+                        <span className="usprpa-marca-seleccion">✓</span>
                       )}
                     </Pulsable>
                   ))}
@@ -288,15 +288,15 @@ export default function UserProfilePanel({ onClose }: Props) {
 
               {/* Color de acento */}
               <div>
-                <div className="usprpa-box-9">
+                <div className="usprpa-rotulo-grupo">
                   {traducir('userprofile.color_de_acento')}
                 </div>
-                <Pulsable className={`usprpa-box-26 ${localAccent === null ? 'user-profile-panel-pestana-activa' : 'user-profile-panel-opcion-seleccionada'}`} onClick={() => applyAccent(null)} aria-pressed={localAccent === null}>
+                <Pulsable className={`usprpa-boton-acento-automatico ${localAccent === null ? 'user-profile-panel-pestana-activa' : 'user-profile-panel-opcion-seleccionada'}`} onClick={() => applyAccent(null)} aria-pressed={localAccent === null}>
                   {localAccent === null ? '✓ ' : ''}{traducir('userprofile.acento_del_tema')}
                 </Pulsable>
-                <div className="usprpa-grid-1">
+                <div className="usprpa-rejilla-colores">
                   {ACCENT_PRESETS.map(p => (
-                    <Pulsable aria-pressed={localAccent === p.hex} className={`usprpa-box-27 user-profile-panel-avatar-seleccionado ${localAccent === p.hex ? 'user-profile-panel-muestra-ampliada' : 'user-profile-panel-muestra-normal'}`} aria-label={traducir(`userprofilepanel.acento_${p.clave}`)} key={p.hex} onClick={() => applyAccent(p.hex)}
+                    <Pulsable aria-pressed={localAccent === p.hex} className={`usprpa-muestra-color user-profile-panel-avatar-seleccionado ${localAccent === p.hex ? 'user-profile-panel-muestra-ampliada' : 'user-profile-panel-muestra-normal'}`} aria-label={traducir(`userprofilepanel.acento_${p.clave}`)} key={p.hex} onClick={() => applyAccent(p.hex)}
                       title={traducir(`userprofilepanel.acento_${p.clave}`)}
                       style={{ '--user-profile-panel-background': p.hex, '--user-profile-panel-outline': localAccent === p.hex ? `3px solid ${p.hex}` : 'none' } as CSSProperties}>{null}</Pulsable>
                   ))}
@@ -304,24 +304,24 @@ export default function UserProfilePanel({ onClose }: Props) {
                 <div className="u-row-center-10">
                   <input type="color" value={localAccent ?? ACENTO_POR_DEFECTO} aria-label={traducir('userprofile.color_personalizado')}
                     onChange={e => applyAccent(e.target.value)}
-                    className="usprpa-box-12" />
+                    className="usprpa-selector-color" />
                   <div>
-                    <div className="ds-codigo usprpa-txt-2">
+                    <div className="ds-codigo usprpa-codigo-numerico">
                       {localAccent ?? traducir('userprofile.acento_del_tema')}
                     </div>
                     <div className="u-text3-2xs">{traducir('userprofile.color_personalizado')}</div>
                   </div>
                   {/* Preview */}
-                  <div className="usprpa-row-2">
-                    <div className="usprpa-box-13" />
-                    <div className="usprpa-box-14" />
+                  <div className="usprpa-acciones-derecha">
+                    <div className="usprpa-muestra-clara" />
+                    <div className="usprpa-muestra-oscura" />
                   </div>
                 </div>
               </div>
 
               {/* Densidad */}
               <div>
-                <div className="usprpa-box-9">
+                <div className="usprpa-rotulo-grupo">
                   {traducir('userprofile.densidad_de_la_interfaz')}
                 </div>
                 <div className="u-row-8">
@@ -330,7 +330,7 @@ export default function UserProfilePanel({ onClose }: Props) {
                     ['normal',      '▥ Normal'],
                     ['comfortable', '▦ Confortable'],
                   ] as Array<[string, string]>).map(([val, label]) => (
-                    <Pulsable className={`usprpa-box-28 user-profile-panel-redondeado user-profile-panel-densidad${localDensity === val ? ' user-profile-panel-densidad--activa' : ''}`} key={val} onClick={() => setLocalDensity(val)}>
+                    <Pulsable className={`usprpa-boton-segmento user-profile-panel-redondeado user-profile-panel-densidad${localDensity === val ? ' user-profile-panel-densidad--activa' : ''}`} key={val} onClick={() => setLocalDensity(val)}>
                       {label}
                     </Pulsable>
                   ))}
@@ -339,7 +339,7 @@ export default function UserProfilePanel({ onClose }: Props) {
 
               {/* Menú lateral personalizable (23-11-2026): abre el modo «Personalizar menú» del propio menú. */}
               <div>
-                <div className="usprpa-box-9">{traducir('menu_personal.perfil_titulo')}</div>
+                <div className="usprpa-rotulo-grupo">{traducir('menu_personal.perfil_titulo')}</div>
                 <div className="u-hint">{traducir('menu_personal.perfil_texto')}</div>
                 <Button variant="secondary" size="sm" icon={<SlidersHorizontal />}
                   onClick={() => { window.dispatchEvent(new CustomEvent(EVENTO_PERSONALIZAR_MENU)); onClose() }}>
@@ -347,17 +347,17 @@ export default function UserProfilePanel({ onClose }: Props) {
                 </Button>
               </div>
 
-              <Pulsable onClick={saveAppearance} className="usprpa-box-15">
-                ✓ {traducir('userprofilepanel.guardar_apariencia')}
-              </Pulsable>
+              <Button icon={<Check />} onClick={saveAppearance}>
+                {traducir('userprofilepanel.guardar_apariencia')}
+              </Button>
             </div>
           )}
 
           {/* ── IDIOMA ───────────────────────────────────────────────────────── */}
           {tab === 'language' && (
             <div className="u-stack-8">
-              <div className="usprpa-box-16">
-                <span className="usprpa-txt-3">{traducir('userprofilepanel.idioma_activo')} </span>
+              <div className="usprpa-aviso-informativo">
+                <span className="usprpa-texto-acento-negrita">{traducir('userprofilepanel.idioma_activo')} </span>
                 {LANGUAGES.find(l => l.code === activeLang)?.label}
                 <div className="u-hint">
                   {traducir('userprofile.la_navegacion_cambia_al_instante_el_contenido')}
@@ -366,22 +366,22 @@ export default function UserProfilePanel({ onClose }: Props) {
               {LANGUAGES.map(lang => {
                 const isPending = pendingLang === lang.code
                 return (
-                  <Pulsable aria-pressed={isPending} className={`usprpa-row-5 user-profile-panel-redondeado user-profile-panel-opcion${isPending ? ' user-profile-panel-opcion--activa' : ''}`} key={lang.code} onClick={() => setPendingLang(lang.code)}>
-                    <span className="usprpa-txt-4">{lang.code.toUpperCase()}</span>
-                    <span className={`usprpa-box-29 ${isPending ? 'user-profile-panel-valor-acento' : 'user-profile-panel-valor-normal'}`}>
+                  <Pulsable aria-pressed={isPending} className={`usprpa-fila-idioma user-profile-panel-redondeado user-profile-panel-opcion${isPending ? ' user-profile-panel-opcion--activa' : ''}`} key={lang.code} onClick={() => setPendingLang(lang.code)}>
+                    <span className="usprpa-codigo-idioma">{lang.code.toUpperCase()}</span>
+                    <span className={`usprpa-etiqueta-estado ${isPending ? 'user-profile-panel-valor-acento' : 'user-profile-panel-valor-normal'}`}>
                       {lang.label}
                     </span>
-                    {isPending && <span className="usprpa-txt-5">✓</span>}
+                    {isPending && <span className="usprpa-marca-seleccion-negrita">✓</span>}
                   </Pulsable>
                 )
               })}
-              <Pulsable className={`usprpa-box-30 ${pendingLang === activeLang ? 'user-profile-panel-boton-inerte' : 'user-profile-panel-boton-libre'}`} onClick={() => {
+              <Button icon={<Check />} onClick={() => {
                   setLang(pendingLang)  // lo guarda en el servidor (Layout)
                   const label = LANGUAGES.find(l => l.code === pendingLang)?.label
                   toast.success(traducir('userprofilepanel.idioma_cambiado', { idioma: label ?? pendingLang }))
                 }} disabled={pendingLang === activeLang}>
-                ✓ {traducir('userprofilepanel.guardar_idioma')}
-              </Pulsable>
+                {traducir('userprofilepanel.guardar_idioma')}
+              </Button>
             </div>
           )}
 
@@ -389,8 +389,8 @@ export default function UserProfilePanel({ onClose }: Props) {
           {tab === 'security' && (
             <div className="u-stack-16">
               {/* Info sesión */}
-              <div className="usprpa-box-17">
-                <div className="usprpa-box-18">{traducir('userprofile.sesion_actual')}</div>
+              <div className="usprpa-caja-sesion">
+                <div className="usprpa-texto-sesion">{traducir('userprofile.sesion_actual')}</div>
                 <div className="u-text1">
                   {traducir('userprofile.ultimo_acceso')} {user?.last_login
                     ? new Date(user.last_login as string).toLocaleDateString(localeActivo(), {
@@ -398,7 +398,7 @@ export default function UserProfilePanel({ onClose }: Props) {
                         hour:'2-digit', minute:'2-digit' })
                     : traducir('userprofile.no_disponible')}
                 </div>
-                <div className="usprpa-box-19">
+                <div className="usprpa-texto-sesion-secundario">
                   MFA: {user?.mfa_enabled ? '✅ Activado' : '⚠️ Desactivado'}
                 </div>
               </div>
@@ -406,7 +406,7 @@ export default function UserProfilePanel({ onClose }: Props) {
               {/* Cambio de contraseña */}
               {!user?.sso_provider && (
                 <div className="u-stack-8">
-                  <div className="usprpa-box-20">
+                  <div className="usprpa-rotulo-seccion">
                     {traducir('userprofile.cambiar_contrasena')}
                   </div>
                   {([
@@ -420,7 +420,7 @@ export default function UserProfilePanel({ onClose }: Props) {
                     </div>
                   ))}
                   {pwForm.new && pwForm.confirm && pwForm.new !== pwForm.confirm && (
-                    <div className="usprpa-txt-6">
+                    <div className="usprpa-texto-error">
                       {traducir('userprofile.las_contrasenas_no_coinciden')}
                     </div>
                   )}
@@ -428,22 +428,22 @@ export default function UserProfilePanel({ onClose }: Props) {
               )}
 
               {Boolean(user?.sso_provider) && (
-                <div className="usprpa-box-21">
+                <div className="usprpa-caja-gris">
                   {traducir('userprofilepanel.cuenta_sso', { proveedor: String(user?.sso_provider) })}{traducir('userprofile.la_contrasena_se_gestiona_desde_tu_proveedor')}
                 </div>
               )}
 
               {/* MFA */}
-              <div className="usprpa-box-22">
-                <div className="usprpa-box-23">
+              <div className="usprpa-caja-gris-notificaciones">
+                <div className="usprpa-titulo-caja">
                   {traducir('userprofile.autenticacion_de_dos_factores_mfa')}
                 </div>
-                <div className="usprpa-box-24">
+                <div className="usprpa-descripcion-caja">
                   {user?.mfa_enabled
                     ? traducir('userprofilepanel.mfa_activado')
                     : traducir('userprofilepanel.mfa_desactivado')}
                 </div>
-                <Pulsable className={`usprpa-box-31 ${user?.mfa_enabled ? 'user-profile-panel-boton-secundario' : 'user-profile-panel-boton-primario'}`} onClick={() => { navigate(rutaDeConfiguracion('mfa')); onClose() }}>
+                <Pulsable className={`usprpa-boton-mfa ${user?.mfa_enabled ? 'user-profile-panel-boton-secundario' : 'user-profile-panel-boton-primario'}`} onClick={() => { navigate(rutaDeConfiguracion('mfa')); onClose() }}>
                   {user?.mfa_enabled ? traducir('userprofilepanel.gestionar_mfa') : `🛡 ${traducir('userprofilepanel.activar_mfa')}`}
                 </Pulsable>
               </div>
@@ -457,14 +457,13 @@ export default function UserProfilePanel({ onClose }: Props) {
               <MisDatosRgpdSection />
 
               {!user?.sso_provider && (
-                <Pulsable className={`usprpa-box-25 ${changingPw || !pwForm.current || !pwForm.new ||
-                      pwForm.new !== pwForm.confirm || pwForm.new.length < 8 ? 'user-profile-panel-boton-inerte' : 'user-profile-panel-boton-libre'}`} disabled={changingPw || !pwForm.current || !pwForm.new ||
+                <Button icon={<Check />} loading={changingPw} disabled={!pwForm.current || !pwForm.new ||
                     pwForm.new !== pwForm.confirm || pwForm.new.length < 8} onClick={() => changePassword({
                     current_password: pwForm.current,
                     new_password: pwForm.new,
                   })}>
-                  {changingPw ? traducir('userprofilepanel.guardando') : `✓ ${traducir('userprofilepanel.guardar_seguridad')}`}
-                </Pulsable>
+                  {changingPw ? traducir('userprofilepanel.guardando') : traducir('userprofilepanel.guardar_seguridad')}
+                </Button>
               )}
             </div>
           )}
@@ -501,27 +500,27 @@ function PreferenciasDeAviso() {
     setPrefs({ ...actuales, [tipo]: { ...(actuales[tipo] || {}), [canal]: v } })
   return (
     <div className="u-stack-6">
-      <div className="usprpa-grid-2">
-        <span>{traducir('userprofilepanel.col_aviso')}</span><span className="usprpa-txt-7">{traducir('userprofilepanel.col_app')}</span><span className="usprpa-txt-7">{traducir('userprofilepanel.col_correo')}</span>
+      <div className="usprpa-cabecera-rejilla-notificaciones">
+        <span>{traducir('userprofilepanel.col_aviso')}</span><span className="usprpa-texto-centrado">{traducir('userprofilepanel.col_app')}</span><span className="usprpa-texto-centrado">{traducir('userprofilepanel.col_correo')}</span>
       </div>
       {(data?.types || []).map(t => (
-        <div key={t.type} className="usprpa-grid-3">
+        <div key={t.type} className="usprpa-fila-rejilla-notificaciones">
           <span>{nombreDelAviso(t.type)}</span>
           {['app', 'email'].map(c => (
-            <span key={c} className="usprpa-txt-7">
+            <span key={c} className="usprpa-texto-centrado">
               {t.channels.includes(c) ? (
                 <Checkbox aria-label={traducir(c === 'app' ? 'userprofilepanel.aviso_por_app' : 'userprofilepanel.aviso_por_correo', { aviso: nombreDelAviso(t.type) })}
                   checked={actuales[t.type]?.[c] ?? true} onChange={m => cambiar(t.type, c, m)} />
-              ) : <span className="usprpa-txt-8">—</span>}
+              ) : <span className="usprpa-texto-apagado">—</span>}
             </span>
           ))}
         </div>
       ))}
-      <Checkbox className="usprpa-row-3" label={traducir('userprofile.resumen_diario')} checked={resumenActual} onChange={m => setResumen(m)} />
-      <div className="usprpa-sp-2">
-        <Pulsable className={`usprpa-box-32 ${prefs === null && resumen === null ? 'user-profile-panel-boton-atenuado' : 'user-profile-panel-boton-opaco'}`} disabled={isPending || (prefs === null && resumen === null)} onClick={() => guardar()}>
+      <Checkbox className="usprpa-casilla-fila" label={traducir('userprofile.resumen_diario')} checked={resumenActual} onChange={m => setResumen(m)} />
+      <div className="usprpa-margen-superior-medio">
+        <Button loading={isPending} disabled={prefs === null && resumen === null} onClick={() => guardar()}>
           {isPending ? traducir('userprofilepanel.guardando') : traducir('common.save')}
-        </Pulsable>
+        </Button>
       </div>
     </div>
   )

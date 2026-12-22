@@ -42,8 +42,8 @@ function StatusDropdown({ project, onUpdate }: { project: Pick<ProjectSummary, '
       </Pulsable>
       {open && (
         <>
-          <div className="prj-box-2" role="presentation" onMouseDown={e => { e.stopPropagation(); setOpen(false) }} />
-          <div className="prj-card-2">
+          <div className="prj-capa-cierre" role="presentation" onMouseDown={e => { e.stopPropagation(); setOpen(false) }} />
+          <div className="prj-menu-flotante">
             {PROJECT_STATUSES.map(s => (
               <Pulsable className={`prj-opcion-estado${project.status === s.value ? ' prj-opcion-estado--actual' : ''}`} key={s.value} onClick={e => { e.stopPropagation(); onUpdate(s.value); setOpen(false) }}>
                 {traducir(s.label)}
@@ -78,7 +78,7 @@ export function ProjectCard({ project, onClick, onStatusChange, onEdit }: { proj
       <div className="prj-row">
         <Pulsable className="prj-btn-ghost" onClick={() => onClick(project)}>
           <div className="ds-muted prj-text-xs-mono">{project.code}</div>
-          <div className="prj-box-3">{project.name}</div>
+          <div className="prj-nombre-proyecto">{project.name}</div>
           {project.pm_name && <div className="ds-muted prj-text">{traducir('proyectos_ui.pm_nombre', { nombre: project.pm_name })}</div>}
           {project.department && <div className="ds-muted">{traducir('proyectos_ui.depto_nombre', { nombre: project.department })}</div>}
           {project.client_name && <div className="ds-muted">{traducir('proyectos_ui.cliente_nombre', { nombre: project.client_name })}</div>}
@@ -90,7 +90,7 @@ export function ProjectCard({ project, onClick, onStatusChange, onEdit }: { proj
         </div>
       </div>
 
-      <Pulsable className="prj-btn-ghost-2" onClick={() => onClick(project)}>
+      <Pulsable className="prj-boton-tarjeta" onClick={() => onClick(project)}>
         <div className="prj-row-muted">
           <span><EtiquetaDeCatalogo catalogo="project-types" clave={project.project_type} /></span>
           <span>{traducir('proyectos_ui.pct_completado', { n: project.progress_pct?.toFixed(0) ?? 0 })}</span>
@@ -98,8 +98,8 @@ export function ProjectCard({ project, onClick, onStatusChange, onEdit }: { proj
         <LoadBar value={project.progress_pct ?? 0} label={undefined} />
       </Pulsable>
 
-      <div className="prj-row-2">
-        <Pulsable className="prj-btn-ghost-3" onClick={() => onClick(project)}>
+      <div className="prj-cabecera-tarjeta">
+        <Pulsable className="prj-boton-fila" onClick={() => onClick(project)}>
           <span className="ds-muted">{traducir('proyectos_ui.equipo')} <span className="u-text1">{project.team_size}</span></span>
           {project.budget_amount && (
             <span className={`prj-presupuesto-tarjeta${tono('presupuesto', project.budget_used_pct) === 'danger' ? ' prj-presupuesto-tarjeta--excedido' : ''}`}>

@@ -1,7 +1,6 @@
 /* FormularioDeExterno.tsx: alta y ficha de recurso externo. Solo tokens de index.css. */
 .ext-full { grid-column: 1 / -1; }
-@media (width <= 560px) {
-}
+
 .ext-acceso {
   display: flex;
   flex-direction: column;

@@ -73,7 +73,7 @@ export default function BpmVersionsModal({ processId, puedePublicar, onAbrir, on
   return (
     <Modal open title={t('bpm.versiones')} onClose={onClose}>
       {isLoading ? <Spinner /> : isError ? (
-        <div role="alert" className="bprupa-box-2">{t('bpm.error_cargar_versiones')}</div>
+        <div role="alert" className="bprupa-mensaje-error">{t('bpm.error_cargar_versiones')}</div>
       ) : versiones.length === 0 ? (
         <EmptyState icon={<History />} title={t('bpm.sin_versiones')} />
       ) : (
@@ -94,7 +94,7 @@ export default function BpmVersionsModal({ processId, puedePublicar, onAbrir, on
                     {v.is_published ? t('bpm.publicada') : v.state === 'retired' ? t('bpm.retirada') : t('bpm.borrador')}
                     {v.version === seEjecuta ? ` ${t('bpm.se_ejecuta')}` : ''}
                   </td>
-                  <td className="bprupa-txt-2">
+                  <td className="bprupa-celda-acciones">
                     <PieDeModal>
                       <Button variant="secondary" onClick={() => abrir.mutate(v.version)} disabled={abrir.isPending}>{t('bpm.ver')}</Button>
                       {puedePublicar && !v.is_published && (

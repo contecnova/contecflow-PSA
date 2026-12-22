@@ -14,7 +14,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { CheckCircle2, Sparkles } from 'lucide-react'
 import { ausenciasApi } from '../../../services/api/ausencias'
-import { Button, Pulsable, rutaDeConfiguracion, usePuedeConfigurar } from '../../ui'
+import { Button, rutaDeConfiguracion, usePuedeConfigurar } from '../../ui'
 import { AvisoDeError, useT } from './comun'
 
 export default function EjemplosDeAusencias({ puedeCargar, onIr }: { puedeCargar: boolean; onIr: (tab: string) => void }) {
@@ -58,7 +58,7 @@ export default function EjemplosDeAusencias({ puedeCargar, onIr }: { puedeCargar
                 {p === 'activar_flujo' && (puedeFlujos
                   ? <Link to={rutaDeConfiguracion('approval-workflows')}>{ta('paso_activar_flujo')}</Link>
                   : ta('paso_activar_flujo'))}
-                {p === 'elegir_flujo_en_vacaciones' && <Pulsable className="ausadm-enlace" onClick={() => onIr('tipos')}>{ta('paso_elegir_flujo')}</Pulsable>}
+                {p === 'elegir_flujo_en_vacaciones' && <Button variant="link" onClick={() => onIr('tipos')}>{ta('paso_elegir_flujo')}</Button>}
                 {p === 'asignar_cuadrante' && <Link to="/absences?tab=cuadrante">{ta('paso_asignar_cuadrante')}</Link>}
               </li>
             ))}

@@ -125,6 +125,9 @@ export const MANUAL: SeccionDelManual[] = [
     { id: 'portal-mi-empresa', capacidad: 'finanzas.ver', portal: ['autoservicio', 'integraciones', 'cumplimiento', 'surveys', 'autoevaluaciones'] },
   ] },
   { id: 'administracion', paginas: [
+    // PENDIENTE 98: importar desde Excel; el botón está en la lista de cada ficha. PENDIENTE 99: también las horas y
+    // los gastos propios (cualquiera con sesión), así que la página es para todos. Antes: capacidad 'proyectos.dirigir'.
+    { id: 'importar-desde-excel' },
     { id: 'admin-empresa', capacidad: 'org.administrar', rutas: [
       '/settings/setup', '/settings/general', '/settings/branding', '/settings/offices', '/settings/depts',
       '/settings/numbering', '/settings/documentos', '/settings/almacenamiento', '/settings',

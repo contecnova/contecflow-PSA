@@ -1,62 +1,31 @@
 /* TableControls.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
-.uitablcont-box-1 {
+.uitablcont-envoltorio {
   opacity: 0.3;
 }
-.uitablcont-row-1 {
+.uitablcont-grupo-botones {
   display: flex;
   border: 1px solid var(--surface-4);
   border-radius: var(--radius-md);
   overflow: hidden;
 }
-.uitablcont-box-2 {
+.uitablcont-etiqueta-columna {
   font-size: var(--text-xs);
   margin-left: var(--space-1);
 }
-.uitablcont-row-2 {
+.uitablcont-barra-filtros-activos {
   display: flex;
   align-items: center;
   gap: var(--space-1-5);
   flex-wrap: wrap;
   margin-bottom: var(--space-2);
 }
-.uitablcont-txt-1 {
+.uitablcont-rotulo-filtros {
   font-size: var(--text-xs);
   color: var(--text-3);
   font-weight: 600;
-}
-.uitablcont-row-3 {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  background: var(--accent-muted);
-  border: 1px solid var(--accent-glow);
-  border-radius: var(--radius-xl);
-  padding: var(--space-0-5) var(--space-2) var(--space-0-5) var(--space-3);
-  font-size: var(--text-xs);
-  color: var(--accent);
-  font-weight: 600;
-}
-.uitablcont-box-5 {
-  background: none;
-  border: none;
-  cursor: pointer;
-  color: var(--accent);
-  padding: 0 0 0 var(--space-0-5);
-  font-size: var(--text-base);
-  line-height: 1;
-}
-.uitablcont-box-6 {
-  background: none;
-  border: none;
-  cursor: pointer;
-  color: var(--text-3);
-  font-size: var(--text-xs);
-  padding: var(--space-0-5) var(--space-1-5);
-  border-radius: var(--radius-xl);
-  text-decoration: underline;
 }
 
-.uitablcont-box-7 {
+.uitablcont-boton-filtro {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1-5);

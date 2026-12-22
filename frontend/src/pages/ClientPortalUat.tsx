@@ -1,9 +1,8 @@
 // Pestaña de sesiones UAT del portal de cliente (lista, alta y detalle). 23-11-2026: troceado de ClientPortalPage sin cambio de comportamiento.
 import { useState } from 'react'
-import type { CSSProperties } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { portalApi, deliverablesApi } from '../services/api'
-import { Button, Pulsable, Spinner, EmptyState } from '../components/ui'
+import { Button, Pulsable, Spinner, EmptyState, BarraDeProgreso } from '../components/ui'
 import { FlaskConical, Plus, AlertTriangle, CheckCircle2, XCircle, Bug } from 'lucide-react'
 import { fmtDate } from '../utils/helpers'
 import { STATUS_CFG } from '../constants/sharedStatus'
@@ -60,9 +59,7 @@ export function UATTab({ projectId }: { projectId: string }) {
                 <StatusBadge status={s.status} cfg={STATUS_CFG} />
               </div>
               {s.stats.total > 0 && (
-                <div className="cpp-progress" aria-hidden="true">
-                  <div className="cpp-progress__bar" style={{ '--cpp-pct': `${(s.stats.passed / s.stats.total) * 100}%` } as CSSProperties} />
-                </div>
+                <BarraDeProgreso alto="fino" tono="exito" valor={s.stats.passed} max={s.stats.total} />
               )}
               {s.issues.length > 0 && (
                 <div className="cpp-uat__issues cpp-con-icono">

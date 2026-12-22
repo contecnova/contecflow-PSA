@@ -247,16 +247,16 @@ export default function RACIPage({ projectId }: { projectId?: string } = {}) {
             <thead>
               <tr>
                 <th className="raci-th">{t('raci_ui.elemento')}</th>
-                <th className="raci-th-2">{t('raci_ui.tipo')}</th>
+                <th className="raci-cabecera-rol">{t('raci_ui.tipo')}</th>
                 {uniqueUsers.map(u => (
-                  <th className="raci-th-3" key={u.id}>
+                  <th className="raci-cabecera-rol-secundaria" key={u.id}>
                     <div className="raci-stack">
                       <Avatar name={u.full_name} size={22} url={undefined} />
                       <EnlaceAFicha tipo="persona" id={String(u.id)} className="raci-box" ariaLabel={u.full_name}>{u.full_name.split(' ')[0]}</EnlaceAFicha>
                     </div>
                   </th>
                 ))}
-                <th className="raci-th-4" aria-hidden="true" />
+                <th className="raci-cabecera-estrecha" aria-hidden="true" />
               </tr>
             </thead>
             <tbody>
@@ -273,10 +273,10 @@ export default function RACIPage({ projectId }: { projectId?: string } = {}) {
                     {uniqueUsers.map(u => {
                       const a = assignMap[String(u.id)]
                       return (
-                        <td className="raci-td-2" key={u.id}>
+                        <td className="raci-celda-usuario" key={u.id}>
                           {a ? (
-                            <div className="raci-row-5">
-                              <div className="raci-box-2">
+                            <div className="raci-fila-centrada">
+                              <div className="raci-contenedor-relativo">
                                 <RoleCell role={a.role} editable={gestiona} onClick={() => setCambiando({ item_type: item.item_type, item_label: item.item_label, user_id: String(u.id), role: a.role ?? 'R' })} />
                                 {gestiona && <Pulsable /* eslint-disable-line contec/sin-boton-de-icono-propio -- excepción: aspa de quitar dentro de una celda densa de la matriz RACI */ className="raci-btn-3xs" aria-label={t('raci_ui.quitar')} onClick={() => { openConfirmGlobal({ message: t('raci_ui.quitar_confirm'), onConfirm: () => deleteEntry(a.entry_id), danger: true }) }}
                                   title={t('raci_ui.quitar')}>
@@ -285,12 +285,12 @@ export default function RACIPage({ projectId }: { projectId?: string } = {}) {
                               </div>
                             </div>
                           ) : (
-                            <div className="raci-box-3" />
+                            <div className="raci-celda-vacia" />
                           )}
                         </td>
                       )
                     })}
-                    <td className="raci-td-3" aria-hidden="true" />
+                    <td className="raci-celda-relleno" aria-hidden="true" />
                   </tr>
                 )
               })}

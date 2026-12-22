@@ -17,7 +17,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, Layers, Link2, Search, Ticket, Timer } from 'lucide-react'
 import { alertClustersApi } from '../../services/api'
 import type { ClusterDeAlertas } from '../../services/api/tipos-analitica'
-import { Card, Button, Pulsable, Spinner, EmptyState, KpiCard, StatusBadge, Cargando } from '../ui'
+import { Card, Button, Spinner, EmptyState, KpiCard, StatusBadge, Cargando } from '../ui'
 import type { StatusBadgeKind } from '../ui/StatusBadge'
 import EnlaceAFicha from '../fichas/EnlaceAFicha'
 import { useToast } from '../../context/ToastContext'
@@ -53,10 +53,10 @@ function ClusterCard({ cluster, onMerge, merging, expanded, onToggle }: ClusterC
 
   return (
     <div className="ds-card ds-card--inset">
-      <div className="alcopa-row-1">
+      <div className="alcopa-cabecera-grupo">
         <div className="u-flex1-min0">
-          <div className="alcopa-row-2">
-            <span className="alcopa-txt-1">
+          <div className="alcopa-fila-titulo">
+            <span className="alcopa-rotulo-grupo">
               #{String(cluster.cluster_id || '').slice(0, 8)}
             </span>
             <StatusBadge kind={sizeKind} caps={false}>{cluster.size} {t('alertcorrelation.alertas')}</StatusBadge>
@@ -65,10 +65,10 @@ function ClusterCard({ cluster, onMerge, merging, expanded, onToggle }: ClusterC
           </div>
           <div className="u-text1-base-600">
             {cluster.category ? `${cluster.category}` : t('alertcorrelation.cluster_sin_categoria')}
-            {cluster.priority && <span className="alcopa-txt-2"> · {etiquetaCodigo(t, 'estado', cluster.priority)}</span>}
+            {cluster.priority && <span className="alcopa-estado-grupo"> · {etiquetaCodigo(t, 'estado', cluster.priority)}</span>}
           </div>
-          <div className="alcopa-row-3">
-            {cluster.ci_id && <span>{t('alertcorrelation.ci')} <EnlaceAFicha tipo="ci" id={String(cluster.ci_id)} nombre={cluster.ci_label || t('legible.elemento_no_disponible')} className="alcopa-txt-3" /></span>}
+          <div className="alcopa-fila-detalle">
+            {cluster.ci_id && <span>{t('alertcorrelation.ci')} <EnlaceAFicha tipo="ci" id={String(cluster.ci_id)} nombre={cluster.ci_label || t('legible.elemento_no_disponible')} className="alcopa-numero-tabular" /></span>}
             {cluster.earliest_at && (
               <span>{t('alertcorrelation.desde', { fecha: fmtDateTime(cluster.earliest_at) })}</span>
             )}
@@ -92,21 +92,15 @@ function ClusterCard({ cluster, onMerge, merging, expanded, onToggle }: ClusterC
 
       {/* Ticket chips */}
       {ticketNums.length > 0 && (
-        <div className="alcopa-row-4">
+        <div className="alcopa-fila-etiquetas">
           {(expanded ? ticketNums : ticketNums.slice(0, 8)).map((num, i) => (
-            <span key={`${num}-${i}`} className="alcopa-box-3"><EnlaceAFicha tipo="ticket" id={ticketIds[i] == null ? null : String(ticketIds[i])} nombre={String(num)} /></span>
+            <span key={`${num}-${i}`} className="alcopa-enlace-ticket"><EnlaceAFicha tipo="ticket" id={ticketIds[i] == null ? null : String(ticketIds[i])} nombre={String(num)} /></span>
           ))}
           {!expanded && ticketNums.length > 8 && (
-            <Pulsable
-              onClick={onToggle}
-              className="alcopa-box-4"
-            >+{ticketNums.length - 8} {t('alertcorrelation.mas')}</Pulsable>
+            <Button variant="link" onClick={onToggle}>+{ticketNums.length - 8} {t('alertcorrelation.mas')}</Button>
           )}
           {expanded && ticketNums.length > 8 && (
-            <Pulsable
-              onClick={onToggle}
-              className="alcopa-box-4"
-            >{t('alertcorrelation.mostrar_menos')}</Pulsable>
+            <Button variant="link" onClick={onToggle}>{t('alertcorrelation.mostrar_menos')}</Button>
           )}
         </div>
       )}
@@ -180,9 +174,9 @@ export default function AlertCorrelationPanel() {
   return (
     <div className="u-stack-16">
       <Card className="alert-correlation-panel-tarjeta">
-        <div className="alcopa-row-5">
+        <div className="alcopa-fila-extremos">
           <div className="alcopa-cabecera">
-            <span className="alcopa-txt-4">
+            <span className="alcopa-titulo-grupo">
               {t('alertcorrelation.estadisticas_de_correlacion')}
             </span>
             <span className="u-text2-xs">
@@ -205,7 +199,7 @@ export default function AlertCorrelationPanel() {
       </Card>
 
       <Card className="alert-correlation-panel-tarjeta">
-        <div className="alcopa-box-5">
+        <div className="alcopa-titulo-alerta">
           {t('alertcorrelation.clusters_de_alertas')}
         </div>
 

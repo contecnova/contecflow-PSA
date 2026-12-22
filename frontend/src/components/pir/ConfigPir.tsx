@@ -94,9 +94,9 @@ export default function ConfigPir() {
             valor={form.proyecto_acciones_id ?? ''} onChange={v => set('proyecto_acciones_id', v || null)}
             opciones={[{ valor: '', etiqueta: t('pir.cfg_sin_proyecto') }, ...proyectos.map(p => ({ valor: p.id, etiqueta: `${p.code} · ${p.name}` }))]} />
         </div>
-        <div className="pir-acciones-pie">
+        <PieDeModal enLinea>
           <Button onClick={() => guardar.mutate(form)} loading={guardar.isPending}>{t('pir.guardar')}</Button>
-        </div>
+        </PieDeModal>
       </Card>
       <Plantillas />
     </div>

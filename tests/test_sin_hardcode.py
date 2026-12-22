@@ -113,8 +113,11 @@ _CORREO = re.compile(r"[\w.+-]+@[\w-]+\.[a-z]{2,}")
 _CORREO_PERMITIDO = {
     "app/core/config.py": "default de NOTIFICATION_EMAIL_FROM",
     "app/core/config_groups/proceso_config.py": "default del sujeto VAPID (mailto:) en la configuracion",
-    "app/services/billing_reports_service/importacion.py": "filas de ejemplo de la plantilla de importacion (dominio ficticio)",
     "app/services/service_desk/workflow_designer_service.py": "plantilla de ejemplo con example.com (RFC 2606)",
+    "app/services/importacion/clientes.py": "fila de ejemplo de la plantilla de importación con dominio .example (RFC 2606)",
+    "app/services/importacion/cmdb.py": "fila de ejemplo de la plantilla de importación con dominio .example (RFC 2606)",
+    "app/services/importacion/personas.py": "fila de ejemplo de la plantilla de importación con dominio .example (RFC 2606)",
+    "app/services/importacion/proyectos.py": "fila de ejemplo de la plantilla de importación con dominio .example (RFC 2606)",
 }
 _NO_ES_CORREO = {"teamsApp@odata.bind"}  # anotacion OData de Microsoft Graph
 

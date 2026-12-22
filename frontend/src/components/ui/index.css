@@ -1,24 +1,6 @@
 /* index.tsx: estilos que antes iban en linea (#17). Solo tokens de index.css. */
-.uiinde-row-1 {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  margin-bottom: var(--space-3);
-}
-.uiinde-txt-1 {
-  font-size: var(--text-xl);
-}
-.uiinde-txt-2 {
-  font-size: var(--text-sm);
-  color: var(--text-2);
-  font-weight: 500;
-}
-.uiinde-box-1 {
-  font-size: var(--text-xs);
-  color: var(--text-3);
-  margin-top: var(--space-1);
-}
-.uiinde-box-2 {
+
+.uiinde-punto-giratorio {
   display: inline-block;
   width: 12px;
   height: 12px;
@@ -27,41 +9,30 @@
   border-radius: 50%;
   animation: spin 0.65s linear infinite;
 }
-.uiinde-txt-3 {
+.uiinde-icono-boton {
   font-size: 1em;
   line-height: 1;
 }
-.uiinde-row-2 {
-  display: flex;
-  justify-content: center;
-}
-.uiinde-txt-4 {
-  font-size: var(--text-2xl-em);
-}
-.uiinde-sp-1 {
+.uiinde-margen-superior {
   margin-top: var(--space-2);
 }
-.uiinde-box-3 {
-  font-size: var(--text-base);
-  padding: var(--space-2) var(--space-5);
-}
-.uiinde-row-3 {
+.uiinde-cabecera-pagina {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
   margin-bottom: var(--space-6);
 }
-.uiinde-txt-5 {
+.uiinde-titulo-dialogo {
   font-size: var(--text-lg);
   font-weight: 700;
   color: var(--text-1);
 }
-.uiinde-box-4 {
+.uiinde-subtitulo-cabecera {
   font-size: var(--text-sm);
   color: var(--text-2);
   margin-top: var(--space-1);
 }
-.uiinde-row-4 {
+.uiinde-boton-paginacion {
   background: var(--surface-3);
   border: 1px solid var(--surface-4);
   border-radius: var(--radius-sm);
@@ -76,7 +47,7 @@
   margin-left: var(--space-3);
   margin-top: var(--space-0-5);
 }
-.uiinde-box-5 {
+.uiinde-campo-buscador {
   background: var(--surface-3);
   border: 1px solid var(--surface-4);
   border-radius: var(--radius-md);
@@ -87,75 +58,24 @@
   font-family: var(--font-sans);
   width: 220px;
 }
-.uiinde-box-6 {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-base);
-}
-.uiinde-box-7 {
-  margin-left: var(--space-1);
-  opacity: 0.7;
-}
-.uiinde-box-8 {
-  text-align: center;
-  padding: var(--space-8);
-}
-.uiinde-box-9 {
-  border-bottom: 1px solid var(--surface-4);
-  transition: background 0.1s;
-}
-.uiinde-row-5 {
+.uiinde-acciones-cabecera {
   display: flex;
   gap: var(--space-1-5);
   align-items: center;
   justify-content: flex-end;
   margin-top: var(--space-4);
 }
-.uiinde-box-10 {
+.uiinde-indicador-pagina {
   font-size: var(--text-sm);
   color: var(--text-2);
   min-width: 60px;
   text-align: center;
 }
-.uiinde-box-11 {
-  padding: var(--space-3) var(--space-4);
-  text-align: left;
-  font-size: var(--text-xs);
-  font-weight: 600;
-  color: var(--text-2);
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
-  white-space: nowrap;
-}
-.uiinde-box-12 {
-  padding: var(--space-3) var(--space-4);
-  color: var(--text-1);
-}
-
-.uiinde-box-13 {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  padding: var(--space-0-5) var(--space-2);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  white-space: nowrap;
-  display: inline-block;
-}
-.uiinde-box-14 {
-  background: var(--surface-4);
-  border-radius: var(--radius-full);
-  overflow: hidden;
-}
-.uiinde-box-15 {
-  height: 100%;
-  border-radius: var(--radius-full);
-  transition: width 0.5s ease;
-}
-.uiinde-box-16 {
+.uiinde-imagen-avatar {
   border-radius: 50%;
   object-fit: cover;
 }
-.uiinde-row-6 {
+.uiinde-avatar-iniciales {
   border-radius: 50%;
   display: flex;
   flex-shrink: 0;
@@ -165,19 +85,11 @@
   color: var(--on-accent-light);
   letter-spacing: 0.02em;
 }
-.uiinde-txt-6 {
+.uiinde-valor-tendencia {
   font-size: var(--text-xs);
   font-weight: 600;
 }
-.uiinde-box-17 {
-  font-family: var(--font-mono);
-  font-size: var(--text-2xl-em);
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  line-height: 1;
-  margin-bottom: var(--space-1-5);
-}
-.uiinde-box-18 {
+.uiinde-campo-texto {
   background: var(--surface-3);
   padding: var(--space-2) var(--space-3);
   color: var(--text-1);
@@ -187,7 +99,7 @@
   width: 100%;
   transition: border-color 0.15s, box-shadow 0.15s;
 }
-.uiinde-box-19 {
+.uiinde-campo-desplegable {
   background: var(--surface-3);
   padding: var(--space-2) var(--space-3);
   font-size: var(--text-base);
@@ -208,13 +120,13 @@
 }
 .ds-cargando--compacto { padding: var(--space-4); gap: var(--space-2); }
 .ds-cargando__texto { font-size: var(--text-sm); color: var(--text-2); }
-.uiinde-box-20 {
+.uiinde-rueda-carga {
   border-radius: 50%;
   border: 2px solid var(--surface-4);
   animation: spin 0.65s linear infinite;
   flex-shrink: 0;
 }
-.uiinde-box-21 {
+.uiinde-dialogo {
   background: var(--surface-2);
   border: 1px solid var(--surface-4);
   border-radius: var(--radius-xl);
@@ -222,20 +134,6 @@
   padding: var(--space-8);
   animation: fadeUp 0.2s ease;
   flex-shrink: 0;
-}
-.uiinde-box-22 {
-  text-align: left;
-  padding: var(--space-3) var(--space-4);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.07em;
-  white-space: nowrap;
-  user-select: none;
-}
-.uiinde-box-23 {
-  border-bottom: 1px solid var(--surface-4);
-  transition: background 0.1s;
 }
 
 .uiinde-estiloetiqueta {
@@ -331,7 +229,7 @@
   gap: var(--space-1-5);
 }
 /* Textarea del kit: misma caja que Input, alto libre hacia abajo. */
-.uiinde-box-18.ui-textarea { min-height: 76px; resize: vertical; line-height: 1.45; }
+.uiinde-campo-texto.ui-textarea { min-height: 76px; resize: vertical; line-height: 1.45; }
 /* Celda de DataTable. */
 .ui-celda-datos {
   padding: var(--space-3) var(--space-4);
@@ -339,13 +237,6 @@
 }
 
 /* >>> estilos-en-linea (generado por scripts/codemods/estilos-en-linea.mjs; las modificadoras `-m` van despues de las base para ganar en la cascada como ganaba el estilo en linea) */
-.ui-alto-dinamico {
-  height: var(--ui-index-height);
-}
-.ui-barra-dinamica {
-  width: var(--ui-index-width);
-  background: var(--ui-index-background);
-}
 .ui-imagen-dinamica {
   width: var(--ui-index-width);
   height: var(--ui-index-height);
@@ -448,18 +339,18 @@
 /* ── Alto común de controles (16-11-2026) ─────────────────────────────────
    Botón e input/select del kit miden lo mismo en una fila (antes el botón
    primario salía 4 px más bajo: sin borde y con 1 px menos de relleno). */
-.uiinde-box-18,
-.uiinde-box-19 { box-sizing: border-box; min-height: var(--alto-control); }
+.uiinde-campo-texto,
+.uiinde-campo-desplegable { box-sizing: border-box; min-height: var(--alto-control); }
 /* 23-11-2026: alto FIJO (no mínimo) en Input y Select de una línea: un
    line-height heredado o un relleno de la página ya no los hace crecer y la
    fila de filtros queda alineada con Button md, SelectRico y CampoFecha. */
-:where(input:not([type="range"], [type="color"], [type="file"], [type="checkbox"], [type="radio"])).uiinde-box-18,
-:where(select).uiinde-box-19 { height: var(--alto-control); line-height: normal; }
-:where(select).uiinde-box-19 { padding-block: 0; }
+:where(input:not([type="range"], [type="color"], [type="file"], [type="checkbox"], [type="radio"])).uiinde-campo-texto,
+:where(select).uiinde-campo-desplegable { height: var(--alto-control); line-height: normal; }
+:where(select).uiinde-campo-desplegable { padding-block: 0; }
 /* El botón nativo de borrar de type="search" duplica la X del kit. */
-input.uiinde-box-18::-webkit-search-cancel-button { appearance: none; }
-input[type="search"].uiinde-box-18 { appearance: none; }
-input.uiinde-box-18::-webkit-search-decoration { appearance: none; }
+input.uiinde-campo-texto::-webkit-search-cancel-button { appearance: none; }
+input[type="search"].uiinde-campo-texto { appearance: none; }
+input.uiinde-campo-texto::-webkit-search-decoration { appearance: none; }
 
 /* ── Campo con icono (Input `icono` / `iconoFinal` / `onLimpiar`, Buscador) ──
    El icono va DENTRO del campo, centrado en vertical, sin capturar el ratón
@@ -510,16 +401,16 @@ input.ui-input--icono-fin.ui-input--icono-fin { padding-inline-end: var(--campo-
    fija el del botón, venga el `size` que venga en el icono lucide (el icono va sin `size`):
    sm 14 · md 16 · lg 18 (xs, retirado, se pinta como sm). Vale para el icono de `icon` y para
    un icono hijo directo del botón. */
-.ui-btn > .uiinde-txt-3 { display: inline-flex; align-items: center; }
+.ui-btn > .uiinde-icono-boton { display: inline-flex; align-items: center; }
 .ui-btn > svg { flex: none; }
 /* Enlace con aspecto de botón (EnlaceBoton, paso 4): sin subrayado, también al pasar por encima. */
 .ui-enlace-boton, .ui-enlace-boton:hover { text-decoration: none; }
-.ui-btn--xs > .uiinde-txt-3 svg, .ui-btn--xs > svg,
-.ui-btn--sm > .uiinde-txt-3 svg, .ui-btn--sm > svg { width: 14px; height: 14px; }
-.ui-btn--md > .uiinde-txt-3 svg, .ui-btn--md > svg { width: 16px; height: 16px; }
-.ui-btn--lg > .uiinde-txt-3 svg, .ui-btn--lg > svg { width: 18px; height: 18px; }
+.ui-btn--xs > .uiinde-icono-boton svg, .ui-btn--xs > svg,
+.ui-btn--sm > .uiinde-icono-boton svg, .ui-btn--sm > svg { width: 14px; height: 14px; }
+.ui-btn--md > .uiinde-icono-boton svg, .ui-btn--md > svg { width: 16px; height: 16px; }
+.ui-btn--lg > .uiinde-icono-boton svg, .ui-btn--lg > svg { width: 18px; height: 18px; }
 /* El botón-enlace no tiene caja: su icono va al tamaño del texto (14). */
-.ui-btn--link > .uiinde-txt-3 svg, .ui-btn--link > svg { width: 14px; height: 14px; }
+.ui-btn--link > .uiinde-icono-boton svg, .ui-btn--link > svg { width: 14px; height: 14px; }
 
 /* Botón-enlace (16-11-2026): `<Button variant="link">`. Texto en el acento,
    sin caja ni alto mínimo; va después de los tamaños para ganarles. */
@@ -536,7 +427,7 @@ input.ui-input--icono-fin.ui-input--icono-fin { padding-inline-end: var(--campo-
 :where(.ui-btn--link:active:not(:disabled)) { transform: none; }
 
 /* Select del kit en tamaño pequeño (barras densas, tablas): 32 px como Button sm. */
-.uiinde-box-19.ui-select--sm { min-height: var(--alto-control-sm); height: var(--alto-control-sm); padding: 0 var(--space-3); font-size: var(--text-sm); }
+.uiinde-campo-desplegable.ui-select--sm { min-height: var(--alto-control-sm); height: var(--alto-control-sm); padding: 0 var(--space-3); font-size: var(--text-sm); }
 .ui-select--suelto { width: auto; max-width: 100%; }
 /* Mismo ancho en todos los desplegables (ver --ancho-min-desplegable en index.css). */
 /* Mínimo común: nunca más estrechos que el estándar (sin pasar del hueco). El ancho EXACTO
@@ -633,7 +524,7 @@ input.ui-input--icono-fin.ui-input--icono-fin { padding-inline-end: var(--campo-
   min-width: 0;
 }
 .ui-rejilla-campos > .ui-form-field > .ui-form-field-etiqueta { margin-bottom: 0; align-self: end; }
-.ui-rejilla-campos > .ui-form-field > .uiformfiel-row-1 { margin-top: 0; }
+.ui-rejilla-campos > .ui-form-field > .uiformfiel-aviso-error-campo { margin-top: 0; }
 /* Casilla de verificación: casilla y título en la fila de los controles (centrados con las cajas),
    su ayuda en la de las ayudas; la fila de las etiquetas queda vacía. */
 .ui-rejilla-campos > .ui-casilla:not(.ui-switch, .ui-casilla--chip, .ui-casilla--sola) {
@@ -680,6 +571,12 @@ input.ui-input--icono-fin.ui-input--icono-fin { padding-inline-end: var(--campo-
 /* 13-12-2026: una acción destructiva o secundaria del pie (Borrar) va sola a la izquierda; el resto, a la derecha.
    Antes cada panel montaba su pie con `justify-content: space-between` y un `<span />` de relleno (DetalleDeTarea). */
 .modal-pie > .modal-pie__izquierda { margin-right: auto; }
+/* 21-12-2026 (PENDIENTE 99): pie de un formulario incrustado (tarjeta, pestaña, respuesta en línea): sin línea. */
+.modal-pie--en-linea {
+  margin-top: var(--space-3);
+  padding-top: 0;
+  border-top: none;
+}
 
 /* PENDIENTE 54: marca de clasificación (nivel y, si lo es, «Prototipo») en la misma línea. */
 .ui-marca-clasificacion {
@@ -692,7 +589,7 @@ input.ui-input--icono-fin.ui-input--icono-fin { padding-inline-end: var(--campo-
 .ui-campo-borde--error { border-color: var(--danger-border); }
 /* PENDIENTE 94 (E, 21-12-2026): foco de Input y Textarea en la hoja (antes, onFocus/onBlur tocaban el estilo
    desde JS). `:focus` y no `:focus-visible` para que también lo vea quien entra con el ratón, como antes. */
-.uiinde-box-18.ui-campo-borde:focus {
+.uiinde-campo-texto.ui-campo-borde:focus {
   border-color: color-mix(in srgb, var(--accent) 50%, transparent);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 8%, transparent);
 }

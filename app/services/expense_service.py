@@ -488,26 +488,30 @@ def team_expenses_page(db: Session, current_user, status=None, project_id=None, 
 
 # ── Create / update / delete ───────────────────────────────────────────────────
 
+def comprobar_proyecto_del_gasto(project, facturable: bool) -> None:
+    """Las reglas del proyecto de un gasto nuevo: ni en un proyecto cerrado ni, si es facturable, en uno que no esté
+    activo o en planificación. Una sola regla para el alta y la vista previa de la importación desde Excel
+    (PENDIENTE 99)."""
+    if project.status in [
+        ProjectStatus.completed, ProjectStatus.closed,
+        ProjectStatus.cancelled, ProjectStatus.archived,
+    ]:
+        raise error(400, "gasto_facturable_proyecto_cerrado")
+    if facturable and project.status not in [ProjectStatus.active, ProjectStatus.planning]:
+        raise error(400, "gasto_facturable_proyecto_inactivo")
+
+
 def create_expense_record(db: Session, payload, user_id: str, code: str):
 
     if payload.project_id:
         project = db.query(Project).filter(Project.id == payload.project_id).first()
         if not project:
             raise error(404, "no_encontrado", detail="Proyecto no encontrado", que="proyecto")
-        if project.status in [
-            ProjectStatus.completed, ProjectStatus.closed,
-            ProjectStatus.cancelled, ProjectStatus.archived,
-        ]:
-            raise error(400, "gasto_facturable_proyecto_cerrado")
+        comprobar_proyecto_del_gasto(project, bool(payload.is_billable))
 
     expense = Expense(code=code, user_id=user_id, **payload.model_dump())
     from app.services.gastos_avanzados import aplicar_kilometraje
     aplicar_kilometraje(db, expense)
-
-    if expense.is_billable and expense.project_id:
-        project = db.query(Project).filter(Project.id == expense.project_id).first()
-        if project and project.status not in [ProjectStatus.active, ProjectStatus.planning]:
-            raise error(400, "gasto_facturable_proyecto_inactivo")
 
     db.add(expense)
     db.commit()

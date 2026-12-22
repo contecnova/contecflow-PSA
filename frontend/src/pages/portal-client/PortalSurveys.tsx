@@ -176,7 +176,7 @@ export function PortalSurveys() {
                 onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setForm(f => ({ ...f, comments: e.target.value }))}
                 placeholder={t('portalsurveys.cuentanos_tu_experiencia')} maxLength={2000} />
             </PortalField>
-            <div className="portsurv-box-1">
+            <div className="portsurv-envoltorio">
               {form.comments.length} / 2000
             </div>
           </PortalSection>
@@ -229,15 +229,15 @@ export function PortalSurveys() {
       ) : (
         <>
           {pending.length > 0 && (
-            <div className="portsurv-sp-1">
-              <div className="portsurv-box-3">
+            <div className="portsurv-bloque-separado">
+              <div className="portsurv-rotulo-seccion">
                 {t('approvals.pending')}
               </div>
               <div className="u-stack-10">
                 {pending.map(s => (
                   <PortalCard key={s.id} accent onClick={() => setActive(s)}>
                     <div className="u-row-center-12">
-                      <div className="portsurv-row-1"><Sparkles size={18} /></div>
+                      <div className="portsurv-icono-encuesta"><Sparkles size={18} /></div>
                       <div className="u-flex1-min0">
                         <div className="u-sm-700">{s.title}</div>
                         <div className="u-text3-xs">
@@ -254,20 +254,20 @@ export function PortalSurveys() {
 
           {completed.length > 0 && (
             <div>
-              <div className="portsurv-box-3">
+              <div className="portsurv-rotulo-seccion">
                 {t('portalsurveys.respondidas')}
               </div>
               <div className="u-stack-10">
                 {completed.map(s => (
                   <PortalCard key={s.id} accent={false} onClick={undefined}>
-                    <div className="portsurv-row-2">
-                      <div className="portsurv-row-11"><CheckCircle2 size={18} /></div>
+                    <div className="portsurv-cabecera-encuesta">
+                      <div className="portsurv-icono-completada"><CheckCircle2 size={18} /></div>
                       <div className="u-flex1-min0">
                         <div className="u-sm-700">{s.title}</div>
                         <div className="u-text3-xs">
                           {t('portalsurveys.respondida_el')} {fmtDate(s.completed_at)}
                         </div>
-                        <div className="portsurv-row-3">
+                        <div className="portsurv-fila-etiquetas">
                           {s.overall_satisfaction != null && (
                             <Pill icon={<Star size={12} />} label={t('portalsurveys.satisfaccion')} value={`${s.overall_satisfaction}/5`} />
                           )}
@@ -284,7 +284,7 @@ export function PortalSurveys() {
                           )}
                         </div>
                         {s.comments && (
-                          <div className="ds-card ds-card--inset portsurv-box-4">“{s.comments}”</div>
+                          <div className="ds-card ds-card--inset portsurv-comentario">“{s.comments}”</div>
                         )}
                       </div>
                       <PortalBadge tone="success" icon={undefined}>{t('portalsurveys.respondida')}</PortalBadge>
@@ -305,9 +305,9 @@ function RatingRow({ label, hint, value, onChange }: { label: string; hint?: str
   const tp = useLang()
   return (
     <div>
-      <div className="portsurv-row-4">
+      <div className="portsurv-fila-extremos">
         <div>
-          <div className="portsurv-txt-1">{label}</div>
+          <div className="portsurv-titulo-pregunta">{label}</div>
           {hint && <div className="u-text3-xs-mt2">{hint}</div>}
         </div>
         {value > 0 && (
@@ -318,7 +318,7 @@ function RatingRow({ label, hint, value, onChange }: { label: string; hint?: str
         {[1, 2, 3, 4, 5].map(n => {
           const filled = value >= n
           return (
-            <Pulsable /* eslint-disable-line contec/sin-boton-de-icono-propio -- excepción: estrella de valoración */ className={`portsurv-row-9 portal-surveys-opcion-redondeada portal-surveys-estrella${filled ? ' portal-surveys-estrella--llena' : ''}`} key={n} onClick={() => onChange(n)} aria-label={rellenar(tp('psv_star_aria'), { n })}>
+            <Pulsable /* eslint-disable-line contec/sin-boton-de-icono-propio -- excepción: estrella de valoración */ className={`portsurv-opcion-valoracion portal-surveys-opcion-redondeada portal-surveys-estrella${filled ? ' portal-surveys-estrella--llena' : ''}`} key={n} onClick={() => onChange(n)} aria-label={rellenar(tp('psv_star_aria'), { n })}>
               <Star size={18} fill={filled ? 'currentColor' : 'none'} strokeWidth={1.5} />
             </Pulsable>
           )
@@ -332,18 +332,18 @@ function NpsScale({ value, onChange }: { value: number; onChange: (value: number
   const t = useLang()
   return (
     <div>
-      <div className="portsurv-row-5">
+      <div className="portsurv-grupo-valoraciones">
         {Array.from({ length: 11 }, (_, n) => {
           const active = value === n
           const tone = n <= 6 ? 'danger' : n <= 8 ? 'warning' : 'success'
           const color = tone === 'danger' ? 'var(--danger)' : tone === 'warning' ? 'var(--warning)' : 'var(--success)'
           return (
-            <Pulsable className="portsurv-box-5 portal-surveys-valor-redondeado portal-surveys-opcion-dinamica" key={n} onClick={() => onChange(n)} aria-label={`NPS ${n}`}
+            <Pulsable className="portsurv-boton-valoracion portal-surveys-valor-redondeado portal-surveys-opcion-dinamica" key={n} onClick={() => onChange(n)} aria-label={`NPS ${n}`}
               style={{ '--portal-surveys-border': `1px solid ${active ? color : 'var(--surface-4)'}`, '--portal-surveys-background': active ? alpha(color, '1a') : 'var(--surface-3)', '--portal-surveys-color': active ? color : 'var(--text-2)' } as CSSProperties}>{n}</Pulsable>
           )
         })}
       </div>
-      <div className="portsurv-row-6">
+      <div className="portsurv-leyenda-valoracion">
         <span>{t('portalsurveys.0_no_lo_recomendaria')}</span>
         <span>{t('portalsurveys.10_lo_recomendaria_sin_dudar')}</span>
       </div>
@@ -354,9 +354,9 @@ function NpsScale({ value, onChange }: { value: number; onChange: (value: number
 function Pill({ icon, label, value, color }: { icon: ReactNode; label: string; value: string; color?: string }) {
   return (
     <StatusBadge caps={false}>
-      <span className="portsurv-row-10 portal-surveys-valor-coloreado" style={{ '--portal-surveys-color': color || 'var(--text-3)' } as CSSProperties}>{icon}</span>
+      <span className="portsurv-valor-coloreado-inline portal-surveys-valor-coloreado" style={{ '--portal-surveys-color': color || 'var(--text-3)' } as CSSProperties}>{icon}</span>
       <span className="u-text3">{label}:</span>
-      <span className="portsurv-txt-2 portal-surveys-valor-coloreado" style={{ '--portal-surveys-color': color || 'var(--text-1)' } as CSSProperties}>{value}</span>
+      <span className="portsurv-valor-resultado portal-surveys-valor-coloreado" style={{ '--portal-surveys-color': color || 'var(--text-1)' } as CSSProperties}>{value}</span>
     </StatusBadge>
   )
 }

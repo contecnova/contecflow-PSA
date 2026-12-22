@@ -46,10 +46,10 @@ export default function OfflineIndicator() {
 
   return (
     <div
-      className="offlindi-stack-1"
+      className="offlindi-envoltorio"
     >
       {/* Main status pill */}
-      <div className={`offlindi-row-2 offline-indicator-banner offline-indicator-estado${isOnline ? '' : ' offline-indicator-estado--sin-conexion'}`}
+      <div className={`offlindi-banner offline-indicator-banner offline-indicator-estado${isOnline ? '' : ' offline-indicator-estado--sin-conexion'}`}
         role="button"
         tabIndex={0}
         onClick={() => setExpanded(!expanded)}
@@ -61,28 +61,28 @@ export default function OfflineIndicator() {
         }}
       >
         {/* Pulsing dot */}
-        <span className={`offlindi-box-7 offline-indicator-punto${isOnline ? '' : ' offline-indicator-punto--sin-conexion'}`}
+        <span className={`offlindi-punto-estado offline-indicator-punto${isOnline ? '' : ' offline-indicator-punto--sin-conexion'}`}
         />
 
-        <span className={`offlindi-txt-2 ${isOnline ? 'offline-indicator-estado-conectado' : 'offline-indicator-estado-desconectado'}`}
+        <span className={`offlindi-texto-estado ${isOnline ? 'offline-indicator-estado-conectado' : 'offline-indicator-estado-desconectado'}`}
         >
           {isOnline ? t('offline_indicator.online') : t('offline_indicator.offline')}
         </span>
 
         {manualSyncing && (
-          <span className="offlindi-box-1">{t('offline_indicator.syncing')}</span>
+          <span className="offlindi-estado-sincronizando">{t('offline_indicator.syncing')}</span>
         )}
 
         {totalPending > 0 && (
           <span
-            className="offlindi-box-2"
+            className="offlindi-barra-progreso"
           >
             {totalPending}
           </span>
         )}
 
         {/* Expand indicator */}
-        <span className="offlindi-box-3">
+        <span className="offlindi-nota-secundaria">
           {expanded ? '▼' : '▶'}
         </span>
       </div>
@@ -92,13 +92,13 @@ export default function OfflineIndicator() {
         <div className="ds-card ds-card--compacto offline-indicator-detalle"
         >
           {/* Stats */}
-          <div className="offlindi-box-4">
-            <div className="offlindi-row-1">
+          <div className="offlindi-bloque-separado">
+            <div className="offlindi-fila-extremos">
               <span>{t('offline_indicator.pending_operations')}</span>
               <strong className="u-warning">{imputacionesPendientes}</strong>
             </div>
             {pendingAudits > 0 && (
-              <div className="offlindi-row-1">
+              <div className="offlindi-fila-extremos">
                 <span>{t('offline_indicator.auditorias_pendientes')}</span>
                 <strong className="u-warning">{pendingAudits}</strong>
               </div>)}
@@ -106,8 +106,8 @@ export default function OfflineIndicator() {
 
           {/* Last sync result */}
           {lastSyncResult && (
-            <div className="offlindi-box-5">
-              <div className="offlindi-box-6">{t('offline_indicator.last_sync')}</div>
+            <div className="offlindi-bloque-separado-final">
+              <div className="offlindi-titulo-ultima-sincronizacion">{t('offline_indicator.last_sync')}</div>
               <div>{t('offline_indicator.synced_count', { count: lastSyncResult.synced })}</div>
               {lastSyncResult.failed > 0 && (
                 <div className="u-danger">{t('offline_indicator.failed_count', { count: lastSyncResult.failed })}</div>
@@ -117,7 +117,7 @@ export default function OfflineIndicator() {
 
           {/* Sync button */}
           {isOnline && imputacionesPendientes > 0 && (
-            <Button size="sm" className="offlindi-box-8"
+            <Button size="sm" className="offlindi-boton-ancho"
               onClick={handleManualSync}
               loading={manualSyncing}
             >
@@ -126,7 +126,7 @@ export default function OfflineIndicator() {
           )}
 
           {isOnline && totalPending === 0 && (
-            <div className="offlindi-txt-1">
+            <div className="offlindi-pie-panel">
               {t('offline_indicator.all_synced')}
             </div>
           )}

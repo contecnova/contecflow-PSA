@@ -96,7 +96,7 @@ function FormularioDeBeneficio({ pid, item, onClose }: { pid: string; item: Bene
     <Modal open onClose={onClose} title={item ? t('internos.editar_beneficio') : t('internos.nuevo_beneficio')}>
       <div className="u-stack-8">
         <Input label={t('internos.beneficio')} required value={f.name} onChange={set('name')} />
-        <div className="int-rejilla">
+        <div className="ui-rejilla-campos int-rejilla">
           <Select label={t('internos.col_tipo')} value={f.kind} placeholder={false} onChange={set('kind')}
             options={TIPOS_DE_BENEFICIO.map(k => ({ value: k, label: etiquetaInterna(t, 'beneficio_', k) }))} />
           <Input label={t('internos.unidad_medida')} value={f.unit} onChange={set('unit')} />

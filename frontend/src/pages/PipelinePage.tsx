@@ -404,7 +404,7 @@ export default function PipelinePage() {
 
       {/* Create modal */}
       <Modal open={showCreate} onClose={cerrarAlta} title={t('pipeline.new_opportunity')} size="md">
-        <form onSubmit={handleCreate} className="pipe-grid-10">
+        <form onSubmit={handleCreate} className="pipe-rejilla-formulario">
           <CamposDeOportunidad form={form} setForm={setForm} campos={camposNueva} />
           <Select
             label={t('pipeline.stage')}

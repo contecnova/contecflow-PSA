@@ -109,7 +109,7 @@ function FichaDeFila({ fila, onClose }: { fila: FilaSoA; onClose: () => void }) 
       <div className="u-stack-16">
         <Card>
           <h3 className="cert-bloque__titulo"><ListChecks size={16} aria-hidden />{t('cert.aplicabilidad')}</h3>
-          <div className="cert-rejilla">
+          <div className="ui-rejilla-campos">
             <Switch label={t('cert.aplica')} checked={aplica} onChange={setAplica} disabled={!gestionar} />
             <SelectRico label={t('cert.responsable')} valor={responsable} onChange={setResponsable} opciones={personas}
               disabled={!gestionar} />
@@ -205,7 +205,7 @@ function NuevaPrueba({ filaId }: { filaId: string }) {
   })
   return (
     <div className="u-stack-8">
-      <div className="cert-rejilla">
+      <div className="ui-rejilla-campos">
         <SelectRico label={t('cert.tipo')} valor={p.tipo} onChange={v => set('tipo', v)} opciones={[
           { valor: 'diseno', etiqueta: t('cert.prueba_diseno') }, { valor: 'eficacia_operativa', etiqueta: t('cert.prueba_eficacia_operativa') }]} />
         <SelectRico label={t('cert.resultado')} valor={p.resultado} onChange={v => set('resultado', v)} opciones={

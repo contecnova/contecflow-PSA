@@ -8,6 +8,7 @@ Revisión multitenant 2026-11 (como contecpos, ADR-019):
    suyo (un ZIP con un JSON por tabla).
 3. Al vencer, el trabajo diario **borra** sus filas de todas las tablas, en
    orden de dependencias y en una sola transacción: o se borra todo o nada.
+   Tras el `commit`, sus ficheros de los almacenes (PENDIENTE 99, `app/services/ficheros_de_empresa.py`).
 
 Los usuarios cuya ficha es de la empresa pero que pertenecen a otras no se
 borran: su ficha pasa a otra de sus empresas y solo pierden esta.
@@ -254,11 +255,18 @@ def _borrar_por_otra_columna_de_empresa(db: Session, org_id: str, borrados: dict
 
 
 def purgar(db: Session, org_id: str) -> dict:
-    """Borra todo lo de la empresa en una transacción. Devuelve filas por tabla.
+    """Borra todo lo de la empresa en una transacción y después sus ficheros.
+
+    Devuelve `{"filas": {tabla: n}, "ficheros": {...}}` (`ficheros_de_empresa.borrar`).
 
     Revisión 2026-11: con un bloqueo legal activo no se borra nada (la purga se
     niega y la empresa sigue en cuarentena hasta que se levante).
+
+    PENDIENTE 99 (21-12-2026, RGPD): antes se quedaban sus ficheros en los almacenes. Ahora, ANTES de borrar las
+    filas se recogen sus claves y sus destinos (el propio de la empresa incluido); tras el `commit` se borran y se
+    barren sus carpetas. Un fichero que no se puede borrar no deshace la purga: queda registrado y contado.
     """
+    from app.services import ficheros_de_empresa
     from app.db.session import sin_filtro_de_tenant
     from app.db.bloqueo_legal import bloqueos_activos
     activos = bloqueos_activos(db, org_id)
@@ -270,6 +278,8 @@ def purgar(db: Session, org_id: str) -> dict:
     # borrado: abre un permiso para esta empresa en esta transacción.
     from app.db.auditoria_inmutable import abrir_permiso_de_purga, cerrar_permiso_de_purga
     with sin_filtro_de_tenant(db):
+        recogido = ficheros_de_empresa.recoger(db, org_id)
+        destinos = ficheros_de_empresa.destinos(db, org_id)
         abrir_permiso_de_purga(db, org_id)
         borrar, se_quedan = _usuarios_que_se_van(db, org_id)
         # Los que tienen otra empresa: su ficha pasa a ella.
@@ -286,7 +296,21 @@ def purgar(db: Session, org_id: str) -> dict:
         db.execute(sa.delete(Organization.__table__).where(Organization.id == org_id))
         cerrar_permiso_de_purga(db, org_id)
     db.commit()
-    return borrados
+    return {"filas": borrados, "ficheros": ficheros_de_empresa.borrar(org_id, recogido, destinos)}
+
+
+def _hecha(org_id: str, resultado: dict, fallos: dict) -> dict:
+    """El resumen de una purga (filas y ficheros) para el registro y el resultado de la tarea."""
+    filas = sum(resultado["filas"].values())
+    ficheros = resultado["ficheros"]
+    _log.warning("Empresa %s borrada tras su cuarentena: %d filas; ficheros: %d borrados, %d en sus carpetas, "
+                 "%d fallidos, %d carpetas fallidas", org_id, filas, ficheros["borrados"], ficheros["en_carpetas"],
+                 ficheros["fallidos"], ficheros["carpetas_fallidas"])
+    if ficheros["fallidos"] or ficheros["carpetas_fallidas"]:
+        # Las filas ya no están (no se reintenta): la tarea no queda en SUCCESS y las claves están en el registro.
+        fallos[org_id] = (f"ficheros sin borrar: {ficheros['fallidos']}, "
+                          f"carpetas sin barrer: {ficheros['carpetas_fallidas']}")
+    return {"organization_id": org_id, "rows": filas, "files": ficheros}
 
 
 def purgar_caducadas(db: Session) -> list:
@@ -298,9 +322,7 @@ def purgar_caducadas(db: Session) -> list:
     fallos: dict = {}
     for org_id in vencidas:
         try:
-            filas = purgar(db, org_id)
-            hechas.append({"organization_id": org_id, "rows": sum(filas.values())})
-            _log.warning("Empresa %s borrada tras su cuarentena: %d filas", org_id, sum(filas.values()))
+            hechas.append(_hecha(org_id, purgar(db, org_id), fallos))
         except BloqueoLegalImpidePurga as exc:
             # Esperado: sigue en cuarentena hasta que se levante el bloqueo.
             db.rollback()

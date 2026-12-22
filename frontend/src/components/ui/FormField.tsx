@@ -43,12 +43,12 @@ export default function FormField({ label, required, error, hint, children, styl
       {label && (
         <label htmlFor={id} className="ui-form-field-etiqueta">
           {label}
-          {required && <span aria-hidden="true" className="uiformfiel-box-1">*</span>}
+          {required && <span aria-hidden="true" className="uiformfiel-marca-obligatorio">*</span>}
         </label>
       )}
       {enhancedChild}
       {error && (
-        <div id={errorId} role="alert" className="uiformfiel-row-1">
+        <div id={errorId} role="alert" className="uiformfiel-aviso-error-campo">
           <AlertTriangle size={12} aria-hidden /> {error}
         </div>
       )}

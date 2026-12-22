@@ -244,6 +244,11 @@ ORG_ID_ROUTE_GUARDS = {
     ("GET",    "/api/v1/orgs/{org_id}/branding"): "own-org",
     ("PUT",    "/api/v1/orgs/{org_id}/branding"): "own-org",
     ("DELETE", "/api/v1/orgs/{org_id}/branding"): "own-org",
+    # PENDIENTE 96 (21-12-2026): el logotipo de la empresa. `assert_org_id_is_own` en el endpoint de subida (antes
+    # de leer el fichero) y en `logotipo_de_empresa.subir/quitar/de_mi_empresa`; otra empresa recibe 404.
+    ("GET",    "/api/v1/orgs/{org_id}/branding/logotipo"): "own-org",
+    ("POST",   "/api/v1/orgs/{org_id}/branding/logotipo"): "own-org",
+    ("DELETE", "/api/v1/orgs/{org_id}/branding/logotipo"): "own-org",
     # Revisado 23-11-2026 (asistente de reuniones): avisos entrantes de los
     # proveedores, sin sesión de usuario. El `org_id` de la ruta solo elige qué
     # secreto verifica la firma (Svix / x-zm-signature / clientState de ESA

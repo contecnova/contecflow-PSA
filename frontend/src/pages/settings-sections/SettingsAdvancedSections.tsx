@@ -122,14 +122,14 @@ export function RuntimeGroupEditor({ groupId, description, ocultar = [], solo }:
   }, [data])
 
   if (isLoading) return <Cargando />
-  if (isError) return <div className="seadse-box-29">{extractErr(error, GENERIC_ERROR_FALLBACK)}</div>
+  if (isError) return <div className="seadse-mensaje-error">{extractErr(error, GENERIC_ERROR_FALLBACK)}</div>
 
   const items = (data?.items || []).filter(it => !ocultar.includes(it.key) && (!solo || solo.includes(it.key)))
 
   return (
     <div className="u-stack-14">
       <div className="u-text2-sm">{description}</div>
-      <div className="seadse-grid-5">
+      <div className="seadse-rejilla-valor-corto">
         {items.map(it => {
           const current = draft[it.key] ?? ''
           const isBool = it.type === 'bool'
@@ -163,9 +163,9 @@ function RuntimeFlagRow({ item, current, isBool, dirty, disabled, onChange, onSa
   const etiqueta = t(`ajuste_clave.${item.key}`, item.label)
   return (
     <>
-      <div className="seadse-stack-2">
+      <div className="seadse-pila-simple">
         <span className="u-text1-sm-600">{etiqueta}</span>
-        {item.plataforma && <span className="seadse-txt-2">{t('settingsadvanced.solo_superadmin')}</span>}
+        {item.plataforma && <span className="seadse-nota-pequena">{t('settingsadvanced.solo_superadmin')}</span>}
       </div>
       <div>
         {isBool ? (
@@ -238,7 +238,7 @@ export function IntegrationProviderEditor({ provider, label }: { provider: Integ
   }, [data])
 
   if (isLoading) return <Cargando />
-  if (isError)   return <div className="seadse-box-29">{extractErr(error, GENERIC_ERROR_FALLBACK)}</div>
+  if (isError)   return <div className="seadse-mensaje-error">{extractErr(error, GENERIC_ERROR_FALLBACK)}</div>
 
   const items = data?.items || []
 
@@ -248,7 +248,7 @@ export function IntegrationProviderEditor({ provider, label }: { provider: Integ
       autoComplete="off"
       className="u-stack-14"
     >
-      <div className="seadse-row-6">
+      <div className="seadse-fila-extremos-superior">
         <div className="u-text2-sm">
           {label}{t('settingsadvanced.valores_cifrados_en_reposo_resuelven_org_global')}
         </div>
@@ -257,20 +257,20 @@ export function IntegrationProviderEditor({ provider, label }: { provider: Integ
         </Button>
       </div>
       {testResult && (
-        <div className={`seadse-box-37 settings-advanced-sections-opcion-redondeada settings-advanced-sections-bloque-borde-dinamico seadse-con-icono ${testResult.ok ? 'settings-advanced-sections-conexion-correcta' : 'settings-advanced-sections-conexion-fallida'}`} role={testResult.ok ? 'status' : 'alert'} style={{ '--settings-advanced-sections-border': '1px solid ' + (testResult.ok ? 'var(--success-border)' : 'var(--danger-border)') } as CSSProperties}>
+        <div className={`seadse-caja-estado settings-advanced-sections-opcion-redondeada settings-advanced-sections-bloque-borde-dinamico seadse-con-icono ${testResult.ok ? 'settings-advanced-sections-conexion-correcta' : 'settings-advanced-sections-conexion-fallida'}`} role={testResult.ok ? 'status' : 'alert'} style={{ '--settings-advanced-sections-border': '1px solid ' + (testResult.ok ? 'var(--success-border)' : 'var(--danger-border)') } as CSSProperties}>
           {testResult.ok ? <CheckCircle2 size={16} aria-hidden /> : <XCircle size={16} aria-hidden />}
           <span><strong>{testResult.ok ? t('settingsadvanced.conexion_ok') : t('settingsadvanced.conexion_fallo')}</strong>{textoDeResultado(t, testResult) ? ` — ${textoDeResultado(t, testResult)}` : ''}</span>
         </div>
       )}
-      <div className="seadse-grid-6">
+      <div className="seadse-rejilla-valor-largo">
         {items.map(it => {
           const current = draft[it.key] ?? ''
           const dirty = it.is_secret ? (current !== '') : (String(it.value ?? '') !== String(current))
           return (
             <Fragment key={it.key}>
-              <div className="seadse-stack-2">
+              <div className="seadse-pila-simple">
                 <span className="u-text1-sm-600">{etiquetaDeCampo(it.key, it.label)}</span>
-                <span className="seadse-txt-2">
+                <span className="seadse-nota-pequena">
                   {it.is_secret ? `${t('settingsadvanced.secreto')} ` : ''}{t('settingsadvanced.origen')} {nombreDeOrigen(it.source)}
                 </span>
               </div>
@@ -322,7 +322,7 @@ export function IntegrationCredentialsSection({ subInicial }: { subInicial?: str
   }, [providers, active, subInicial])
 
   if (isLoading) return <SeccionDeAjustes icon={<Lock size={18} />} title={t('settingsadvanced.credenciales_de_integracion')}><Cargando /></SeccionDeAjustes>
-  if (isError)   return <SeccionDeAjustes icon={<Lock size={18} />} title={t('settingsadvanced.credenciales_de_integracion')}><div className="seadse-box-29">{extractErr(error, GENERIC_ERROR_FALLBACK)}</div></SeccionDeAjustes>
+  if (isError)   return <SeccionDeAjustes icon={<Lock size={18} />} title={t('settingsadvanced.credenciales_de_integracion')}><div className="seadse-mensaje-error">{extractErr(error, GENERIC_ERROR_FALLBACK)}</div></SeccionDeAjustes>
 
   const currentProvider = providers.find(p => p.provider === active)
 
