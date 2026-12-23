@@ -17,6 +17,7 @@ import pytest
 from sqlalchemy import insert
 from sqlalchemy import inspect as sa_inspect
 
+from app.core import timeutil
 from tests.conftest import auth, usuario_de_prueba
 from tests.test_rendimiento_punto_41 import contar
 
@@ -170,20 +171,21 @@ def test_la_exportacion_recortada_son_las_ultimas_filas_de_una_pasada(db):
     assert [f.id for f in ultimas] == [f.id for f in todas[-3:]]
 
 
-def test_las_estadisticas_de_auditoria_cuentan_en_sql_y_solo_la_empresa(client, admin_token, db):
+def test_las_estadisticas_de_auditoria_cuentan_en_sql_y_solo_la_empresa(client, admin_token, db, reloj_fijo):
     """Caso 10: los recuentos agregados coinciden con contar las filas de la empresa, y no entran las de otra."""
     from app.models.enterprise import AuditLog
     from app.services.audit import audit_log
     from tests.conftest import organizaciones
     sembrar(db, 2, "a")
     organizaciones(db, "p60-otra")
-    for k in range(5):
+    for _ in range(5):
         audit_log(db, None, "DELETE", "tasks", organization_id="p60-otra", user_name="Ajena")
     db.commit()
+    reloj_fijo.avanzar(seconds=1)  # la ventana es [desde, hasta): con el reloj quieto, «ahora» quedaría fuera
     r = client.get("/api/v1/enterprise/audit-log/stats?days=30", headers=auth(admin_token))
     assert r.status_code == 200, r.text
     datos = r.json()["data"]
-    desde = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=30)
+    desde = timeutil.utcnow_aware() - dt.timedelta(days=30)
     propias = [a for a in db.query(AuditLog).filter(AuditLog.organization_id == ORG).all()
                if a.created_at.replace(tzinfo=a.created_at.tzinfo or dt.timezone.utc) >= desde]
     assert datos["total_events"] == len(propias)

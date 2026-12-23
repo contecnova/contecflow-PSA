@@ -41,7 +41,7 @@ from app.services.service_desk.asistente_del_portal import (
     _proponer,
     cancelar as cancelar_del_portal,
 )
-from datetime import datetime, timezone
+from app.core import timeutil
 from pydantic import BaseModel
 from sqlalchemy import or_
 
@@ -227,7 +227,7 @@ def confirmar(db, cliente, accion_id: str) -> dict:
         description: str
 
     fr = create_feature_request(_Peticion(title=params["title"], description=params["description"]), cliente, db)
-    fila.status, fila.decided_at = "executed", datetime.now(timezone.utc)
+    fila.status, fila.decided_at = "executed", timeutil.utcnow_aware()
     fila.result_json = json.dumps({"codigo": fr.get("code")})
     comun.auditar_cliente(db, cliente, "confirm", "portal_asistente_cuenta", fila.id, "feature_request",
                           {"codigo": fr.get("code")})

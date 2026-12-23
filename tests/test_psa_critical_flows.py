@@ -1,11 +1,14 @@
 from datetime import timedelta
 
+import pytest
 
 from app.core import timeutil
 from app.models.financial import Timesheet, TimesheetStatus
 from app.models.project import Project, ProjectStatus
 from tests.conftest import auth
 
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 def _create_project(client, token, code):

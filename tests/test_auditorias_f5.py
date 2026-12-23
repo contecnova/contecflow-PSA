@@ -26,6 +26,9 @@ from tests.test_auditorias_f2 import _plantilla_publicada, _preparar
 from tests.test_certificaciones import _otra_empresa
 
 
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
+
+
 REPO = Path(__file__).resolve().parents[1]
 BASE = "/api/v1/auditorias"
 PNG = (b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4"
@@ -111,7 +114,7 @@ def test_auditor_externo_ejecuta_con_la_ejecucion_comun(client, db, admin_token,
     assert _eventos(db, "START") and _eventos(db, "ANSWER") and _eventos(db, "EXTERNAL_READ")
 
 
-def test_token_malo_caducado_o_revocado_es_el_mismo_401(client, db, admin_token):
+def test_token_malo_caducado_o_revocado_es_el_mismo_401(client, db, admin_token, reloj_fijo):
     from app.models.auditorias import AudAcceso
     _preparar(db)
     pid, _ = _plantilla_publicada(client, admin_token, "aud_f5_401")
@@ -127,6 +130,7 @@ def test_token_malo_caducado_o_revocado_es_el_mismo_401(client, db, admin_token)
     x = db.get(AudAcceso, d2["id"])
     x.hasta = x.desde
     db.commit()
+    reloj_fijo.avanzar(seconds=1)  # el reloj está quieto: sin esto «ahora» sigue siendo `hasta`
     caducado = client.get(f"{BASE}/externo/{d2['token']}")
     assert caducado.status_code == 401 and caducado.json()["code"] == "aud_acceso_no_valido"
 

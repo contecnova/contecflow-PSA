@@ -9,7 +9,7 @@ from __future__ import annotations
 import base64
 import json
 import os
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 
 import pytest
 
@@ -19,6 +19,8 @@ from app.models.enterprise import AuditLog
 from app.models.user import User
 from tests.conftest import auth
 
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 @pytest.fixture(autouse=True)
@@ -82,7 +84,7 @@ def test_jit_sod_y_caducidad_automatica(db):
     from app.services import pam
     admin = _usuario(db, "admin")
     dev = _usuario(db, "dev_test")
-    ahora = datetime.now(timezone.utc)
+    ahora = timeutil.utcnow_aware()
     propia = E(organization_id=admin.organization_id, codigo="ELV-0901", user_id=admin.id,
                capacidades=["cifrado.administrar"], motivo="propia", minutos=10, estado="pendiente",
                solicitud_caduca_el=ahora + timedelta(hours=1))

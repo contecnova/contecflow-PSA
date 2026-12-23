@@ -65,7 +65,7 @@ from app.services.service_desk.kb_calidad import buscar_correccion, fuentes, reg
 from app.services.traduccion.idiomas import IDIOMAS
 from app.services.traduccion.kb import localizar
 from app.services.valoracion_de_respuestas import valorar_del_portal
-from datetime import datetime, timezone
+from app.core import timeutil
 
 logger = logging.getLogger(__name__)
 
@@ -292,7 +292,7 @@ def _conocimiento(db, cliente, args: dict, ctx: _Contexto, r: dict) -> Optional[
     r["citas"] = citas_del_portal(db, cliente, consulta, lang=ctx.idioma)
     if correccion:
         correccion.usage_count = (correccion.usage_count or 0) + 1
-        correccion.last_used_at = datetime.now(timezone.utc)
+        correccion.last_used_at = timeutil.utcnow_aware()
         r["respuesta"] = correccion.answer        # respuesta validada por una persona: manda sobre la de la IA
     if not (correccion or articulos or r["citas"]):
         registrar_hueco(db, ctx.texto, ORIGEN_DEL_HUECO)

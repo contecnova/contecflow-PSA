@@ -19,13 +19,16 @@ from __future__ import annotations
 
 import importlib.util
 import textwrap
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
 
 from app.core import timeutil
 from tests.conftest import auth
+
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 REPO = Path(__file__).resolve().parents[1]
@@ -538,7 +541,7 @@ def test_el_acceso_caduca(client, db, contenido):
     p = _programa(db, admin)
     x = externos.conceder(db, admin, {"auditor_id": _auditor(db, admin)["id"], "programa_id": p.id, "dias": 1})
     fila = db.get(CertAcceso, x["id"])
-    fila.hasta = datetime.now(timezone.utc) - timedelta(minutes=1)
+    fila.hasta = timeutil.utcnow_aware() - timedelta(minutes=1)
     db.commit()
     assert client.get(f"{BASE}/auditor/{x['token']}").status_code == 401
 
@@ -563,7 +566,7 @@ def test_relojes_nis2_24h_72h_y_un_mes(db, contenido):
     from app.models.certificaciones import CertIncidente
     from app.services.certificaciones import comun, nis2
     admin = _usuario(db, "admin-test-id")
-    detectado = datetime.now(timezone.utc) - timedelta(hours=30)
+    detectado = timeutil.utcnow_aware() - timedelta(hours=30)
     inc = nis2.crear(db, admin, {"titulo": "Ransomware", "detectado_en": detectado.isoformat()})
     rel = inc["relojes"]
     assert rel["alerta"]["estado"] == "vencido"
@@ -595,7 +598,7 @@ def test_informe_final_exige_notificacion_y_plantilla_traducida(db, contenido):
 def test_avisos_del_reloj_una_vez_cada_uno(db, contenido):
     from app.services.certificaciones import nis2, trabajos
     admin = _usuario(db, "admin-test-id")
-    nis2.crear(db, admin, {"titulo": "Fuga", "detectado_en": (datetime.now(timezone.utc) - timedelta(hours=20)).isoformat()})
+    nis2.crear(db, admin, {"titulo": "Fuga", "detectado_en": (timeutil.utcnow_aware() - timedelta(hours=20)).isoformat()})
     primero = trabajos.relojes_nis2(db, "1")["cert_nis2_avisos"]
     assert primero == 1  # solo «alerta, faltan menos de 6 h»
     assert trabajos.relojes_nis2(db, "1")["cert_nis2_avisos"] == 0

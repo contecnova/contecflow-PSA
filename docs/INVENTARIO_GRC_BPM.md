@@ -2076,7 +2076,10 @@ docs/RENDIMIENTO.md). Lo que toca a GRC:
 ## 7.72 Pruebas con reloj fijo, hora del cálculo en pantalla y código de error sin uso (PENDIENTE 158, 159 y 161, 23-12-2026; sin migración)
 
 - **158 (fiabilidad de la evidencia):** 79 ficheros de pruebas pasan a fecha fija (`reloj_fijo` y `timeutil`); 10
-  más leen `timeutil` sin fecha fija hasta el PENDIENTE 162 (su código aún mezcla relojes) y 1 queda con motivo
+  más pasan con el PENDIENTE 162, que deja su código con un solo reloj (también la hora de cada entrada de la cadena de auditoría, que en
+  producción es la misma); el enlace firmado del portal de valor
+  compara su caducidad con el reloj único sin dejar de verificar la firma; los tokens de sesión siguen con el reloj
+  del sistema. 1 queda con motivo
   (`test_bi_metrics_equivalencia.py`, código antiguo congelado). Esas
   pruebas que sirven de evidencia de controles ya no cambian de resultado según el día. **Control de acceso:**
   `seguridad_de_cuentas` (gracia del MFA, caducidad de la contraseña, horario de acceso, diario, alertas y controles

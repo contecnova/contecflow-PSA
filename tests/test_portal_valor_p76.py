@@ -15,9 +15,13 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+import pytest
 
 from app.core import timeutil
 from tests.conftest import auth
+
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 P = "/api/v1/portal/valor"

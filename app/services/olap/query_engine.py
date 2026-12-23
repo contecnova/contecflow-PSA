@@ -22,7 +22,6 @@ from app.models.pipeline import (
 from app.core.codigos_de_error import error
 from app.core.periodo import MES, SIN_HORA, resolver_periodo, zona_de
 from app.db.contexto_de_tenant import fijar_contexto
-from datetime import datetime as _dt
 from sqlalchemy import Float, Numeric, cast, func
 
 logger = logging.getLogger(__name__)
@@ -72,7 +71,7 @@ def periodo_de_meses(months: int = 12, zona=None):
 
 
     zona = zona if zona is not None else zona_de(None)
-    hoy = _dt.now(zona).date()
+    hoy = timeutil.utcnow_aware().astimezone(zona).date()
     n = max(1, int(months or 12))
     m = hoy.month - 1 - (n - 1)
     inicio = hoy.replace(year=hoy.year + m // 12, month=m % 12 + 1, day=1)

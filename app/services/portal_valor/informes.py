@@ -355,8 +355,11 @@ def leer_enlace(db, token: str):
     """(informe, bytes) del enlace; 410 si caducó, se retiró o el PDF cambió desde que se firmó."""
     # import tardío: los tests sustituyen `decode_token`
     from app.core.security import decode_token
-    datos = decode_token(token or "")
+    # PENDIENTE 162: el `exp` se firmó con el reloj único (`comun.ahora()`) y se mira con él, no con el del sistema.
+    datos = decode_token(token or "", verificar_caducidad=False)
     if not datos or datos.get("type") != _TIPO_DE_ENLACE or not datos.get("org"):
+        raise error(410, "portal_enlace_caducado")
+    if not isinstance(datos.get("exp"), (int, float)) or datos["exp"] <= comun.ahora().timestamp():
         raise error(410, "portal_enlace_caducado")
     # Sin sesión: la empresa es la del enlace firmado (nunca se lee entre empresas).
     with con_empresa(db, datos["org"]):

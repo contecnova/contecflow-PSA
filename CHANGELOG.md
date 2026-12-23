@@ -41,8 +41,8 @@ Para actualizar una instalación: [Guía de implantación §11](docs/GUIA_DE_IMP
     ahora se deja a la reconciliación: la API los sincroniza al arrancar y la historia los completa.
 - **Hora de cálculo de los resúmenes (159).** Presupuestos, Rentabilidad y GRC › Marcos y evidencias enseñan
   «Calculado el … (hace …)», tomado de la cabecera `X-Calculado-En` (componente del kit `CalculadoEn`).
-- **Tests con el reloj real (158).** 79 de 90 pasan a fecha fija (`reloj_fijo`). Otros 10 leen `timeutil` pero sin
-  fecha fija: el código de su camino aún mezcla la hora del sistema o la de la base (PENDIENTE 162). Queda 1 con
+- **Tests con el reloj real (158).** 79 de 90 pasan a fecha fija (`reloj_fijo`). Los otros 10, con el
+  PENDIENTE 162 (su código mezclaba la hora del sistema): 89 de 90. Queda 1 con
   motivo: `test_bi_metrics_equivalencia.py`.
 - **Seguridad de cuentas con un solo reloj (158).** La gracia del MFA se abría con el reloj de la aplicación
   (`timeutil`) y se comprobaba con el del sistema; lo mismo la caducidad de la contraseña, el horario de acceso, el
@@ -55,6 +55,9 @@ Para actualizar una instalación: [Guía de implantación §11](docs/GUIA_DE_IMP
 - **Dependencias.** `parse5` 8.0.1 → 8.1.1 (alta de npm audit; solo en tests, vía jsdom). `pypdf` 6.21.4 → 7.4.2
   (CVE-2026-150312); la marca de agua de los PDF fusiona la página ya dentro del escritor, como exige pypdf 7.
   `pillow` 13.0.0 no tiene versión corregida publicada: riesgo aceptado de la v23.10.0 → PENDIENTE 163.
+- **Un solo reloj en producción (162).** Periodos libres, resumen de imputaciones, cronómetro, alertas, portal de valor,
+  la hora de la cadena de auditoría y los «últimos N meses» del margen pasan a `timeutil`; el enlace firmado del portal compara su `exp` con ese reloj. Los tokens de sesión siguen
+  con el del sistema (PyJWT valida `exp` con él). Los 10 ficheros de tests que faltaban ya van con fecha fija.
 - **Prueba de lo tocado.** `scripts/probar_lo_tocado.py` ya no se cae al repetir cientos de fallos en Windows
   (WinError 206): la lista va en un fichero de argumentos de pytest.
 - **Código sin uso (161).** Se retira `vacaciones_insuficientes`; el saldo de ausencias usa `saldo_insuficiente`.

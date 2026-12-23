@@ -31,8 +31,11 @@ from app.services.alm_uso.proveedores.base import ContextoDeLectura, ErrorDeCone
 from tests.conftest import auth
 
 
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
+
+
 ORG = "1"
-AHORA = datetime.now(timezone.utc)
+AHORA = datetime(2026, 6, 15, 10, 30, tzinfo=timezone.utc)  # la hora de `reloj_fijo` (conftest)
 
 
 # ── Doble de HTTP ─────────────────────────────────────────────────────────────

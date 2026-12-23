@@ -5,7 +5,7 @@ sin cambiar el codigo. El paquete reexporta todos los nombres.
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.models.enterprise import AuditLog
@@ -17,6 +17,7 @@ from app.services.notifications import notify_user
 from datetime import timedelta
 from datetime import datetime as _dt
 from sqlalchemy.orm import joinedload
+from app.core import timeutil
 from app.core.codigos_de_error import ErrorConCodigo, error
 from app.services.textos_de_salida import texto
 from app.services.textos_de_salida import rotulo, texto_para
@@ -32,7 +33,7 @@ def compute_audit_stats(db: Session, days: float, desde: datetime | None = None,
     Periodo libre (16-11-2026): con `desde`/`hasta` la ventana es `[desde, hasta)`;
     sin ellos, los ultimos `days` dias. `period_days` es la duracion en dias.
     """
-    since = desde or datetime.now(timezone.utc) - timedelta(days=days)
+    since = desde or timeutil.utcnow_aware() - timedelta(days=days)
     ventana = [AuditLog.created_at >= since, *([AuditLog.created_at < hasta] if hasta is not None else [])]
 
     # PENDIENTE 60 (caso 10): contado en SQL (`GROUP BY`, 4 consultas de pocas filas). Antes se cargaban

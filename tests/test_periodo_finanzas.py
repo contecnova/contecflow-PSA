@@ -12,12 +12,16 @@ import csv
 import io
 from datetime import datetime, timedelta, timezone
 
+import pytest
 
 from app.core import timeutil
 from app.models.imputation import Imputation
 from app.models.project import Project, ProjectStatus, ProjectType
 from app.models.service_desk import Ticket, TicketPriority, TicketStatus, TicketType
 from tests.conftest import auth
+
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 UTC = timezone.utc
@@ -167,7 +171,7 @@ def test_exportar_bi_acepta_period_days_y_solo_admite_meses(client, admin_token)
 
 # ── /billing-reports/itsm-metrics/agent-performance ──────────────────────────
 def test_rendimiento_por_agente_filtra_por_instante(client, pm_token, db):
-    base = datetime(2026, 10, 1, 9, 0, tzinfo=UTC)
+    base = datetime(2026, 6, 1, 9, 0, tzinfo=UTC)  # antes del 15-6-2026 de `reloj_fijo`
     for i, horas in enumerate((0, 5, 30)):  # 09:00, 14:00 y el día siguiente a las 15:00
         db.add(Ticket(number=f"PLF-{i}", ticket_type=TicketType.incident, title=f"T{i}", description="x",
                       status=TicketStatus.new, priority=TicketPriority.p3_medium, organization_id="1",
@@ -183,8 +187,8 @@ def test_rendimiento_por_agente_filtra_por_instante(client, pm_token, db):
         return sum(f["total"] for f in filas if f["user_id"] == "dev-test-id")
 
     # Con hora: solo la mañana del día 1.
-    assert _total({"desde": "2026-10-01T08:00:00Z", "hasta": "2026-10-01T12:00:00Z", "granularidad": "hour"}) == 1
-    assert _total({"desde": "2026-10-01T00:00:00Z", "hasta": "2026-10-02T00:00:00Z"}) == 2
-    # `days` sigue valiendo (últimos N días hasta ahora); los tickets son del 1-10-2026.
+    assert _total({"desde": "2026-06-01T08:00:00Z", "hasta": "2026-06-01T12:00:00Z", "granularidad": "hour"}) == 1
+    assert _total({"desde": "2026-06-01T00:00:00Z", "hasta": "2026-06-02T00:00:00Z"}) == 2
+    # `days` sigue valiendo (últimos N días hasta ahora); los tickets son del 1-6-2026.
     assert _total({"days": 1}) == 0
     assert _total({"days": 365}) == 3  # 3650 ya no vale: el periodo libre limita el rango a 1830 dias (LimitesDePeriodo.max_dias) -> 422 periodo.rango_excedido

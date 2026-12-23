@@ -59,6 +59,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from app.core.errores import ErrorDeDominio
 from app.core.deps import get_current_user, get_db
+from app.core import timeutil
 from app.core.timeutil import current_zone
 from fastapi import Depends, Query
 from sqlalchemy import Date, DateTime, and_, func, literal
@@ -412,7 +413,7 @@ def resolver_periodo(*, desde: Optional[str] = None, hasta: Optional[str] = None
     limites = limites or LimitesDePeriodo()
     admitidas = tuple(g for g in GRANULARIDADES if g in admitidas) or GRANULARIDADES
     zona = zona if zona is not None else zona_de(tz)
-    ahora = (ahora or datetime.now(UTC)).astimezone(UTC)
+    ahora = (ahora or timeutil.utcnow_aware()).astimezone(UTC)
     pedida = (granularidad or AUTO).lower()
 
     if pedida == HORA and HORA not in admitidas:

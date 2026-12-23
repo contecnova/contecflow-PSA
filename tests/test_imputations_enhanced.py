@@ -14,27 +14,27 @@ from app.models.task import Task
 from app.models.user import User, UserRole
 
 
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
+
 
 @pytest.fixture
-def reloj(monkeypatch):
-    """Reloj falso del cronómetro (PENDIENTE 55): se avanza a mano en vez de dormir el test."""
+def reloj(reloj_fijo):
+    """El reloj único de timeutil (PENDIENTE 55 y 162), fijado el 9-12-2026 a las 08:00 UTC: el cronómetro se
+    avanza a mano en vez de dormir el test. La sesión también va por ese reloj: tras cada salto, `_entrar` abre
+    una nueva (si no, la inactividad de la política la cierra con 401, como en producción)."""
     from datetime import timezone
 
-    from app.services.imputation_service import cronometro
+    reloj_fijo.fijar(datetime(2026, 12, 9, 8, 0, tzinfo=timezone.utc))
+    return reloj_fijo
 
-    class _Reloj(datetime):
-        ahora = datetime(2026, 12, 9, 8, 0, tzinfo=timezone.utc)
 
-        @classmethod
-        def now(cls, tz=None):
-            return cls.ahora if tz is None else cls.ahora.astimezone(tz)
+def _entrar(client) -> dict:
+    """Cabeceras de una sesión recién abierta de dev_test (a la hora actual del reloj)."""
+    from tests.conftest import TEST_PASSWORD
 
-        @classmethod
-        def avanzar(cls, **delta):
-            cls.ahora = cls.ahora + timedelta(**delta)
-
-    monkeypatch.setattr(cronometro, "datetime", _Reloj)
-    return _Reloj
+    r = client.post("/api/v1/auth/login", json={"username": "dev_test", "password": TEST_PASSWORD})
+    assert r.status_code == 200, r.text
+    return {"Authorization": f"Bearer {r.cookies.get('access_token')}"}
 
 
 @pytest.fixture
@@ -134,8 +134,8 @@ def test_pause_resume_timer(db: Session, timer_client):
 
 def test_stop_timer_creates_imputation(db: Session, timer_client, reloj):
     """Test that stopping timer creates an imputation."""
-    client, token = timer_client
-    headers = {"Authorization": f"Bearer {token}"}
+    client, _token = timer_client
+    headers = _entrar(client)
 
     project = _make_project_for_timer(db)
 
@@ -145,6 +145,7 @@ def test_stop_timer_creates_imputation(db: Session, timer_client, reloj):
     datetime.fromisoformat(start_response.json()["data"]["started_at"].replace("Z", "+00:00"))
 
     reloj.avanzar(minutes=90)
+    headers = _entrar(client)
 
     # Stop timer
     stop_payload = {"description": "Worked on task", "is_billable": True}
@@ -547,8 +548,8 @@ def test_weekly_capacity_validation(db: Session, timer_client):
 
 def test_timer_with_multiple_pauses(db: Session, timer_client, reloj):
     """Test that timer correctly accumulates pause durations."""
-    client, token = timer_client
-    headers = {"Authorization": f"Bearer {token}"}
+    client, _token = timer_client
+    headers = _entrar(client)
 
     project = _make_project_for_timer(db)
 
@@ -560,8 +561,10 @@ def test_timer_with_multiple_pauses(db: Session, timer_client, reloj):
     # 30 min de trabajo, 20 de pausa, 30 de trabajo, 40 de pausa, 15 de trabajo: 75 min activos.
     for minutos, accion in ((30, "pause"), (20, "resume"), (30, "pause"), (40, "resume")):
         reloj.avanzar(minutes=minutos)
+        headers = _entrar(client)
         assert client.post(f"/api/v1/imputations/timer/{accion}", headers=headers).status_code == 200
     reloj.avanzar(minutes=15)
+    headers = _entrar(client)
 
     # Stop timer
     stop_payload = {"description": "Test multiple pauses", "is_billable": True}

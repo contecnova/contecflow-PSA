@@ -169,6 +169,7 @@ class ConnectionManager:
                 raise
             except Exception as exc:
                 motivo = str(exc) or type(exc).__name__
+                log.debug("WS: el suscriptor de Redis se cortó", exc_info=True)
             if self._suscripcion_establecida:   # llegó a funcionar: la espera vuelve a empezar
                 espera = float(settings.WS_SUSCRIPTOR_ESPERA_INICIAL_S)
             if not self.connections:

@@ -25,6 +25,9 @@ from app.services import resumen_de_imputaciones as resumen
 from tests.test_presupuestos_2026_11 import proyecto  # noqa: F401  (fixture: p-b1 y p-b2 de la empresa "1")
 
 
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
+
+
 MARZO, MAYO = date(2026, 3, 2), date(2026, 5, 4)
 
 

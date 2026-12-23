@@ -155,7 +155,10 @@ def create_refresh_token(subject: str, db=None, org_id: Optional[str] = None,
     return token, jti
 
 
-def decode_token(token: str) -> Optional[dict]:
+def decode_token(token: str, verificar_caducidad: bool = True) -> Optional[dict]:
+    """Datos del JWT o None. `verificar_caducidad=False` (PENDIENTE 162): la firma se comprueba igual, pero el
+    `exp` lo mira quien llama con el reloj único (`timeutil`); para tokens propios firmados con ese reloj."""
+    opciones = None if verificar_caducidad else {"verify_exp": False}
     try:
         keys = get_jwt_verification_keys()
         kid = None
@@ -173,12 +176,12 @@ def decode_token(token: str) -> Optional[dict]:
             # rotar otro proceso; se recarga el llavero una vez.
             keys = get_jwt_verification_keys(kid=kid)
         if kid and kid in keys:
-            return jwt.decode(token, keys[kid], algorithms=[ALGORITHM])
+            return jwt.decode(token, keys[kid], algorithms=[ALGORITHM], options=opciones)
 
         # Fallback for legacy tokens without kid or stale kid values
         for key in keys.values():
             try:
-                return jwt.decode(token, key, algorithms=[ALGORITHM])
+                return jwt.decode(token, key, algorithms=[ALGORITHM], options=opciones)
             # intentional: best-effort fallback, log noise outweighs diagnostic value
             except Exception:
                 logger.debug("decode_token: excepcion ignorada", exc_info=True)

@@ -5,10 +5,11 @@ sin cambiar el codigo. El paquete reexporta todos los nombres.
 """
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import date, timezone
 from typing import Optional
 from sqlalchemy import and_
 from sqlalchemy.orm import Session, joinedload
+from app.core import timeutil
 from app.core.timeutil import today_for_user
 from app.models.user import User, UserRole
 from app.models.imputation import Imputation
@@ -51,7 +52,7 @@ def _resolve_timer_stop_task(payload, timer: TimerSession, db: Session) -> Optio
 
 def compute_timer_elapsed(timer) -> int:
     """Return active (non-paused) elapsed seconds for a TimerSession."""
-    now = datetime.now(timezone.utc)
+    now = timeutil.utcnow_aware()
     started = timer.started_at
     if started.tzinfo is None:
         started = started.replace(tzinfo=timezone.utc)
@@ -102,7 +103,7 @@ def start_timer_session(payload, current_user: User, db: Session):
     if task and current_user.role != UserRole.admin and task.assignee_id != current_user.id:
         raise error(403, "cronometro_tarea_no_asignada")
 
-    now = datetime.now(timezone.utc)
+    now = timeutil.utcnow_aware()
     timer = TimerSession(
         user_id=current_user.id,
         task_id=payload.task_id,
@@ -132,7 +133,7 @@ def pause_timer_session(current_user: User, db: Session):
     if not timer:
         raise error(404, "cronometro_sin_activo", detail="No active timer found")
 
-    timer.paused_at = datetime.now(timezone.utc)
+    timer.paused_at = timeutil.utcnow_aware()
     db.commit()
     db.refresh(timer)
     return timer
@@ -152,7 +153,7 @@ def resume_timer_session(current_user: User, db: Session):
 
     if timer.paused_at:
         paused_at = timer.paused_at if timer.paused_at.tzinfo else timer.paused_at.replace(tzinfo=timezone.utc)
-        pause_duration = (datetime.now(timezone.utc) - paused_at).total_seconds()
+        pause_duration = (timeutil.utcnow_aware() - paused_at).total_seconds()
         timer.paused_duration_secs += int(pause_duration)
 
     timer.paused_at = None
@@ -215,7 +216,7 @@ def _horas_del_cronometro(timer, usuario=None) -> tuple[float, "date"]:
     El apaño de `tzinfo` es para las filas guardadas antes de que las fechas
     llevaran zona: restarle a un `datetime` con zona uno sin ella revienta.
     """
-    ahora = datetime.now(timezone.utc)
+    ahora = timeutil.utcnow_aware()
     inicio = (timer.started_at if timer.started_at.tzinfo
               else timer.started_at.replace(tzinfo=timezone.utc))
 
@@ -297,7 +298,7 @@ def stop_timer_session(payload, current_user: User, db: Session):
     def _cerrar_cronometro(imp) -> None:
         imp.timer_session_id = timer.id
         timer.imputation_id = imp.id
-        timer.ended_at = datetime.now(timezone.utc)
+        timer.ended_at = timeutil.utcnow_aware()
 
     imputation = crear_imputacion_validada(
         current_user, db, project_id=timer.project_id, fecha=imputation_date, horas=hours,

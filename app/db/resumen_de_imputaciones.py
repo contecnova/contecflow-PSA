@@ -20,11 +20,13 @@ tarifa no cambia imputaciones ya hechas (si un servicio las recalcula, lo hace p
 from __future__ import annotations
 
 import logging
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, timedelta
 from typing import Iterable, Optional
 
 from sqlalchemy import and_, case, cast, delete, event, func, insert, literal, null, select, update, Date
 from sqlalchemy.orm import Session
+
+from app.core import timeutil
 
 logger = logging.getLogger(__name__)
 
@@ -41,7 +43,7 @@ def mes_siguiente(mes: date) -> date:
 
 def mes_actual() -> date:
     """El mes en curso en UTC: el `hasta` de la tarea nunca pasa de aquí (así no depende de la zona de nadie)."""
-    return mes_de(datetime.now(timezone.utc).date())
+    return mes_de(timeutil.utcnow().date())
 
 
 def expr_mes(columna, dialecto: str):

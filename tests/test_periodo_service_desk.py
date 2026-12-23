@@ -10,10 +10,14 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
+import pytest
 
 from app.core import timeutil
 from app.models.service_desk import Ticket
 from tests.conftest import auth
+
+
+pytestmark = pytest.mark.usefixtures("reloj_fijo")
 
 
 UTC = timezone.utc
@@ -151,7 +155,7 @@ def _cliente(client, token):
     return r.json()["data"]["id"]
 
 
-def test_nps_alias_days_y_desde_hasta(client, admin_token, db):
+def test_nps_alias_days_y_desde_hasta(client, admin_token, db, reloj_fijo):
     from app.models.nps import ClientNPS
     cid = _cliente(client, admin_token)
     for score in (10, 9):
@@ -160,6 +164,7 @@ def test_nps_alias_days_y_desde_hasta(client, admin_token, db):
     viejo = db.query(ClientNPS).filter(ClientNPS.client_id == cid).first()
     viejo.created_at = datetime(2026, 1, 15, 10, 0, tzinfo=UTC)
     db.commit()
+    reloj_fijo.avanzar(seconds=1)  # el reloj está quieto: la respuesta de «ahora» caería en el `hasta` abierto
 
     r = client.get(f"/api/v1/nps/{cid}/summary", params={"days": 30}, headers=auth(admin_token))
     assert r.status_code == 200, r.text

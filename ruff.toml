@@ -32,6 +32,10 @@ ignore = [
 # Los tests usan assert por definición, y credenciales de prueba embebidas.
 [lint.per-file-ignores]
 "tests/**" = ["S101", "S105", "S106", "S108", "S608"]  # S608: SQL de prueba con nombres de tabla del propio test
+# F811: fixtures de otro fichero de tests importadas a propósito y pedidas como argumento (23-12-2026)
+"tests/test_resumen_de_imputaciones.py" = ["S101", "S105", "S106", "S108", "S608", "F811"]
+"tests/test_presupuestos_preparar_2026_11.py" = ["S101", "S105", "S106", "S108", "S608", "F811"]
+"tests/test_gastos_por_proyecto_con_reparto_2026_11.py" = ["S101", "S105", "S106", "S108", "S608", "F811"]
 "e2e/**" = ["S101", "S110", "S105", "S106", "S108"]
 "app/db/seed_parts/**" = ["S105", "S106"]  # datos de demo
 # PENDIENTE 70 (10-12-2026): S608 en módulos que generan DDL o SQL de mantenimiento con

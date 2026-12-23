@@ -5,7 +5,7 @@ sin cambiar el codigo. El paquete reexporta todos los nombres.
 """
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import date, timedelta
 from typing import Optional
 from sqlalchemy.orm import Session, joinedload
 from app.services.settings_service.por_empresa import capacidad_semanal
@@ -171,7 +171,7 @@ def dismiss_alert_record(db: Session, alert_id: str, current_user: User) -> dict
         raise error(404, "no_encontrado", detail="Alert not found", que="alerta")
     if alert.user_id != current_user.id:
         raise error(403, "alerta_ajena", detail="Cannot dismiss another user's alert")
-    alert.dismissed_at = datetime.now(timezone.utc)
+    alert.dismissed_at = timeutil.utcnow_aware()
     db.commit()
     return {"status": "dismissed"}
 

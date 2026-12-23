@@ -50,6 +50,7 @@ import logging
 from sqlalchemy import inspect, text
 from sqlalchemy.orm import object_session
 
+from app.core import timeutil
 from app.db.session import sin_filtro_de_tenant
 
 CERO = "0" * 64
@@ -218,7 +219,7 @@ def al_confirmar() -> bool:
 
 def encadenar(conexion, objeto) -> None:
     if objeto.created_at is None:
-        objeto.created_at = datetime.now(timezone.utc)
+        objeto.created_at = timeutil.utcnow_aware()
     sesion = object_session(objeto)
     if sesion is not None and al_confirmar():
         # PENDIENTE 128: sin `seq` hasta el commit (`encadenar_pendientes`); el disparador deja encadenar una fila sin
@@ -274,7 +275,7 @@ def _encadenar_filas(sesion, volcadas: list, sin_volcar: list) -> int:
         por_empresa.setdefault(_empresa(o), ([], []))[0].append(o)
     for o in sin_volcar:
         if o.created_at is None:
-            o.created_at = datetime.now(timezone.utc)
+            o.created_at = timeutil.utcnow_aware()
         por_empresa.setdefault(_empresa(o), ([], []))[1].append(o)
     postgres = conexion.dialect.name == "postgresql"
     for org in sorted(por_empresa, key=lambda k: k or ""):
@@ -419,7 +420,7 @@ def verificar(db, org, cabeza_esperada: Optional[dict] = None, ultimas: Optional
     cabeza = {"seq": esperado - 1, "entry_hash": anterior if esperado > 1 else None}
     resultado = {"organization_id": org, "rows_checked": recorridas, "ok": not roturas,
                  "breaks": roturas[:100], "breaks_total": len(roturas), "head": cabeza,
-                 "checked_at": datetime.now(timezone.utc).isoformat()}
+                 "checked_at": timeutil.utcnow_aware().isoformat()}
     if cabeza_esperada:
         s, h = int(cabeza_esperada.get("seq") or 0), cabeza_esperada.get("entry_hash")
         sigue = _fila_en(db, org, s)
@@ -458,7 +459,7 @@ def exportar(db, org, limite: int) -> dict:
     doc = {
         "format": "contecflow-audit-chain/v1",
         "organization_id": org,
-        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generated_at": timeutil.utcnow_aware().isoformat(),
         "verification": verificacion,
         "head": verificacion["head"],
         "truncated": recortada,
@@ -503,7 +504,7 @@ def encadenar_existentes(conexion) -> int:
         filas = conexion.execute(text(_SQL_SIN_ENCADENAR), {"org": org}).mappings().all()
         for f in filas:
             seq += 1
-            creado = f["created_at"] or datetime.now(timezone.utc)
+            creado = f["created_at"] or timeutil.utcnow_aware()
             h = huella(clave, {**dict(f), "created_at": creado}, seq, anterior)
             conexion.execute(text(
                 "UPDATE audit_logs SET seq = :s, prev_hash = :p, entry_hash = :h, chain_key_id = :k, "
